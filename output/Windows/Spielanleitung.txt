@@ -1,0 +1,122 @@
+NACHTSCHICHT
+Ein 3D-Zombie-Roguelite für Windows 64 Bit
+Einzelspieler · Deutsch · Offline
+
+START
+Bei einer ZIP-Datei zuerst den gesamten Inhalt entpacken.
+Nachtschicht.exe und Nachtschicht.pck müssen im selben Ordner bleiben.
+Nachtschicht.exe starten. Eine separate Godot-Installation ist zum Spielen nicht nötig.
+
+Im Hauptmenü wechselt „Karte“ zwischen Frostwacht und Hafen.
+Die Auswahl bleibt gespeichert. Rekorde zählen für jede Karte getrennt.
+Beide Karten unterstützen die zwei Spielmodi.
+„Endlos“ startet direkt bei Runde 1 und läuft ohne feste Rundengrenze.
+„Funkspur“ endet mit dem Sieg über den Echogeber und seine Begleithorde.
+
+FROSTWACHT
+Du startest im Burghof. Die Rampe unter dem goldenen Stern führt zum Torhaus.
+Öffne das Tor für 600 Punkte und betätige den Stromschalter mit E.
+Umrunde den Brunnen zwischen Burghof und Zwinger, um Abstand zu gewinnen.
+Die halbrunden Bastionen am Rand bieten zusätzliche Ausweichwege.
+Bei Strom öffnen sich zwei Netztore zwischen Galerie und Ostturm sowie
+zwischen Gruft und Eiskeller. Der Plan zeigt Netztore in Orange und
+käufliche Tore in Grau. Zwei parallele Linien markieren breite Durchgänge.
+Die Funkempfänger stehen im Westturm, im Ostturm und im Ossuarium.
+Der Sender steht oben in der Sternwarte. Tab zeigt Wege und Stationsnamen.
+Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
+
+STEUERUNG ANPASSEN
+Öffne „Steuerung & Maus“ im Hauptmenü oder im Pausenmenü mit Esc.
+Klicke eine Aktion an und drücke die gewünschte Taste oder Maustaste.
+Eine bereits belegte Taste tauscht die beiden Aktionen. Esc bricht die
+Eingabe ab. Die Regler ändern die Empfindlichkeit in Schritten von 0,05.
+Der Zielfaktor multipliziert die normale Empfindlichkeit beim Anvisieren.
+Die Änderungen werden im Profil gespeichert.
+
+STANDARDBELEGUNG
+WASD               Gehen
+Umschalt           Sprinten
+C oder Strg        Während des Sprints rutschen
+Maus               Umsehen
+Linke Maustaste    Schießen oder Messerhieb
+Rechte Maustaste   Zielen oder Messerstich
+R                  Nachladen
+F                  Schneller Messerhieb, anschließend zurück zur Waffe
+3                  Messer ziehen oder wegstecken
+Q oder Mausrad     Waffe wechseln
+1 und 2            Waffenplatz wählen
+E                  Schott öffnen, kaufen oder Gerät benutzen
+Tab halten         Plan der Anlage, das Spiel läuft weiter
+T                  Nächsten Umbau an der Werkbank anzeigen
+1, 2 und 3         Karte nach einer Runde wählen
+Enter              Nächste Welle früher starten
+Esc                Pause, Grafik-, Maus- und Tonoptionen oder Auswahl abbrechen
+F11                Vollbild umschalten
+
+CONTROLLER
+Linker und rechter Stick für Bewegung und Blickrichtung. RT feuert, LT zielt.
+LB sprintet, B im Sprint löst den Rutscher aus. RB löst einen schnellen Hieb aus.
+Steuerkreuz unten zieht das Messer. RT schlägt zu, LT sticht zu.
+X lädt nach, Y wechselt die Waffe. A benutzt Geräte und kauft direkt.
+An der Werkbank wechselt Steuerkreuz rechts den Umbau.
+In Menüs bricht B ab. Mit dem Steuerkreuz durch Menüs
+navigieren. Im Spiel startet Steuerkreuz oben die nächste Runde früher.
+Die Ansichtstaste zeigt den Plan, die Menütaste pausiert.
+
+RUTSCHEN UND MESSER
+Sprinte und tippe C oder Strg an. Der Rutscher kostet 24 Ausdauerpunkte.
+Du kannst leicht nachsteuern, schießen oder mit F zuschlagen. Ein frontaler
+Aufprall beendet den Rutscher. Warte kurz, bevor du erneut rutschst.
+
+F unterbricht das Nachladen für einen schnellen Hieb. Mit 3 bleibt das
+Messer gezogen. Ein seitlicher Hieb erreicht bis zu zwei Gegner. Der zweite
+Treffer ist schwächer. Der Stich reicht weiter und trifft ein einzelnes Ziel
+stärker. Mit 3 oder Q wechselst du zurück zur Schusswaffe.
+
+GRAFIK
+Die hohe Einstellung aktiviert unter anderem Reflexionen und Licht im Nebel.
+Falls das Spiel ruckelt, unter Esc die Grafik auf „Leistung“ stellen.
+
+DIE ERSTEN RUNDEN
+1. Halte Abstand und ziele auf die Köpfe. Ein Abschuss bringt 100 Punkte,
+   ein tödlicher Kopftreffer 25 weitere. Bei leerem Magazin hilft das Messer.
+2. Schau aus der Nähe auf die Waffensilhouette. Unten siehst du Feuerrate,
+   Magazingröße und Preis. E kauft sofort. Sind beide Plätze belegt, zeigt
+   die Anzeige vorher an, welche Waffe du ersetzen wirst.
+   Im Startraum hängen die Riff MP für 750 und die Schrotflinte Brandung für
+   1.000 Punkte. Halte die linke Maustaste für Dauerfeuer gedrückt.
+   Die passende Waffenwand füllt die Reserve für 200 Punkte auf. Die beiden
+   Munitionskisten in Raum 08 und 09 versorgen die aktive Waffe für 400 Punkte,
+   Pistolen für 200. Mit Tab findest du die Waffentypen und Kisten auf dem Plan.
+3. Der Weg zum Strom kostet 600 Punkte. Im Hafen führt das Schott „Strom“
+   zum Hauptschalter, in Frostwacht das Tor zum Torhaus.
+   Betätige ihn mit E und finde danach Automaten und Werkbänke auf der Karte.
+4. An der Werkbank wählst du mit T zwischen größerem Magazin, höherer
+   Präzision und Durchschlag. E kauft den angezeigten Umbau direkt.
+   Jeder Umbau bringt zusätzlich 20 % Grundschaden. Beim Wechsel zwischen beiden
+   Plätzen bleiben die Umbauten erhalten. Ein Neukauf ersetzt die aktive Waffe,
+   wenn beide Plätze belegt sind. Dann gehen deren Umbauten verloren.
+5. Jede überlebte Runde bringt eine von drei Karten. Nach der Wahl bleiben
+   20 Sekunden für Einkäufe. Mit Enter kannst du früher starten.
+
+BODENLUKEN
+Ein metallisches Klacken und orangefarbenes Licht kündigen eine Luke an.
+Im eigenen Raum weist ein Doppelpfeil in ihre Richtung. Nach 1,25 Sekunden
+beginnt der Zombie herauszuklettern. Währenddessen greift er noch nicht an.
+Sind Wege offen, kommen viele Gegner aus den Nachbarräumen.
+
+FUNKSIGNAL
+Die Anzeige zeigt nach dem Einschalten die Reihenfolge der Empfänger.
+Suche auf dem Plan Funk A, B und C und aktiviere sie in der vorgegebenen
+Reihenfolge. Am Sender rufst du den Echogeber für die nächste Runde.
+Halte Abstand zu seinem leuchtenden Ring. Im Endlosmodus ist diese Aufgabe
+freiwillig. Auch nach einem Sieg geht die Partie dort weiter.
+
+PROFIL
+Rekorde, Startwaffe und Optionen liegen in
+%APPDATA%\Godot\app_userdata\Nachtschicht\profil.cfg
+Ab den abgeschlossenen Runden 5, 10, 15 und 20 lässt sich jeweils eine
+weitere Startpistole auswählen. Eine laufende Partie wird nicht fortgesetzt.
+
+Die Grafiken und Geräusche werden im Spiel erzeugt.
+Engine und Bibliotheken sind in Godot-Lizenzen.txt aufgeführt.

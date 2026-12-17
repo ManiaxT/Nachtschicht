@@ -1,0 +1,1705 @@
+extends Node3D
+const R=preload("res://rules.gd")
+const Frost=preload("res://frost.gd")
+var winter=true
+const Yard=preload("res://yard.gd")
+const Actor=preload("res://actors.gd")
+const Hud=preload("res://hud.gd")
+const Audio=preload("res://sound.gd")
+var yard
+var cam=Camera3D.new()
+var body=CharacterBody3D.new()
+var hud
+var audio
+var state="menu"
+var previous=""
+var difficulty=1
+var element=0
+var endless=true
+var wave=0
+var cleared=0
+var high=0
+var kills=0
+var money=500
+var hp=100.0
+var max_hp=100
+var stamina=100.0
+var zoom=false
+var records={}
+var controls=preload("res://controls.gd").new()
+var controls_from="menu"
+var bench_index=0
+const MODS=["Magazin +30 %","Präzision","Durchschlag +1"]
+var loudness=0.6
+var high_detail=true
+var perks=[]
+var levels=[]
+var weapons=[]
+var slot=0
+var held
+var flash
+var bolt
+var pump
+var magazine
+var sight_height=0.12
+var shot_age=1.0
+var aim_fraction=0.0
+var enemies=[]
+var spawn_list=[]
+var scale_hp=1.0
+var deferred=""
+var boss=""
+var radio_order=[0,1,2]
+var radio_step=0
+var echo=false
+var solved=false
+var picks=[]
+var interact=null
+var feedback=""
+var info_time=0.0
+var banner=""
+var title_time=0.0
+var fire_time=0.0
+var reload_time=0.0
+var kick=0.0
+var knife_time=0.0
+var contact_time=0.0
+var knife_duration=0.52
+var knife_side=1
+var knife_out=false
+var knife_stab=false
+var last_swing=-10.0
+var knife_hits=[]
+var view_model=Node3D.new()
+var blade=preload("res://blade.gd").new()
+var shape=CollisionShape3D.new()
+const SLIDE_DURATION=0.72
+const SLIDE_COST=24
+var slide_time=0.0
+var slide_cooldown=0.0
+var slide_dir=Vector3.ZERO
+var slide_blend=0.0
+var slide_request=0.0
+var sprinting=false
+var slide_speed=0.0
+var hit_time=0.0
+var hit_head=false
+var hurt_time=0.0
+var safe=0.0
+var time=0.0
+var bob=0.0
+var shopping=0.0
+var profile=ConfigFile.new()
+var testing=false
+var pad_index=-1
+var starter=0
+var game_seed=0
+var test_map=false
+var muzzle_sway=0.0
+var foot_clock=0.0
+var last_threat=0.0
+var last_room=9
+var aimlight=OmniLight3D.new()
+
+func _ready():
+	testing=OS.get_cmdline_user_args().has("--verify") or OS.get_cmdline_user_args().has("--capture")
+	if not testing and profile.load("user://profil.cfg")==OK:
+		records=profile.get_value("profil","rekorde",{})
+		controls.restore(profile)
+		loudness=profile.get_value("option","lautstaerke",0.6)
+		high_detail=profile.get_value("option","grafik",true)
+		element=profile.get_value("option","element",0)
+		difficulty=profile.get_value("option","stufe",1)
+		winter=profile.get_value("option","frostwacht",true)
+		starter=profile.get_value("option","startwaffe",0)
+	audio=Audio.new()
+	add_child(audio)
+	audio.volume=0.0 if testing else loudness
+	shape.position.y=0.92
+	shape.shape=CapsuleShape3D.new()
+	shape.shape.radius=0.33
+	shape.shape.height=1.84
+	body.add_child(shape)
+	body.collision_layer=2
+	add_child(body)
+	body.add_child(cam)
+	cam.fov=75
+	cam.near=0.007
+	cam.add_child(view_model)
+	# Compress the view model toward the camera to avoid clipping through walls.
+	view_model.scale=Vector3.ONE*0.145
+	view_model.add_child(blade)
+	cam.add_child(aimlight)
+	aimlight.position=Vector3(0,0,-0.75)
+	aimlight.omni_range=4.5
+	aimlight.light_color=Color("ffb455")
+	aimlight.light_energy=0
+	hud=Hud.new()
+	hud.game=self
+	add_child(hud)
+	menu()
+	if testing: call_deferred("verify")
+
+func save():
+	if testing: return
+	profile.set_value("profil","rekorde",records)
+	controls.write_to(profile)
+	profile.set_value("option","lautstaerke",loudness)
+	profile.set_value("option","grafik",high_detail)
+	profile.set_value("option","element",element)
+	profile.set_value("option","stufe",difficulty)
+	profile.set_value("option","startwaffe",starter)
+	profile.set_value("option","frostwacht",winter)
+	profile.save("user://profil.cfg")
+
+func change(next):
+	state=next
+	pad_index=-1
+	hud.buttons.clear()
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next in ["fight","shop"] and not testing else Input.MOUSE_MODE_VISIBLE
+	hud.queue_redraw()
+
+func new_map(value):
+	if held: held.free()
+	if yard: yard.free()
+	enemies=[]
+	interact=null
+	info_time=0
+	bench_index=0
+	game_seed=value
+	yard=Frost.new() if winter else Yard.new()
+	add_child(yard)
+	yard.build(value)
+	yard.set_detail(high_detail)
+	if not blade.get_child_count(): blade.build(yard)
+	blade.visible=false
+	knife_out=false
+	knife_time=0
+	contact_time=0
+	knife_hits.clear()
+	last_swing=-10.0
+	slide_time=0
+	slide_blend=0
+	slide_cooldown=0
+	slide_request=0
+	sprinting=false
+	shape.shape.height=1.84
+	shape.position.y=0.92
+	body.velocity=Vector3.ZERO
+	zoom=false
+	aimlight.light_energy=0
+	body.position=yard.center(9)+Vector3(0,0.06,2)
+	body.rotation=Vector3.ZERO
+	cam.rotation=Vector3.ZERO
+	cam.position=Vector3.UP*1.63
+	cam.fov=75
+	last_room=9
+
+func menu():
+	new_map(9214)
+	for st in yard.stations:
+		st.label.visible=false
+		if st.kind=="door": st.back.visible=false
+	body.position=yard.center(9)+Vector3(-1,0.3,4)
+	cam.rotation_degrees=Vector3(10 if winter else 1,-23,0)
+	var diver=Actor.zombie(yard,"Taucher",yard.center(9)+Vector3(3.2,0,0.64),1)
+	var runner=Actor.zombie(yard,"Läufer",yard.center(9)+Vector3(2,0,-2),1)
+	diver.node.rotation.y=2.28
+	runner.node.rotation.y=2.6
+	yard.light(yard.center(9)+Vector3(4,2.1,2.4),"ff7733",4.8,5.8)
+	yard.light(yard.center(9)+Vector3(1,2,-0.5),"4ef8e0",4,5.8)
+	enemies=[diver,runner]
+	change("menu")
+
+func key_id(mode=endless):
+	return ("frost-" if winter else "")+str(int(mode))+"-"+str(difficulty)
+
+func unlocked():
+	var best=0
+	for value in records.values(): best=maxi(best,value)
+	return mini(5,1+floori(best/5.0))
+
+func start(mode,seed_value=0):
+	endless=mode
+	new_map(seed_value if seed_value else randi_range(1,999999))
+	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100; stamina=100
+	high=records.get(key_id(),0)
+	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
+	radio_order=yard.shuffled([0,1,2])
+	radio_step=0; solved=false; echo=false; deferred=""
+	fire_time=0; reload_time=0; hit_time=0; safe=0; hurt_time=0; kick=0; knife_time=0
+	starter=clampi(starter,0,unlocked()-1)
+	weapons=[loaded(starter)]; slot=0
+	equip()
+	save()
+	next_wave()
+
+func next_wave():
+	wave+=1
+	var plan=R.wave(wave,difficulty,echo,deferred)
+	deferred=plan.deferred; boss=plan.boss; scale_hp=plan.scale
+	spawn_list=plan.queue
+	yard.arrivals.next_warning=yard.arrivals.clock+(0.55 if wave==1 else 0.15)
+	echo=false
+	banner="RUNDE  %02d"%wave
+	if boss!="": banner+="    /    "+boss.to_upper()
+	elif wave>=15 and wave%10==5: banner+="    /    "+("ANSTURM" if wave%20==15 else "KLETTERER")
+	title_time=2.1
+	change("fight")
+	audio.play_sfx("start")
+
+func finish_wave():
+	for h in yard.arrivals.hatches:
+		if h.alarm!=null: yard.arrivals.close(h)
+	cleared=wave
+	records[key_id()]=maxi(records.get(key_id(),0),cleared)
+	if boss=="Echogeber": solved=true
+	save()
+	if solved and not endless:
+		change("win")
+	else:
+		picks=R.offer(levels)
+		change("draft")
+	audio.play_sfx("reward")
+
+func choice(index):
+	if index<0 or index>2: return
+	if state=="draft":
+		var id=picks[index]
+		if id<24: levels[id]+=1
+		if id==4 or id==26:
+			max_hp+=15 if id==4 else 5
+			hp=max_hp
+		if id==24:
+			for g in weapons: g.reserve=capacity(g)
+		if id==25: money+=500
+		shopping=20
+		change("shop")
+		audio.play_sfx("reward")
+
+func loaded(id):
+	var g=R.gun(id)
+	g.ammo=mag(g)
+	g.reserve=capacity(g)
+	return g
+
+func mag(g): return roundi(g.mag*(1+0.15*levels[5]+0.3*g.ext))
+func capacity(g): return roundi(g.mag*(6 if g.group!=5 else 3)*(1+0.25*levels[10]))
+func gun(): return weapons[slot]
+
+func equip():
+	if held: held.free()
+	knife_out=false
+	var parts=Actor.weapon(yard,view_model,gun())
+	held=parts[0]; flash=parts[1]
+	bolt=parts[2]; pump=parts[3]; magazine=parts[4]; sight_height=parts[5]
+	aim_fraction=0
+	kick=0
+	shot_age=1.0
+	reload_time=0
+	fire_time=0.1 if 0 in perks else 0.28
+	position_gun()
+
+func position_gun():
+	var melee=knife_time>0
+	var t=1.0-knife_time/knife_duration if melee else -1.0
+	blade.visible=knife_out or melee
+	held.visible=not blade.visible
+	if blade.visible:
+		blade.pose(t,knife_side,knife_stab,bob,slide_blend)
+		if not knife_out:
+			blade.position.y=-0.5*(1.0-smoothstep(0,0.17,t)+smoothstep(0.76,1.0,t))
+		else: blade.position.y=0
+		blade.position.z=contact_time*0.66
+		aimlight.light_energy=0
+		return
+	var g=gun()
+	var ads=smoothstep(0,1,aim_fraction)
+	var hip=Vector3(0.18,-0.159,-0.35) if g.group==0 else Vector3(0.234,-0.219,-0.411)
+	held.position=hip.lerp(Vector3(0,-sight_height,-0.334),ads)
+	held.position+=Vector3(cos(bob*0.5),sin(bob),0)*(1.0-ads)*0.005
+	var recoil=kick*(0.5 if g.group==1 else (1.25 if g.group==2 else 0.85))
+	held.position.z+=recoil*0.042
+	var lean=muzzle_sway*(1-ads)
+	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*0.184,lean*0.4-(1-ads)*0.074)
+	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
+	var cycle=shot_age/minf(0.42,g.delay/(1+levels[8]*0.08))
+	pump.position.z=0.109*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
+	magazine.position.y=0.0
+	if reload_time>0:
+		var phase=reload_time/(g.reload*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0)))
+		var amount=smoothstep(0,0.27,phase)*(1.0-smoothstep(0.65,1.0,phase))
+		magazine.position.y=-0.43*smoothstep(0.28,0.5,phase)*(1.0-smoothstep(0.59,0.77,phase))
+		held.rotation.z=-0.75*amount
+		held.rotation.x+=0.45*amount
+		held.rotation.y-=0.36*amount
+		held.position+=Vector3(-0.104,-0.042,0.06)*amount
+	held.rotation.z-=0.29*slide_blend
+	held.position.y-=0.035*slide_blend
+	flash.visible=shot_age<0.028
+	aimlight.light_energy=kick*1.5
+
+func hint(msg,dur=2.4):
+	feedback=msg; info_time=dur
+
+func cost(st):
+	if st.kind=="bench": return 2500+1500*gun().level
+	if st.kind=="ammo": return 200 if gun().group==0 else 400
+	if st.kind=="gun":
+		for g in weapons:
+			if g.id==st.id: return 200
+	return st.price
+
+func prompt(st):
+	var k=st.kind
+	if k=="door": return "Tor öffnen" if winter else "Schott öffnen"
+	if k=="ammo": return "Reserve auffüllen"
+	if k=="gun": return R.NAMES[st.id]+("  /  Munition" if cost(st)==200 else " kaufen")
+	if k=="power": return "Strom einschalten" if not yard.power else "Netz aktiv"
+	if k=="bench": return "Aufstieg  /  "+gun().name
+	if k=="perk": return R.PERKS[st.id]+("  /  aktiv" if st.id in perks else " kaufen")
+	if k=="tower": return "Echogeber rufen"
+	return "Funkempfänger  "+"ABC"[st.id]
+
+func objective():
+	if not yard.power: return "Strom im Torhaus einschalten" if winter else "Finde den Stromschalter"
+	if solved: return "Funkspruch entschlüsselt"
+	if boss=="Echogeber": return "Besiege den Echogeber"
+	if echo: return "Signal gesendet"
+	if radio_step==3: return "Aktiviere den Sendemast"
+	return "Funkfolge    "+code_text()+"     /     "+str(radio_step)+" von 3"
+
+func code_text():
+	var s=""
+	for v in radio_order: s+="ABC"[v]+"  "
+	return s.strip_edges()
+
+func use():
+	if interact==null: return
+	var st=interact
+	var k=st.kind
+	var price=cost(st)
+	if k in ["bench","perk","radio","tower"] and not yard.power:
+		hint("Kein Strom   /   Hauptschalter suchen"); return
+	if money<price: hint("Es fehlen "+str(price-money)+" Punkte"); return
+	var message=""
+	info_time=0
+	match k:
+		"door":
+			yard.unlock(st)
+			yard.repath(yard.room(body.position))
+			interact=null
+		"power":
+			if yard.power: return
+			yard.power=true
+			if winter: yard.lift_grilles(last_room)
+			st.label.text="NETZ AKTIV"
+			message=("Netztore offen" if winter else "Strom aktiv")+"   /   Funkfolge   "+code_text()
+		"radio":
+			if radio_step>=3: return
+			radio_step=radio_step+1 if radio_order[radio_step]==st.id else 0
+			message="Signal bestätigt" if radio_step else "Falsche Folge   /   "+code_text()
+		"tower":
+			if solved or echo or boss=="Echogeber": return
+			if radio_step<3: hint("Erst die Funkfolge eingeben"); return
+			echo=true; message="Der Echogeber kommt in der nächsten Runde"
+		"ammo":
+			if gun().reserve>=capacity(gun()): hint("Reserve voll"); return
+			gun().reserve=capacity(gun())
+		"perk":
+			if st.id in perks: return
+			if perks.size()>=4: hint("Vier Perks aktiv"); return
+			perks.append(st.id)
+			if st.id==4: max_hp+=65; hp=max_hp
+		"bench":
+			var current=gun()
+			current.level+=1
+			match bench_index:
+				0: current.ext+=1
+				1: current.tune+=1
+				2: current.pierce+=1
+			current.ammo=mag(current)
+			current.reserve=capacity(current)
+			equip()
+		"gun":
+			if price==200:
+				for g in weapons:
+					if g.id==st.id:
+						if g.reserve>=capacity(g): hint("Reserve voll"); return
+						g.reserve=capacity(g)
+			else:
+				var purchased=loaded(st.id)
+				if weapons.size()<2:
+					slot=1
+					weapons.append(purchased)
+				else: weapons[slot]=purchased
+				equip()
+				for rack in yard.stations:
+					if rack.kind!="gun": continue
+					var refill=cost(rack)==200
+					var caption=R.NAMES[rack.id].to_upper()+("  ·  MUN." if refill else "")
+					rack.label.text=caption+"  /  "+str(cost(rack))+" P"
+					rack.label.pixel_size=0.0033 if refill else 0.0041
+	money-=price
+	audio.play_sfx("buy")
+	if message!="": hint(message)
+
+func _notification(what):
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state in ["fight","shop"] and not testing:
+		previous=state
+		change("pause")
+
+func open_controls():
+	controls_from=state
+	controls.capture=""
+	controls.note=""
+	change("controls")
+
+func close_controls():
+	hud.drag=""
+	controls.capture=""
+	save()
+	change(controls_from)
+
+func action_pressed(action):
+	if state not in ["fight","shop"]: return
+	match action:
+		"reload": reload_weapon()
+		"use": use()
+		"strike": begin_knife()
+		"blade": toggle_blade()
+		"slide","slide2": slide_request=0.16
+		"first","second":
+			if knife_time<=0:
+				var chosen=0 if action=="first" else mini(1,weapons.size()-1)
+				if knife_out or slot!=chosen:
+					slot=chosen
+					equip()
+		"swap": swap()
+		"next":
+			if state=="shop": next_wave()
+		"mod":
+			if interact!=null and interact.kind=="bench":
+				bench_index=(bench_index+1)%3
+				info_time=0
+
+func _input(e):
+	var active=state in ["fight","shop"]
+	var key=e is InputEventKey and e.pressed and not e.echo
+	var mouse=e is InputEventMouseButton and e.pressed
+	if state=="controls":
+		if controls.capture!="":
+			if (key and e.keycode==KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_B):
+				controls.capture=""
+				controls.note=""
+			elif key or mouse:
+				controls.bind(controls.capture,e.keycode if key else -e.button_index)
+				save()
+			return
+		if hud.drag!="":
+			if e is InputEventMouseMotion:
+				hud.move_slider(e.position.x)
+				return
+			if e is InputEventMouseButton and not e.pressed:
+				hud.drag=""
+				save()
+				return
+		if key and e.keycode==KEY_ESCAPE:
+			close_controls()
+			return
+	if e is InputEventMouseMotion: pad_index=-1
+	if e is InputEventJoypadButton and e.pressed:
+		var b=e.button_index
+		if not active and not hud.buttons.is_empty():
+			if b in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_RIGHT,JOY_BUTTON_DPAD_UP,JOY_BUTTON_DPAD_LEFT]:
+				pad_index=posmod(pad_index+(1 if b in [JOY_BUTTON_DPAD_DOWN,JOY_BUTTON_DPAD_RIGHT] else -1),hud.buttons.size())
+				return
+			if b==JOY_BUTTON_A:
+				hud.click(hud.buttons[clampi(pad_index,0,hud.buttons.size()-1)][0].get_center())
+				return
+		if active and b!=JOY_BUTTON_START:
+			var pad={JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_UP:"next",JOY_BUTTON_DPAD_RIGHT:"mod"}
+			if pad.has(b): action_pressed(pad[b])
+		elif b in [JOY_BUTTON_START,JOY_BUTTON_B]:
+			var ev=InputEventKey.new()
+			ev.keycode=KEY_ESCAPE
+			ev.pressed=true
+			_input(ev)
+		return
+	if e is InputEventMouseMotion and active and not testing:
+		var s=0.0021*controls.look_scale(zoom)
+		muzzle_sway=clampf(muzzle_sway-e.relative.x*0.00015,-0.062,0.062)
+		body.rotate_y(-e.relative.x*s)
+		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*s,-1.42,1.42)
+	if mouse:
+		if not active:
+			if e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
+			return
+		if e.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
+			swap()
+			return
+	if not key and not mouse: return
+	var k=e.keycode if key else -e.button_index
+	if k==KEY_ESCAPE:
+		if active: previous=state; change("pause")
+		elif state=="pause": change(previous)
+		elif state in ["win","dead","help"]: menu()
+		return
+	if state=="draft":
+		if k in [KEY_1,KEY_2,KEY_3]: choice(k-KEY_1)
+		return
+	if state=="menu" and k==KEY_ENTER: start(true); return
+	if state in ["dead","win"] and k==KEY_ENTER: start(endless); return
+	var action=controls.keys.find_key(k)
+	if action=="fullscreen":
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif active: action_pressed(action)
+
+func swap():
+	if knife_time>0: return
+	if knife_out: toggle_blade(); return
+	if weapons.size()==2: slot=1-slot; equip()
+
+func reload_weapon():
+	if knife_out or knife_time>0: return
+	var g=gun()
+	if reload_time>0 or g.ammo>=mag(g) or g.reserve<=0: return
+	reload_time=g.reload*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))
+	audio.play_sfx("reload")
+
+func toggle_blade():
+	if knife_time>0: return
+	knife_out=not knife_out
+	reload_time=0
+	zoom=false
+	fire_time=0.16
+	audio.play_sfx("draw",1.0 if knife_out else 0.8)
+	position_gun()
+
+func begin_knife(stab=false):
+	if knife_time>0 or (fire_time>0 and (knife_out or kick>0.15)): return
+	knife_stab=stab
+	knife_duration=0.66 if stab else 0.52
+	knife_time=knife_duration
+	knife_side=-knife_side if time-last_swing<1.0 else 1
+	last_swing=time
+	knife_hits.clear()
+	reload_time=0
+	zoom=false
+	kick=0
+	fire_time=knife_duration
+	audio.play_sfx("knife",0.86 if stab else 1.08)
+
+# Sweep a short arc over the active part of the animation. All contacts
+# share the same damage and element rules as a shot, but ignore gun upgrades.
+func sweep_blade(previous_t,t):
+	var limit=1 if knife_stab else 2
+	if t<0.24 or previous_t>0.60 or knife_hits.size()>=limit: return
+	var origin=cam.global_position
+	var reach=(2.12 if knife_stab else 1.72)+levels[18]*0.4
+	var forward=-cam.global_basis.z
+	var left=lerpf(0.86,-0.86,smoothstep(0.22,0.60,previous_t))
+	var right=lerpf(0.86,-0.86,smoothstep(0.22,0.60,t))
+	var candidates=[]
+	for z in enemies:
+		if z.hp<=0 or z.rising>0.85 or z.node.get_instance_id() in knife_hits: continue
+		var point=z.node.position
+		# Use the nearest height on the upright body or the crawler's low body.
+		var low=point.y+0.36*z.scale
+		var high=point.y+(0.76 if z.crawl else 1.78)*z.scale
+		point.y=clampf(origin.y+forward.y*point.distance_to(origin),low,high)
+		var offset=point-origin
+		var distance=offset.length()
+		if distance>reach+0.24*z.scale or forward.dot(offset.normalized())<0.41: continue
+		var local=cam.global_basis.inverse()*offset
+		var angle=atan2(local.x,-local.z)*knife_side
+		var margin=atan2(0.28*z.scale,maxf(distance,0.1))
+		if absf(atan2(local.y,-local.z))>0.51+margin: continue
+		if knife_stab:
+			if absf(angle)>0.16+margin: continue
+		elif angle>left+margin or angle<right-margin: continue
+		var trace=PhysicsRayQueryParameters3D.create(origin,point,1)
+		if not get_world_3d().direct_space_state.intersect_ray(trace).is_empty(): continue
+		candidates.append([distance,z,point])
+	candidates.sort_custom(func(a,b): return a[0]<b[0])
+	for h in candidates:
+		var z=h[1]
+		var dir=origin.direction_to(h[2])
+		var amount=(165 if knife_stab else 110)*(1+levels[7]*0.45)
+		if not knife_hits.is_empty(): amount*=0.72
+		knife_hits.append(z.node.get_instance_id())
+		apply_hit(z,1,amount,h[0],dir,h[2]-dir*0.18,true)
+		# Brief contact resistance on the hand only. Movement stays responsive.
+		if knife_hits.size()==1: contact_time=0.031
+		if not z.boss:
+			z.wind=0
+			z.delay=maxf(z.delay,0.28)
+			z.push+=Vector3(dir.x,0,dir.z)*2.6
+		audio.play_sfx("impact")
+		if knife_hits.size()>=limit: break
+
+# Carry the unused fraction of a physics tick only while holding the trigger.
+func trigger(pressed,dt):
+	var remaining=fire_time
+	fire_time=maxf(0.0,remaining-dt)
+	if not pressed or reload_time>0 or remaining>dt: return
+	shoot()
+	if remaining>0: fire_time=maxf(0.0,fire_time-(dt-remaining))
+
+func shoot():
+	var g=gun()
+	if g.ammo<=0: reload_weapon(); return
+	g.ammo-=1
+	Actor.Guns.eject(held,g.group)
+	fire_time=g.delay/(1+levels[8]*0.08)
+	audio.play_sfx("smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang"),0.77 if g.group in [4,5] else 1.0)
+	kick=1.0
+	shot_age=0.0
+	var origin=cam.global_position
+	for pellet in range(g.pellets):
+		var spread=g.spread*(0.46 if zoom else 1.0)/(1+levels[1]*0.1+g.tune*0.36)
+		var dir=cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1).normalized()
+		var end=origin+dir*75.0
+		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,1))
+		if wall: end=wall.position
+		var distance=origin.distance_to(end)
+		var hits=[]
+		for z in enemies:
+			if z.hp<=0 or z.rising>0.85: continue
+			var base=z.node.position
+			var size=z.scale
+			var h=0.48 if z.crawl else 1.0
+			var part=-1
+			var depth=(base-origin).dot(dir)
+			if depth<0 or depth>distance+0.2: continue
+			var index=0
+			for zone in [[1.66,0.249],[1.16,0.42],[0.49,0.41]]:
+				var point=base+Vector3.UP*zone[0]*h*size
+				var closest=origin+dir*(point-origin).dot(dir)
+				if point.distance_to(closest)<zone[1]*size:
+					part=index
+					break
+				index+=1
+			if part>=0: hits.append([depth,z,part])
+		hits.sort_custom(func(a,b): return a[0]<b[0])
+		var max_targets=1+g.pierce+levels[17]+(levels[20] if element==4 else 0)
+		for j in mini(max_targets,hits.size()):
+			var hit=hits[j]
+			var amount=g.dmg*(1+0.20*g.level+0.12*levels[0])
+			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false)
+		if hits.is_empty() and wall: puff(end,"!feb774",2)
+	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005))
+
+func apply_hit(z,zone,damage,distance,dir,point,knife):
+	var head=zone==0
+	if head: damage*=2+levels[9]*0.25
+	if distance>10: damage*=1+levels[12]*0.2
+	if distance<5: damage*=1+levels[13]*0.15
+	if zone==2 and z.kind in ["Läufer","Infizierter"]: z.crawl=true
+	if not knife and zone==1 and damage>=45: z.arm=true
+	var n=levels[20]+(levels[23] if knife else 0)
+	match element:
+		0:
+			if z.slow>0: damage*=1+0.25*levels[21]
+			if n>0: z.slow=1.1*n
+		1:
+			if z.fire>0: damage*=1+0.25*levels[21]
+			if n>0: z.fire=1.2*n
+		2,4:
+			var multi=(n if element==2 else 0)+(levels[21] if head else 0)
+			if multi>0:
+				for other in enemies:
+					if other!=z and other.node.position.distance_to(z.node.position)<4:
+						other.hp-=damage*0.28*multi
+						break
+			if element==4 and z.boss: damage*=1+0.35*levels[23]
+		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(levels[21] if head else 0))
+	if not knife and gun().id==29: z.push+=Vector3(dir.x,0,dir.z)*15
+	z.hp-=damage
+	z.hurt=0.18
+	if head and z.hp<=0: money+=25+levels[6]*20
+	hit_time=0.135; hit_head=head
+	puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
+	if knife:
+		var cut=Actor.pivot(yard,point)
+		cut.basis=cam.global_basis
+		cut.rotation.z+=knife_side*0.38
+		var cut_size=0.14 if knife_stab else 0.41
+		Actor.part(yard,cut,Vector3.ZERO,Vector3(cut_size,0.012,0.01),"!ffd396")
+		var trail=cut.create_tween()
+		trail.tween_property(cut,"scale",Vector3(1.7,0.01,0.1),0.075)
+		trail.tween_callback(cut.queue_free)
+
+func puff(pos,color,num):
+	for i in num:
+		var b=Actor.part(yard,body.get_parent(),pos,Vector3.ONE*randf_range(0.026,0.075),color)
+		var tween=create_tween()
+		tween.tween_property(b,"position",pos+Vector3(randf_range(-0.3,0.3),randf_range(-0.45,0.3),randf_range(-0.3,0.3)),0.16)
+		tween.tween_callback(b.queue_free)
+
+func eliminate(z):
+	enemies.erase(z)
+	kills+=1
+	money+=100+levels[16]*10
+	hp=minf(max_hp,hp+levels[11]*3)
+	var fall=z.node.create_tween()
+	fall.tween_property(z.node,"rotation:x",1.49,0.28)
+	fall.tween_property(z.node,"position:y",-1.1,0.7)
+	fall.tween_callback(z.node.queue_free)
+	if levels[22]:
+		for other in enemies:
+			var offset=other.node.position-z.node.position
+			if offset.length()<4:
+				match element:
+					0: other.slow=levels[22]*2
+					1: other.fire=levels[22]*1.3
+					2,4: other.hp-=levels[22]*34
+					3: other.push=offset.normalized()*levels[22]*8
+
+func damage(amount):
+	if safe>0 or state!="fight": return
+	hp-=amount*(1-levels[14]*0.08)
+	hurt_time=3.6
+	safe=0.42
+	audio.play_sfx("pain")
+	if hp<=0:
+		if 5 in perks:
+			perks.erase(5); hp=max_hp; safe=4
+			hint("Selbstrettung   /   4 Sekunden Schutz")
+		else:
+			hp=0; save(); change("dead")
+
+func spawn_from(h):
+	var kind=spawn_list.pop_front()
+	var infected=Actor.zombie(yard,kind,h.p,scale_hp)
+	infected.rising=yard.arrivals.RISE
+	infected.exit_point=h.exit
+	infected.entry_y=h.p.y
+	infected.node.position.y=h.p.y-1.98*infected.scale
+	var dir=h.p.direction_to(h.exit)
+	infected.node.rotation.y=atan2(-dir.x,-dir.z)
+	if kind=="Läufer": audio.play_sfx("roar",1.58)
+	if infected.boss: audio.play_sfx("roar",0.76)
+	enemies.append(infected)
+
+func advance_enemy(z,dt):
+	if z.rising>0:
+		yard.arrivals.emerge(z,dt)
+		return
+	var n=z.node
+	var loc=n.position
+	var goal=body.position
+	goal.y=yard.ground(goal)
+	var dist=loc.distance_to(goal)
+	var exposed=yard.room(loc)==last_room
+	if winter and dist<9:
+		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,goal+Vector3.UP*0.68,1)
+		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+	z.delay=maxf(0,z.delay-dt)
+	z.special-=dt
+	z.fire-=dt; z.slow-=dt
+	if z.fire>0: z.hp-=dt*36
+	var dest=yard.path_target(loc,goal)
+	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
+	if z.recover>0:
+		z.recover-=dt
+		dest=yard.center(yard.room(loc))
+	elif z.exit_point!=null: dest=z.exit_point
+	elif z.kind=="Läufer" and dist>3 and yard.room(loc)==last_room:
+		# Intercept a moving player without cutting across locked gates.
+		var lead=Vector3(body.velocity.x,0,body.velocity.z).limit_length(5.0)*0.46
+		if yard.room(goal+lead)==last_room: dest+=lead
+	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==last_room:
+		var flank=goal+body.basis.x*2.7
+		if yard.room(flank)==last_room: dest=flank
+	if winter: dest=yard.lanes.target(z,loc,dest,dt)
+	var dir=dest-loc
+	dir.y=0
+	dir=dir.normalized()
+	var speed=(z.speed+minf(1.2,0.065*wave))
+	if z.kind=="Läufer": speed*=1.62
+	if z.slow>0: speed*=0.48
+	if z.crawl: speed*=0.46
+	if z.special<=0 and dist<9 and exposed:
+		z.special=6.0
+		if z.kind in ["Brecher","Taucher"]:
+			z.charge=dir; z.rush=1.18
+			audio.play_sfx("roar")
+		elif z.kind=="Echogeber":
+			z.rush=1.75; z.charge=dir; audio.play_sfx("roar",0.67)
+			var ring=Actor.pivot(z.node,Vector3.ZERO)
+			for i in 32:
+				var a=i*TAU/32
+				var mark=Actor.part(yard,ring,Vector3(cos(a),0.018,sin(a)),Vector3(0.026,0.025,0.165),"!ff674d")
+				mark.rotation.y=-a
+			var tween=ring.create_tween()
+			tween.tween_property(ring,"scale",Vector3.ONE*(5.6/z.scale),1.75)
+			tween.tween_callback(ring.queue_free)
+		elif z.kind=="Rufer":
+			yard.arrivals.next_warning=yard.arrivals.clock
+			for o in enemies: o.speed=minf(2.6,o.speed+0.18)
+			audio.play_sfx("roar")
+		elif z.kind=="Lotsin":
+			z.rush=1.26; z.charge=dir; audio.play_sfx("roar")
+			var beam=Actor.part(yard,z.node,Vector3(0,0.05,-3.6),Vector3(0.75,0.03,7.2),"!ff6942")
+			var tween=beam.create_tween()
+			tween.tween_interval(1.26)
+			tween.tween_callback(beam.queue_free)
+	if z.rush>0:
+		z.rush-=dt
+		dir=z.charge
+		if z.kind in ["Echogeber","Lotsin"]:
+			speed=0
+			if z.rush<=0 and exposed:
+				if z.kind=="Echogeber" and dist<5.6: damage(38)
+				if z.kind=="Lotsin" and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: damage(42)
+		else:
+			speed=0 if z.rush>0.67 else 8.3
+			if dist<1.6 and z.rush<=0.67 and exposed: damage(30); z.rush=0
+			elif z.rush<=0 and z.kind=="Taucher": z.slow=1.55
+	elif z.wind>0:
+		speed=0
+		z.wind-=dt
+		if z.wind<=0:
+			if dist<2.08*z.scale and exposed:
+				damage((28 if z.boss else 18)*(0.68 if z.arm else 1))
+			z.delay=0.88
+	elif dist<1.4*z.scale and z.delay<=0 and exposed:
+		z.wind=0.39
+	var sep=Vector3.ZERO
+	for o in enemies:
+		if o==z or o.rising>0: continue
+		var diff=loc-o.node.position
+		if diff.length_squared()<0.56: sep+=diff.normalized()*1.04
+	if dist<1.02 and z.rush<=0 and (exposed or not winter): speed=0
+	var change_pos=(dir*speed+sep+z.push)*dt
+	change_pos.y=0
+	z.push=z.push.lerp(Vector3.ZERO,minf(1,dt*7))
+	var next=loc+change_pos
+	if winter: next=yard.walk_surface(loc,next)
+	else:
+		var room_id=yard.room(loc)
+		var middle=yard.center(room_id)
+		var off=next-middle
+		if absf(off.x)>6.35 and (absf(off.z)>1.78 or not (room_id+int(signf(off.x)) in yard.linked[room_id])):
+			next.x=middle.x+signf(off.x)*6.35
+		if absf(off.z)>6.35 and (absf(off.x)>1.78 or not (room_id+4*int(signf(off.z)) in yard.linked[room_id])):
+			next.z=middle.z+signf(off.z)*6.35
+	n.position=next
+	if dir.length_squared()>0.01: n.rotation.y=atan2(-dir.x,-dir.z)
+	Actor.animate(z,dt)
+	if winter: n.position.y=next.y
+	if n.position.distance_to(z.mark)<0.15: z.lost+=dt
+	else: z.mark=n.position; z.lost=0
+	if z.lost>=2 and dist>3:
+		z.exit_point=null
+		z.recover=1.3
+		z.lost=0
+
+func move_player(input,sprint_key,dt):
+	var direction=body.basis*input
+	var speed=4.5*(1+0.05*levels[3])
+	var run_speed=speed*(1.57+0.1*levels[19])
+	slide_cooldown=maxf(0,slide_cooldown-dt)
+	sprinting=not zoom and sprint_key and stamina>0 and input.length()>0.2 and slide_time<=0
+	if slide_request>0 and sprinting and body.is_on_floor():
+		slide_request=0
+		if slide_cooldown<=0 and stamina>=SLIDE_COST:
+			slide_time=SLIDE_DURATION
+			slide_cooldown=1.12
+			slide_dir=direction.normalized()
+			slide_speed=minf(14.5,run_speed*1.52)
+			stamina-=SLIDE_COST
+			sprinting=false
+			audio.play_sfx("slide")
+	slide_request=maxf(0,slide_request-dt)
+	if slide_time>0:
+		if input.length()>0.2:
+			slide_dir=slide_dir.slerp(direction.normalized(),dt*0.94) if slide_dir.dot(direction.normalized())>0 else slide_dir
+		var ratio=slide_time/SLIDE_DURATION
+		body.velocity=slide_dir*lerpf(3.0,slide_speed,ratio*ratio)
+		slide_time=maxf(0,slide_time-dt)
+	elif sprinting:
+		stamina=maxf(0,stamina-dt*(11 if 2 in perks else 21))
+		body.velocity=direction*run_speed
+	else:
+		stamina=minf(100,stamina+dt*13)
+		body.velocity=direction*speed*(0.6 if zoom else 1.0)
+	body.velocity.y=-2
+
+func update_slide_camera(dt):
+	if slide_time>0 and body.is_on_wall() and body.get_wall_normal().dot(slide_dir)<-0.64:
+		slide_time=0
+	var low=slide_time>0
+	slide_blend=move_toward(slide_blend,1.0 if low else 0.0,dt*(8.0 if low else 5.3))
+	var blend=smoothstep(0,1,slide_blend)
+	var height=lerpf(1.84,1.04,blend)
+	if not is_equal_approx(shape.shape.height,height):
+		shape.shape.height=height
+		shape.position.y=height*0.5
+	var walk=Vector2(body.velocity.x,body.velocity.z).length() if not low else 0.0
+	bob+=dt*walk*2.7
+	foot_clock-=dt
+	if walk>0.35 and foot_clock<=0:
+		audio.play_sfx("step")
+		foot_clock=0.28 if sprinting else 0.41
+	cam.position.y=1.63-0.79*blend+sin(bob)*0.024*(1.0-blend)
+	cam.rotation.z=-0.047*blend
+
+func _physics_process(dt):
+	if testing: return
+	step(dt)
+
+func find_station():
+	var closest=2.85
+	interact=null
+	for st in yard.stations:
+		if st.kind=="door" and last_room not in st.pair: continue
+		if st.kind!="door" and yard.room(st.p)!=last_room: continue
+		var vector=st.p+Vector3.UP*(1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35))-cam.global_position
+		var d=vector.length()
+		if d<closest and (-cam.global_basis.z).dot(vector.normalized())>0.45:
+			closest=d; interact=st
+
+func step(dt):
+	time+=dt
+	if state=="menu":
+		cam.rotation.y=-0.38+0.045*sin(time*0.25)
+		for z in enemies: Actor.animate(z,dt*0.27)
+		return
+	if state not in ["fight","shop"]: return
+	hurt_time=maxf(0,hurt_time-dt); safe-=dt
+	title_time-=dt; info_time-=dt; hit_time-=dt
+	shot_age+=dt
+	kick=maxf(0,kick-dt*(17 if gun().group==1 else 10))
+	muzzle_sway=lerpf(muzzle_sway,0,dt*11)
+	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9 if 3 in perks else 0)+2.5*levels[15]))
+	var g=gun()
+	if reload_time>0:
+		reload_time-=dt
+		if reload_time<=0:
+			var moved=mini(g.reserve,mag(g)-g.ammo)
+			g.ammo+=moved; g.reserve-=moved
+	var input=Vector3(float(controls.held("right"))-float(controls.held("left")),0,float(controls.held("back"))-float(controls.held("forward"))).normalized()
+	var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_LEFT_X),Input.get_joy_axis(0,JOY_AXIS_LEFT_Y))
+	if stick.length()>0.2: input=Vector3(stick.x,0,stick.y).limit_length(1)
+	var look=Vector2(Input.get_joy_axis(0,JOY_AXIS_RIGHT_X),Input.get_joy_axis(0,JOY_AXIS_RIGHT_Y))
+	if look.length()>0.18:
+		var amount=dt*2.7*controls.look_scale(zoom)*look.length()
+		body.rotate_y(-look.x*amount)
+		cam.rotation.x=clampf(cam.rotation.x-look.y*amount,-1.42,1.42)
+	var secondary=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
+	zoom=secondary and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
+	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7))
+	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
+	move_player(input,sprint_key,dt)
+	var target_fov=(44.0 if g.group==4 else 60.0) if zoom else (75.0+slide_blend*9.0)
+	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
+	for z in enemies:
+		if z.rising>0: continue
+		var offset=body.position-z.node.position
+		offset.y=0
+		if offset.length()<0.82: body.velocity+=offset.normalized()*(0.82-offset.length())*13
+	body.move_and_slide()
+	if body.position.y< (-5.0 if winter else -1.0): body.position=yard.center(last_room)+Vector3.UP
+	var now=yard.room(body.position)
+	if now!=last_room: last_room=now; yard.repath(now)
+	update_slide_camera(dt)
+	var primary=controls.held("fire") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_RIGHT)>0.4
+	var old_knife=knife_time
+	if knife_out and (primary or secondary): begin_knife(secondary)
+	if knife_time>0:
+		var old_t=1-knife_time/knife_duration
+		var pause_time=minf(contact_time,dt)
+		contact_time-=pause_time
+		knife_time=maxf(0,knife_time-dt+pause_time)
+		sweep_blade(old_t,1-knife_time/knife_duration)
+	trigger(primary and not knife_out and knife_time<=0 and old_knife<=0,dt)
+	position_gun()
+	find_station()
+	if state=="shop":
+		shopping-=dt
+		if shopping<=0: next_wave()
+		return
+	last_threat-=dt
+	if last_threat<=0 and not enemies.is_empty():
+		audio.play_sfx("groan",randf_range(0.85,1.3))
+		last_threat=randf_range(3.0,6.0)
+	yard.arrivals.tick(self,dt)
+	for i in range(enemies.size()-1,-1,-1):
+		var z=enemies[i]
+		if z.hp<=0: eliminate(z)
+		else: advance_enemy(z,dt)
+	if state=="fight" and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
+
+func verify():
+	var take_pictures=OS.get_cmdline_user_args().has("--capture")
+	if take_pictures and OS.has_feature("editor"):
+		var license_file=FileAccess.open(ProjectSettings.globalize_path("res://../output/Windows/Godot-Lizenzen.txt"),FileAccess.WRITE)
+		license_file.store_line(Engine.get_license_text())
+		for component in Engine.get_copyright_info():
+			license_file.store_line(component.name)
+			for part in component.parts:
+				license_file.store_line("\n".join(part.copyright))
+				license_file.store_line(part.license)
+		var texts=Engine.get_license_info()
+		for title in texts:
+			license_file.store_line(title)
+			license_file.store_line(texts[title])
+		license_file.close()
+	await get_tree().process_frame
+	for i in 12: await get_tree().process_frame
+	if take_pictures: await screenshot("menu")
+	if not await check_controls(take_pictures): return fail("controls")
+	if not await check_frost(take_pictures): return fail("Frostwacht")
+	winter=false
+	for n in range(1,1001):
+		var plan=R.wave(n,1,false,"")
+		if plan.queue.is_empty() or plan.queue.size()>141: return fail("wave count")
+		if n==10 and plan.queue.size()!=28: return fail("boss count")
+	for i in 8:
+		start(true,1000+i)
+		if yard.stations.size()<28: return fail("missing stations")
+		var racks={}
+		var available={}
+		var supplies=[]
+		for st in yard.stations:
+			if st.kind=="ammo": supplies.append(yard.room(st.p))
+			if st.kind!="gun": continue
+			if not racks.has(st.room): racks[st.room]=[]
+			var group=R.gun(st.id).group
+			if group in racks[st.room]: return fail("duplicate wall class")
+			racks[st.room].append(group)
+			available[st.id]=true
+		if supplies!=[8,7] or available.size()!=27 or racks.size()!=16: return fail("station distribution")
+		for room in racks:
+			if racks[room].size()!=2: return fail("wall count")
+		for st in yard.stations.duplicate():
+			if st.kind=="door": yard.unlock(st)
+		yard.repath(9)
+		if yard.opened.size()!=16: return fail("map unreachable")
+		await get_tree().physics_frame
+	start(true,752)
+	await get_tree().physics_frame
+	for i in 5: await get_tree().process_frame
+	spawn_list.clear()
+	for i in 3:
+		var z=Actor.zombie(yard,["Infizierter","Läufer","Infizierter"][i],yard.center(9)+Vector3((i-1)*1.95,0,-1.7-abs(i-1)*1.85),1)
+		enemies.append(z)
+		advance_enemy(z,0.016)
+	title_time=0
+	info_time=0
+	if take_pictures:
+		await screenshot("fight")
+		weapons[slot]=loaded(5)
+		equip()
+		await screenshot("smg")
+		aim_fraction=1
+		cam.fov=60
+		position_gun()
+		await screenshot("aim")
+		cam.fov=75
+		aim_fraction=0
+		Actor.Guns.eject(held,gun().group)
+		kick=1.0
+		shot_age=0.01
+		position_gun()
+		await screenshot("feuer")
+		weapons[slot]=loaded(11)
+		equip()
+		await screenshot("shotgun")
+		weapons[slot]=loaded(0)
+		equip()
+	if take_pictures:
+		toggle_blade()
+		await screenshot("knife")
+		toggle_blade()
+		test_map=true
+		await screenshot("map")
+		test_map=false
+	shoot()
+	if enemies[1].hp>=enemies[1].max: return fail("hitscan")
+	for z in enemies: z.hp=0
+	step(0.016)
+	if state!="draft": return fail("no draft")
+	if take_pictures: await screenshot("draft")
+	choice(0)
+	if state!="shop": return fail("no shop")
+	money=40000
+	for st in yard.stations.duplicate():
+		if st.kind=="door" and 9 in st.pair: interact=st; use(); break
+	if yard.opened.size()<2: return fail("locked")
+	for k in ["power","gun","perk","bench"]:
+		for st in yard.stations:
+			if st.kind==k:
+				interact=st
+				if k=="bench": action_pressed("mod")
+				use()
+				break
+	if state!="shop" or gun().tune!=1 or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
+	for v in radio_order:
+		for st in yard.stations:
+			if st.kind=="radio" and st.id==v: interact=st; use()
+	for st in yard.stations:
+		if st.kind=="tower": interact=st; use()
+	if not echo: return fail("radio")
+	wave=9; next_wave()
+	if boss!="Echogeber": return fail("echo")
+	finish_wave()
+	if state!="draft": return fail("endless stopped")
+	choice(1); next_wave()
+	if boss!="Taucher": return fail("missing deferred boss")
+	if 5 in perks:
+		damage(500)
+		if 5 in perks or hp!=max_hp: return fail("self revive")
+		safe=0
+	damage(500)
+	if state!="dead": return fail("death")
+	start(false,333); echo=true; next_wave(); finish_wave()
+	if state!="win": return fail("win")
+	# Check ordinary gameplay without injecting kills, including navigation.
+	start(true,654)
+	await get_tree().physics_frame
+	for tick in 2400:
+		if state=="dead": break
+		step(1.0/60.0)
+	if state!="dead": return fail("unattended player survived")
+	start(true,654)
+	for id in 32:
+		weapons[0]=loaded(id)
+		equip()
+		if gun().id!=id or gun().ammo<1: return fail("arsenal")
+	for kind in ["Taucher","Lotsin","Echogeber","Brecher","Rufer","Kletterer"]:
+		var special=Actor.zombie(yard,kind,body.position+Vector3.FORWARD*4.2,1.0)
+		special.special=0
+		enemies=[special]
+		safe=5
+		for i in 150: advance_enemy(special,0.016)
+		special.node.queue_free()
+		enemies=[]
+	for i in 24: levels[i]=5
+	if R.offer(levels)!=[24,25,26]: return fail("endless draft")
+	if not await check_armory(take_pictures): return fail("weapon handling")
+	if not await check_arrivals(take_pictures): return fail("hatch entry")
+	if not await check_actions(take_pictures): return fail("slide or blade")
+	await get_tree().process_frame
+	print("PASS NACHTSCHICHT: 1000 waves, 8 maps, hits, shop, perks, upgrades, radio, bosses, loss, victory")
+	get_tree().quit()
+
+func check_controls(take_pictures):
+	if take_pictures:
+		hud.click(Vector2(133,582))
+		if state!="controls": return false
+		await screenshot("steuerung")
+		hud.click(Vector2(320,218))
+		if controls.capture!="forward": return false
+	else:
+		open_controls()
+		controls.capture="forward"
+	var e=InputEventKey.new()
+	e.pressed=true
+	e.keycode=KEY_S
+	_input(e)
+	if controls.keys.forward!=KEY_S or controls.keys.back!=KEY_W: return false
+	controls.capture="reload"
+	var mouse=InputEventMouseButton.new()
+	mouse.pressed=true
+	mouse.button_index=MOUSE_BUTTON_XBUTTON1
+	_input(mouse)
+	if controls.keys.reload!=-MOUSE_BUTTON_XBUTTON1: return false
+	controls.capture="blade"
+	e.keycode=KEY_ESCAPE
+	_input(e)
+	if controls.capture!="" or state!="controls" or controls.keys.blade!=KEY_3: return false
+	if take_pictures:
+		hud.click(Vector2(220,157))
+		if hud.drag!="sens": return false
+	else: hud.drag="sens"
+	var motion=InputEventMouseMotion.new()
+	motion.position=Vector2(526,157)
+	_input(motion)
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	mouse.pressed=false
+	_input(mouse)
+	if hud.drag!="" or controls.sens!=4.0: return false
+	controls.adjust("aim",0.75)
+	var config=ConfigFile.new()
+	controls.write_to(config)
+	var copy=ConfigFile.new()
+	if copy.parse(config.encode_to_text())!=OK: return false
+	controls.reset()
+	controls.restore(copy)
+	if controls.keys.reload!=-MOUSE_BUTTON_XBUTTON1 or controls.keys.back!=KEY_W or controls.look_scale(true)!=3.0: return false
+	controls.reset()
+	_input(e)
+	if state!="menu": return false
+	print("PASS: key swap, mouse binding, cancel, slider, profile round trip")
+	return true
+
+func check_frost(take_pictures):
+	winter=true
+	start(true,654)
+	await get_tree().physics_frame
+	if not yard.winter or key_id()!="frost-1-1" or yard.opened!=[9,8]: return false
+	previous=state
+	change("pause")
+	open_controls()
+	close_controls()
+	if state!="pause" or previous!="fight": return false
+	change(previous)
+	title_time=0
+	info_time=0
+	if take_pictures:
+		cam.rotation.x=0.22
+		await screenshot("frost")
+		body.position=yard.center(9)+Vector3(0,0.03,-4.43)
+		body.position.y=yard.ground(body.position)+0.02
+		cam.look_at(yard.center(9)+Vector3(-2.2,0.95,-5.15))
+		await screenshot("bruestung")
+		body.position=yard.center(9)+Vector3(-0.2,0.02,3.8)
+		cam.look_at(yard.center(9)+Vector3(1.86,0.48,5.63))
+		await screenshot("abstieg")
+		body.position=yard.center(9)+Vector3(1.0,0.05,1.3)
+		cam.look_at(yard.center(8)+Vector3(4.0,2.1,0))
+		await screenshot("brunnen")
+		last_room=8
+		body.position=yard.center(8)+Vector3(0,0.05,1.4)
+		cam.look_at(yard.center(8)+Vector3(-8.1,2.1,-0.6))
+		await screenshot("bastei")
+		last_room=9
+		body.position=yard.center(9)
+		cam.rotation=Vector3.ZERO
+		test_map=true
+		await screenshot("plan")
+		test_map=false
+		body.position=yard.center(13)+Vector3.BACK*3.1
+		last_room=13
+		await screenshot("gruft")
+		body.position=yard.center(0)+Vector3.BACK*3.0
+		last_room=0
+		cam.rotation.x=0.29
+		await screenshot("gipfel")
+		body.position=yard.center(3)+Vector3.BACK*4.9
+		last_room=3
+		cam.rotation.x=0.56
+		await screenshot("sterne")
+		cam.rotation.x=0
+	last_room=9
+	money=40000
+	for st in yard.stations.duplicate():
+		if st.kind=="door":
+			last_room=st.pair[0]
+			body.position=st.p.move_toward(yard.center(last_room),1.9)
+		else:
+			last_room=yard.room(st.p)
+			body.position=st.p.move_toward(yard.center(last_room),1.85)
+		body.position.y=yard.ground(body.position)
+		cam.look_at(st.p+Vector3.UP*1.46)
+		find_station()
+		if interact!=st:
+			printerr("Station unreachable ",st.kind," in ",last_room)
+			return false
+		if st.kind in ["door","power"]: use()
+	if not yard.power: return false
+	for pair in yard.LIFTS:
+		if pair.y not in yard.linked[pair.x]: return false
+	cam.rotation=Vector3.ZERO
+	yard.repath(9)
+	if yard.opened.size()!=16: return false
+	await get_tree().physics_frame
+	var crossed=0
+	for i in yard.BAYS:
+		var out=Vector3.LEFT if i%4==0 else Vector3.RIGHT
+		body.position=yard.center(i)+Vector3(0,0.02,-2.16)
+		for tick in 155:
+			body.velocity=out*5+Vector3.DOWN*2
+			body.move_and_slide()
+		if absf(body.position.x-yard.center(i).x)<10 or absf(body.position.y-yard.center(i).y)>0.05:
+			printerr("Balcony blocked ",i," ",body.position)
+			return false
+		for tick in 35:
+			body.velocity=out*5+Vector3.DOWN*2
+			body.move_and_slide()
+		if absf(body.position.x-yard.center(i).x)>12.0: return false
+		last_room=i
+		body.velocity=Vector3.ZERO
+		var walker=Actor.zombie(yard,"Infizierter",yard.center(i),1.0)
+		walker.speed=4.0
+		enemies=[walker]
+		for tick in 360:
+			advance_enemy(walker,1.0/60)
+			if walker.node.position.distance_to(body.position)<1.9: break
+		if walker.node.position.distance_to(body.position)>=1.9:
+			printerr("No path onto balcony ",i)
+			return false
+		walker.node.free()
+		enemies=[]
+	for i in 16:
+		for j in yard.linked[i]:
+			var dir=yard.center(j)-yard.center(i)
+			dir.y=0
+			dir=dir.normalized()
+			body.position=yard.center(i)+Vector3.UP*0.02
+			var split=abs(i-j)==1 and mini(i,j) in yard.COURTS and mini(i,j)!=5
+			var waypoint=(yard.center(i)+yard.center(j))*0.5+Vector3.BACK*2.94
+			for tick in 225:
+				var target=waypoint if split else yard.center(j)
+				var aim=target-body.position
+				aim.y=0
+				if split and aim.length()<0.24: split=false
+				body.velocity=aim.normalized()*6+Vector3.DOWN*2
+				body.move_and_slide()
+				if body.position.distance_to(yard.center(j))<1.6: break
+			if body.position.distance_to(yard.center(j))>=1.6:
+				printerr("Blocked ",i," to ",j," at ",body.position)
+				return false
+			crossed+=1
+	last_room=9
+	body.position=yard.center(9)
+	body.velocity=Vector3.ZERO
+	for i in 16:
+		if i==9: continue
+		var walker=Actor.zombie(yard,"Infizierter",yard.center(i),1.0)
+		walker.speed=4.0
+		enemies=[walker]
+		for tick in 1500:
+			advance_enemy(walker,1.0/60)
+			if walker.node.position.distance_to(body.position)<1.9: break
+		if walker.node.position.distance_to(body.position)>=1.9:
+			printerr("Enemy stuck ",i," at ",walker.node.position)
+			return false
+		walker.node.free()
+		enemies=[]
+	for hatch in yard.arrivals.hatches:
+		spawn_list=["Kletterer"]
+		spawn_from(hatch)
+		var crawler=enemies[0]
+		if yard.lanes.grid.is_point_solid(yard.lanes.cell(hatch.p)):
+			printerr("Hatch intersects solid ",hatch.room," ",hatch.p)
+			return false
+		for tick in 67: advance_enemy(crawler,1.0/60)
+		if absf(crawler.node.position.y-hatch.p.y)>0.08: return false
+		crawler.speed=5.0
+		for tick in 1200:
+			advance_enemy(crawler,1.0/60)
+			if crawler.node.position.distance_to(body.position)<1.9: break
+		if crawler.node.position.distance_to(body.position)>=1.9:
+			printerr("Hatch route blocked ",hatch.room," from ",hatch.p," at ",crawler.node.position)
+			return false
+		crawler.node.free()
+		enemies=[]
+	for channel in radio_order:
+		for st in yard.stations:
+			if st.kind=="radio" and st.id==channel:
+				interact=st
+				use()
+	for st in yard.stations:
+		if st.kind=="tower":
+			interact=st
+			use()
+	if not echo: return false
+	next_wave()
+	if boss!="Echogeber": return false
+	finish_wave()
+	if state!="draft": return false
+	start(false,654)
+	await get_tree().physics_frame
+	if key_id()!="frost-0-1" or not yard.winter: return false
+	for tick in 2400:
+		if state=="dead": break
+		step(1.0/60)
+	if state!="dead": return false
+	print("PASS: Frostwacht, both modes, 16 rooms, ",crossed," passage directions, purchases, all hatch routes, radio")
+	return true
+
+func check_armory(take_pictures):
+	start(true,752)
+	await get_tree().physics_frame
+	money=4000
+	title_time=0
+	info_time=0
+	var rack
+	var supply
+	for st in yard.stations:
+		if st.kind=="gun" and st.id==5: rack=st
+		if st.kind=="ammo": supply=st
+	body.position=rack.p+Vector3.BACK*2.35
+	find_station()
+	if interact!=rack: return false
+	if take_pictures: await screenshot("wandkauf")
+	money=100
+	use()
+	if money!=100 or weapons.size()!=1 or state!="fight": return false
+	money=4000
+	info_time=0
+	body.position=rack.p+Vector3.FORWARD*1.35
+	last_room=yard.room(body.position)
+	body.rotation.y=PI
+	find_station()
+	if interact!=null and interact.kind=="gun": return false
+	body.position=rack.p+Vector3.BACK*2.35
+	last_room=9
+	body.rotation.y=0
+	find_station()
+	controls.bind("use",KEY_G)
+	var key_event=InputEventKey.new()
+	key_event.pressed=true
+	key_event.keycode=KEY_E
+	_input(key_event)
+	if money!=4000: return false
+	key_event.keycode=KEY_G
+	_input(key_event)
+	controls.reset()
+	if state!="fight" or weapons.size()!=2: return false
+	if money!=3250 or gun().id!=5 or cost(rack)!=200: return false
+	gun().reserve=0
+	use()
+	if money!=3050 or gun().reserve!=capacity(gun()): return false
+	use()
+	if money!=3050: return false
+	body.position=supply.p+Vector3.BACK*2.3
+	last_room=yard.room(body.position)
+	cam.look_at(supply.p+Vector3.UP*0.91)
+	find_station()
+	if interact!=supply: return false
+	gun().reserve=0
+	info_time=0
+	if take_pictures: await screenshot("munition")
+	use()
+	if money!=2650 or gun().reserve!=capacity(gun()): return false
+	for st in yard.stations:
+		if st.kind=="gun" and st.id==11:
+			interact=st
+			use()
+			if gun().id!=11 or weapons.size()!=2 or state!="fight" or money!=1650: return false
+			break
+	for st in yard.stations:
+		if st.kind=="bench":
+			interact=st
+			yard.power=true
+			money=2500
+			action_pressed("mod")
+			action_pressed("mod")
+			var before=gun().pierce
+			action_pressed("use")
+			if gun().pierce!=before+1 or money!=0 or state!="fight": return false
+			break
+	print("PASS: direct wall purchase, insufficient funds, weapon replacement, bench without pause")
+	body.position=yard.center(9)
+	last_room=9
+	cam.rotation=Vector3.ZERO
+	for id in [0,5,6,11,13,16,22,26]:
+		weapons[slot]=loaded(id)
+		equip()
+		for rate in [30,60,120]:
+			gun().ammo=100
+			fire_time=0.0
+			for i in rate*2: trigger(true,1.0/rate)
+			var fired=100-gun().ammo
+			if absf(fired-R.RPM[id]/30.0)>=1.0:
+				printerr("Rate mismatch ",id," at ",rate," Hz: ",fired)
+				return false
+			cam.rotation=Vector3.ZERO
+		if gun().group==2 and gun().pellets!=9: return false
+	print("PASS: 32 wall buys, 27 weapons, two supplies, buy/refill, fire cadence at 30/60/120 Hz")
+	return true
+
+func check_arrivals(take_pictures):
+	start(true,752)
+	await get_tree().physics_frame
+	var a=yard.arrivals
+	var dt=1.0/60.0
+	for x in range(-6,7):
+		for z in range(-6,7):
+			var player=yard.center(9)+Vector3(x,0,z)
+			for j in 32:
+				var front=Vector3.FORWARD.rotated(Vector3.UP,j*TAU/32)
+				var found=false
+				for h in a.hatches:
+					if h.room!=9: continue
+					var delta=h.p-player
+					var dot=delta.normalized().dot(front)
+					var required=10 if dot< -0.8 else (7 if dot<0 else 6)
+					if a.safe(h.p,player,front):
+						if delta.length()<required: return false
+						found=true
+				if not found: return false
+	spawn_list=["Läufer"]
+	a.next_warning=0
+	a.tick(self,dt)
+	var first=null
+	for h in a.hatches:
+		if h.reserved: first=h
+	if first==null or first.room!=9 or a.waiting!=1: return false
+	body.position=first.p
+	for i in 78: a.tick(self,dt)
+	if first.reserved or not enemies.is_empty() or spawn_list.size()!=1: return false
+	start(true,752)
+	await get_tree().physics_frame
+	a=yard.arrivals
+	spawn_list=["Läufer"]
+	body.position=yard.center(9)
+	a.next_warning=0
+	a.tick(self,dt)
+	var turned=false
+	for h in a.hatches:
+		if h.reserved:
+			body.look_at(2*body.position-h.p)
+			turned=true
+	for i in 78: a.tick(self,dt)
+	if not turned or not enemies.is_empty() or spawn_list.size()!=1: return false
+	start(true,752)
+	await get_tree().physics_frame
+	a=yard.arrivals
+	spawn_list=["Infizierter"]
+	title_time=0
+	info_time=0
+	a.next_warning=0
+	for i in 65: a.tick(self,dt)
+	if not enemies.is_empty() or a.waiting!=1: return false
+	var active=null
+	for h in a.hatches:
+		if h.reserved: active=h
+	if active==null: return false
+	if take_pictures:
+		body.look_at(Vector3(active.p.x,body.position.y,active.p.z))
+		cam.look_at(active.p+Vector3.UP*0.68)
+		await screenshot("warning")
+	for i in 13: a.tick(self,dt)
+	if enemies.size()!=1 or a.waiting!=0 or not spawn_list.is_empty(): return false
+	var foe=enemies[0]
+	if foe.node.position.y>=-1.6: return false
+	for i in 70:
+		a.tick(self,dt)
+		var before=foe.node.position
+		advance_enemy(foe,dt)
+		if foe.node.position.y<before.y or foe.wind>0 or hp!=100: return false
+		if i==36 and take_pictures: await screenshot("entry")
+	if foe.rising>0 or foe.node.position.y!=0 or foe.delay<=0: return false
+	foe.lost=5.1
+	foe.mark=foe.node.position
+	var prev=foe.mark
+	advance_enemy(foe,dt)
+	if prev.distance_to(foe.node.position)>0.1 or foe.recover<=0: return false
+	for st in yard.stations.duplicate():
+		if st.kind=="door": yard.unlock(st)
+	yard.repath(9)
+	var other=a.select_hatch(self,Vector3.FORWARD)
+	if other==null or yard.depth[other.room]!=1: return false
+	wave=40
+	spawn_list=[]
+	for i in 42: spawn_list.append("Infizierter")
+	for i in 1200:
+		a.tick(self,dt)
+		for enemy in enemies: advance_enemy(enemy,dt)
+		if a.waiting+enemies.size()>a.MAX_ACTIVE or enemies.size()+spawn_list.size()!=43: return false
+	if enemies.size()!=30 or a.waiting!=0: return false
+	print("PASS: 5408 spawn positions and angles, approach and turn cancellation, warning, rise, recovery, adjacent rooms, wave 40 cap")
+	return true
+
+func check_actions(take_pictures):
+	start(true,752)
+	await get_tree().physics_frame
+	var dt=1.0/60.0
+	yard.arrivals.next_warning=999
+	title_time=0
+	info_time=0
+	body.position.y=0.001
+	body.velocity=Vector3.DOWN*2
+	body.move_and_slide()
+	var start_pos=body.position
+	var ammo=gun().ammo
+	for at in [Vector3(0.56,0,-1.42),Vector3(-0.49,0,-1.51),Vector3(0,0,1.3)]:
+		var foe=Actor.zombie(yard,"Infizierter",body.position+at,5.0)
+		foe.node.rotation.y=PI
+		enemies.append(foe)
+	fire_time=0
+	reload_time=1.0
+	begin_knife()
+	for i in 6: step(dt)
+	if enemies[0].hp!=enemies[0].max or reload_time>0: return false
+	for i in 7: step(dt)
+	if take_pictures: await screenshot("slash")
+	for i in 23: step(dt)
+	if enemies[0].hp!=enemies[0].max-110 or enemies[1].hp>=enemies[1].max: return false
+	if enemies[2].hp!=enemies[2].max or not held.visible or gun().ammo!=ammo: return false
+	toggle_blade()
+	for i in 12: step(dt)
+	enemies[0].node.position=body.position+Vector3.FORWARD*2.16
+	enemies[1].node.position=body.position+Vector3.FORWARD*2.95
+	for z in enemies: z.speed=0
+	var before=enemies[0].hp
+	begin_knife(true)
+	for i in 45: step(dt)
+	if enemies[0].hp!=before-165 or held.visible: return false
+	body.position=yard.center(9)+Vector3.FORWARD*6.28
+	enemies[0].node.position=body.position+Vector3.FORWARD*1.52
+	before=enemies[0].hp
+	begin_knife()
+	sweep_blade(0.1,0.65)
+	if enemies[0].hp!=before: return false
+	start(true,752)
+	await get_tree().physics_frame
+	title_time=0
+	info_time=0
+	for i in 5: step(dt)
+	start_pos=body.position
+	slide_request=0.15
+	move_player(Vector3.FORWARD,false,dt)
+	if slide_time>0: return false
+	for i in 50:
+		move_player(Vector3.FORWARD,i==0,dt)
+		body.move_and_slide()
+		update_slide_camera(dt)
+		position_gun()
+		if i==10:
+			if slide_time<=0 or shape.shape.height>1.1 or cam.position.y>1.0: return false
+			if take_pictures: await screenshot("slide")
+	if slide_time>0 or start_pos.distance_to(body.position)<3.2 or stamina>=100: return false
+	slide_request=0.1
+	move_player(Vector3.FORWARD,true,dt)
+	if slide_time>0: return false
+	for i in 20: update_slide_camera(dt)
+	if not is_equal_approx(shape.shape.height,1.84): return false
+	slide_cooldown=0
+	body.position=yard.center(9)+Vector3.FORWARD*6.3
+	slide_request=0.15
+	for i in 8:
+		move_player(Vector3.FORWARD,true,dt)
+		body.move_and_slide()
+		update_slide_camera(dt)
+	if slide_time>0 or yard.room(body.position)!=9: return false
+	# Check the actual shortcuts as well as slide/knife overlap.
+	var key_event=InputEventKey.new()
+	key_event.pressed=true
+	key_event.keycode=KEY_3
+	_input(key_event)
+	if not knife_out: return false
+	_input(key_event)
+	key_event.keycode=KEY_CTRL
+	slide_cooldown=0
+	stamina=100
+	_input(key_event)
+	move_player(Vector3.BACK,true,dt)
+	key_event.keycode=KEY_F
+	_input(key_event)
+	if knife_time<=0 or slide_time<=0: return false
+	for tick in 50: step(dt)
+	if knife_time>0 or slide_time>0 or not held.visible: return false
+	key_event.keycode=KEY_C
+	_input(key_event)
+	slide_cooldown=0
+	stamina=SLIDE_COST-1
+	move_player(Vector3.BACK,true,dt)
+	if slide_time>0: return false
+	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, stamina, cooldown, wall stop")
+	return true
+
+func fail(reason):
+	printerr("TEST FAILED: ",reason)
+	get_tree().quit(1)
+
+func screenshot(tag):
+	for i in 10: await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../tmp/"+tag+".png"))

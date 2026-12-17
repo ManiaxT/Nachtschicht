@@ -1,0 +1,100 @@
+extends RefCounted
+
+const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
+const PERKS = ["Schnellzug","Ladehilfe","Ausdauer","Regeneration","Vitalität","Selbstrettung"]
+const PRICES = [1500,1500,2000,2000,3000,3000]
+const NAMES = [
+	"Möwe 9","Flut 45","Eisen 7","Lotse 38","Orkan 50",
+	"Riff MP","Hummel","Natter","Mündung","Taifun","Sturm 9",
+	"Brandung","Dock 12","Regen","Klabauter","Breitseite",
+	"Anker 16","Lee 44","Boreas","Fjord","Treibgut","Seewolf",
+	"Ferne","Harpon","Stern 80","Kormoran",
+	"Walross","Kette 90","Ballast","Impuls","Nadelsturm","Donnerrohr"]
+const CLASS_NAMES = ["Pistole","SMG","Schrotflinte","Sturmgewehr","Präzision","MG","Spezial"]
+const RPM = [
+	390,365,345,320,290,
+	960,1050,900,840,810,780,
+	132,156,188,120,105,
+	720,695,660,640,605,580,
+	114,108,102,96,
+	750,705,645,210,840,75]
+# Damage, magazine, reload, scatter, pellets, length
+const STATS = [
+	[44,12,1.35,0.010,1,0.27],
+	[29,32,1.7,0.022,1,0.46],
+	[22,7,2.1,0.078,9,0.72],
+	[54,27,1.95,0.014,1,0.64],
+	[191,8,2.45,0.004,1,0.78],
+	[51,78,3.8,0.025,1,0.69],
+	[132,10,2.15,0.012,1,0.62]]
+const COLORS = ["597789","21776d","af502d","526653","495474","786142","912f4a"]
+const CARDS = [
+	["Hartkern","+12 % Grundschaden"],["Ruhige Hand","10 % weniger Streuung"],
+	["Flinke Finger","10 % schneller nachladen"],["Schrittmacher","+5 % Lauftempo"],
+	["Erste Hilfe","+15 maximales Leben und Heilung"],["Nachschub","+15 % Magazingröße"],
+	["Kopfgeld","+20 Punkte je Kopfschuss-Kill"],["Klingenstahl","+45 % Messerschaden"],
+	["Dauerfeuer","+8 % Feuerrate"],["Präzision","+25 % Kopfschaden"],
+	["Vorrat","+25 % Munitionsreserve"],["Adrenalin","3 Leben je Abschuss"],
+	["Fernwirkung","+20 % Schaden ab 10 Metern"],["Nahbereich","+15 % Schaden bis 5 Meter"],
+	["Schutzweste","8 % weniger erlittener Schaden"],["Wundheilung","25 % schnellere Regeneration"],
+	["Hafenlohn","+10 Punkte je Abschuss"],["Durchbruch","+1 durchschlagenes Ziel"],
+	["Bajonett","+40 cm Messerreichweite"],["Ausweichschritt","+10 % Sprinttempo"]]
+const ECARDS = [
+	[["Kälteschock","Bremst getroffene Gegner"],["Spröde","Mehr Schaden gegen Gebremste"],["Eisbruch","Kältering bei Abschuss"],["Raureif","Messertreffer bremsen länger"]],
+	[["Glut","Treffer setzen Gegner in Brand"],["Zunder","Mehr Schaden gegen Brennende"],["Feuerball","Brandring bei Abschuss"],["Schweißbrenner","Messer entzündet Gegner"]],
+	[["Lichtbogen","Strom springt zum Nachbarn"],["Überspannung","Zusätzlicher Blitz bei Kopftreffer"],["Gewitter","Blitzschlag bei Abschuss"],["Funken","Stromstoß beim Messern"]],
+	[["Druckstoß","Treffer stoßen Gegner zurück"],["Rückschlag","Kopftreffer stoßen stärker"],["Schockwelle","Rückstoßring bei Abschuss"],["Rammbock","Messer stößt Gegner zurück"]],
+	[["Panzerkern","Schüsse treffen ein Ziel mehr"],["Splitter","Kopftreffer verletzen Nachbarn"],["Schrapnell","Splitterring bei Abschuss"],["Schneide","Mehr Schaden gegen Bosse"]]]
+const FALLBACK = [["Patronengurt","Volle Reserve für beide Waffen"],["Schichtzulage","+500 Punkte"],["Medikament","Volle Heilung und +5 Leben"]]
+
+static func gun(id):
+	var group = 0
+	for k in [5,11,16,22,26,29]:
+		if id >= k: group += 1
+	var s = STATS[group]
+	var variant = id - [0,5,11,16,22,26,29][group]
+	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":s[2],"spread":s[3],"pellets":s[4],"length":s[5]+0.012*(variant%3),"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"tune":0,"ext":0}
+	if id == 30:
+		g.mag=25; g.dmg=63
+	if id == 31:
+		g.mag=4; g.dmg=70; g.pellets=6; g.spread=0.06
+	return g
+
+static func wave(n, difficulty, echo, deferred):
+	var boss = deferred if deferred != "" else (("Taucher" if n%20==10 else "Lotsin") if n%10==0 else "")
+	var next = boss if echo else ""
+	if echo: boss="Echogeber"
+	var base = 5+4*(n-1) if n<=20 else mini(141,81+2*(n-20))
+	var count = roundi(base*[0.8,1.0,1.2][difficulty]*(1.0 if boss=="" else 2.0/3.0))
+	var specials = roundi(count*(0 if n<3 else clampi(n-10,10,25))/100.0)
+	var kinds = ["Läufer","Rufer","Kletterer","Brecher"]
+	var focus = ("Läufer" if n%20==15 else "Kletterer") if n>=15 and n%10==5 and boss=="" else ""
+	var queue = []
+	if boss!="": queue.append(boss)
+	var j=0
+	for i in range(count):
+		if floori((i+1)*specials/float(count))>j:
+			queue.append(focus if focus!="" else kinds[(j+n)%mini(4,floori(n/3.0))])
+			j+=1
+		else: queue.append("Infizierter")
+	return {"queue":queue,"deferred":next,"boss":boss,"scale":1.0+0.08*(n-1)}
+
+static func offer(levels):
+	var pool = []
+	for i in range(24):
+		if levels[i]<5: pool.append(i)
+	pool.shuffle()
+	var picks=[]
+	for i in pool:
+		if i<20:
+			picks.append(i)
+			pool.erase(i)
+			break
+	while pool.size()>0 and picks.size()<3: picks.append(pool.pop_back())
+	while picks.size()<3: picks.append(24+picks.size())
+	return picks
+
+static func card(id,el):
+	if id>=24: return FALLBACK[id-24]
+	if id>=20: return ECARDS[el][id-20]
+	return CARDS[id]
