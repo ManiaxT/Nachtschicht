@@ -16,11 +16,12 @@ Beide Karten unterstützen die zwei Spielmodi.
 FROSTWACHT
 Du startest im Burghof. Die Rampe unter dem goldenen Stern führt zum Torhaus.
 Öffne das Tor für 600 Punkte und betätige den Stromschalter mit E.
-Umrunde den Brunnen zwischen Burghof und Zwinger, um Abstand zu gewinnen.
-Die halbrunden Bastionen am Rand bieten zusätzliche Ausweichwege.
+Vom Burghof führt ein offener Rundweg über Zwinger, Ossuarium und Gruft
+zurück zum Start. Die Schmiede ist ebenfalls sofort erreichbar. Nutze beide
+Seiten des Brunnens und die breiten Brücken, um Verfolger abzuschütteln.
 Bei Strom öffnen sich zwei Netztore zwischen Galerie und Ostturm sowie
 zwischen Gruft und Eiskeller. Der Plan zeigt Netztore in Orange und
-käufliche Tore in Grau. Zwei parallele Linien markieren breite Durchgänge.
+käufliche Tore in Grau. Der Pfeil zeigt deinen Standort und die Blickrichtung.
 Die Funkempfänger stehen im Westturm, im Ostturm und im Ossuarium.
 Der Sender steht oben in der Sternwarte. Tab zeigt Wege und Stationsnamen.
 Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
@@ -49,7 +50,6 @@ E                  Schott öffnen, kaufen oder Gerät benutzen
 Tab halten         Plan der Anlage, das Spiel läuft weiter
 T                  Nächsten Umbau an der Werkbank anzeigen
 1, 2 und 3         Karte nach einer Runde wählen
-Enter              Nächste Welle früher starten
 Esc                Pause, Grafik-, Maus- und Tonoptionen oder Auswahl abbrechen
 F11                Vollbild umschalten
 
@@ -60,7 +60,7 @@ Steuerkreuz unten zieht das Messer. RT schlägt zu, LT sticht zu.
 X lädt nach, Y wechselt die Waffe. A benutzt Geräte und kauft direkt.
 An der Werkbank wechselt Steuerkreuz rechts den Umbau.
 In Menüs bricht B ab. Mit dem Steuerkreuz durch Menüs
-navigieren. Im Spiel startet Steuerkreuz oben die nächste Runde früher.
+navigieren und die gewünschte Verbesserung mit A wählen.
 Die Ansichtstaste zeigt den Plan, die Menütaste pausiert.
 
 RUTSCHEN UND MESSER
@@ -80,26 +80,37 @@ Falls das Spiel ruckelt, unter Esc die Grafik auf „Leistung“ stellen.
 DIE ERSTEN RUNDEN
 1. Halte Abstand und ziele auf die Köpfe. Ein Abschuss bringt 100 Punkte,
    ein tödlicher Kopftreffer 25 weitere. Bei leerem Magazin hilft das Messer.
-2. Schau aus der Nähe auf die Waffensilhouette. Unten siehst du Feuerrate,
-   Magazingröße und Preis. E kauft sofort. Sind beide Plätze belegt, zeigt
-   die Anzeige vorher an, welche Waffe du ersetzen wirst.
-   Im Startraum hängen die Riff MP für 750 und die Schrotflinte Brandung für
-   1.000 Punkte. Halte die linke Maustaste für Dauerfeuer gedrückt.
+2. Schau aus der Nähe auf die Waffenzeichnung. Der Preis steht oben am Rahmen.
+   E kauft sofort. Sind beide Plätze belegt, ersetzt du die aktive Waffe.
+   Die Riff MP kostet im Startraum 10 genau 750 Punkte. In Raum 13 gibt es
+   die Schrotflinte Brandung für 1.000 Punkte. Sechs weitere Waffen wechseln
+   je Partie. Jeder Wandkauf liegt in einem anderen Raum. Die sechs Automaten
+   findest du in Räumen ohne Waffenwand. Tab zeigt dir die Verteilung.
+   Halte die linke Maustaste für Dauerfeuer gedrückt.
    Die passende Waffenwand füllt die Reserve für 200 Punkte auf. Die beiden
    Munitionskisten in Raum 08 und 09 versorgen die aktive Waffe für 400 Punkte,
-   Pistolen für 200. Mit Tab findest du die Waffentypen und Kisten auf dem Plan.
+   Pistolen für 200. Mit Tab findest du Waffen und Kisten auf dem Plan.
+   Die Mystery Box steht in Raum 14, in Frostwacht ist das die Gruft.
+   Öffne sie für 950 Punkte mit E. Sie funktioniert auch ohne Strom und
+   zieht eine Langwaffe, die du noch nicht hast und die in dieser Partie
+   an keiner Wand hängt. Drücke nach der Ziehung erneut E, um sie zu nehmen.
+   Die Uhr an der Truhe zählt zwölf Sekunden herunter. Wenn du die Waffe
+   liegen lässt, behältst du deine Ausrüstung. Die 950 Punkte sind verbraucht.
 3. Der Weg zum Strom kostet 600 Punkte. Im Hafen führt das Schott „Strom“
    zum Hauptschalter, in Frostwacht das Tor zum Torhaus.
-   Betätige ihn mit E und finde danach Automaten und Werkbänke auf der Karte.
+   Betätige ihn mit E. Die sechs Getränkeautomaten leuchten dann auf.
+   Am Automaten stehen Preis und Wirkung. E kauft ein Getränk. Bis zu vier
+   Perks können gleichzeitig aktiv sein. Die Farben findest du im HUD wieder.
 4. An der Werkbank wählst du mit T zwischen größerem Magazin, höherer
    Präzision und Durchschlag. E kauft den angezeigten Umbau direkt.
    Jeder Umbau bringt zusätzlich 20 % Grundschaden. Beim Wechsel zwischen beiden
    Plätzen bleiben die Umbauten erhalten. Ein Neukauf ersetzt die aktive Waffe,
    wenn beide Plätze belegt sind. Dann gehen deren Umbauten verloren.
-5. Jede überlebte Runde bringt eine von drei Karten. Nach der Wahl bleiben
-   20 Sekunden für Einkäufe. Mit Enter kannst du früher starten.
+5. Jede überlebte Runde bringt eine von drei Karten. Nach deiner Wahl
+   startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.
 
 BODENLUKEN
+Jedes Gebiet hat zwei Einstiege. Sie liegen mindestens sieben Meter auseinander.
 Ein metallisches Klacken und orangefarbenes Licht kündigen eine Luke an.
 Im eigenen Raum weist ein Doppelpfeil in ihre Richtung. Nach 1,25 Sekunden
 beginnt der Zombie herauszuklettern. Währenddessen greift er noch nicht an.

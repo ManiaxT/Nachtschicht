@@ -4,7 +4,7 @@ extends RefCounted
 const DEFAULTS={
 	"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,
 	"sprint":KEY_SHIFT,"slide":KEY_C,"slide2":KEY_CTRL,"use":KEY_E,
-	"map":KEY_TAB,"next":KEY_ENTER,
+	"map":KEY_TAB,
 	"fire":-MOUSE_BUTTON_LEFT,"aim":-MOUSE_BUTTON_RIGHT,"reload":KEY_R,
 	"strike":KEY_F,"blade":KEY_3,"swap":KEY_Q,"first":KEY_1,"second":KEY_2,
 	"mod":KEY_T,"fullscreen":KEY_F11
@@ -12,7 +12,7 @@ const DEFAULTS={
 const NAMES={
 	"forward":"Vorwärts","back":"Rückwärts","left":"Links","right":"Rechts",
 	"sprint":"Sprinten","slide":"Rutschen","slide2":"Rutschen · alternativ",
-	"use":"Benutzen / Kaufen","map":"Karte halten","next":"Nächste Runde",
+	"use":"Benutzen / Kaufen","map":"Karte halten",
 	"fire":"Feuern / Hieb","aim":"Zielen / Stich","reload":"Nachladen",
 	"strike":"Schneller Hieb","blade":"Messer ziehen","swap":"Waffe wechseln",
 	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Umbau wechseln","fullscreen":"Vollbild"

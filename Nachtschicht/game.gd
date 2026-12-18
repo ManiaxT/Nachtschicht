@@ -88,7 +88,6 @@ var hurt_time=0.0
 var safe=0.0
 var time=0.0
 var bob=0.0
-var shopping=0.0
 var profile=ConfigFile.new()
 var testing=false
 var pad_index=-1
@@ -96,6 +95,7 @@ var starter=0
 var game_seed=0
 var test_map=false
 var muzzle_sway=0.0
+var inspect_station=0.
 var foot_clock=0.0
 var last_threat=0.0
 var last_room=9
@@ -156,7 +156,7 @@ func change(next):
 	state=next
 	pad_index=-1
 	hud.buttons.clear()
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next in ["fight","shop"] and not testing else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next=="fight" and not testing else Input.MOUSE_MODE_VISIBLE
 	hud.queue_redraw()
 
 func new_map(value):
@@ -164,6 +164,7 @@ func new_map(value):
 	if yard: yard.free()
 	enemies=[]
 	interact=null
+	inspect_station=0.
 	info_time=0
 	bench_index=0
 	game_seed=value
@@ -273,9 +274,7 @@ func choice(index):
 		if id==24:
 			for g in weapons: g.reserve=capacity(g)
 		if id==25: money+=500
-		shopping=20
-		change("shop")
-		audio.play_sfx("reward")
+		next_wave()
 
 func loaded(id):
 	var g=R.gun(id)
@@ -288,6 +287,7 @@ func capacity(g): return roundi(g.mag*(6 if g.group!=5 else 3)*(1+0.25*levels[10
 func gun(): return weapons[slot]
 
 func equip():
+	refresh_prices()
 	if held: held.free()
 	knife_out=false
 	var parts=Actor.weapon(yard,view_model,gun())
@@ -315,13 +315,14 @@ func position_gun():
 		return
 	var g=gun()
 	var ads=smoothstep(0,1,aim_fraction)
-	var hip=Vector3(0.18,-0.159,-0.35) if g.group==0 else Vector3(0.234,-0.219,-0.411)
-	held.position=hip.lerp(Vector3(0,-sight_height,-0.334),ads)
+	if g.group==4: held.get_node("Glass").mesh.material.set_shader_parameter("aiming",smoothstep(.88,1.,ads))
+	var hip=Vector3(.191,-.137,-.325) if g.group==0 else Vector3(.223,-.19,-.37)
+	held.position=hip.lerp(Vector3(0,-sight_height,-.249 if g.group==4 else -.289),ads)
 	held.position+=Vector3(cos(bob*0.5),sin(bob),0)*(1.0-ads)*0.005
 	var recoil=kick*(0.5 if g.group==1 else (1.25 if g.group==2 else 0.85))
 	held.position.z+=recoil*0.042
 	var lean=muzzle_sway*(1-ads)
-	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*0.184,lean*0.4-(1-ads)*0.074)
+	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*.225,lean*.4-(1-ads)*.084)
 	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
 	var cycle=shot_age/minf(0.42,g.delay/(1+levels[8]*0.08))
 	pump.position.z=0.109*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
@@ -334,15 +335,20 @@ func position_gun():
 		held.rotation.x+=0.45*amount
 		held.rotation.y-=0.36*amount
 		held.position+=Vector3(-0.104,-0.042,0.06)*amount
+	var ease=inspect_station*(1.-ads) if reload_time<=0 else 0.
+	held.position+=Vector3(.061,-.092,0)*ease
+	held.rotation.x-=.223*ease
 	held.rotation.z-=0.29*slide_blend
 	held.position.y-=0.035*slide_blend
-	flash.visible=shot_age<0.028
+	flash.visible=shot_age<.29
+	if flash.visible: flash.get_node("Plume").mesh.material.set_shader_parameter("age",shot_age)
 	aimlight.light_energy=kick*1.5
 
 func hint(msg,dur=2.4):
 	feedback=msg; info_time=dur
 
 func cost(st):
+	if st.kind=="mystery" and st.box.phase==st.box.READY: return 0
 	if st.kind=="bench": return 2500+1500*gun().level
 	if st.kind=="ammo": return 200 if gun().group==0 else 400
 	if st.kind=="gun":
@@ -352,12 +358,7 @@ func cost(st):
 
 func prompt(st):
 	var k=st.kind
-	if k=="door": return "Tor öffnen" if winter else "Schott öffnen"
-	if k=="ammo": return "Reserve auffüllen"
-	if k=="gun": return R.NAMES[st.id]+("  /  Munition" if cost(st)==200 else " kaufen")
 	if k=="power": return "Strom einschalten" if not yard.power else "Netz aktiv"
-	if k=="bench": return "Aufstieg  /  "+gun().name
-	if k=="perk": return R.PERKS[st.id]+("  /  aktiv" if st.id in perks else " kaufen")
 	if k=="tower": return "Echogeber rufen"
 	return "Funkempfänger  "+"ABC"[st.id]
 
@@ -374,16 +375,41 @@ func code_text():
 	for v in radio_order: s+="ABC"[v]+"  "
 	return s.strip_edges()
 
+# Prices are part of the machines and signs. A failed payment only clicks.
+func refresh_prices():
+	for st in yard.stations:
+		match st.kind:
+			"bench":
+				st.label.pixel_size=.0047
+				st.label.text="WERKBANK   /   "+str(cost(st))+" P\n"+controls.label("mod")+"   "+MODS[bench_index]
+			"gun":
+				var tag="MUNITION" if cost(st)==200 else R.NAMES[st.id].to_upper()
+				st.label.text=tag+"   /   "+str(cost(st))+" P"
+			"ammo":
+				st.label.pixel_size=.00425
+				st.label.text="MUNITION   /   "+str(cost(st))+" P"
+
+func acquire_weapon(id):
+	var purchased=loaded(id)
+	if weapons.size()<2:
+		slot=weapons.size()
+		weapons.append(purchased)
+	else: weapons[slot]=purchased
+	equip()
+
 func use():
 	if interact==null: return
 	var st=interact
 	var k=st.kind
 	var price=cost(st)
-	if k in ["bench","perk","radio","tower"] and not yard.power:
-		hint("Kein Strom   /   Hauptschalter suchen"); return
-	if money<price: hint("Es fehlen "+str(price-money)+" Punkte"); return
-	var message=""
 	info_time=0
+	if k in ["bench","perk","radio","tower"] and not yard.power:
+		audio.play_sfx("draw",.55)
+		return
+	if money<price:
+		audio.play_sfx("draw",.55)
+		return
+	var message=""
 	match k:
 		"door":
 			yard.unlock(st)
@@ -392,9 +418,9 @@ func use():
 		"power":
 			if yard.power: return
 			yard.power=true
+			yard.refresh_machines(perks)
 			if winter: yard.lift_grilles(last_room)
 			st.label.text="NETZ AKTIV"
-			message=("Netztore offen" if winter else "Strom aktiv")+"   /   Funkfolge   "+code_text()
 		"radio":
 			if radio_step>=3: return
 			radio_step=radio_step+1 if radio_order[radio_step]==st.id else 0
@@ -404,12 +430,13 @@ func use():
 			if radio_step<3: hint("Erst die Funkfolge eingeben"); return
 			echo=true; message="Der Echogeber kommt in der nächsten Runde"
 		"ammo":
-			if gun().reserve>=capacity(gun()): hint("Reserve voll"); return
+			if gun().reserve>=capacity(gun()): audio.play_sfx("draw",.55); return
 			gun().reserve=capacity(gun())
 		"perk":
 			if st.id in perks: return
-			if perks.size()>=4: hint("Vier Perks aktiv"); return
+			if perks.size()>=4: audio.play_sfx("draw",.55); return
 			perks.append(st.id)
+			st.machine.dispense()
 			if st.id==4: max_hp+=65; hp=max_hp
 		"bench":
 			var current=gun()
@@ -425,27 +452,23 @@ func use():
 			if price==200:
 				for g in weapons:
 					if g.id==st.id:
-						if g.reserve>=capacity(g): hint("Reserve voll"); return
+						if g.reserve>=capacity(g): audio.play_sfx("draw",.55); return
 						g.reserve=capacity(g)
 			else:
-				var purchased=loaded(st.id)
-				if weapons.size()<2:
-					slot=1
-					weapons.append(purchased)
-				else: weapons[slot]=purchased
-				equip()
-				for rack in yard.stations:
-					if rack.kind!="gun": continue
-					var refill=cost(rack)==200
-					var caption=R.NAMES[rack.id].to_upper()+("  ·  MUN." if refill else "")
-					rack.label.text=caption+"  /  "+str(cost(rack))+" P"
-					rack.label.pixel_size=0.0033 if refill else 0.0041
+				acquire_weapon(st.id)
+		"mystery":
+			if st.box.phase==st.box.READY:
+				acquire_weapon(st.box.offer)
+				st.box.close()
+			elif not st.box.start(weapons,yard.stations,controls.label("use")): return
+
 	money-=price
-	audio.play_sfx("buy")
+	refresh_prices()
+	audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
 	if message!="": hint(message)
 
 func _notification(what):
-	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state in ["fight","shop"] and not testing:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state=="fight" and not testing:
 		previous=state
 		change("pause")
 
@@ -456,13 +479,14 @@ func open_controls():
 	change("controls")
 
 func close_controls():
+	if controls_from=="pause": refresh_prices()
 	hud.drag=""
 	controls.capture=""
 	save()
 	change(controls_from)
 
 func action_pressed(action):
-	if state not in ["fight","shop"]: return
+	if state!="fight": return
 	match action:
 		"reload": reload_weapon()
 		"use": use()
@@ -476,15 +500,14 @@ func action_pressed(action):
 					slot=chosen
 					equip()
 		"swap": swap()
-		"next":
-			if state=="shop": next_wave()
 		"mod":
 			if interact!=null and interact.kind=="bench":
 				bench_index=(bench_index+1)%3
+				refresh_prices()
 				info_time=0
 
 func _input(e):
-	var active=state in ["fight","shop"]
+	var active=state=="fight"
 	var key=e is InputEventKey and e.pressed and not e.echo
 	var mouse=e is InputEventMouseButton and e.pressed
 	if state=="controls":
@@ -518,7 +541,7 @@ func _input(e):
 				hud.click(hud.buttons[clampi(pad_index,0,hud.buttons.size()-1)][0].get_center())
 				return
 		if active and b!=JOY_BUTTON_START:
-			var pad={JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_UP:"next",JOY_BUTTON_DPAD_RIGHT:"mod"}
+			var pad={JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_RIGHT:"mod"}
 			if pad.has(b): action_pressed(pad[b])
 		elif b in [JOY_BUTTON_START,JOY_BUTTON_B]:
 			var ev=InputEventKey.new()
@@ -651,6 +674,7 @@ func shoot():
 	if g.ammo<=0: reload_weapon(); return
 	g.ammo-=1
 	Actor.Guns.eject(held,g.group)
+	flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
 	fire_time=g.delay/(1+levels[8]*0.08)
 	audio.play_sfx("smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang"),0.77 if g.group in [4,5] else 1.0)
 	kick=1.0
@@ -765,6 +789,7 @@ func damage(amount):
 	if hp<=0:
 		if 5 in perks:
 			perks.erase(5); hp=max_hp; safe=4
+			yard.refresh_machines(perks)
 			hint("Selbstrettung   /   4 Sekunden Schutz")
 		else:
 			hp=0; save(); change("dead")
@@ -792,14 +817,14 @@ func advance_enemy(z,dt):
 	goal.y=yard.ground(goal)
 	var dist=loc.distance_to(goal)
 	var exposed=yard.room(loc)==last_room
-	if winter and dist<9:
+	if dist<9:
 		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,goal+Vector3.UP*0.68,1)
 		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.fire-=dt; z.slow-=dt
 	if z.fire>0: z.hp-=dt*36
-	var dest=yard.path_target(loc,goal)
+	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
 	if z.recover>0:
 		z.recover-=dt
@@ -812,7 +837,7 @@ func advance_enemy(z,dt):
 	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==last_room:
 		var flank=goal+body.basis.x*2.7
 		if yard.room(flank)==last_room: dest=flank
-	if winter: dest=yard.lanes.target(z,loc,dest,dt)
+	dest=yard.lanes.target(z,loc,dest,dt)
 	var dir=dest-loc
 	dir.y=0
 	dir=dir.normalized()
@@ -871,24 +896,15 @@ func advance_enemy(z,dt):
 		if o==z or o.rising>0: continue
 		var diff=loc-o.node.position
 		if diff.length_squared()<0.56: sep+=diff.normalized()*1.04
-	if dist<1.02 and z.rush<=0 and (exposed or not winter): speed=0
+	if dist<1.02 and z.rush<=0 and exposed: speed=0
 	var change_pos=(dir*speed+sep+z.push)*dt
 	change_pos.y=0
 	z.push=z.push.lerp(Vector3.ZERO,minf(1,dt*7))
-	var next=loc+change_pos
-	if winter: next=yard.walk_surface(loc,next)
-	else:
-		var room_id=yard.room(loc)
-		var middle=yard.center(room_id)
-		var off=next-middle
-		if absf(off.x)>6.35 and (absf(off.z)>1.78 or not (room_id+int(signf(off.x)) in yard.linked[room_id])):
-			next.x=middle.x+signf(off.x)*6.35
-		if absf(off.z)>6.35 and (absf(off.x)>1.78 or not (room_id+4*int(signf(off.z)) in yard.linked[room_id])):
-			next.z=middle.z+signf(off.z)*6.35
+	var next=yard.walk_surface(loc,loc+change_pos)
 	n.position=next
 	if dir.length_squared()>0.01: n.rotation.y=atan2(-dir.x,-dir.z)
 	Actor.animate(z,dt)
-	if winter: n.position.y=next.y
+	n.position.y=next.y
 	if n.position.distance_to(z.mark)<0.15: z.lost+=dt
 	else: z.mark=n.position; z.lost=0
 	if z.lost>=2 and dist>3:
@@ -956,6 +972,7 @@ func find_station():
 	for st in yard.stations:
 		if st.kind=="door" and last_room not in st.pair: continue
 		if st.kind!="door" and yard.room(st.p)!=last_room: continue
+		if st.kind in ["gun","mystery"] and (body.position-st.p).dot(st.normal)<0: continue
 		var vector=st.p+Vector3.UP*(1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35))-cam.global_position
 		var d=vector.length()
 		if d<closest and (-cam.global_basis.z).dot(vector.normalized())>0.45:
@@ -967,7 +984,8 @@ func step(dt):
 		cam.rotation.y=-0.38+0.045*sin(time*0.25)
 		for z in enemies: Actor.animate(z,dt*0.27)
 		return
-	if state not in ["fight","shop"]: return
+	if state!="fight": return
+	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
 	title_time-=dt; info_time-=dt; hit_time-=dt
 	shot_age+=dt
@@ -1015,12 +1033,10 @@ func step(dt):
 		knife_time=maxf(0,knife_time-dt+pause_time)
 		sweep_blade(old_t,1-knife_time/knife_duration)
 	trigger(primary and not knife_out and knife_time<=0 and old_knife<=0,dt)
-	position_gun()
 	find_station()
-	if state=="shop":
-		shopping-=dt
-		if shopping<=0: next_wave()
-		return
+	var inspecting=interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and shot_age>.45
+	inspect_station=move_toward(inspect_station,1. if inspecting else 0.,dt*(5. if inspecting else 12.))
+	position_gun()
 	last_threat-=dt
 	if last_threat<=0 and not enemies.is_empty():
 		audio.play_sfx("groan",randf_range(0.85,1.3))
@@ -1032,8 +1048,57 @@ func step(dt):
 		else: advance_enemy(z,dt)
 	if state=="fight" and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
 
+func studio():
+	winter=false
+	start(true,752)
+	await get_tree().physics_frame
+	title_time=0
+	info_time=0
+	if OS.get_cmdline_user_args().has("--props"):
+		winter=true
+		start(true,654)
+		await get_tree().physics_frame
+		title_time=0
+		info_time=0
+		inspect_station=1.
+		position_gun()
+		yard.power=true
+		yard.refresh_machines(perks)
+		for st in yard.stations:
+			if st.kind=="perk":
+				last_room=yard.room(st.p)
+				body.position=st.p+st.machine.basis.z*2.7
+				cam.look_at(st.p+Vector3.UP*1.39-st.machine.basis.z.cross(Vector3.UP)*.42)
+				await screenshot("soda"+str(st.id))
+		if not await check_mystery(true): fail("mystery visual test")
+		return
+	for id in [0,5,11,16,22,26,29]:
+		weapons[slot]=loaded(id)
+		equip()
+		await screenshot("study"+str(id))
+		if id in [0,5,11,22]:
+			aim_fraction=1
+			cam.fov=44 if id==22 else 60
+			position_gun()
+			await screenshot("sight"+str(id))
+			cam.fov=75
+			aim_fraction=0
+
+	for st in yard.stations:
+		if st.kind=="gun":
+			inspect_station=1.
+			position_gun()
+			last_room=st.room
+			body.position=st.p+st.normal*2.35
+			cam.look_at(st.p+Vector3.UP*1.72)
+			await screenshot("rack"+str(R.gun(st.id).group))
+
 func verify():
 	var take_pictures=OS.get_cmdline_user_args().has("--capture")
+	if take_pictures and OS.get_cmdline_user_args().has("--studio"):
+		await studio()
+		get_tree().quit()
+		return
 	if take_pictures and OS.has_feature("editor"):
 		var license_file=FileAccess.open(ProjectSettings.globalize_path("res://../output/Windows/Godot-Lizenzen.txt"),FileAccess.WRITE)
 		license_file.store_line(Engine.get_license_text())
@@ -1057,28 +1122,25 @@ func verify():
 		var plan=R.wave(n,1,false,"")
 		if plan.queue.is_empty() or plan.queue.size()>141: return fail("wave count")
 		if n==10 and plan.queue.size()!=28: return fail("boss count")
+	var seen_day=false
 	for i in 8:
 		start(true,1000+i)
-		if yard.stations.size()<28: return fail("missing stations")
-		var racks={}
-		var available={}
-		var supplies=[]
-		for st in yard.stations:
-			if st.kind=="ammo": supplies.append(yard.room(st.p))
-			if st.kind!="gun": continue
-			if not racks.has(st.room): racks[st.room]=[]
-			var group=R.gun(st.id).group
-			if group in racks[st.room]: return fail("duplicate wall class")
-			racks[st.room].append(group)
-			available[st.id]=true
-		if supplies!=[8,7] or available.size()!=27 or racks.size()!=16: return fail("station distribution")
-		for room in racks:
-			if racks[room].size()!=2: return fail("wall count")
+		if take_pictures and not seen_day and not yard.night and not yard.storm:
+			seen_day=true
+			title_time=0
+			info_time=0
+			cam.rotation.x=.18
+			await screenshot("hafen_tag")
+			cam.rotation.x=0.
+		if not check_layout(i==0): return fail("harbor layout")
 		for st in yard.stations.duplicate():
 			if st.kind=="door": yard.unlock(st)
 		yard.repath(9)
 		if yard.opened.size()!=16: return fail("map unreachable")
 		await get_tree().physics_frame
+		if i==0:
+			if check_passages()!=yard.layout.LINKS.size()*2: return fail("harbor crossings")
+			print("PASS: Harbor, 50 passage directions")
 	start(true,752)
 	await get_tree().physics_frame
 	for i in 5: await get_tree().process_frame
@@ -1124,11 +1186,12 @@ func verify():
 	if state!="draft": return fail("no draft")
 	if take_pictures: await screenshot("draft")
 	choice(0)
-	if state!="shop": return fail("no shop")
+	if state!="fight" or wave!=2 or spawn_list.is_empty(): return fail("wave did not start immediately")
 	money=40000
 	for st in yard.stations.duplicate():
 		if st.kind=="door" and 9 in st.pair: interact=st; use(); break
 	if yard.opened.size()<2: return fail("locked")
+	if info_time>0: return fail("door popup")
 	for k in ["power","gun","perk","bench"]:
 		for st in yard.stations:
 			if st.kind==k:
@@ -1136,7 +1199,7 @@ func verify():
 				if k=="bench": action_pressed("mod")
 				use()
 				break
-	if state!="shop" or gun().tune!=1 or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
+	if state!="fight" or gun().tune!=1 or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
 	for v in radio_order:
 		for st in yard.stations:
 			if st.kind=="radio" and st.id==v: interact=st; use()
@@ -1147,7 +1210,7 @@ func verify():
 	if boss!="Echogeber": return fail("echo")
 	finish_wave()
 	if state!="draft": return fail("endless stopped")
-	choice(1); next_wave()
+	choice(1)
 	if boss!="Taucher": return fail("missing deferred boss")
 	if 5 in perks:
 		damage(500)
@@ -1180,10 +1243,13 @@ func verify():
 	for i in 24: levels[i]=5
 	if R.offer(levels)!=[24,25,26]: return fail("endless draft")
 	if not await check_armory(take_pictures): return fail("weapon handling")
+	slot=0
+	equip()
+	if not await check_mystery(take_pictures): return fail("mystery box")
 	if not await check_arrivals(take_pictures): return fail("hatch entry")
 	if not await check_actions(take_pictures): return fail("slide or blade")
 	await get_tree().process_frame
-	print("PASS NACHTSCHICHT: 1000 waves, 8 maps, hits, shop, perks, upgrades, radio, bosses, loss, victory")
+	print("PASS NACHTSCHICHT: 1000 waves, 8 maps, hits, instant next wave, 6 dispensers, upgrades, radio, bosses, loss, victory")
 	get_tree().quit()
 
 func check_controls(take_pictures):
@@ -1236,11 +1302,85 @@ func check_controls(take_pictures):
 	print("PASS: key swap, mouse binding, cancel, slider, profile round trip")
 	return true
 
+# Walk each individual connection, including the turns and each side of a fork.
+func check_layout(report):
+	var seen={}
+	var guns={}
+	var supplies=[]
+	var stops=[]
+	var min_area=INF
+	var max_area=0.
+	var spacing=INF
+	for i in 16:
+		var polygon=yard.layout.courts.outlines[i]
+		var area=0.
+		for k in polygon.size():
+			area+=polygon[k].cross(polygon[(k+1)%polygon.size()])*.5
+		min_area=minf(area,min_area)
+		max_area=maxf(area,max_area)
+		if area<400.: return false
+		for other in range(i):
+			if not Geometry2D.intersect_polygons(polygon,yard.layout.courts.outlines[other]).is_empty(): return false
+	for hatch in yard.arrivals.hatches:
+		if yard.layout.anchor(hatch.p)!=hatch.room or not yard.lanes.clear_path(hatch.p,hatch.exit):
+			printerr("Blocked hatch ",hatch.room," ",hatch.p)
+			return false
+	for st in yard.stations:
+		var i=yard.layout.anchor(st.p)
+		if st.kind=="door": continue
+		var approach=st.p.move_toward(yard.center(i),2.2)
+		if yard.lanes.grid.get_id_path(yard.lanes.cell(yard.center(i)),yard.lanes.cell(approach)).is_empty():
+			printerr("Station approach blocked ",st.kind," ",i)
+			return false
+		if st.kind=="ammo": supplies.append(i)
+		if st.kind not in ["gun","perk"]: continue
+		if i<0 or seen.has(i): return false
+		seen[i]=true
+		if st.kind=="gun": guns[st.id]=i
+		for other in stops: spacing=minf(spacing,st.p.distance_to(other))
+		stops.append(st.p)
+	if report: print("PASS layout: ",roundi(min_area),"–",roundi(max_area)," m2, nearest weapon/perk pair ",snappedf(spacing,.1)," m")
+	return spacing>18. and seen.size()==14 and supplies==[8,7] and guns.size()==8 and guns.get(5)==9 and guns.get(11)==12
+
+func check_passages():
+	var crossed=0
+	for i in 16:
+		for j in yard.linked[i]:
+			var key=Vector2i(mini(i,j),maxi(i,j))
+			var targets=[]
+			if yard.layout.spans.has(key):
+				var data=yard.layout.spans[key]
+				for n in data.points.size():
+					var at=data.points[n]
+					if key in yard.layout.FORKS:
+						var t=float(n)/(data.points.size()-1)
+						at+=data.normals[n].orthogonal()*sin(t*PI)*2.76*(1 if i<j else -1)
+					targets.append(Vector3(at.x,0,at.y))
+				if i>j: targets.reverse()
+			targets.append(yard.center(j))
+			body.position=yard.center(i)+Vector3.UP*.02
+			for target in targets:
+				for tick in 350:
+					var aim=target-body.position
+					aim.y=0
+					if aim.length()<.14: break
+					body.velocity=aim.normalized()*6+Vector3.DOWN*2
+					body.move_and_slide()
+					if absf(body.position.y-yard.ground(body.position))>.18:
+						printerr("Floor mismatch ",i," to ",j," at ",body.position," versus ",yard.ground(body.position))
+						return -1
+				if Vector2(target.x-body.position.x,target.z-body.position.z).length()>.3:
+					printerr("Blocked ",i," to ",j," at ",body.position," towards ",target)
+					return -1
+			crossed+=1
+	return crossed
+
 func check_frost(take_pictures):
 	winter=true
 	start(true,654)
 	await get_tree().physics_frame
-	if not yard.winter or key_id()!="frost-1-1" or yard.opened!=[9,8]: return false
+	if not check_layout(true): return false
+	if not yard.winter or key_id()!="frost-1-1" or yard.opened.size()!=5 or not yard.opened.has(8) or not yard.opened.has(10) or not yard.opened.has(12) or not yard.opened.has(13): return false
 	previous=state
 	change("pause")
 	open_controls()
@@ -1252,20 +1392,23 @@ func check_frost(take_pictures):
 	if take_pictures:
 		cam.rotation.x=0.22
 		await screenshot("frost")
-		body.position=yard.center(9)+Vector3(0,0.03,-4.43)
+		body.position=yard.layout.mouth(9,Vector3.FORWARD)+Vector3(0,.02,2.2)
 		body.position.y=yard.ground(body.position)+0.02
-		cam.look_at(yard.center(9)+Vector3(-2.2,0.95,-5.15))
+		cam.look_at(yard.layout.mouth(9,Vector3.FORWARD)+Vector3(-2.2,1.8,0))
 		await screenshot("bruestung")
-		body.position=yard.center(9)+Vector3(-0.2,0.02,3.8)
-		cam.look_at(yard.center(9)+Vector3(1.86,0.48,5.63))
+		body.position=yard.layout.mouth(9,Vector3.BACK)+Vector3(0,.02,-1.6)
+		cam.look_at(yard.center(13)+Vector3(1.86,-4.,0))
 		await screenshot("abstieg")
-		body.position=yard.center(9)+Vector3(1.0,0.05,1.3)
-		cam.look_at(yard.center(8)+Vector3(4.0,2.1,0))
+		body.position=yard.layout.mouth(9,Vector3.LEFT)+Vector3(-3.8,.05,1.3)
+		cam.look_at(yard.layout.mouth(8,Vector3.RIGHT)+Vector3(7.5,2.,2.2))
 		await screenshot("brunnen")
 		last_room=8
 		body.position=yard.center(8)+Vector3(0,0.05,1.4)
 		cam.look_at(yard.center(8)+Vector3(-8.1,2.1,-0.6))
 		await screenshot("bastei")
+		yard.set_detail(false)
+		await screenshot("bastei_reduziert")
+		yard.set_detail(high_detail)
 		last_room=9
 		body.position=yard.center(9)
 		cam.rotation=Vector3.ZERO
@@ -1283,7 +1426,15 @@ func check_frost(take_pictures):
 		last_room=3
 		cam.rotation.x=0.56
 		await screenshot("sterne")
-		cam.rotation.x=0
+		var scenic=yard.layout.spans[Vector2i(7,11)]
+		var at=scenic.points[2]
+		body.position=Vector3(at.x,0,at.y)
+		body.position.y=yard.ground(body.position)+.02
+		last_room=7
+		var view=scenic.points[8]
+		cam.look_at(Vector3(view.x-1.6,2.38,view.y))
+		await screenshot("ostweg")
+		cam.rotation=Vector3.ZERO
 	last_room=9
 	money=40000
 	for st in yard.stations.duplicate():
@@ -1301,59 +1452,48 @@ func check_frost(take_pictures):
 			return false
 		if st.kind in ["door","power"]: use()
 	if not yard.power: return false
+	var dispensers=0
+	for st in yard.stations:
+		if st.kind!="perk": continue
+		dispensers+=1
+		if not st.machine.powered: return false
+		if st.id==1:
+			body.position=st.p+st.machine.basis.z*2.7
+			last_room=yard.room(st.p)
+			cam.look_at(st.p+Vector3.UP*1.39-st.machine.basis.z.cross(Vector3.UP)*.6)
+			find_station()
+			if interact!=st: return false
+			if take_pictures:
+				inspect_station=1.
+				position_gun()
+				await screenshot("automat")
+				inspect_station=0.
+				position_gun()
+			if info_time>0: return false
+			var wallet=money
+			use()
+			if not st.machine.owned or info_time>0 or money!=wallet-R.PRICES[1]: return false
+			use()
+			if money!=wallet-R.PRICES[1]: return false
+	if dispensers!=6: return false
 	for pair in yard.LIFTS:
 		if pair.y not in yard.linked[pair.x]: return false
 	cam.rotation=Vector3.ZERO
 	yard.repath(9)
 	if yard.opened.size()!=16: return false
 	await get_tree().physics_frame
-	var crossed=0
-	for i in yard.BAYS:
-		var out=Vector3.LEFT if i%4==0 else Vector3.RIGHT
-		body.position=yard.center(i)+Vector3(0,0.02,-2.16)
-		for tick in 155:
-			body.velocity=out*5+Vector3.DOWN*2
-			body.move_and_slide()
-		if absf(body.position.x-yard.center(i).x)<10 or absf(body.position.y-yard.center(i).y)>0.05:
-			printerr("Balcony blocked ",i," ",body.position)
-			return false
-		for tick in 35:
-			body.velocity=out*5+Vector3.DOWN*2
-			body.move_and_slide()
-		if absf(body.position.x-yard.center(i).x)>12.0: return false
-		last_room=i
-		body.velocity=Vector3.ZERO
-		var walker=Actor.zombie(yard,"Infizierter",yard.center(i),1.0)
-		walker.speed=4.0
-		enemies=[walker]
-		for tick in 360:
-			advance_enemy(walker,1.0/60)
-			if walker.node.position.distance_to(body.position)<1.9: break
-		if walker.node.position.distance_to(body.position)>=1.9:
-			printerr("No path onto balcony ",i)
-			return false
-		walker.node.free()
-		enemies=[]
 	for i in 16:
-		for j in yard.linked[i]:
-			var dir=yard.center(j)-yard.center(i)
-			dir.y=0
-			dir=dir.normalized()
-			body.position=yard.center(i)+Vector3.UP*0.02
-			var split=abs(i-j)==1 and mini(i,j) in yard.COURTS and mini(i,j)!=5
-			var waypoint=(yard.center(i)+yard.center(j))*0.5+Vector3.BACK*2.94
-			for tick in 225:
-				var target=waypoint if split else yard.center(j)
-				var aim=target-body.position
-				aim.y=0
-				if split and aim.length()<0.24: split=false
-				body.velocity=aim.normalized()*6+Vector3.DOWN*2
+		for axis in yard.layout.courts.AXES:
+			if yard.layout.ports[i].has(axis): continue
+			body.position=yard.center(i)+Vector3.UP*.02
+			for tick in 270:
+				body.velocity=axis*5+Vector3.DOWN*2
 				body.move_and_slide()
-				if body.position.distance_to(yard.center(j))<1.6: break
-			if body.position.distance_to(yard.center(j))>=1.6:
-				printerr("Blocked ",i," to ",j," at ",body.position)
+			if body.position.distance_to(yard.layout.mouth(i,axis))>1. or absf(body.position.y-yard.center(i).y)>.05:
+				printerr("Outlook blocked ",i," ",body.position)
 				return false
-			crossed+=1
+	var crossed=check_passages()
+	if crossed!=yard.layout.LINKS.size()*2: return false
 	last_room=9
 	body.position=yard.center(9)
 	body.velocity=Vector3.ZERO
@@ -1362,7 +1502,7 @@ func check_frost(take_pictures):
 		var walker=Actor.zombie(yard,"Infizierter",yard.center(i),1.0)
 		walker.speed=4.0
 		enemies=[walker]
-		for tick in 1500:
+		for tick in 5200:
 			advance_enemy(walker,1.0/60)
 			if walker.node.position.distance_to(body.position)<1.9: break
 		if walker.node.position.distance_to(body.position)>=1.9:
@@ -1380,7 +1520,7 @@ func check_frost(take_pictures):
 		for tick in 67: advance_enemy(crawler,1.0/60)
 		if absf(crawler.node.position.y-hatch.p.y)>0.08: return false
 		crawler.speed=5.0
-		for tick in 1200:
+		for tick in 4900:
 			advance_enemy(crawler,1.0/60)
 			if crawler.node.position.distance_to(body.position)<1.9: break
 		if crawler.node.position.distance_to(body.position)>=1.9:
@@ -1412,6 +1552,53 @@ func check_frost(take_pictures):
 	print("PASS: Frostwacht, both modes, 16 rooms, ",crossed," passage directions, purchases, all hatch routes, radio")
 	return true
 
+func check_mystery(take_pictures):
+	var box=yard.mystery
+	var panel
+	for st in yard.stations:
+		if st.kind=="mystery": panel=st
+	if not panel or yard.room(panel.p)!=13: return false
+	var wallet=money
+	var start_weapon=gun()
+	last_room=13
+	body.position=panel.p+panel.normal*2.52
+	cam.look_at(panel.p+Vector3.UP*1.11)
+	inspect_station=1.
+	position_gun()
+	find_station()
+	if interact!=panel: return false
+	if take_pictures: await screenshot("mystery")
+	money=panel.price-1
+	use()
+	if money!=panel.price-1 or box.phase!=box.IDLE: return false
+	money=panel.price*2
+	use()
+	if money!=panel.price or box.phase!=box.ROLLING: return false
+	var drawn=box.offer
+	for st in yard.stations:
+		if st.kind=="gun" and st.id==drawn: return false
+	use()
+	if money!=panel.price or gun()!=start_weapon or info_time>0: return false
+	for i in 145: box.advance(1./60.,audio,controls.label("use"))
+	if box.phase!=box.READY or box.candidate!=drawn: return false
+	if take_pictures:
+		cam.look_at(panel.p+Vector3.UP*1.34)
+		await screenshot("mystery_open")
+	use()
+	if money!=panel.price or gun().id!=drawn or info_time>0: return false
+	box.advance(1.,audio,"E")
+	use()
+	if money!=0 or box.offer==drawn: return false
+	box.advance(3.,audio,"E")
+	if box.phase!=box.READY: return false
+	box.advance(13.,audio,"E")
+	box.advance(1.,audio,"E")
+	if gun().id!=drawn or box.phase!=box.IDLE or money!=0: return false
+	money=wallet
+	inspect_station=0.
+	print("PASS: mystery box, price, non-wall selection, double input, pickup, expiry")
+	return true
+
 func check_armory(take_pictures):
 	start(true,752)
 	await get_tree().physics_frame
@@ -1423,21 +1610,28 @@ func check_armory(take_pictures):
 	for st in yard.stations:
 		if st.kind=="gun" and st.id==5: rack=st
 		if st.kind=="ammo": supply=st
-	body.position=rack.p+Vector3.BACK*2.35
+	body.position=rack.p+rack.normal*2.35
+	cam.look_at(rack.p+Vector3.UP*1.72)
 	find_station()
 	if interact!=rack: return false
-	if take_pictures: await screenshot("wandkauf")
+	if take_pictures:
+		inspect_station=1.
+		position_gun()
+		await screenshot("wandkauf")
+		inspect_station=0.
+		position_gun()
 	money=100
 	use()
 	if money!=100 or weapons.size()!=1 or state!="fight": return false
 	money=4000
 	info_time=0
-	body.position=rack.p+Vector3.FORWARD*1.35
+	body.position=rack.p-rack.normal*1.35
 	last_room=yard.room(body.position)
-	body.rotation.y=PI
+	cam.look_at(rack.p+Vector3.UP*1.72)
 	find_station()
 	if interact!=null and interact.kind=="gun": return false
-	body.position=rack.p+Vector3.BACK*2.35
+	body.position=rack.p+rack.normal*2.35
+	cam.look_at(rack.p+Vector3.UP*1.72)
 	last_room=9
 	body.rotation.y=0
 	find_station()
@@ -1451,7 +1645,7 @@ func check_armory(take_pictures):
 	_input(key_event)
 	controls.reset()
 	if state!="fight" or weapons.size()!=2: return false
-	if money!=3250 or gun().id!=5 or cost(rack)!=200: return false
+	if info_time>0 or money!=3250 or gun().id!=5 or cost(rack)!=200: return false
 	gun().reserve=0
 	use()
 	if money!=3050 or gun().reserve!=capacity(gun()): return false
@@ -1466,7 +1660,7 @@ func check_armory(take_pictures):
 	info_time=0
 	if take_pictures: await screenshot("munition")
 	use()
-	if money!=2650 or gun().reserve!=capacity(gun()): return false
+	if money!=2650 or gun().reserve!=capacity(gun()) or info_time>0: return false
 	for st in yard.stations:
 		if st.kind=="gun" and st.id==11:
 			interact=st
@@ -1482,7 +1676,7 @@ func check_armory(take_pictures):
 			action_pressed("mod")
 			var before=gun().pierce
 			action_pressed("use")
-			if gun().pierce!=before+1 or money!=0 or state!="fight": return false
+			if gun().pierce!=before+1 or money!=0 or state!="fight" or info_time>0: return false
 			break
 	print("PASS: direct wall purchase, insufficient funds, weapon replacement, bench without pause")
 	body.position=yard.center(9)
@@ -1501,7 +1695,7 @@ func check_armory(take_pictures):
 				return false
 			cam.rotation=Vector3.ZERO
 		if gun().group==2 and gun().pellets!=9: return false
-	print("PASS: 32 wall buys, 27 weapons, two supplies, buy/refill, fire cadence at 30/60/120 Hz")
+	print("PASS: 8 wall buys, 6 rotating slots, two supplies, buy/refill, fire cadence at 30/60/120 Hz")
 	return true
 
 func check_arrivals(take_pictures):
@@ -1509,6 +1703,12 @@ func check_arrivals(take_pictures):
 	await get_tree().physics_frame
 	var a=yard.arrivals
 	var dt=1.0/60.0
+	var spacing=INF
+	for h in a.hatches:
+		for other in a.hatches:
+			if h!=other: spacing=minf(spacing,h.p.distance_to(other.p))
+	if spacing<7.0 or a.hatches.size()!=32: return false
+	print("PASS: ",a.hatches.size()," hatch positions, min distance ",snappedf(spacing,.01)," m")
 	for x in range(-6,7):
 		for z in range(-6,7):
 			var player=yard.center(9)+Vector3(x,0,z)
@@ -1516,7 +1716,7 @@ func check_arrivals(take_pictures):
 				var front=Vector3.FORWARD.rotated(Vector3.UP,j*TAU/32)
 				var found=false
 				for h in a.hatches:
-					if h.room!=9: continue
+					if not yard.routes.has(h.room): continue
 					var delta=h.p-player
 					var dot=delta.normalized().dot(front)
 					var required=10 if dot< -0.8 else (7 if dot<0 else 6)
@@ -1530,7 +1730,7 @@ func check_arrivals(take_pictures):
 	var first=null
 	for h in a.hatches:
 		if h.reserved: first=h
-	if first==null or first.room!=9 or a.waiting!=1: return false
+	if first==null or not yard.routes.has(first.room) or a.waiting!=1: return false
 	body.position=first.p
 	for i in 78: a.tick(self,dt)
 	if first.reserved or not enemies.is_empty() or spawn_list.size()!=1: return false
@@ -1539,6 +1739,9 @@ func check_arrivals(take_pictures):
 	a=yard.arrivals
 	spawn_list=["Läufer"]
 	body.position=yard.center(9)
+	# Exercise cancellation for a close hatch. Distant approaches remain safe even behind the player.
+	for h in a.hatches:
+		if h.room!=9: h.ready=10
 	a.next_warning=0
 	a.tick(self,dt)
 	var turned=false
@@ -1555,6 +1758,8 @@ func check_arrivals(take_pictures):
 	title_time=0
 	info_time=0
 	a.next_warning=0
+	for h in a.hatches:
+		if h.room!=9: h.ready=10
 	for i in 65: a.tick(self,dt)
 	if not enemies.is_empty() or a.waiting!=1: return false
 	var active=null
@@ -1584,6 +1789,8 @@ func check_arrivals(take_pictures):
 	for st in yard.stations.duplicate():
 		if st.kind=="door": yard.unlock(st)
 	yard.repath(9)
+	for h in a.hatches:
+		if h.room!=9: h.ready=0
 	var other=a.select_hatch(self,Vector3.FORWARD)
 	if other==null or yard.depth[other.room]!=1: return false
 	wave=40
@@ -1619,7 +1826,9 @@ func check_actions(take_pictures):
 	for i in 6: step(dt)
 	if enemies[0].hp!=enemies[0].max or reload_time>0: return false
 	for i in 7: step(dt)
-	if take_pictures: await screenshot("slash")
+	if take_pictures:
+		await screenshot("slash")
+		await get_tree().physics_frame
 	for i in 23: step(dt)
 	if enemies[0].hp!=enemies[0].max-110 or enemies[1].hp>=enemies[1].max: return false
 	if enemies[2].hp!=enemies[2].max or not held.visible or gun().ammo!=ammo: return false
@@ -1632,7 +1841,7 @@ func check_actions(take_pictures):
 	begin_knife(true)
 	for i in 45: step(dt)
 	if enemies[0].hp!=before-165 or held.visible: return false
-	body.position=yard.center(9)+Vector3.FORWARD*6.28
+	body.position=yard.gates[Vector2i(5,9)].p+Vector3.BACK*.72
 	enemies[0].node.position=body.position+Vector3.FORWARD*1.52
 	before=enemies[0].hp
 	begin_knife()
@@ -1654,7 +1863,10 @@ func check_actions(take_pictures):
 		position_gun()
 		if i==10:
 			if slide_time<=0 or shape.shape.height>1.1 or cam.position.y>1.0: return false
-			if take_pictures: await screenshot("slide")
+			if take_pictures:
+				await screenshot("slide")
+				# move_and_slide() uses the frame delta of its caller. Return to the fixed clock.
+				await get_tree().physics_frame
 	if slide_time>0 or start_pos.distance_to(body.position)<3.2 or stamina>=100: return false
 	slide_request=0.1
 	move_player(Vector3.FORWARD,true,dt)
@@ -1662,7 +1874,7 @@ func check_actions(take_pictures):
 	for i in 20: update_slide_camera(dt)
 	if not is_equal_approx(shape.shape.height,1.84): return false
 	slide_cooldown=0
-	body.position=yard.center(9)+Vector3.FORWARD*6.3
+	body.position=yard.gates[Vector2i(5,9)].p+Vector3.BACK*.72
 	slide_request=0.15
 	for i in 8:
 		move_player(Vector3.FORWARD,true,dt)

@@ -1,7 +1,6 @@
 extends "res://yard.gd"
 
 const NAMES=["Westturm","Kapelle","Zinnen","Sternwarte","Tannengang","Torhaus","Galerie","Ostturm","Zwinger","Burghof","Schmiede","Ostwall","Ossuarium","Gruft","Eiskeller","Zisterne"]
-const HEIGHT=[3.6,1.8,0.0,-2.4]
 const STONE="636678"
 const TRIM="98939a"
 const SHALE="393d50"
@@ -12,18 +11,20 @@ const ICE="c6d9eb"
 const BRASS="b88b49"
 const IRON="272534"
 const RED="8d2138"
-const FLAME="!ff8e29"
+const FIRE=preload("res://fire.gdshader")
+const STANDARD=preload("res://standard.gdshader")
+var flames=[]
+var flags=[]
 const MASON=preload("res://masonry.gdshader")
 const POLAR=preload("res://polar.gdshader")
-const BLOCKED=[Vector2i(2,6)]
-const OPEN=[Vector2i(0,1),Vector2i(6,10),Vector2i(7,11)]
+const OPEN=[Vector2i(2,3),Vector2i(5,6),Vector2i(8,9),Vector2i(12,13),Vector2i(14,15),Vector2i(0,1),Vector2i(9,10),Vector2i(7,11),Vector2i(8,12),Vector2i(9,13)]
 const COVERED=[1,6,10,12,13,14,15]
 const U=Vector3.UP
 const X=Vector3.RIGHT
 const Z=Vector3.BACK
 var decor_rng=RandomNumberGenerator.new()
 var cones={}
-var boughs=SurfaceTool.new()
+var alpine=preload("res://alpine.gd").new()
 var orbit=[]
 
 func _process(dt):
@@ -42,11 +43,8 @@ func globe(at,r,c):
 	add_child(b)
 	return b
 
-func center(i):
-	return Vector3(i%4*14,HEIGHT[i>>2],(i>>2)*14)
-
 func material(code):
-	if not code in [STONE,TRIM,SHALE,PAVE,TILE,TIMBER]: return super.material(code)
+	if not code in [STONE,TRIM,SHALE,PAVE,TILE,TIMBER,BRASS,IRON]: return super.material(code)
 	if materials.has(code): return materials[code]
 	var m=ShaderMaterial.new()
 	m.shader=MASON
@@ -55,11 +53,13 @@ func material(code):
 	m.set_shader_parameter("outside",code==PAVE)
 	m.set_shader_parameter("paving",code in [PAVE,TILE])
 	m.set_shader_parameter("planks",code==TIMBER)
+	m.set_shader_parameter("forging",code==BRASS or code==IRON)
 	materials[code]=m
 	return m
 
 func build(value):
 	winter=true
+	layout.winter=true
 	map_seed=value
 	rng.seed=value
 	decor_rng.seed=44291
@@ -82,21 +82,11 @@ func build(value):
 			node.rotation_degrees=Vector3(-39,-42,0)
 			node.light_energy=1.04
 			node.light_color=Color("a3c8ff")
-	boughs.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var needles=StandardMaterial3D.new()
-	needles.vertex_color_use_as_albedo=true
-	needles.cull_mode=BaseMaterial3D.CULL_DISABLED
-	boughs.set_material(needles)
 	# Place relays, upgrade benches and perks in consistent locations.
 	rooms=[4,8,2,11,14,6,0,7,12,3,10,15,13,1,5]
 	for i in 16: linked[i]=[]
-	for i in 16:
-		flooring(i)
-		if i%4==0: curtain(i,-1,-X)
-		if i<4: curtain(i,-1,-Z)
-		curtain(i,i+1 if i%4<3 else -1,X)
-		curtain(i,i+4 if i<12 else -1,Z)
-		room_details(i)
+	layout.build(self)
+	for i in 16: room_details(i)
 	supplies(5)
 	skyline()
 	for code in cones:
@@ -116,101 +106,42 @@ func build(value):
 		draw.multimesh=m
 		add_child(draw)
 	cones.clear()
-	boughs.generate_normals()
-	var trees=MeshInstance3D.new()
-	trees.mesh=boughs.commit()
-	add_child(trees)
+	alpine.finish(self)
+	cloth_and_fire(flags,STANDARD,"silk",true)
+	cloth_and_fire(flames,FIRE,"smoke",false)
 	complete_map()
-	lanes.build(self)
+
+func cloth_and_fire(transforms,shader,uniform_name,is_cloth):
+	var mat=ShaderMaterial.new()
+	mat.shader=shader
+	mat.set_shader_parameter(uniform_name,paint)
+	var sheet=QuadMesh.new()
+	if is_cloth:
+		sheet.subdivide_width=29
+		sheet.subdivide_depth=17
+	sheet.material=mat
+	var batch=MultiMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=sheet
+	batch.instance_count=transforms.size()
+	for n in batch.instance_count: batch.set_instance_transform(n,transforms[n])
+	var node=MultiMeshInstance3D.new()
+	node.multimesh=batch
+	node.extra_cull_margin=3.0
+	if not is_cloth: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+func fire(p,w,h):
+	flames.append(Transform3D(Basis.from_scale(Vector3(w,h,1)),p))
 
 func cone(base,radius,h,c):
 	if not cones.has(c): cones[c]=[]
 	cones[c].append(Transform3D(Basis.from_scale(Vector3(radius,h,radius)),base +U*h*0.5))
 
-func angled(p,size,code,b,solid=false):
-	if not batches.has(code): batches[code]=[]
-	batches[code].append(Transform3D(b*Basis.from_scale(size),p))
-	if solid:
-		var col=CollisionShape3D.new()
-		col.shape=BoxShape3D.new()
-		col.shape.size=size
-		col.transform=Transform3D(b,p)
-		solid_body.add_child(col)
+func covered(i): return i in COVERED
+func ceiling(i): return 8.9 if i==1 else 6.15
 
-func connects(i,j):
-	return j>=0 and j<16 and not Vector2i(mini(i,j),maxi(i,j)) in BLOCKED
-
-func ground(p):
-	var i=room(p)
-	var off=p-center(i)
-	if absf(off.x)<2.16 and absf(off.z)>4.0:
-		var other=i+4*int(signf(off.z))
-		if connects(i,other): return lerpf(center(i).y,center(other).y,(absf(off.z)-4.0)/6.0)
-	return center(i).y
-
-# A section is extruded between vertical end faces. Both the paving and
-# the parapet therefore stop at the seam, even on a steep descent.
-func section(x,width,z0,z1,top0,top1,bottom0,bottom1,code,solid=false):
-	var verts=PackedVector3Array()
-	for s in [-1,1]:
-		var inner=x+s*width*0.5
-		verts.append_array(PackedVector3Array([Vector3(inner,bottom0,z0),Vector3(inner,top0,z0),Vector3(inner,top1,z1),Vector3(inner,bottom1,z1)]))
-	var surface=SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_smooth_group(-1)
-	surface.set_material(material(code))
-	for face in [[0,1,2,3],[7,6,5,4],[1,5,6,2],[0,4,5,1],[3,2,6,7],[0,3,7,4]]:
-		for idx in [0,1,2,0,2,3]:
-			surface.add_vertex(verts[face[idx]])
-	surface.generate_normals()
-	var node=MeshInstance3D.new()
-	node.mesh=surface.commit()
-	add_child(node)
-	if solid:
-		var col=CollisionShape3D.new()
-		var hull=ConvexPolygonShape3D.new()
-		col.position=Vector3(x,bottom0,(z0+z1)*0.5)
-		for i in verts.size(): verts[i]-=col.position
-		hull.points=verts
-		col.shape=hull
-		solid_body.add_child(col)
-
-func flooring(i):
-	var p=center(i)
-	var stone=TILE if i in COVERED else PAVE
-	box(self,p-U*0.17,Vector3(14,0.34,8),stone,true)
-	for k in [-1,1]:
-		var j=i+4*k
-		if not connects(i,j):
-			box(self,p+Z*k*5.5-U*0.17,Vector3(14,0.34,3),stone,true)
-			continue
-		for s in [-1,1]:
-			box(self,p+Vector3(s*4.68,-0.17,5.5*k),Vector3(4.64,0.34,3),stone,true)
-			var x=p.x+s*2.235
-			var foot=p.z+k*4.0
-			var stop=p.z+k*6.53
-			var a=minf(foot,stop)
-			var b=maxf(foot,stop)
-			var pitch=(center(j).y-p.y)/6.0
-			var h0=maxf(0,(a-foot)*k*pitch)+p.y
-			var h1=maxf(0,(b-foot)*k*pitch)+p.y
-			var base=p.y+minf(0,pitch*3.0)-0.25
-			section(x,0.37,a,b,h0+0.69,h1+0.69,base,base,SHALE,true)
-			section(x,0.421,a,b,h0+0.82,h1+0.82,h0+0.69,h1+0.69,TRIM)
-			section(x,0.425,a,b,h0+0.85,h1+0.85,h0+0.82,h1+0.82,BRASS)
-			var post=Vector3(x,p.y,foot)
-			box(self,post+U*0.49,Vector3(0.47,0.98,0.45),STONE,true)
-			box(self,post+U*1.03,Vector3(0.51,0.1,0.49),BRASS)
-			box(self,post+U*1.12,Vector3(0.23,0.08,0.23),"!ffc65a")
-		if k<0: continue
-		var b=center(j)
-		section(p.x,4.14,p.z+4,b.z-4,p.y,b.y,p.y-0.31,b.y-0.31,stone,true)
-
-# Open courts join two sectors. Keep the end walls as short curved wings.
-const COURTS=[2,5,8,12,14]
-const BAYS=[0,3,4,7,8,11]
 const LIFTS=[Vector2i(6,7),Vector2i(13,14)]
-var lanes=preload("res://routes.gd").new()
 
 func rotunda(p,r,h,code):
 	var col=CollisionShape3D.new()
@@ -226,18 +157,41 @@ func island(p,r,kind):
 	pipe(p+U*0.17,p+U*0.28,r*1.04,TRIM)
 	pipe(p+U*0.87,p+U*0.98,r*1.045,BRASS)
 	pipe(p+U*0.98,p+U,0.94*r,TILE if kind==2 else ICE)
+	for j in 10:
+		var frame=Basis(U,TAU*(j+.5)/10)
+		var point=p+frame.z*(r*.958)+U*.571
+		angled(point,Vector3(.34,.34,.046),TRIM,frame*Basis(Z,PI/4))
+		angled(point+frame.z*.032,Vector3(.251,.251,.061),BRASS,frame*Basis(Z,PI/4))
+		angled(point+frame.z*.069,Vector3(.123,.123,.034),IRON,frame*Basis(Z,PI/4))
+		var ledge=p+frame.z*(r*.964)
+		angled(ledge+U*.315,Vector3(.628*r,.053,.084),BRASS,frame)
 	if kind==0:
 		# A frozen fountain with an illuminated central jet.
 		pipe(p+U,p+U*1.045,r*0.89,"548699")
 		pipe(p+U,p+U*1.96,0.3,TRIM)
 		pipe(p+U*1.84,p+U*2.08,r*0.58,TRIM)
-		globe(p+U*2.39,0.31,"!5fbbb9")
+		pipe(p+U*2.037,p+U*2.087,r*.60,BRASS)
+		pipe(p+U*1.704,p+U*1.847,r*.35,SHALE)
+		pipe(p+U*1.148,p+U*1.29,r*.296,BRASS)
+		globe(p+U*2.39,0.255,"!5fbbb9")
+		for n in 2:
+			var band=TorusMesh.new()
+			band.inner_radius=.332
+			band.outer_radius=.364
+			band.material=material(BRASS)
+			var hoop=MeshInstance3D.new()
+			hoop.mesh=band
+			hoop.position=p+U*2.39
+			hoop.rotation=Vector3(1.02,0,n*1.91)
+			add_child(hoop)
 		for n in 14:
 			var dir=Vector3(cos(n*TAU/14),0,sin(n*TAU/14))
 			var prev=p+dir*0.19+U*2.22
+			cone(p+dir*r*.559+U*2.047,.048,-.19-.11*sin(n*4.31),"8dc9e1")
+			pipe(p+dir*r*.84+U*1.043,p+dir*r*.84+U*1.062,.116,"87bcce")
 			for i in range(1,9):
 				var t=i/8.0
-				var next=p+dir*lerpf(0.19,r*0.84,t)+U*(2.22+0.9*t-2.08*t*t)
+				var next=p+dir*lerpf(0.19,r*0.84,t)+U*(2.22+0.9*t-2.068*t*t)
 				pipe(prev,next,0.027,"8ed7e2")
 				prev=next
 		light(p+U*2.53,"56d8ff",2.5,5)
@@ -249,150 +203,41 @@ func island(p,r,kind):
 			pipe(p+U*y,p+U*(y+0.19),r*0.82,TRIM)
 		for s in [-1,1]: torch(p+X*s*(0.69*r)+U*2.7,X*s)
 	else:
-		for n in 12:
-			var dir=Vector3(cos(n*TAU/12),0,sin(n*TAU/12))
+		for n in 7:
+			var dir=Vector3(cos(n*TAU/7),0,sin(n*TAU/7))
 			var q=p+dir*r*0.47+U
-			cone(q,0.28,1.17+0.38*cos(n*4.2),FLAME)
-			cone(q+dir*0.14,0.17,0.89,"!ffdd71")
-		light(p+U*1.9,"ff7325",4.0,6)
-
-func plaza(i,p):
-	linked[i].append(i+1)
-	linked[i+1].append(i)
-	var indoor=i>=12
-	var tall=5.81 if indoor else 3.06
-	for k in [-1,1]:
-		var end=p+Z*k*5.99
-		box(self,end+U*tall*0.5,Vector3(0.7,tall,2.02),STONE,true)
-		var post=p+Z*k*4.98
-		rotunda(post,0.54,tall,STONE)
-		for y in [0.26,tall-0.36]:
-			pipe(post+U*y,post+U*(y+0.17),0.66,TRIM)
-		if not indoor:
-			pipe(post+U*tall,post+U*(tall+0.16),0.61,ICE)
-			pipe(post+U*(tall+0.16),post+U*(tall+1.62),0.036,BRASS)
-			globe(post+U*(tall+1.62),0.109,"!ffb856")
-		for side in [-1,1]:
-			torch(post+X*side*0.55+U*2.03,X*side)
-	if i==5:
-		for k in [-1,1]:
-			rotunda(p+Z*k*2.78,0.45,5.85,TRIM)
-		box(self,p+U*5.61,Vector3(0.98,0.44,10.36),SHALE)
-	elif i==8: island(p+Z*0.27,1.43,0)
-	elif i==2: island(p-Z*0.67,1.14,3)
-	elif i==12: island(p+Z*0.74,1.24,2)
-	else: island(p-Z*0.68,1.05,2)
-
-func balcony(i,p,axis):
-	var r=5.12
-	var outline=PackedVector3Array()
-	var floor_mesh=SurfaceTool.new()
-	floor_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	floor_mesh.set_material(material(PAVE))
-	var last=p-Z*r
-	for n in 25:
-		var theta=PI*n/24
-		var point=p+axis*r*sin(theta)-Z*r*cos(theta)
-		outline.append(point)
-		outline.append(point-U*0.36)
-		if n==0: continue
-		var mid=(point+last)*0.5
-		var along=(point-last).normalized()
-		var frame=Basis(along,U,along.cross(U))
-		var length=point.distance_to(last)
-		for v in ([p,last,point] if axis.x>0 else [p,point,last]): floor_mesh.add_vertex(v)
-		angled(mid+U*0.54,Vector3(length+0.05,1.28,0.44),STONE,frame,true)
-		angled(mid+U*1.19,Vector3(length+0.074,0.13,0.54),TRIM,frame)
-		angled(mid+U*1.29,Vector3(length+0.074,0.072,0.55),ICE,frame)
-		if n%4==0:
-			rotunda(point,0.43,1.84,STONE)
-			pipe(point+U*1.84,point+U*1.96,0.48,BRASS)
-			globe(point+U*2.15,0.175,"!ffbb57")
-		last=point
-	var col=CollisionShape3D.new()
-	var hull=ConvexPolygonShape3D.new()
-	col.position=p
-	for index in outline.size(): outline[index]-=p
-	hull.points=outline
-	col.shape=hull
-	solid_body.add_child(col)
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=floor_mesh.commit()
-	add_child(mesh)
-	for s in [-1,1]:
-		var end=p+Z*s*6.05
-		box(self,end+U*1.51,Vector3(0.73,3.02,1.9),STONE,true)
-		box(self,end+U*3.06,Vector3(0.84,0.16,1.97),ICE)
-	if i in [3,8,11]: island(p+axis*0.69,1.13,1 if i==8 else 3)
-
-func unlock(st):
-	lanes.open_gate(st.pair)
-	super.unlock(st)
+			fire(q,.83,1.24+.44*cos(n*4.2))
+		light(p+U*1.9,"ff7325",2.3,5)
 
 func lift_grilles(origin):
 	for key in LIFTS:
 		if gates.has(key): unlock(gates[key])
 	repath(origin)
 
-func walk_surface(loc,next):
-	var result=lanes.slide(loc,next)
-	result.y=ground(result)
-	return result
-
-func path_target(_pos,end): return end
-
-func curtain(i,j,axis):
+func wall(i,j,axis,exit_only=false):
 	var side=Vector3(axis.z,0,-axis.x)
 	var w=side.abs()
 	var d=axis.abs()
-	var mid=center(i)+axis*7.0
-	if j>=0: mid=(center(i)+center(j))*0.5
-	if j==i+1 and i in COURTS:
-		plaza(i,mid)
-		return
-	if j<0 and axis.x!=0 and i in BAYS:
-		balcony(i,mid,axis)
-		return
-	var diff=absf(center(i).y-center(j).y) if j>=0 else 0.0
-	var vault=i in COVERED or j in COVERED
-	var base=mid-U*diff*0.5
-	var height=(5.3 if vault else 3.48)+diff
-	var outside=j<0 and i not in COVERED
-	var open=connects(i,j)
-	if outside: height=2.75
+	var mid=layout.mouth(i,axis)
+	var diff=absf(center(i).y-center(j).y)
+	var vault=covered(i)
+	var open_route=Vector2i(mini(i,j),maxi(i,j)) in OPEN
+	var low=open_route and not vault and i!=3
+	var height=ceiling(i) if vault else (2.1 if low else 4.12)
 	for s in [-1,1]:
-		if diff>0:
-			box(self,base+side*s*2.235+U*1.61,Vector3(0.39,3.22,0.96),TRIM,true)
-		var at=base+side*s*4.55
-		box(self,at+U*height/2,w*4.9+U*height+d*0.61,STONE,true)
-		box(self,at+U*(height-0.18),w*4.91+d*0.78+U*0.23,TRIM)
-		box(self,at+U*height,w*4.92+d*0.73+U*0.15,ICE)
-		for n in 3:
-			var q=at+side*(n-1)*1.71+U*height
-			box(self,q+U*0.45,w*0.95+d*0.67+U*0.81,STONE)
-			box(self,q+U*0.89,w*1.04+d*0.75+U*0.17,ICE)
-		for m in [2.4,6.51]:
-			var q=base+side*s*m
-			box(self,q+U*(height*0.5),w*0.51+d*0.95+U*height,SHALE)
-			box(self,q+U*(height-0.36),w*0.65+d*1.01+U*0.28,TRIM)
-		if not outside:
-			var q=base+side*s*2.39
-			box(self,q+U*1.51,w*0.56+d*1.05+U*3.02,TRIM)
-			for y in [0.24,2.77]:
-				box(self,q+U*y,w*0.68+d*1.13+U*0.27,SHALE)
-	if not open:
-		if outside:
-			box(self,mid+U*0.67,w*4.24+U*1.34+d*0.7,STONE,true)
-			box(self,mid+U*1.35,w*4.38+U*0.17+d*0.91,ICE)
-			for s in [-1,1]:
-				box(self,mid+side*s*1.5+U*1.82,w*0.74+U*0.81+d*0.65,STONE)
-				box(self,mid+side*s*1.5+U*2.27,w*0.84+U*0.13+d*0.78,ICE)
-		else:
-			box(self,base+U*height*0.5,w*4.3+U*height+d*0.72,STONE,true)
-			rose(mid-axis*0.41+U*2.65,axis,side,1.52)
-			if j>=0: rose(mid+axis*0.41+U*2.65,-axis,-side,1.52)
+		var q=mid+side*s*2.39
+		box(self,q+U*height*.5,w*.61+d*1.05+U*height,TRIM,true)
+		for y in [.24,height-.37]:
+			box(self,q+U*y,w*.74+d*1.13+U*.27,SHALE)
+		box(self,q+U*height,w*.79+d*1.18+U*.13,ICE)
+		if low: beacon(q+U*(height+.08))
+	if low:
+		if not exit_only:
+			linked[i].append(j)
+			linked[j].append(i)
 		return
 	var top=mid+U*3.13
+	# Recess the spandrels above indoor doors so the ceiling meets the arch.
 	arch(top,axis,side,2.15,0.42,1.04)
 	# Bars in the fanlight let the sky show through above the timber doors.
 	for n in range(-5,6):
@@ -400,13 +245,20 @@ func curtain(i,j,axis):
 		box(self,top+side*n*0.38+U*h*0.5,w*0.052+U*h+d*0.075,IRON)
 	box(self,top,w*4.32+d*0.67+U*0.2,TIMBER)
 	if vault:
-		box(self,mid+U*5.36,w*4.38+d*0.7+U*1.36,STONE)
+		box(self,mid+U*(height+4.72)*.5,w*4.38+d*.7+U*(height-4.72),STONE)
+		if i==1: rose(mid-axis*.39+U*7.02,axis,side,1.29)
+		for s in [-1,1]:
+			for n in 6:
+				var dist=1.265+.15*n
+				var rise=sqrt(maxf(0.,2.05*2.05-dist*dist))
+				box(self,top+side*s*dist+U*(2.25+rise)*.5,w*.156+d*.59+U*(2.25-rise),SHALE)
 	for s in [-1,1]:
 		for t in [-1,1]:
 			var face=mid+side*s*2.36+axis*t*0.59+U*2.27
 			torch(face,axis*t)
 	if i==5 and j==9:
 		dial(top+Z*0.37+U*0.87,0.93)
+	if exit_only: return
 	if Vector2i(i,j) in OPEN:
 		linked[i].append(j)
 		linked[j].append(i)
@@ -434,6 +286,19 @@ func curtain(i,j,axis):
 		lbl.double_sided=false
 		lbl.rotation.y=atan2(axis.x*k,axis.z*k)
 		labels.append(lbl)
+	# Gate hardware stays on the moving leaves.
+	var pull=TorusMesh.new()
+	pull.inner_radius=.103
+	pull.outer_radius=.135
+	pull.rings=18
+	pull.ring_segments=6
+	pull.material=material(BRASS)
+	for depth in [-1,1]:
+		for half in [-1,1]:
+			var handle=MeshInstance3D.new()
+			handle.mesh=pull
+			handle.transform=Transform3D(Basis(side,axis,-U),U*1.007+axis*.273*depth+side*.32*half)
+			gate.add_child(handle)
 	var st={"p":mid,"kind":"door","id":0,"price":price,"pair":[i,j],"node":gate,"label":labels[0],"back":labels[1]}
 	if Vector2i(i,j) in LIFTS:
 		for lbl in labels: lbl.text="NETZTOR  /  STROM"
@@ -478,60 +343,42 @@ func torch(at,normal):
 	pipe(at-U*0.47,p,0.055,TIMBER)
 	pipe(p-U*0.09,p+U*0.065,0.128,IRON)
 	pipe(p+U*0.05,p+U*0.11,0.152,BRASS)
-	cone(p+U*0.11,0.132,0.54,FLAME)
-	cone(p+U*0.12+normal*0.05,0.109,0.35,"!ffdb74")
-	light(p+normal*0.29+U*0.27,"ff802d",2.5,4.35)
+	var side=normal.cross(U)
+	pipe(at-normal*.15-U*.46,at+normal*.026-U*.46,.129,IRON)
+	pipe(at+normal*.026-U*.46,at+normal*.058-U*.46,.064,BRASS)
+	for j in 6:
+		var ray=side.rotated(U,j*TAU/6)
+		pipe(p+ray*.112,p+ray*.158+U*.21,.014,IRON)
+	fire(p+U*.084,.74,.934)
+	light(p+normal*0.29+U*0.27,"ff8c39",2.32,4.35)
 
 func pennant(p,normal):
 	var side=Vector3(normal.z,0,-normal.x)
-	pipe(p-side*0.85,p+side*0.85,0.05,BRASS)
-	var frame=Basis(side,U,normal)
-	angled(p-U*1.31,Vector3(1.33,2.6,0.044),RED,frame)
+	pipe(p-side*0.85,p+side*0.85,0.038,BRASS)
 	for k in [-1,1]:
-		angled(p-U*1.31+side*k*0.591,Vector3(0.052,2.6,0.058),BRASS,frame)
-		var q=p-U*1.23+normal*0.047
-		for t in [-1,1]:
-			pipe(q+U*k*0.64,q+side*t*0.41,0.035,BRASS)
-	pipe(p-U*1.6+normal*0.06,p-U*0.85+normal*0.06,0.062,"!ffb550")
+		var end=p+side*.746*k
+		pipe(end-normal*.32,end,.034,IRON)
+		pipe(end+side*.056*k,end+side*.145*k,.064,BRASS)
+	flags.append(Transform3D(Basis(side,U,normal),p))
 
 func pine(p,h):
-	pipe(p,p+U*h*0.82,h*0.031,TIMBER)
-	# Layer irregular, snow-laden branches around a tapered trunk.
-	for i in 9:
-		var q=p+U*h*(0.14+i*0.094)
-		var r=h*(0.216-i*0.021)
-		var count=13-i
-		var tip=q+U*h*(0.232-i*0.012)
-		for j in count:
-			var a=j*TAU/count+i*1.72
-			var d=Vector3(cos(a),0,sin(a))
-			var width=d.cross(U)*r*3.88/count
-			var out=q+d*r*decor_rng.randf_range(0.68,1.15)+U*h*decor_rng.randf_range(-0.027,0.026)
-			var mid=tip.lerp(out,0.77)
-			var left=mid-width-U*0.04*h
-			var right=mid+width-U*0.04*h
-			var peak=mid+U*0.024*h
-			var blue=Color("acc4d7" if j%3 else "90aec4").srgb_to_linear()
-			for tri in [[tip,peak,left],[tip,right,peak],[left,peak,out],[peak,right,out]]:
-				boughs.set_color(blue)
-				for v in tri: boughs.add_vertex(v)
-				boughs.set_color(Color("143037").srgb_to_linear())
-				for v in tri: boughs.add_vertex(v-U*0.024*h+d*r*0.06)
-	cone(p+U*0.83*h,0.054*h,0.16*h,"1a383c")
-	cone(p+U*0.86*h,0.051*h,0.15*h,ICE)
+	pipe(p,p+U*h*.44,h*.016,TIMBER)
+	pipe(p+U*h*.44,p+U*h*.724,h*.009,TIMBER)
+	pipe(p+U*h*.724,p+U*h*.975,h*.004,TIMBER)
+	alpine.plant(p,h)
 
 func snow(p):
 	var flakes=GPUParticles3D.new()
 	flakes.position=p+U*7.9
-	flakes.amount=780
+	flakes.amount=1450
 	flakes.lifetime=5.9
 	flakes.preprocess=5.9
-	flakes.visibility_aabb=AABB(Vector3(-9,-12,-9),Vector3(18,13,18))
+	flakes.visibility_aabb=AABB(Vector3(-17,-12,-17),Vector3(34,13,34))
 	flakes.visibility_range_end=31
 	flakes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var emit=ParticleProcessMaterial.new()
 	emit.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	emit.emission_box_extents=Vector3(6.99,0.12,6.99)
+	emit.emission_box_extents=Vector3(13.9,0.12,13.9)
 	emit.gravity=Vector3(0,-0.13,0)
 	emit.direction=Vector3(0.13,-1,0.04)
 	emit.spread=12.0
@@ -573,7 +420,11 @@ func turret(p,r,h):
 			var q=p+face*r*0.963+U*(h*y)
 			angled(q,Vector3(0.46,h*0.164,0.16),SHALE,frame)
 			angled(q+face*0.095,Vector3(0.224,h*0.129,0.04),"!ffb65c" if n%4 else IRON,frame)
-			angled(q+face*0.126,Vector3(0.38,0.09,0.055),IRON,frame)
+			angled(q+face*0.126,Vector3(0.38,0.071,0.055),IRON,frame)
+			angled(q+face*.12,Vector3(.032,h*.134,.039),IRON,frame)
+			for k in [-1,1]:
+				angled(q+U*k*h*.069+face*.095,Vector3(.421,.071,.19),TRIM,frame)
+				angled(q+U*k*h*.037+face*.126,Vector3(.283,.048,.045),IRON,frame)
 	pipe(p+U*h,p+U*(h+0.22),r*1.29,TIMBER)
 	cone(p+U*(h+0.22),r*1.33,4*r,"243048")
 	cone(p+U*(h+0.56),r*1.26,3.98*r,"8295af")
@@ -584,32 +435,24 @@ func turret(p,r,h):
 	box(self,tip+U*1.8+X*0.92,Vector3(1.84,0.06,0.068),BRASS)
 
 func vaulted(i,p):
-	var chapel=i==1
-	var height=8.9 if chapel else 5.85
-	box(self,p+U*height,Vector3(14,0.44,14),SHALE,true)
-	if chapel:
-		for side in [-1,1]:
-			box(self,p+U*6.92+X*6.91*side,Vector3(0.4,4.0,14),STONE)
-			box(self,p+U*6.92+Z*6.91*side,Vector3(14,4.0,0.4),STONE)
-			rose(p+U*6.99+Z*6.65*side,Z*side,X,1.45)
+	var height=ceiling(i)
 	var c=p+U*(height-0.44)
 	for k in [-1,1]:
 		for t in [-1,1]:
-			var foot=p+Vector3(k*5.45,0,t*5.41)
+			var foot=p+layout.courts.cover(i,k)
 			if k==t:
 				pipe(foot,foot+U*(height-1.6),0.66,STONE)
-				for y in [0.14,0.54,height-2.7,height-2.19]:
-					pipe(foot+U*y,foot+U*(y+0.22),0.84,TRIM)
-			var last=foot+U*2.85
-			for n in range(1,10):
-				var u=n*PI/18
-				var next=c+Vector3(k*5.45*cos(u),(2.85-height+0.44)*(1.0-sin(u)),t*5.41*cos(u))
-				pipe(last,next,0.21,TRIM)
+				for y in [.14,.54,height-2.7,height-2.19]:
+					pipe(foot+U*y,foot+U*(y+.22),.84,TRIM)
+			else:
+				var pad=layout.courts.mounts[i][0 if k>0 else 2]
+				foot=pad.p+pad.normal*.28
+			var last=foot+U*3.26
+			for n in range(1,11):
+				var u=n*PI/20
+				var next=c+(foot-p)*cos(u)+U*(3.26-height+.44)*(1.-sin(u))
+				pipe(last,next,.21,TRIM)
 				last=next
-	for k in [-1,1]:
-		if (i if k==1 else i-1) in COURTS: continue
-		for offset in [-4.5,4.5]:
-			pennant(p+X*k*6.41+Z*offset+U*4.86,-X*k)
 	var q=p+U*(height-1.93)
 	pipe(c+U*0.44,q,0.061,IRON)
 	for n in 16:
@@ -619,18 +462,63 @@ func vaulted(i,p):
 		if n%2==0:
 			pipe(q+U*0.89,pt,0.023,IRON)
 			pipe(pt,pt+U*0.24,0.055,"ffe6ba")
-			cone(pt+U*0.24,0.048,0.16,"!ffbf53")
+			fire(pt+U*0.237,.235,.293)
 	light(q-U*0.3,"ffa448",5.2,8.0)
 	if i>=12:
 		for k in [-1,1]:
-			var alcove=p+Vector3(k*5.48,0,k*5.43)
+			var alcove=p+layout.courts.cover(i,k)
 			for s in 7:
 				var pos=alcove+Vector3(cos(s*0.898),0,sin(s*0.898))*0.97
 				var h=decor_rng.randf_range(0.36,0.72)
 				pipe(pos,pos+U*h,0.065,"f3dcac")
-				cone(pos+U*h,0.058,0.19,"!ffba4a")
+				fire(pos+U*h,.22,.33)
 			light(alcove+U*1.06,"ff7d32",2.3,4.0)
 		light(p+U*2.65,"3789bb",1.3,6.0)
+
+# Lancets sit within the existing wall footprint. A shared mesh carries the
+# glass, with protruding stone hoods, metal mullions and a stepped sill.
+var glass={}
+func lancet(p,normal,size,amber):
+	var side=Vector3(normal.z,0,-normal.x)
+	var basis=Basis(side,U,normal)
+	if not glass.has(amber):
+		var mat=ShaderMaterial.new()
+		mat.shader=preload("res://glass.gdshader")
+		mat.set_shader_parameter("patina",paint)
+		mat.set_shader_parameter("amber",amber)
+		var pane=QuadMesh.new()
+		pane.size=Vector2(1.0,1.78)
+		pane.material=mat
+		glass[amber]=pane
+	var window=MeshInstance3D.new()
+	window.mesh=glass[amber]
+	window.transform=Transform3D(basis.scaled(Vector3.ONE*size),p+U*.89*size+normal*.018)
+	add_child(window)
+	angled(p+U*size*.89,Vector3(1.12,1.82,.024)*size,SHALE,basis)
+	angled(p+U*size*.555+normal*.05,Vector3(.044,1.11,.093)*size,IRON,basis)
+	angled(p-U*.04*size+normal*.057,Vector3(1.41,.138,.31)*size,TRIM,basis)
+	angled(p+U*1.831*size,Vector3(1.35,.122,.27)*size,TRIM,basis)
+	angled(p+U*1.756*size+normal*.034,Vector3(1.22,.058,.182)*size,BRASS,basis)
+	for s in [-1,1]:
+		var edge=p+side*.543*s*size
+		angled(edge+U*.9*size,Vector3(.103,1.74,.19)*size,TRIM,basis)
+		angled(edge-U*.167*size,Vector3(.162,.143,.24)*size,SHALE,basis)
+		angled(edge+U*1.61*size,Vector3(.15,.168,.251)*size,SHALE,basis)
+		var peak=p+(U*1.668+side*s*.195)*size+normal*.04
+		var knee=p+(U*1.34+side*s*.459)*size+normal*.04
+		pipe(knee,peak,.033*size,BRASS)
+		pipe(peak,p+U*1.36*size+normal*.04,.028*size,BRASS)
+		pipe(knee,edge+U*.1*size+normal*.04-side*s*.084*size,.023*size,BRASS)
+
+func beacon(p):
+	pipe(p,p+U*.07,.203,IRON)
+	pipe(p+U*.065,p+U*.38,.131,"!ffb655")
+	pipe(p+U*.38,p+U*.43,.196,BRASS)
+	cone(p+U*.43,.221,.162,SHALE)
+	pipe(p+U*.576,p+U*.644,.037,BRASS)
+	for n in 4:
+		var pos=p+X.rotated(U,n*PI/2+.63)*.13
+		pipe(pos+U*.07,pos+U*.39,.018,IRON)
 
 func room_details(i):
 	var p=center(i)
@@ -639,32 +527,37 @@ func room_details(i):
 	else:
 		snow(p)
 		for k in [-1,1]:
-			var q=p+Vector3(k*5.41,0,k*5.43)
+			var q=p+layout.courts.cover(i,k)
 			if i in [0,3,7]:
 				rotunda(q,0.94,1.98,STONE)
 				turret(q,0.96,9.1 if k==1 else 12.35)
 			else:
 				pine(q,decor_rng.randf_range(4.5,7.3))
-		for t in [-1,1]:
-			var neighbour=i if t==1 else i-1
-			if (i in BAYS and (i%4==0 if t<0 else i%4==3)) or (neighbour in COURTS and neighbour/4==i/4): continue
-			pennant(p+X*t*6.39+Z*t*3.86+U*3.38,-X*t)
-	# Opposite corners are occupied by the deep column or pine bases.
+
+	# Additional monuments and braziers create local loops off the main axes.
+	if i in [2,4,6,8,11,13,14]:
+		var dir=1 if i in [4,6,8,13] else -1
+		var point=p+Vector3(dir*4.2,0,-dir*3.85)
+		island(point,1.22,2 if covered(i) else (0 if i==4 else 3))
 	for k in [-1,1]:
-		var q=p+Vector3(k*5.42,0,k*5.43)
+		var q=p+layout.courts.cover(i,k)
 		rotunda(q,0.86,0.68,SHALE)
 		box(self,q+U*0.28,Vector3(1.84,0.56,1.84),SHALE,true)
 		box(self,q+U*0.59,Vector3(1.96,0.1,1.96),TRIM if i in COVERED else ICE)
+		box(self,q+U*.141,Vector3(1.93,.112,1.93),TRIM)
+		box(self,q+U*.493,Vector3(1.88,.056,1.88),BRASS)
+		if i not in COVERED:
+			pipe(q+U*.64,q+U*.692,.899,ICE)
 	if i==5:
 		for k in [-1,1]:
-			var q=p+Vector3(k*5.46,3.35,6.87)
+			var q=layout.mouth(i,Z)+Vector3(k*3.4,0,1.68)
+			pipe(q-U*12,q+U*.02,1.24,SHALE)
 			turret(q,1.19,5.6 if k<0 else 6.85)
 			pennant(q+Z*1.34+U*3.38,Z)
 	if i==9:
 		light(p+U*4.0,"8aabff",1.1,7)
 		light(p-X*4.5+U*2,"ff8537",1.6,6)
-		for k in [-1,1]:
-			pennant(p-Z*6.38-X*k*3.39+U*4.76,Z)
+
 	if i==3:
 		# Brass orrery suspended over the observatory platform.
 		var hub=p+U*5.7
@@ -692,18 +585,17 @@ func room_details(i):
 		globe(hub,0.48,"!ffc782")
 		light(hub,"66dfff",4.2,9)
 		for s in [-1,1]:
-			var column=p+X*6.58*s
+			var column=layout.mouth(i,X*s)+Z*2.39
 			pipe(column+U*2.7,column+U*5.87,0.145,IRON)
 			globe(column+U*5.93,0.22,BRASS)
 			pipe(column+U*5.75,hub,0.045,BRASS)
 	if i==10:
 		for s in [-1,1]:
-			var q=p+Vector3(s*5.42,0.68,s*5.42)
+			var q=p+layout.courts.cover(i,s)+U*.68
 			for k in range(10):
 				var t=TAU*k/10
 				var at=q+Vector3(sin(t),0,cos(t))*0.84
-				cone(at,0.24,decor_rng.randf_range(0.44,1.21),FLAME)
-				cone(at+X*0.069,0.19,0.53,"!ffca67")
+				fire(at,1.08,decor_rng.randf_range(.9,1.97))
 			light(q+U*1.8,"ff5615",6.4,6.0)
 	if i in [14,15]:
 		for k in 70:
@@ -717,36 +609,9 @@ func room_details(i):
 				box(self,p+Vector3(t*1.2,0.032,2.1*s),Vector3(0.033,0.012,4.14),BRASS)
 
 func skyline():
-	var origin=Vector3(21,0,21)
+	var origin=Vector3(14,0,21)
 	for i in 85:
 		var a=TAU*i/85
-		var p=origin+Vector3(cos(a),0,sin(a))*decor_rng.randf_range(41,52)-U*6
+		var p=origin+Vector3(cos(a),0,sin(a))*decor_rng.randf_range(157,181)-U*6
 		if i%13==0: turret(p,2.3,decor_rng.randf_range(15.0,25.0))
-		else: pine(p,decor_rng.randf_range(9.0,19.5))
-	var terrain=SurfaceTool.new()
-	terrain.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mat=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	terrain.set_material(mat)
-	for tier in 2:
-		var rings=[]
-		for n in 145:
-			var a=TAU*n/144.0
-			var direction=Vector3(cos(a),0,sin(a))
-			var height=22+tier*20+sin(a*9+tier)*9+cos(a*22)*5+decor_rng.randf_range(-4,4)
-			var crest=origin+direction*(69+tier*33)+U*height
-			var foot=origin+direction*(42+tier*27)-U*12
-			var edge=crest.lerp(foot,decor_rng.randf_range(0.19,0.45))
-			rings.append([foot,edge,crest])
-		rings[144]=rings[0]
-		for n in 144:
-			for band in 2:
-				var col=Color("8899ae" if band else "273248").srgb_to_linear()
-				for q in [rings[n][band],rings[n+1][band],rings[n][band+1],rings[n+1][band],rings[n+1][band+1],rings[n][band+1]]:
-					terrain.set_color(col)
-					terrain.add_vertex(q)
-	terrain.generate_normals()
-	var mountains=MeshInstance3D.new()
-	mountains.mesh=terrain.commit()
-	add_child(mountains)
+		else: pine(p,decor_rng.randf_range(14.0,28.5))

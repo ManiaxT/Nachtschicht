@@ -1,7 +1,9 @@
 extends Node3D
 const R = preload("res://rules.gd")
+const Dockworks=preload("res://dockworks.gd")
 const Armory=preload("res://armory.gd")
-const S = 14
+var layout=preload("res://crossings.gd").new()
+var lanes=preload("res://routes.gd").new()
 const START = 9
 const STEEL = "334651"
 const CONCRETE = "64757a"
@@ -20,6 +22,7 @@ var opened = []
 var depth = {}
 var arrivals=preload("res://arrivals.gd").new()
 var rooms = []
+var mystery=preload("res://mystery.gd").new()
 var power = false
 var rng=RandomNumberGenerator.new()
 const YARD_SHADER=preload("res://shipyard.gdshader")
@@ -34,23 +37,40 @@ var storm=false
 var map_seed
 var solid_body=StaticBody3D.new()
 
-func ground(_p): return 0.0
+func ground(p): return layout.ground(p)
+func center(i): return layout.center(i)
+func room(p): return layout.room(p,gates)
 
-func center(i):
-	return Vector3(i%4*S,0,floori(i/4.0)*S)
+func walk_surface(loc,next):
+	var result=lanes.slide(loc,next)
+	result.y=ground(result)
+	return result
 
-func room(p):
-	return clampi(roundi(p.x/S),0,3)+4*clampi(roundi(p.z/S),0,3)
+func angled(p,size,code,b,solid=false):
+	if not batches.has(code): batches[code]=[]
+	batches[code].append(Transform3D(b*Basis.from_scale(size),p))
+	if solid:
+		var col=CollisionShape3D.new()
+		col.shape=BoxShape3D.new()
+		col.shape.size=size
+		col.transform=Transform3D(b,p)
+		solid_body.add_child(col)
 
 func material(code):
 	if materials.has(code): return materials[code]
 	var slab=code in ["485762","455259","586164"]
 	var m
-	if slab or code in [CONCRETE,STEEL,"40505b",RUST,"253947"]:
+	if code=="28363e":
+		m=ShaderMaterial.new()
+		m.shader=preload("res://hatch.gdshader")
+		m.set_shader_parameter("winter",winter)
+		m.set_shader_parameter("patina",paint)
+	elif slab or code in [CONCRETE,STEEL,"40505b",RUST,"253947","64704c","3e5040","202c2e","435663","9c6039","9c5030","44565b"]:
 		m=ShaderMaterial.new()
 		m.shader=YARD_SHADER
 		m.set_shader_parameter("tint",Color(code))
 		m.set_shader_parameter("floor_slab",slab)
+		m.set_shader_parameter("rain",storm)
 		m.set_shader_parameter("metal",not slab and code!=CONCRETE)
 		m.set_shader_parameter("patina",paint)
 		m.set_shader_parameter("water_level",0.555 if storm else 0.483)
@@ -164,6 +184,7 @@ func atmosphere():
 		var img=noise.get_seamless_image(512,512)
 		img.generate_mipmaps()
 		paint=ImageTexture.create_from_image(img)
+	preload("res://workshop.gd").pattern=paint
 	var sk=ShaderMaterial.new()
 	sk.shader=SKY_SHADER
 	sk.set_shader_parameter("wisps",paint)
@@ -180,20 +201,20 @@ func atmosphere():
 	e.ambient_light_energy=0.48 if night else 0.62
 	e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	e.fog_enabled=true
-	e.fog_light_color=Color("425c73" if night else ("7e99aa" if storm else "bb9073"))
-	e.fog_density=0.024 if storm else 0.013
+	e.fog_light_color=Color("425c73" if night else ("7e99aa" if storm else "a9988c"))
+	e.fog_density=.024 if storm else (.013 if night else .008)
 	e.fog_sky_affect=0.16
 	e.tonemap_mode=Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure=1.18
+	e.tonemap_exposure=1.18 if night else (1.01 if storm else .857)
 	e.glow_enabled=true
-	e.glow_intensity=0.62
-	e.glow_bloom=0.06
+	e.glow_intensity=.62 if night else .37
+	e.glow_bloom=.06 if night else .021
 	e.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		e.ssao_radius=1.2
 		e.ssao_intensity=2.3
 		e.ssr_max_steps=32
-		e.volumetric_fog_density=0.014 if storm else 0.006
+		e.volumetric_fog_density=.014 if storm else (.006 if night else .004)
 		e.volumetric_fog_length=41.0
 		e.volumetric_fog_albedo=Color("839bb5")
 	var we=WorldEnvironment.new()
@@ -201,8 +222,8 @@ func atmosphere():
 	add_child(we)
 	var sun=DirectionalLight3D.new()
 	sun.rotation_degrees=Vector3(-21,28,0)
-	sun.light_color=Color("89beff" if night else "ffbc7a")
-	sun.light_energy=0.86 if night else 2.45
+	sun.light_color=Color("89beff" if night else "ffca91")
+	sun.light_energy=.86 if night else 1.94
 	sun.shadow_enabled=true
 	sun.directional_shadow_max_distance=50
 	sun.shadow_blur=1.6
@@ -219,15 +240,15 @@ func set_detail(high):
 func rain_above(p):
 	var rain=GPUParticles3D.new()
 	rain.position=p+Vector3.UP*7.0
-	rain.amount=360
+	rain.amount=820
 	rain.lifetime=0.64
 	rain.preprocess=0.65
-	rain.visibility_aabb=AABB(Vector3(-8,-9,-8),Vector3(16,10,16))
+	rain.visibility_aabb=AABB(Vector3(-16,-9,-16),Vector3(32,10,32))
 	rain.visibility_range_end=32
 	rain.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var emitter=ParticleProcessMaterial.new()
 	emitter.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	emitter.emission_box_extents=Vector3(6.7,0.12,6.7)
+	emitter.emission_box_extents=Vector3(13.4,0.12,13.4)
 	emitter.direction=Vector3(0.13,-1,0)
 	emitter.spread=1.5
 	emitter.initial_velocity_min=10.4
@@ -251,6 +272,9 @@ func shuffled(items):
 		items[j]=temp
 	return items
 
+func covered(i): return i in [1,4,6,11,13,15]
+func ceiling(_i): return 5.85
+
 func build(value):
 	map_seed=value
 	rng.seed=value
@@ -258,68 +282,71 @@ func build(value):
 	storm=rng.randf()<0.33
 	add_child(solid_body)
 	atmosphere()
-	for i in 16:
-		linked[i]=[]
-		if i!=START: rooms.append(i)
-	shuffled(rooms)
+	rooms=shuffled([2,4,6,8,11,14])
+	rooms.append_array(shuffled([0,1,3,7,12,15]))
+	for i in 16: linked[i]=[]
+	layout.build(self)
 	for i in 16:
 		var p=center(i)
 		var area=(i+rooms[0])%3
-		if storm and (area!=0 or i==START): rain_above(p)
-		box(self,p+Vector3.DOWN*0.16,Vector3(14,0.32,14),["485762","455259","586164"][area],true)
+		if storm and not covered(i): rain_above(p)
 		for sign_x in [-1,1]:
 			var drain=p+Vector3(sign_x*3.25,0.008,0)
 			box(self,drain,Vector3(0.31,0.014,12.5),"10171c")
 			for f in 61:
 				box(self,drain+Vector3(0,0.012,0.2*(f-30)),Vector3(0.33,0.022,0.069),"3a484b")
-		if area==0 and i!=START:
-			box(self,p+Vector3.UP*5.25,Vector3(14,0.35,14),STEEL)
+		if covered(i):
 			for side in [-3.6,3.6]:
-				box(self,p+Vector3(side,4.88,0),Vector3(0.3,0.36,14),RUST)
-				box(self,p+Vector3(side,4.63,0),Vector3(0.2,0.08,4.5),CYAN)
+				box(self,p+Vector3(side,5.37,0),Vector3(.32,.39,15),RUST)
+				box(self,p+Vector3(side,5.15,0),Vector3(.21,.08,4.5),CYAN)
 			light(p+Vector3.UP*3.6,"85eeff",1.9,7)
-		if i%4==0: wall(i,-1,Vector3.LEFT)
-		if i<4: wall(i,-1,Vector3.FORWARD)
-		wall(i,i+1 if i%4<3 else -1,Vector3.RIGHT)
-		wall(i,i+4 if i<12 else -1,Vector3.BACK)
 		for k in [-1,1]:
-			var q=p+Vector3(k*5.45,0,k*5.45)
-			var h=1.5 if k==1 else 2.4
+			var q=p+layout.courts.cover(i,k)
+			var h=[1.06,1.52,2.4,2.91][(i+(2 if k>0 else 0))%4]
 			box(self,q+Vector3.UP*h/2,Vector3(2.1,h,2.1),RUST if area==1 else STEEL,true)
-			for off in [-0.9,0.9]:
-				box(self,q+Vector3(off,h/2,0),Vector3(0.12,h+0.07,2.16),DARK)
+			Dockworks.cargo(self,q,h)
 			box(self,q+Vector3.UP*(h-0.18),Vector3(2.18,0.12,2.18),"ac895e")
-		decor(p,area)
-	supplies(shuffled([5,8,10,13])[0])
+		if i in [1,3,6,11,14]:
+			# Short, oblique loading islands break up the wide aprons.
+			var dir=1 if i in [1,6,14] else -1
+			var base=p+Vector3(4.1,0,-4.1)*dir
+			var frame=Basis(Vector3.UP,-PI/4.)
+			angled(base+Vector3.UP*.58,Vector3(4.2,1.16,1.22),STEEL,frame,true)
+			angled(base+Vector3.UP*1.17,Vector3(4.26,.14,1.3),RUST,frame)
+			for k in range(-2,3):
+				angled(base+frame.x*k*.8+Vector3.UP*.58,Vector3(.09,1.17,1.27),"c8894b",frame)
+		decor(i,p,area)
+	supplies(shuffled([5,10,13])[0])
 	skyline()
 	complete_map()
 
 func supplies(power_room):
-	var ids=[]
-	for id in range(5,32):
-		if id not in [5,11]: ids.append(id)
-	ids.append_array([6,9,12,16,19])
-	# Pair the halves of the sorted roster, then use the shuffled room order.
-	# The largest class has fewer than 15 entries so a room always offers a choice.
-	ids.sort()
+	# One rack per two sectors. The six rotating slots cover every long-gun family.
+	var roster=[5,11,rng.randi_range(16,21),rng.randi_range(6,10),rng.randi_range(22,25),
+		rng.randi_range(26,28),rng.randi_range(29,31),rng.randi_range(12,15)]
+	var sites=[9,12,10,5,3,7,0,15]
 	for i in 16:
-		var p=center(i)
+		var pads=layout.courts.mounts[i]
+		var side=0 if i in [0,2,4,7,9,10,13,15] else 2
+		var face=pads[side]
 		var f=rooms.find(i)
-		if i==START:
-			Armory.mount(self,i,1,5,750)
-			Armory.mount(self,i,-1,11,1000)
-		else:
-			for side in [1,-1]:
-				var id=ids[f+(15 if side<0 else 0)]
-				Armory.mount(self,i,side,id,900+100*mini(16,id-5))
-			var a=p+Vector3(4.25,0,-3.45)
-			if f<6: station(a,"perk",f,R.PRICES[f])
-			elif f<9: station(a,"radio",f-6,0)
-			elif f==9: station(a,"tower",0,0)
-			elif f<12: station(a,"bench",0,2500)
+		var slot=sites.find(i)
+		if slot>=0:
+			var id=roster[slot]
+			var price=750 if slot==0 else (1000 if slot==1 else 900+100*mini(16,id-5))
+			Armory.mount(self,i,face,id,price)
+		elif f>=0 and f<6:
+			station(face.p+face.normal*.89,"perk",f,R.PRICES[f],face.normal)
+		var other=pads[2-side]
+		var a=other.p+other.normal*1.52
+		if i==power_room: station(a,"power",0,0)
+		elif f>=6 and f<9: station(a,"radio",f-6,0)
+		elif f==9: station(a,"tower",0,0)
+		elif f in [10,11]: station(a,"bench",0,2500)
+	add_child(mystery)
+	mystery.build(self,layout.courts.mounts[13][0])
 	for i in [8,7]:
-		Armory.supply(self,center(i)+Vector3(-3.85,0,3.2))
-	station(center(power_room)+Vector3(-3.7,0,-2.5),"power",0,0)
+		Armory.supply(self,center(i)+Vector3(-7.65,0,3.1))
 	for st in stations:
 		if st.kind=="door" and power_room in st.pair and START in st.pair:
 			st.price=600
@@ -331,107 +358,90 @@ func supplies(power_room):
 			light(st.p+(center(START)-st.p).normalized()+Vector3.UP*2.7,"51ffc3",2.5,5)
 
 func skyline():
+	Dockworks.horizon(self)
 	for i in 36:
 		var a=i*TAU/36
-		var q=Vector3(21,0,21)+Vector3(cos(a),0,sin(a))*rng.randf_range(45,68)
+		var q=Vector3(21,0,21)+Vector3(cos(a),0,sin(a))*rng.randf_range(162,185)
 		var h=rng.randf_range(6,23)
 		box(self,q+Vector3.UP*h/2,Vector3(7,h,7),"1e3542")
 		if i%2==0:
 			box(self,q+Vector3.UP*(h+2),Vector3(0.35,4,0.35),DARK)
 			box(self,q+Vector3.UP*(h+4),Vector3(0.45,0.35,0.45),"!ff5636")
-		for x in 3:
-			box(self,q+Vector3(0,h-1-x,0),Vector3(7.05,0.32,7.05),STEEL if i%4 else "!efa574")
+		box(self,q+Vector3.UP*h,Vector3(7.46,.32,7.46),DARK)
+		box(self,q+Vector3(1.91,h+.74,1.21),Vector3(2.01,1.32,2.22),STEEL)
+		for d in [Vector3.RIGHT,Vector3.BACK]:
+			var normal=d*signf((Vector3(21,0,21)-q).dot(d))
+			for row in 4:
+				for x in 6:
+					if (i*37+row*11+x*3)%7>2: continue
+					var anchor=q+normal*3.51+normal.cross(Vector3.UP)*(x-2.5)*1.02
+					box(self,anchor+Vector3.UP*(h-1.11-row*1.46),Vector3(.68,.56,.68)-normal.abs()*.6,"!df985d" if i%4==0 else "638a9a")
 
 func complete_map():
 	arrivals.build(self)
 	bake()
+	lanes.build(self)
 	repath(START)
 
-func decor(p,area):
-	# Pipe runs sit beyond the collision plane of the walkway.
-	for k in [-1,1]:
-		var base=p+Vector3(k*6.43,0,-6.43)
-		pipe(base,base+Vector3.UP*5.2,0.19,"435663")
-		for height in [0.35,1.4,2.9,4.8]:
-			var band=base+Vector3.UP*height
-			pipe(band,band+Vector3.UP*0.105,0.221,"9c6039")
-		var run=p+Vector3(k*6.51,4.17,0)
-		pipe(run+Vector3.FORWARD*7,run+Vector3.BACK*7,0.124,"9c5030")
-		pipe(run+Vector3.FORWARD*7+Vector3.UP*0.25,run+Vector3.BACK*7+Vector3.UP*0.25,0.072,"384957")
-		for u in [-5,-2,2,5]:
-			box(self,run+Vector3(0,-0.27,u),Vector3(0.32,0.69,0.11),DARK)
-	if area!=0 or room(p)==START:
+func decor(i,p,area):
+	var pads=layout.courts.mounts[i]
+	if not covered(i):
+		var a=pads[3].p+Vector3.UP*6.2
+		var b=pads[0].p+Vector3.UP*6.2
+		for end in [a,b]:
+			pipe(end-Vector3.UP*2.15,end+Vector3.UP*.43,.14,STEEL)
 		for wire in [0,1]:
-			var prev=p+Vector3(-6.85,6.1+wire*0.27,-6.8)
-			for j in range(1,13):
-				var u=j/12.0
-				var next=p+Vector3(-6.85+13.7*u,6.1+wire*0.27-(1.4-wire*0.2)*sin(PI*u),-6.8)
-				pipe(prev,next,0.024,"151820")
+			var prev=a+Vector3.UP*wire*.27
+			for j in range(1,17):
+				var u=j/16.0
+				var next=a.lerp(b,u)+Vector3.UP*(wire*.27-(1.4-wire*.2)*sin(PI*u))
+				pipe(prev,next,.024,"151820")
 				prev=next
-				if j%3==0 and j!=12 and wire==0:
-					pipe(next,next+Vector3.DOWN*0.24,0.04,DARK)
-					pipe(next+Vector3.DOWN*0.24,next+Vector3.DOWN*0.35,0.073,LAMP)
-	if room(p)==START:
+				if j%3==0 and wire==0:
+					pipe(next,next+Vector3.DOWN*.24,.04,DARK)
+					pipe(next+Vector3.DOWN*.24,next+Vector3.DOWN*.35,.073,LAMP)
+	if i==START:
 		light(p+Vector3(-3.9,2.22,-2.62),"57ffec",3.1,5.9)
 		light(p+Vector3(4,2.33,-2.72),"ff9556",3.4,6.1)
 		light(p+Vector3(0,4.24,-5.7),"ff6630",5.2,6.4)
 		light(p+Vector3(0,2.8,1.75),"a3d8ff",1.3,5.9)
-	for k in [-1,1]:
-		var q=p+Vector3(k*6.85,0,6.85)
-		var h=rng.randf_range(5.5,8.5)
-		box(self,q+Vector3.UP*h/2,Vector3(0.58,h,0.58),STEEL)
-		box(self,q+Vector3.UP*h,Vector3(0.42,0.18,0.42),LAMP)
-	if area==2 and room(p)!=START:
-		var q=p+Vector3(-6.4,0,-6.45)
-		for k in 6: box(self,q+Vector3.UP*(1.25+k*2.5),Vector3(2,2.5,2),RUST if k%2==0 else "b9ac92")
-		box(self,q+Vector3.UP*15.3,Vector3(2.6,0.6,2.6),LAMP)
-		box(self,q+Vector3.UP*15.85,Vector3(2.9,0.55,2.9),DARK)
-	if area==1:
-		for k in 3:
-			box(self,p+Vector3(-6.65+k*0.43,5.6,0),Vector3(0.38,0.44,14),RUST if k!=1 else STEEL)
+	if area==2 and not covered(i):
+		var q=pads[3].p-pads[3].normal*1.2
+		pipe(q-Vector3.UP*3.75,q,.86,DARK)
+		for k in 6:
+			var start=q+Vector3.UP*k*2.5
+			pipe(start,start+Vector3.UP*2.5,.7-k*.041,RUST if k%2==0 else "b9ac92")
+			pipe(start,start+Vector3.UP*.14,.74-k*.041,DARK)
+		var cap=q+Vector3.UP*15.0
+		pipe(cap,cap+Vector3.UP*.24,.92,STEEL)
+		for k in 8:
+			var d=Vector3.RIGHT.rotated(Vector3.UP,k*PI/4.)
+			var post=cap+d*.83+Vector3.UP*.24
+			pipe(post,post+Vector3.UP*.74,.036,DARK)
+			pipe(post+Vector3.UP*.74,cap+d.rotated(Vector3.UP,PI/4.)*.83+Vector3.UP*.98,.032,RUST)
+		pipe(cap,cap+Vector3.UP*.9,.44,DARK)
+		pipe(cap+Vector3.UP*.88,cap+Vector3.UP*1.07,.42,"!ff4423")
 
-func wall(i,j,axis):
-	var mid=center(i)+axis*7
+func wall(i,j,axis,exit_only=false):
+	var mid=layout.mouth(i,axis)
 	var side=Vector3(axis.z,0,-axis.x)
 	var wide=side.abs()
 	var deep=axis.abs()
-	var wallheight=4.5 if j<0 else 3.65
 	for k in [-1,1]:
-		var b=mid+side*k*4.68
-		box(self,b+Vector3.UP*wallheight/2,wide*4.65+deep*0.44+Vector3.UP*wallheight,CONCRETE,true)
-		box(self,b+Vector3.UP*0.42,wide*4.67+deep*0.51+Vector3.UP*0.84,STEEL)
-		box(self,b+Vector3.UP*0.96,wide*4.67+deep*0.52+Vector3.UP*0.12,RUST)
-		box(self,b+Vector3.UP*(wallheight-0.24),wide*4.67+deep*0.62+Vector3.UP*0.22,DARK)
-		box(self,mid+side*k*2.37+Vector3.UP*2.02,wide*0.28+deep*0.74+Vector3.UP*4.04,DARK,true)
-		box(self,mid+side*k*2.37+Vector3.UP*2.48,wide*0.1+deep*0.77+Vector3.UP*0.84,LAMP if j>=0 else RUST)
-	box(self,mid+Vector3.UP*3.65,wide*4.7+deep*0.74+Vector3.UP*0.65,STEEL,true)
-	for k in [-1,1]:
-		var housing=mid+side*k*4.68
-		for off in [-1.4,0,1.4]:
-			var strut=housing+side*off+Vector3.UP*1.95
-			box(self,strut,wide*0.115+deep*0.59+Vector3.UP*2.88,STEEL)
-		for h in [1.32,1.52]:
-			var run=housing+Vector3.UP*h
-			pipe(run-side*2.1,run+side*2.1,0.29 if h<1.4 else 0.263,DARK)
-		var top=housing+Vector3.UP*(wallheight+0.07)
-		for spacing in [-2,0,2]:
-			var rail=top+side*spacing
-			pipe(rail,rail+Vector3.UP*0.89,0.043,"a05d32")
-		for h in [0.4,0.88]:
-			pipe(top+Vector3.UP*h-side*2.03,top+Vector3.UP*h+side*2.03,0.036,"c18143")
-		box(self,housing+Vector3.UP*2.65,wide*1.26+deep*0.55+Vector3.UP*0.78,DARK)
-		for v in 6:
-			box(self,housing+Vector3.UP*(2.36+v*0.11),wide*1.17+deep*0.63+Vector3.UP*0.048,STEEL)
-		box(self,mid+side*k*2.41+Vector3.UP*0.7,wide*0.41+deep*0.93+Vector3.UP*1.4,STEEL)
-		for v in [0.5,0.84,1.18]:
-			box(self,mid+side*k*2.41+Vector3.UP*v,wide*0.42+deep*0.94+Vector3.UP*0.15,"d99634")
-	box(self,mid+Vector3.UP*3.7,wide*1.84+deep*0.81+Vector3.UP*0.22,DARK)
-	box(self,mid+Vector3.UP*3.68,wide*1.66+deep*0.83+Vector3.UP*0.086,"!ffbc78")
-	if j<0:
-		box(self,mid+Vector3.UP*2.1,wide*4.6+deep*0.35+Vector3.UP*4.2,DARK,true)
-		for y in range(10): box(self,mid+Vector3.UP*(0.25+y*0.32),wide*4.48+deep*0.45+Vector3.UP*0.16,STEEL)
-		return
-	if i!=START and j!=START and rng.randf()<0.42:
+		var post=mid+side*k*2.39
+		box(self,post+Vector3.UP*2.02,wide*.51+deep*.74+Vector3.UP*4.04,DARK,true)
+		box(self,post+Vector3.UP*2.48,wide*.15+deep*.77+Vector3.UP*.84,LAMP)
+		box(self,post+Vector3.UP*.7,wide*.57+deep*.93+Vector3.UP*1.4,STEEL)
+		for v in [.5,.84,1.18]:
+			box(self,post+Vector3.UP*v,wide*.58+deep*.94+Vector3.UP*.15,"d99634")
+	var top=ceiling(i) if covered(i) else 4.07
+	box(self,mid+Vector3.UP*(top+3.32)*.5,wide*5.22+deep*.74+Vector3.UP*(top-3.32),STEEL,true)
+	box(self,mid+Vector3.UP*3.68,wide*1.84+deep*.81+Vector3.UP*.61,DARK)
+	var lbl_id=text3(self,mid+Vector3.UP*3.68-axis*.42,"%02d"%(i+1),"ffbc78",.011)
+	lbl_id.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+	lbl_id.rotation.y=atan2(-axis.x,-axis.z)
+	if exit_only: return
+	if (i==8 and j==9) or (i!=START and j!=START and rng.randf()<0.42):
 		linked[i].append(j)
 		linked[j].append(i)
 		return
@@ -447,6 +457,11 @@ func wall(i,j,axis):
 		box(gate,Vector3.UP*y,wide*4.5+deep*0.46+Vector3.UP*0.18,RUST)
 	for k in range(-5,6):
 		box(gate,side*k*0.395+Vector3.UP*0.43,wide*0.18+deep*0.49+Vector3.UP*0.15,"d69b47")
+	for s in [-1,1]:
+		var inner=side*s*1.91
+		for h in [1.01,2.71]:
+			box(gate,inner+Vector3.UP*h,wide*.35+deep*.46+Vector3.UP*.29,DARK)
+			box(gate,inner+Vector3.UP*h,wide*.23+deep*.48+Vector3.UP*.046,"697675")
 	box(gate,Vector3.UP*2.25,wide*3.25+deep*0.55+Vector3.UP*0.56,DARK)
 	var lbl=text3(gate,Vector3.UP*2.25,"SCHOTT   /   "+str(cost),"ffd197",0.008)
 	lbl.no_depth_test=false
@@ -462,11 +477,16 @@ func wall(i,j,axis):
 	stations.append(st)
 	gates[Vector2i(i,j)]=st
 
-func station(p,kind,id,cost):
+func station(p,kind,id,cost,normal=Vector3.BACK):
+	if kind=="perk":
+		var machine=preload("res://dispenser.gd").new()
+		add_child(machine)
+		var status=machine.build(self,p,id,cost,normal)
+		stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":status,"machine":machine})
+		return
 	var txt=""
 	var color=CYAN
 	match kind:
-		"perk": txt=R.PERKS[id].to_upper(); color="!d996ff"
 		"power": txt="STROM"; color="!ff6843"
 		"radio": txt="FUNK   /   "+["A","B","C"][id]; color="!8fbcff"
 		"tower": txt="SENDEMAST"; color="!8fbcff"
@@ -487,6 +507,7 @@ func station(p,kind,id,cost):
 	if kind in ["power","bench"]: light(p+Vector3.UP*2.2,color.substr(1),2.1,5.5)
 
 func unlock(st):
+	lanes.open_gate(st.pair)
 	var a=st.pair[0]
 	var b=st.pair[1]
 	linked[a].append(b)
@@ -511,12 +532,6 @@ func repath(target):
 				depth[b]=depth[a]+1
 				opened.append(b)
 
-func path_target(pos,end):
-	var a=room(pos)
-	if a==room(end) or not routes.has(a): return end
-	var c=center(a)
-	var dir=(center(routes[a])-c).normalized()
-	var along=(pos-c).dot(dir)
-	var lateral=(pos-c)-dir*along
-	if lateral.length()>1.62: return c+dir*clampf(along,-3.2,4.6)
-	return c+dir*8.6
+func refresh_machines(perks):
+	for st in stations:
+		if st.kind=="perk": st.machine.refresh(power,st.id in perks)

@@ -9,17 +9,15 @@ var hatches=[]
 var clock=0.0
 var next_warning=0.0
 var waiting=0
+var recent=[]
 
 func build(yard):
 	for room in 16:
 		var center=yard.center(room)
-		# The locked starting arena needs safe exits for every viewing angle.
-		for sx in [-1,1]:
-			for sz in [-1,1]:
-				if room==yard.START or sx==sz:
-					add_hatch(yard,room,center,Vector3(sx*3.32,0,sz*5.87))
-				if room==yard.START or sx!=sz:
-					add_hatch(yard,room,center,Vector3(sx*5.87,0,sz*3.32))
+		# Each sector has two diagonal entries. Keep the opposite corners
+		# clear for vending machines, refill crates and the main routes.
+		for s in [-1,1]:
+			add_hatch(yard,room,center,Vector3(s*(2.61+.12*(room%3)),0,s*(7.6+.16*(room%4))))
 
 func add_hatch(y,room,center,offset):
 	var p=center+offset
@@ -28,24 +26,25 @@ func add_hatch(y,room,center,offset):
 	y.add_child(root)
 	var side=absf(offset.x)>absf(offset.z)
 	if side: root.rotation.y=PI/2
-	var exit=center+(Vector3(4.95*signf(offset.x),0,1.66*signf(offset.z)) if side else Vector3(1.66*signf(offset.x),0,4.95*signf(offset.z)))
-	if y.winter and not side: exit=center+Vector3(offset.x,0,signf(offset.z)*2.65)
+	var exit=center+Vector3(offset.x*.54,0,offset.z*.47)
 	# Plates retract inside the frame. The floor stays walkable during the animation.
 	y.box(y,p+Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
+	var rim=y.BRASS if y.winter else "596169"
+	var stud=y.IRON if y.winter else "d08732"
 	var plates=[]
 	for s in [-1,1]:
 		var leaf=Node3D.new()
 		root.add_child(leaf)
 		leaf.position=Vector3(s*0.77,0.064,0)
 		y.box(leaf,Vector3(-s*0.38,0,0),Vector3(0.75,0.018,1.52),"28363e")
-		y.box(leaf,Vector3(-s*0.67,0.015,0),Vector3(0.043,0.017,1.38),"48545b")
+		y.box(leaf,Vector3(-s*0.67,0.015,0),Vector3(0.043,0.017,1.38),rim)
 		plates.append(leaf)
 		for edge in [Vector3.RIGHT,Vector3.BACK]:
 			var rail=p+edge*s*0.827+Vector3.UP*0.065
 			var across=Vector3.BACK if edge==Vector3.RIGHT else Vector3.RIGHT
-			y.box(y,rail,edge*0.1+across*1.72+Vector3.UP*0.05,"596169")
+			y.box(y,rail,edge*0.1+across*1.72+Vector3.UP*0.05,rim)
 			for k in [-3,-2,2,3]:
-				y.box(y,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,"d08732")
+				y.box(y,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,stud)
 	hatches.append({"room":room,"p":p,"exit":exit,"plates":plates,"root":root,
 		"ready":0.0,"alarm":null,"age":0.0,"reserved":false})
 
@@ -74,6 +73,10 @@ func select_hatch(g,forward):
 		var hops=g.yard.depth[h.room]
 		var score=-absf(distance-13.0)-6.0*maxi(0,hops-1)+alignment*3.5+randf()*2.2
 		if hops==0: score-=19.0
+		# Spread successive warnings around the player, even in later waves.
+		for point in recent:
+			if point.distance_squared_to(h.p)<100.: score-=12.
+			if (point-g.body.position).normalized().dot(delta.normalized())>.77: score-=6.
 		if alignment < -0.8: score-=8.0
 		if distance<8: score-=3.5
 		if score>best_score:
@@ -82,6 +85,8 @@ func select_hatch(g,forward):
 	return best
 
 func warn(h,g):
+	recent.push_front(h.p)
+	if recent.size()>2: recent.pop_back()
 	waiting+=1
 	h.reserved=true
 	h.age=0.0

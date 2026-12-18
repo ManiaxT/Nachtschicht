@@ -1,84 +1,52 @@
 extends RefCounted
 
 const R=preload("res://rules.gd")
-# Outlines are drawn in the local XY plane of the rack, in centimetres.
-const PROFILES=[
-	[],
-	[-74,6,-45,6,-40,12,16,12,20,7,48,7,48,4,65,4,65,-2,48,-2,48,-6,16,-6,19,-28,6,-28,3,-7,-13,-7,-22,-27,-34,-27,-28,-5,-47,-3,-69,-12,-74,-12],
-	[-94,-2,-55,8,-36,7,-31,10,75,10,75,13,80,13,80,10,95,10,95,5,68,5,68,0,45,0,41,-5,-4,-5,-7,-1,-39,-1,-49,-8,-57,-5,-91,-20,-94,-20],
-	[-91,8,-48,8,-42,13,12,13,15,9,65,9,65,6,91,6,91,1,65,1,65,-4,18,-4,27,-26,13,-30,3,-6,-16,-6,-26,-28,-39,-28,-31,-4,-48,-1,-87,-14,-91,-14],
-	[-97,5,-58,7,-48,12,-30,12,-24,8,47,8,47,5,98,5,98,1,47,1,47,-2,12,-2,9,-14,-6,-14,-8,-2,-28,-3,-38,-21,-48,-21,-43,-4,-94,-13,-97,-13],
-	[-93,8,-50,8,-43,14,9,14,16,9,66,9,66,5,97,5,97,0,65,0,65,-6,17,-6,17,-26,-14,-26,-14,-6,-24,-6,-31,-27,-43,-27,-36,-4,-54,-2,-89,-13,-93,-13],
-	[-91,5,-52,5,-46,15,38,15,46,9,81,9,81,13,92,13,92,-7,81,-7,81,-4,42,-4,37,-10,11,-10,7,-22,-12,-22,-12,-7,-28,-7,-36,-27,-47,-27,-41,-4,-88,-14,-91,-14]
-]
-static var drawings={}
+const H=preload("res://workshop.gd")
+const Drawings=preload("res://drafts.gd")
+const DARK="11191c"
+const BRASS="c7954c"
+const RIM="5d6866"
 
-static func stroke(v,path,loop=false):
-	var pts=[]
-	for i in range(0,path.size(),2):
-		pts.append(Vector3(path[i]*0.01,path[i+1]*0.01,0))
-	if loop: pts.append(pts[0])
-	for i in range(1,pts.size()):
-		var d=pts[i]-pts[i-1]
-		var along=d.normalized()*0.014
-		var n=Vector3(along.y,-along.x,0)
-		var a=pts[i-1]-along
-		var b=pts[i]+along
-		v.append_array(PackedVector3Array([a-n,a+n,b+n,a-n,b+n,b-n]))
-
-static func drawing(group):
-	if drawings.has(group): return drawings[group]
-	var v=PackedVector3Array()
-	stroke(v,PROFILES[group],true)
-	if group==4:
-		stroke(v,[-43,16,-43,27,-32,27,-25,24,4,24,13,28,21,28,21,15,13,15,4,19,-25,19,-32,16],true)
-	elif group!=2:
-		stroke(v,[-30,13,-30,21,-24,25,-12,25,-8,21,-8,13])
-	stroke(v,[-34,2,-27,6,-10,6,-10,2,-34,2])
-	for i in 5:
-		var x=12+5*i
-		stroke(v,[x,-2,x+2,5])
-	var mesh=ArrayMesh.new()
-	var arrays=[]
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX]=v
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var mat=StandardMaterial3D.new()
-	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color=Color("d4fff2")
-	mesh.surface_set_material(0,mat)
-	drawings[group]=mesh
-	return mesh
-
-static func label(y,parent,pos,txt,color,size):
-	var lbl=y.text3(parent,pos,txt,color,size)
-	lbl.billboard=BaseMaterial3D.BILLBOARD_DISABLED
-	lbl.double_sided=false
-	lbl.outline_size=3
-	return lbl
-
-static func mount(y,room,side,id,cost):
-	var p=y.center(room)+Vector3(4.79*side,0,-6.49*side)
+static func mount(y,room,face,id,cost):
+	var p=face.p+face.normal*.53
 	var rack=Node3D.new()
 	y.add_child(rack)
 	rack.position=p+Vector3.UP*1.72
-	if side<0: rack.rotation.y=PI
+	rack.rotation.y=atan2(face.normal.x,face.normal.z)
 	var group=R.gun(id).group
-	y.box(rack,Vector3.ZERO,Vector3(2.62,1.32,0.12),"44565b")
-	y.box(rack,Vector3(0,0,0.066),Vector3(2.54,1.24,0.023),"101b23")
-	for k in [-1,1]:
-		y.box(rack,Vector3(1.235*k,0,0.09),Vector3(0.018,0.92,0.02),"!5ccfc0")
-		for t in [-1,1]:
-			y.box(rack,Vector3(k*1.22,t*0.56,0.092),Vector3(0.045,0.045,0.022),"82919a")
-	y.box(rack,Vector3(0,0.63,0.08),Vector3(1.35,0.022,0.035),"!69eff0")
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=drawing(group)
-	mesh.position=Vector3(0,0.03,0.092)
-	rack.add_child(mesh)
-	label(y,rack,Vector3(0,-0.43,0.095),R.CLASS_NAMES[group].to_upper(),"80e6d3",0.0032)
-	var lbl=label(y,rack,Vector3(0,0.46,0.095),R.NAMES[id].to_upper()+"  /  "+str(cost)+" P","fae3aa",0.0041)
-	y.stations.append({"p":p,"kind":"gun","room":room,"id":id,"price":cost,"label":lbl})
+	var m=H.new()
+	var key="weapons plate "+str(y.winter)
+	if not H.cache.has(key):
+		var casing="3b3532" if y.winter else "253138"
+		m.box(Vector3.ZERO,Vector3(2.72,1.396,.118),casing,H.STEEL,.081,H.FRONT,.018,6)
+		m.box(Vector3(0,0,.063),Vector3(2.643,1.316,.027),BRASS,H.BRASS,.064,H.FRONT,.005)
+		m.box(Vector3(0,0,.079),Vector3(2.62,1.294,.014),DARK,H.ENAMEL,.059,H.FRONT,.004)
+		m.box(Vector3(0,-.045,.086),Vector3(2.44,.85,.009),RIM,H.CHROME,.017)
+		for s in [-1,1]:
+			m.box(Vector3(s*1.024,0,-.156),Vector3(.158,1.28,.228),DARK,H.RUBBER,.021)
+			m.box(Vector3(1.256*s,-.043,.093),Vector3(.014,.701,.015),"8ee8cb",H.LIGHT,.006)
+			for k in [-1,1]:
+				m.screw(Vector3(1.255*s,k*.583,.089),.026,H.FRONT,BRASS)
+				m.box(Vector3(1.35*s,k*.416,.01),Vector3(.088,.248,.142),RIM,H.STEEL,.016,H.FRONT,.01)
+				m.box(Vector3(1.35*s,k*.416,.084),Vector3(.044,.109,.016),BRASS,H.BRASS,.007)
+			for j in 17:
+				m.box(Vector3(s*(1.125-j*.032),-.551,.09),Vector3(.006,.041 if j%4 else .069,.007),BRASS,H.BRASS)
+			m.box(Vector3(.985*s,.507,.088),Vector3(.332,.011,.014),BRASS,H.BRASS)
+			m.box(Vector3(.985*s,.473,.088),Vector3(.332,.006,.014),BRASS,H.BRASS)
+		m.box(Vector3(0,.676,.113),Vector3(1.7,.082,.14),DARK,H.STEEL,.015,H.FRONT,.01)
+		m.box(Vector3(0,.649,.18),Vector3(1.51,.017,.024),"ffdb92",H.LIGHT,.006)
+	m.attach(rack,key)
+	var view=MeshInstance3D.new()
+	var plate=QuadMesh.new()
+	plate.size=Vector2(2.427,.831)
+	plate.material=Drawings.material(group,y.paint)
+	view.mesh=plate
+	view.position=Vector3(0,-.045,.094)
+	view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rack.add_child(view)
+	var lbl=H.lettering(rack,Vector3(0,.49,.098),R.NAMES[id].to_upper()+"   /   "+str(cost)+" P","ffe9bc",.00211,"display")
+	H.lettering(rack,Vector3(0,-.55,.098),R.CLASS_NAMES[group].to_upper(),"98f0dc",.00147,"mono")
+	y.stations.append({"p":p,"kind":"gun","normal":face.normal,"room":room,"id":id,"price":cost,"label":lbl})
 
 static func supply(y,p):
 	y.box(y,p+Vector3.UP*0.45,Vector3(1.52,0.9,0.93),"3e5040",true)
@@ -91,5 +59,21 @@ static func supply(y,p):
 			for j in [-1,0,1]:
 				y.box(y,p+Vector3(j*0.135,0.46,0.476*f),Vector3(0.08,0.24,0.025),"!e2ad55")
 				y.box(y,p+Vector3(j*0.135,0.62,0.476*f),Vector3(0.045,0.07,0.025),"!e2ad55")
+	for k in [-1,1]:
+		var anchor=p+Vector3(.53*k,1.026,0)
+		y.box(y,anchor,Vector3(.167,.055,1.044),"202c2e")
+		for t in [-1,1]:
+			y.box(y,p+Vector3(.69*k,.214,.469*t),Vector3(.16,.263,.071),"202c2e")
+			var handle=p+Vector3(.204*k,1.033,.0)
+			y.box(y,handle+Vector3.BACK*.25*t,Vector3(.077,.058,.089),"bca675")
+			for h in [.22,.815]:
+				var bolt=p+Vector3(k*.54,h,.543*t)
+				y.pipe(bolt,bolt+Vector3.BACK*t*.024,.022,"697675")
+	for s in [-1,1]:
+		var grip=p+Vector3(0,1.068,s*.25)
+		y.pipe(grip-Vector3.RIGHT*.236,grip+Vector3.RIGHT*.236,.029,"202c2e")
+		y.box(y,p+Vector3(.785*s,.51,0),Vector3(.051,.28,.466),"202c2e")
+		for n in 3:
+			y.box(y,p+Vector3(.813*s,.427+n*.075,0),Vector3(.013,.029,.346),"64704c")
 	var lbl=y.text3(y,p+Vector3.UP*1.38,"MUNITION","ffd077",0.0058)
 	y.stations.append({"p":p,"kind":"ammo","id":0,"price":200,"label":lbl})

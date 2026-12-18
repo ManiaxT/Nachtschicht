@@ -160,58 +160,95 @@ func menu(g):
 	btn(275,614,192,43,"Beenden","quit")
 	txt(74,694,"BESTE RUNDE   /   ENDLOS  %02d    FUNKSPUR  %02d"%[g.records.get(g.key_id(true),0),g.records.get(g.key_id(false),0)],15,MINT,mono)
 
+var map_scale=1.
+var map_origin=Vector2.ZERO
+
+func projected(q):
+	return map_origin+q*map_scale
+
 func draw_map(g):
-	rect(255,56,770,602,Color("061419f8"))
-	txt(304,108,"FROSTWACHT" if g.winter else "ANLAGENPLAN",35,LIGHT,heading)
-	txt(970,103,g.yard.NAMES[g.last_room].to_upper() if g.winter else "KARTE   "+str(g.game_seed),17,MUTED,mono,1)
+	var yard=g.yard
+	var plan=yard.layout
+	var extent=plan.courts.bounds[0]
+	for bounds in plan.courts.bounds: extent=extent.merge(bounds)
+	map_scale=minf(510./extent.size.x,496./extent.size.y)
+	map_origin=Vector2(367,370)-extent.get_center()*map_scale
+	var here=g.last_room
+	var floor_open=Color("2a575e")
+	var floor_closed=Color("243442")
+	rect(65,30,1150,660,Color("07141bf7"))
+	txt(98,82,"FROSTWACHT" if g.winter else "HAFEN",36,LIGHT,heading)
+	txt(624,78,"FUNK   "+(g.code_text() if yard.power else "KEIN STROM"),15,ORANGE,mono,1)
+	rect(96,96,1091,1,Color("405760"))
+	rect(646,114,1,524,Color("324853"))
+	for key in plan.spans:
+		var data=plan.spans[key]
+		var open=key.y in yard.opened
+		var edge=PackedVector2Array()
+		var route=PackedVector2Array()
+		for n in data.points.size():
+			var side=data.normals[n].orthogonal()*data.width[n]
+			edge.append(projected(data.points[n]+side))
+			route.append(projected(data.points[n]))
+		for n in range(data.points.size()-1,-1,-1):
+			edge.append(projected(data.points[n]-data.normals[n].orthogonal()*data.width[n]))
+		draw_colored_polygon(edge,floor_open if open else floor_closed)
+		draw_polyline(route,Color("83c2bf") if open else Color("50616b"),2,true)
+		if key in plan.FORKS:
+			draw_circle(route[route.size()/2],6,DARK)
 	for i in 16:
-		var p=Vector2(353+(i%4)*113,181+floori(i/4.0)*113)
-		var fill=Color("2d5057") if i in g.yard.opened else Color("1b2b35")
-		if g.winter:
-			if i in g.yard.BAYS:
-				var sign_x=-1 if i%4==0 else 1
-				draw_circle(p+Vector2(sign_x*48,0),35,fill)
-			for j in [i+1,i+4]:
-				var key=Vector2i(i,j)
-				if not g.yard.gates.has(key): continue
-				var midpoint=p+Vector2(56.5,0) if j==i+1 else p+Vector2(0,56.5)
-				var locked=key in g.yard.LIFTS
-				draw_circle(midpoint,5,ORANGE if locked else MUTED)
-		for j in g.yard.linked[i]:
-			var q=Vector2(353+(j%4)*113,181+floori(j/4.0)*113)
-			var axis=(q-p).normalized()
-			if g.winter and abs(i-j)==1 and mini(i,j) in g.yard.COURTS:
-				draw_line(p+axis*49,q-axis*49,fill,74)
-				draw_circle((p+q)*0.5,6,DARK)
-				for s in [-1,1]: draw_line(p+axis*49+Vector2(0,s*21),q-axis*49+Vector2(0,s*21),MINT,4)
-			else: draw_line(p+axis*49,q-axis*49,MINT,12)
-		rect(p.x-49,p.y-49,98,98,fill)
-		txt(p.x,p.y-26,("%02d "%(i+1)+g.yard.NAMES[i]) if g.winter else "%02d"%(i+1),11 if g.winter else 14,MUTED,mono,0.5)
-		var k=0
-		for st in g.yard.stations:
-			if st.kind=="door" or g.yard.room(st.p)!=i: continue
-			var t=R.CLASS_NAMES[R.gun(st.id).group] if st.kind=="gun" else {"power":"STROM","radio":"Funk "+"ABC"[mini(2,st.id)],"tower":"Sender","ammo":"Munition","bench":"Werkbank","perk":"Perk"}[st.kind]
-			txt(p.x,p.y-10+k*13,t,12,ORANGE if st.kind in ["power","tower","radio","ammo"] else (MINT if st.kind=="gun" else LIGHT),mono,0.5)
-			k+=1
-	var u=Vector2(353+(g.last_room%4)*113,181+floori(g.last_room/4.0)*113)
+		var p=projected(plan.POS[i])
+		var col=floor_open if i in yard.opened else floor_closed
+		var polygon=PackedVector2Array()
+		for q in plan.courts.outlines[i]: polygon.append(projected(q))
+		draw_colored_polygon(polygon,col)
+		polygon.append(polygon[0])
+		draw_polyline(polygon,MINT if i==here else Color("567381"),2 if i==here else 1,true)
+		var actor_delta=projected(Vector2(g.body.position.x,g.body.position.z))-p
+		var shift=Vector2.ZERO
+		if actor_delta.length()<20:
+			shift=Vector2(0,14 if actor_delta.y<0 else -14)
+		txt(p.x,p.y+shift.y+5,"%02d"%(i+1),15,LIGHT if i in yard.opened else MUTED,mono,.5)
+	for link in plan.LINKS:
+		var a=link[0]
+		var b=link[1]
+		var key=Vector2i(a,b)
+		var p=projected(plan.spans[key].points[0])
+		if yard.gates.has(key):
+			draw_circle(p,7,DARK)
+			draw_circle(p,4.7,ORANGE if g.winter and key in yard.LIFTS else MUTED)
+	var actor=projected(Vector2(g.body.position.x,g.body.position.z))
 	var forward=Vector2(-sin(g.body.rotation.y),-cos(g.body.rotation.y))
-	draw_arc(u,47,0,TAU,48,MINT,1.5,true)
-	draw_circle(u+forward*46,5,MINT)
-	draw_line(u+forward*46,u+forward*55,MINT,3)
-	txt(810,201,"●  Du",17,MINT,mono)
-	if g.winter:
-		txt(810,536,"●  Kauftor",15,MUTED,mono)
-		txt(810,563,"●  Netztor" if not g.yard.power else "Netztore offen",15,ORANGE,mono)
-	txt(810,243,"Helle Räume",16,LIGHT)
-	txt(810,267,"sind erreichbar.",16,LIGHT)
-	txt(810,322,"Dunkle Räume",16,MUTED)
-	txt(810,346,"liegen hinter",16,MUTED)
-	txt(810,370,"Toren." if g.winter else "Schotts.",16,MUTED)
-	txt(810,403,"Wandkauf",15,MINT,mono)
-	txt(810,424,"Munition  08 / 09",14,ORANGE,mono)
-	txt(810,453,"FUNKFOLGE",15,ORANGE,mono)
-	txt(810,489,g.code_text() if g.yard.power else "Kein Strom",20,LIGHT,mono)
-	txt(304,619,g.controls.label("map").to_upper()+"   /   ZURÜCK      •      DIE ZEIT LÄUFT WEITER",16,MUTED,mono)
+	draw_circle(actor,9,DARK)
+	draw_colored_polygon(PackedVector2Array([actor+forward*11,actor-forward*6+forward.orthogonal()*6,actor-forward*6-forward.orthogonal()*6]),MINT)
+	var gear=[]
+	var services=[]
+	for i in 16:
+		gear.append([])
+		services.append([])
+	for st in yard.stations:
+		if st.kind=="door": continue
+		var i=yard.room(st.p)
+		if st.kind=="gun": gear[i].append(R.NAMES[st.id])
+		elif st.kind=="perk": services[i].append(R.PERKS[st.id])
+		elif st.kind=="radio": services[i].append("Funk "+"ABC"[st.id])
+		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","tower":"Sender","bench":"Werkbank"}[st.kind])
+	txt(670,78,"GEBIET",15,MUTED,mono)
+	txt(832,78,"WANDKAUF",15,MINT,mono)
+	txt(1045,78,"STATIONEN",15,ORANGE,mono)
+	for i in 16:
+		var y=134+i*32
+		if i==here: rect(660,y-21,529,29,Color("244651"))
+		elif i%2==0: rect(660,y-21,529,29,Color("10232e"))
+		txt(670,y,"%02d"%(i+1),15,MINT if i in yard.opened else MUTED,mono)
+		txt(700,y,yard.NAMES[i] if g.winter else "Sektor %02d"%(i+1),15,LIGHT if i in yard.opened else MUTED)
+		txt(832,y,"—" if gear[i].is_empty() else gear[i][0],14,MUTED if gear[i].is_empty() else MINT)
+		txt(1045,y," · ".join(services[i]),13,ORANGE)
+	rect(96,640,1091,1,Color("405760"))
+	txt(100,668,"▲ Du    •    Helle Wege sind offen",15,MINT)
+	txt(390,668,"● Kauftor",15,MUTED)
+	if g.winter: txt(500,668,"● Netztor",15,ORANGE)
+	txt(1186,668,g.controls.label("map").to_upper()+"   /   ZURÜCK      •      DIE ZEIT LÄUFT WEITER",15,MUTED,mono,1)
 
 const GOLD=Color("f1c880")
 const BLOOD=Color("e15148")
@@ -283,11 +320,10 @@ func counters(g,w):
 	ink(123,80,place,25,LIGHT,serif)
 	var count=g.enemies.size()+g.spawn_list.size()
 	var remaining="1 Infizierter" if count==1 else "%d Infizierte"%count
-	ink(124,102,remaining if g.state=="fight" else ("Pause · %d s"%ceili(g.shopping)),15,ICE)
+	ink(124,102,remaining,15,ICE)
 	draw_line(Vector2(111,56),Vector2(249,56),Color("c49f65aa"),1)
 	diamond(Vector2(251,56),3,accent)
 	var task=g.objective()
-	if g.state=="shop": task=c.label("next")+"  ·  Nächste Runde"
 	ink(1239,51,task,19,LIGHT,serif,1)
 	ink(1240,76,("Strom an" if g.yard.power else "Kein Strom")+"   ·   "+c.label("map")+"  Karte",14,ICE,mono,1)
 	diamond(Vector2(1253,45),5,accent)
@@ -301,7 +337,7 @@ func counters(g,w):
 	for i in g.perks.size():
 		var a=Vector2(40,538-i*22)
 		diamond(a,6,INK)
-		diamond(a,4,ICE)
+		diamond(a,4,Color(preload("res://dispenser.gd").GLOW[g.perks[i]]))
 		ink(53,a.y+5,R.PERKS[g.perks[i]],15,ICE)
 	var life=Vector2(64,656)
 	emblem(life,25,accent,g.winter)
@@ -339,33 +375,11 @@ func counters(g,w):
 			var reload_hint="Nachladen …" if g.reload_time>0 else (c.label("reload")+" · Nachladen" if w.reserve else c.label("swap")+" · Wechseln")
 			ink(1070,645,reload_hint,16,accent,mono,1)
 
-func interaction(g):
-	var st=g.interact
-	var c=g.controls
-	var price=g.cost(st)
-	var label=g.prompt(st)
-	var sub=""
-	var usable=true
-	if st.kind=="gun" and price!=200:
-		var model=R.gun(st.id)
-		sub=("%s  ·  %d Schuss/min  ·  Magazin %d"%[R.CLASS_NAMES[model.group],R.RPM[st.id],g.mag(model)])
-		if g.weapons.size()>1: label=R.NAMES[st.id]+" statt "+g.gun().name
-	elif st.kind=="bench":
-		label=g.MODS[g.bench_index]
-		sub=c.label("mod")+"  Umbau wechseln   ·   +20 % Schaden"
-	elif st.kind=="power" and g.yard.power or st.kind=="perk" and st.id in g.perks:
-		usable=false
-		price=0
-	if not g.yard.power and st.kind in ["bench","perk","radio","tower"]:
-		usable=false
-		sub="Strom erforderlich"
-	if usable: label="["+c.label("use")+"]  "+label
-	if price>0: label+="   ·   "+str(price)+" P"
-	shade(640,610,619,121)
-	ink(640,610,label,20,GOLD if price<=g.money else Color("ff977c"),serif,0.5)
-	if sub!="": ink(640,635,sub,14,LIGHT,mono,0.5)
-
 func gameplay(g):
+	if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map:
+		rect(0,0,1280,720,Color("020809aa"))
+		draw_map(g)
+		return
 	if g.hurt_time>2.8:
 		for i in 14:
 			draw_rect(Rect2(i*5,i*5,1280-10*i,720-10*i),Color(0.8,0.08,0.02,(14-i)*0.041*(g.hurt_time-2.8)),false,5)
@@ -408,15 +422,15 @@ func gameplay(g):
 		if g.hit_time>0:
 			dir=dir.rotated(PI/4)
 			draw_line(center+dir*8,center+dir*17,ORANGE if g.hit_head else Color.WHITE,3)
-	if g.interact!=null: interaction(g)
-	if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map: draw_map(g)
+	if g.interact!=null and g.interact.kind in ["power","radio","tower"]:
+		ink(640,610,"["+g.controls.label("use")+"]  "+g.prompt(g.interact),18,GOLD,serif,.5)
 
 func _draw():
 	var g=game
 	if not g or not g.yard: return
 	buttons=[]
 	if g.state=="menu": menu(g); return
-	if g.state in ["fight","shop"]: gameplay(g); return
+	if g.state=="fight": gameplay(g); return
 	rect(0,0,1280,720,Color("05141adf"))
 	if g.state=="controls":
 		bindings(g)
@@ -426,7 +440,7 @@ func _draw():
 		"help":
 			txt(80,161,"DIE NACHT ÜBERLEBEN",55,LIGHT,heading)
 			var c=g.controls
-			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint rutschen"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Umbau wechseln, Karte halten"],["1  2  3   /   "+c.label("next"),"Karte wählen, nächste Runde vorziehen"],["Esc   /   "+c.label("fullscreen"),"Pause und Optionen, Vollbild umschalten"]]
+			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint rutschen"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Umbau wechseln, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc   /   "+c.label("fullscreen"),"Pause und Optionen, Vollbild umschalten"]]
 			for i in rows.size():
 				txt(84,209+i*38,rows[i][0],18,MINT,mono)
 				txt(426,209+i*38,rows[i][1],19,LIGHT)
@@ -447,7 +461,7 @@ func _draw():
 				txt(p.position.x+25,395,data[0].to_upper(),31,LIGHT,heading)
 				draw_multiline_string(font,Vector2(p.position.x+25,438),data[1],HORIZONTAL_ALIGNMENT_LEFT,305,18,-1,MUTED)
 				buttons.append([p,i])
-			txt(80,579,"1   2   3     /     AUSWÄHLEN",16,MUTED,mono)
+			txt(80,579,"1   2   3     /     AUSWÄHLEN UND SOFORT WEITERSPIELEN",16,MUTED,mono)
 		"pause":
 			txt(80,180,"PAUSE",60,LIGHT,heading)
 			btn(80,222,400,54,"Weiterspielen","resume",true)

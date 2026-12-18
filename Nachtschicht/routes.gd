@@ -2,7 +2,7 @@ extends RefCounted
 
 # A single horizontal grid suffices because the terraces never overlap.
 # Obstacles are rasterised from the level's actual collision shapes.
-const CELL=0.25
+const CELL=0.375
 const RADIUS=0.43
 var grid=AStarGrid2D.new()
 var blockers={}
@@ -15,12 +15,13 @@ func center(c):
 	return Vector3(c.x*CELL,0,c.y*CELL)
 
 func build(yard):
-	grid.region=Rect2i(-56,-56,282,282)
+	grid.region=Rect2i(-320,-288,704,688)
 	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
 	for col in yard.solid_body.get_children():
+		if col.has_meta("deck"): continue
 		var size
 		var frame=col.transform
 		if col.shape is ConvexPolygonShape3D:
@@ -33,7 +34,8 @@ func build(yard):
 			size=Vector3(col.shape.radius*2,col.shape.height,col.shape.radius*2)
 		elif col.shape is BoxShape3D:
 			size=col.shape.size
-			if size.y<0.5: continue
+			# The harbor lintels have colliders above the walkable opening.
+			if size.y<.5 or (not yard.winter and frame.origin.y-size.y*.5>2.6): continue
 		else: continue
 		paint(frame,size,col.shape is CylinderShape3D)
 	for gate in yard.gates.values():
@@ -66,12 +68,12 @@ func open_gate(pair):
 
 func free_cell(p):
 	var origin=cell(p)
-	if not grid.is_point_solid(origin): return origin
+	if grid.is_in_boundsv(origin) and not grid.is_point_solid(origin): return origin
 	for r in range(1,6):
 		for x in range(-r,r+1):
 			for y in range(-r,r+1):
 				var c=origin+Vector2i(x,y)
-				if not grid.is_point_solid(c): return c
+				if grid.is_in_boundsv(c) and not grid.is_point_solid(c): return c
 	return origin
 
 func clear_path(a,b):
@@ -87,13 +89,29 @@ func target(z,loc,dest,dt):
 	if start.distance_squared_to(goal)<900 and clear_path(loc,dest): return dest
 	z.path_time=z.get("path_time",0.0)-dt
 	if z.path_time<=0 or z.get("revision",-1)!=version or z.get("waypoint",loc).distance_squared_to(loc)<0.14:
-		var path=grid.get_id_path(start,goal)
-		z.path_time=0.38
+		# Follow the saved corridor until a turn, a gate change or a moving
+		# target warrants another long search across the terraces.
+		var path=z.get("corridor",PackedVector2Array())
+		var cursor=z.get("cursor",0)
+		var fresh=path.is_empty() or z.get("revision",-1)!=version
+		if not fresh:
+			fresh=Vector2(goal).distance_squared_to(path[-1])>196 or cursor>=path.size()-2
+		if not fresh:
+			while cursor+1<path.size() and Vector2(start).distance_squared_to(path[cursor+1])<=Vector2(start).distance_squared_to(path[cursor]):
+				cursor+=1
+			fresh=Vector2(start).distance_squared_to(path[cursor])>16
+		if fresh:
+			path=grid.get_point_path(start,goal)
+			cursor=0
+			z.corridor=path
+		z.cursor=cursor
+		z.path_time=.38
 		z.revision=version
-		z.waypoint=dest
-		if path.size()>1:
-			var k=mini(18,path.size()-1)
-			while k>1 and not clear_path(loc,center(path[k])): k-=1
+		z.waypoint=loc
+		if path.size()==1: z.waypoint=dest
+		elif path.size()>1:
+			var k=mini(cursor+18,path.size()-1)
+			while k>cursor+1 and not clear_path(loc,center(path[k])): k-=1
 			z.waypoint=center(path[k])
 	z.waypoint.y=loc.y
 	return z.waypoint

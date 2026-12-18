@@ -2,9 +2,26 @@ shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D patina : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform vec2 court_center = vec2(0.0);
 uniform vec3 tint : source_color;
 uniform bool floor_slab = false;
 uniform bool metal = false;
+uniform bool rain = false;
+
+float hash(vec2 p){
+	vec3 z=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+	z+=dot(z,z.yzx+33.33);
+	return fract((z.x+z.y)*z.z);
+}
+float ripple(vec2 p){
+	vec2 id=floor(p);
+	float seed=hash(id);
+	vec2 center=.3+.4*vec2(seed,hash(id+3.26));
+	float r=length(fract(p)-center);
+	float t=fract(TIME*1.35+seed*37.);
+	float wave=r-t*.27;
+	return sin(wave*155.)*(1.-smoothstep(.0,.072,abs(wave)))*(1.-t);
+}
 uniform float water_level = 0.53;
 varying vec3 world_p;
 varying vec3 world_n;
@@ -20,20 +37,40 @@ void fragment(){
 	float grain=noise_at(uv*0.68);
 	float stain=noise_at(uv*0.065);
 	float fine=noise_at(uv*3.13);
-	float dust=(grain-0.5)*0.45+(fine-0.5)*0.42;
+	float grit=noise_at(uv*8.15);
+	float dust=(grain-.5)*.51+(fine-.5)*.53+(grit-.5)*.27;
+	float aa=max(.0003,length(fwidth(uv))*.42);
 	vec3 base=tint*(0.66+stain*0.66+dust);
 	float h=0.009*grain+0.0015*fine;
 	if(floor_slab) {
 		// Inset seams on cast concrete and weathered painted lane markings.
-		vec2 local=mod(uv+7.,14.)-7.;
+		vec2 local=uv-court_center;
 		vec2 grid=abs(fract((uv+7.)/3.5+0.5)-0.5)*3.5;
-		float line=min(grid.x,grid.y);
+		float line=min(grid.x,grid.y)+.015*(fine-.5);
+		vec2 id=floor((uv+7.)/3.5);
+		float slab=hash(id);
+		float pits=smoothstep(.64,.79,fine*.47+grit*.53);
+		base*=.85+.24*slab-.33*pits;
+		float crack=abs(noise_at(uv*.139+grain*.007)+.068*(grain-.5)+.026*(fine-.5)-.511);
+		float split=(1.-smoothstep(.002,.006+aa*.65,crack))*smoothstep(.49,.65,stain);
+		base*=1.-.78*split;
+		h-=.005*split+.002*pits;
+		// Dark worn wheel tracks with a broken chevron tread and lighter edges.
+		float track=abs(local.x+.28*sin(uv.y*.37)+.067*stain)-1.064;
+		float trace=1.-smoothstep(.142,.181+aa,abs(track));
+		float blocks=1.-smoothstep(.24,.316+aa*4.,abs(fract((uv.y+abs(track)*.68)*5.47)-.5));
+		float rubber=trace*(.17+.28*blocks)*smoothstep(.36,.65,stain+.16*(grain-.5));
+		base*=1.-rubber;
+		h+=.0009*rubber;
 		float seam=1.0-smoothstep(0.004,0.013+fwidth(line),line);
 		float edge=1.0-smoothstep(0.0,0.06,line);
-		float border=7.0-max(abs(local.x),abs(local.y));
+		float border=16.0-length(local);
 		float paint=1.0-smoothstep(0.035,0.042,abs(abs(local.x)-2.69));
 		paint+=step(5.78,abs(local.y))*step(abs(local.y),6.1)*step(abs(local.x),2.22)*step(0.46,fract((uv.x+uv.y)*2.1));
-		paint*=smoothstep(0.33,0.47,grain*0.55+fine*0.45);
+		float dashed=step(.24,fract((local.y+.23)*.86))*(1.-smoothstep(.02,.031+aa,abs(abs(local.x)-2.51)));
+		float stops=(1.-smoothstep(.059,.066+aa,abs(abs(local.y)-5.49)))*step(abs(local.x),2.34);
+		paint+=dashed+stops;
+		paint*=smoothstep(.347,.528,.42*grain+.39*fine+.19*grit);
 		base=mix(base,vec3(0.76,0.41,0.085),clamp(paint,0.,1.));
 		float water=1.0-smoothstep(water_level-0.05,water_level+0.03,stain*0.75+noise_at(uv*0.18)*0.2+grain*0.05);
 		base*=mix(1.,0.46,water)*(1.-seam*0.75-edge*0.12);
@@ -41,13 +78,26 @@ void fragment(){
 		ROUGHNESS=mix(0.76+0.12*dust,0.135+0.06*grain,water);
 		SPECULAR=0.55+water*0.22;
 		METALLIC=0.03;
-		h=h*mix(1.,0.1,water)-seam*0.005;
+		h=h*mix(1.,.049,water)-seam*.007;
+		if(rain){
+			float rings=ripple(uv*1.07)+ripple(uv*1.66+.231);
+			h+=water*rings*.00174*(1.-smoothstep(.006,.02,aa));
+		}
 	} else {
-		float rain=noise_at(uv*vec2(0.65,0.028));
-		float runoff=0.75+0.55*rain;
-		float corrosion=smoothstep(0.56,0.70,stain*0.54+grain*0.19+rain*0.27);
+		float drip=noise_at(uv*vec2(.65,.028));
+		float runoff=0.59+0.71*drip+.13*grit;
+		float corrosion=smoothstep(0.56,0.70,stain*0.54+grain*0.19+drip*0.27);
 		base=mix(base*runoff,vec3(0.21,0.067,0.025)*(0.5+grain),corrosion*(metal ? 0.84 : 0.39));
-		if(!metal) {
+		if(metal){
+			float oxide=smoothstep(.55,.74,.29*fine+.35*drip+.36*grain);
+			base=mix(base,vec3(.177,.048,.013),.67*oxide);
+			h+=oxide*.0021;
+		} else {
+			float leaks=noise_at(uv*vec2(2.6,.063)+grain*.031);
+			float salt=smoothstep(.54,.77,.53*leaks+.36*drip+.11*fine);
+			float fouling=1.-smoothstep(1.05,1.78,world_p.y+.48*(grain-.5));
+			base=mix(base,vec3(.046,.063,.061),.48*salt+.33*fouling);
+			base+=.061*smoothstep(.62,.75,grit*.41+fine*.59);
 			vec2 joint=abs(fract(uv/vec2(2.33,1.15))-0.5);
 			base*=0.56+0.44*smoothstep(0.,0.013,min(joint.x,joint.y));
 			float hole=length((joint-vec2(0.074,0.14))*vec2(2.33,1.15));
@@ -56,7 +106,7 @@ void fragment(){
 		base*=0.32+0.68*smoothstep(0.,1.,world_p.y);
 		METALLIC=metal ? 0.53 : 0.0;
 		ROUGHNESS=metal ? 0.38+stain*0.21 : 0.81;
-		h*=metal ? 0.22 : 0.6;
+		h*=metal ? .26 : .88;
 	}
 	// Perturb the actual surface normal, independent of the mesh UV scale.
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);

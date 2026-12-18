@@ -8,12 +8,12 @@ func _ready():
 		var s=AudioStreamPlayer.new()
 		add_child(s)
 		sources.append(s)
-	for kind in ["bang","smg","shotgun","start","pain","buy","reward","reload","knife","roar","step","groan","impact","slide","draw","hatch"]:
+	for kind in ["bang","smg","shotgun","start","pain","buy","bottle","reward","reload","knife","roar","step","groan","impact","slide","draw","hatch"]:
 		var w=AudioStreamWAV.new()
 		w.format=AudioStreamWAV.FORMAT_16_BITS
 		w.mix_rate=22050
 		var bytes=PackedByteArray()
-		var count=int(22050*(0.78 if kind in ["shotgun","start","reward","roar","groan","slide","hatch"] else 0.31))
+		var count=int(22050*(0.78 if kind in ["bottle","shotgun","start","reward","roar","groan","slide","hatch"] else 0.31))
 		bytes.resize(count*2)
 		var prev=0.0
 		for i in count:
@@ -31,6 +31,11 @@ func _ready():
 				"groan": v=(prev*0.29+sin(t*TAU*(113-20*t)+sin(80*t)*0.5)*0.14)*sin(t*4)
 				"pain": v=(prev+0.4*sin(t*TAU*(143-300*t)))*exp(-11*t)
 				"reward": v=0.4*sin(t*TAU*[330,440,660,880][mini(3,int(t*8))])*exp(-2*t)
+				"bottle":
+					var u=maxf(0,t-.126)
+					v=noise*.42*exp(-57*t)+sin(TAU*1320*t)*.28*exp(-12*t)
+					if t>.126: v+=prev*.68*exp(-6*u)+sin(TAU*784*u)*.27*exp(-10*u)
+					if t>.34: v+=sin(TAU*1046*(t-.34))*.22*exp(-9*(t-.34))
 				"buy": v=0.28*sin(TAU*t*(550 if t<0.08 else 825))*exp(-7*t)
 				"reload": v=noise*(exp(-45*t)+exp(-78*absf(t-0.2)))
 				"knife": v=(prev*1.35+noise*0.22)*exp(-25*absf(t-0.177))
