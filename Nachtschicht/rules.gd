@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Arsenal = preload("res://arsenal.gd")
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const PERKS = ["Schnellzug","Ladehilfe","Ausdauer","Regeneration","Vitalität","Selbstrettung"]
 const PRICES = [1500,1500,2000,2000,3000,3000]
@@ -47,7 +48,7 @@ const ECARDS = [
 	[["Panzerkern","Schüsse treffen ein Ziel mehr"],["Splitter","Kopftreffer verletzen Nachbarn"],["Schrapnell","Splitterring bei Abschuss"],["Schneide","Mehr Schaden gegen Bosse"]]]
 const FALLBACK = [["Patronengurt","Volle Reserve für beide Waffen"],["Schichtzulage","+500 Punkte"],["Medikament","Volle Heilung und +5 Leben"]]
 
-static func gun(id):
+static func gun(id, loadout = {}):
 	var group = 0
 	for k in [5,11,16,22,26,29]:
 		if id >= k: group += 1
@@ -58,6 +59,9 @@ static func gun(id):
 		g.mag=25; g.dmg=63
 	if id == 31:
 		g.mag=4; g.dmg=70; g.pellets=6; g.spread=0.06
+	g.atts = Arsenal.normalized_loadout(id, loadout)
+	g.mods = Arsenal.aggregate(id, g.atts)
+	g.style = Arsenal.spec(id).style
 	return g
 
 static func wave(n, difficulty, echo, deferred):

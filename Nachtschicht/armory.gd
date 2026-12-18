@@ -39,7 +39,7 @@ static func mount(y,room,face,id,cost):
 	var view=MeshInstance3D.new()
 	var plate=QuadMesh.new()
 	plate.size=Vector2(2.427,.831)
-	plate.material=Drawings.material(group,y.paint)
+	plate.material=Drawings.material(id,y.paint)
 	view.mesh=plate
 	view.position=Vector3(0,-.045,.094)
 	view.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

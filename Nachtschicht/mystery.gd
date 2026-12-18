@@ -33,6 +33,7 @@ var rays
 var sparks
 var preview
 var sequence=[]
+var loadouts={}
 var random=RandomNumberGenerator.new()
 var key_name=""
 var readout=-1
@@ -237,14 +238,14 @@ func show_gun(id):
 	if id==candidate: return
 	if preview: preview.free()
 	candidate=id
-	var gun=R.gun(id)
+	var gun=R.gun(id,loadouts.get(id,{}))
 	preview=Guns.model(stage,gun,true)
-	var rear=.25 if gun.group==1 else .29
-	var total=gun.length+.075+rear
+	var b=Guns.bounds_z(gun)
+	var total=maxf(.32,b.y-b.x)
 	var scale_factor=1.61/total
 	preview.scale=Vector3.ONE*scale_factor
 	preview.rotation.y=PI/2
-	preview.position.x=(gun.length+.075-rear)*.5*scale_factor
+	preview.position.x=-(b.x+b.y)*.5*scale_factor
 
 func close():
 	if preview: preview.free()

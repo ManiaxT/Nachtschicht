@@ -1,5 +1,6 @@
 extends Node3D
 const R=preload("res://rules.gd")
+const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 var winter=true
 const Yard=preload("res://yard.gd")
@@ -100,6 +101,21 @@ var foot_clock=0.0
 var last_threat=0.0
 var last_room=9
 var aimlight=OmniLight3D.new()
+var weapon_xp={}
+var weapon_loadouts={}
+var weapon_toast=""
+var weapon_toast_time=0.0
+var editor_group=0
+var editor_weapon=0
+var editor_slot="optic"
+var editor_hover=-1
+var editor_yaw=-0.52
+var editor_pitch=0.12
+var editor_zoom=1.0
+var editor_drag=false
+var editor_rig=Node3D.new()
+var editor_pivot=Node3D.new()
+var editor_preview=null
 
 func _ready():
 	testing=OS.get_cmdline_user_args().has("--verify") or OS.get_cmdline_user_args().has("--capture")
@@ -112,6 +128,9 @@ func _ready():
 		difficulty=profile.get_value("option","stufe",1)
 		winter=profile.get_value("option","frostwacht",true)
 		starter=profile.get_value("option","startwaffe",0)
+		var restored=Arsenal.restore_from(profile)
+		weapon_xp=restored.xp
+		weapon_loadouts=restored.loadouts
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
@@ -134,6 +153,21 @@ func _ready():
 	aimlight.omni_range=4.5
 	aimlight.light_color=Color("ffb455")
 	aimlight.light_energy=0
+	editor_rig.visible=false
+	editor_rig.scale=Vector3.ONE*0.32
+	editor_rig.position=Vector3(-0.017,0.044,-0.275)
+	cam.add_child(editor_rig)
+	editor_rig.add_child(editor_pivot)
+	for spec_light in [
+		[Vector3(1.1,0.85,0.75),"fff0d8",1.35,3.5],
+		[Vector3(-1.15,0.45,-0.65),"7de8ff",1.25,3.5],
+		[Vector3(0.0,-0.65,0.85),"c9d8e8",0.45,3.0]]:
+		var lamp=OmniLight3D.new()
+		lamp.position=spec_light[0]
+		lamp.light_color=Color(spec_light[1])
+		lamp.light_energy=spec_light[2]
+		lamp.omni_range=spec_light[3]
+		editor_rig.add_child(lamp)
 	hud=Hud.new()
 	hud.game=self
 	add_child(hud)
@@ -150,6 +184,7 @@ func save():
 	profile.set_value("option","stufe",difficulty)
 	profile.set_value("option","startwaffe",starter)
 	profile.set_value("option","frostwacht",winter)
+	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
 	profile.save("user://profil.cfg")
 
 func change(next):
@@ -212,6 +247,85 @@ func menu():
 	enemies=[diver,runner]
 	change("menu")
 
+func weapon_level(id):
+	return Arsenal.level_for_xp(int(weapon_xp.get(id,0)))
+
+func weapon_loadout(id):
+	return Arsenal.normalized_loadout(id,weapon_loadouts.get(id,{}),weapon_level(id))
+
+func equip_attachment(id,slot_name,att_id):
+	var valid=false
+	for opt in Arsenal.options_for(id,slot_name):
+		if opt.id==att_id and opt.req<=weapon_level(id):
+			valid=true
+			break
+	if not valid: return false
+	var current=weapon_loadout(id)
+	current[slot_name]=att_id
+	weapon_loadouts[id]=current
+	save()
+	return true
+
+func strip_attachments(id):
+	weapon_loadouts[id]=Arsenal.empty_loadout()
+	save()
+
+func award_weapon_xp(id,amount):
+	if id<0 or id>=R.NAMES.size() or amount<=0: return
+	var old_lvl=weapon_level(id)
+	weapon_xp[id]=int(weapon_xp.get(id,0))+amount
+	var new_lvl=weapon_level(id)
+	if new_lvl>old_lvl:
+		var unlocked=[]
+		for lv in range(old_lvl+1,new_lvl+1):
+			unlocked.append_array(Arsenal.unlocks_at_level(id,lv))
+		weapon_toast="WAFFEN-LEVEL %d  ·  %s"%[new_lvl,R.NAMES[id].to_upper()]
+		if unlocked.size()>2:
+			weapon_toast+="  ·  NEU: %s / %s (+%d)"%[unlocked[0],unlocked[1],unlocked.size()-2]
+		elif not unlocked.is_empty():
+			weapon_toast+="  ·  NEU: "+" / ".join(unlocked)
+		weapon_toast_time=4.0
+		audio.play_sfx("reward",1.18)
+		save()
+
+func rebuild_editor_preview():
+	if editor_preview:
+		editor_preview.free()
+		editor_preview=null
+	var g=R.gun(editor_weapon,weapon_loadout(editor_weapon))
+	editor_preview=Actor.Guns.model(editor_pivot,g,true)
+	var bz=Actor.Guns.bounds_z(g)
+	var span=maxf(0.32,bz.y-bz.x)
+	var s=clampf(0.76/span,0.58,1.45)
+	editor_preview.rotation.y=PI*0.5
+	editor_preview.scale=Vector3.ONE*s
+	editor_preview.position=Vector3(-(bz.x+bz.y)*0.5*s,0.0,0.0)
+
+func open_editor():
+	editor_weapon=clampi(editor_weapon if editor_weapon>=0 else starter,0,R.NAMES.size()-1)
+	editor_group=R.gun(editor_weapon).group
+	editor_slot="optic"
+	editor_hover=-1
+	editor_drag=false
+	editor_yaw=-0.52
+	editor_pitch=0.12
+	editor_zoom=1.0
+	for z in enemies: z.node.visible=false
+	editor_rig.visible=true
+	rebuild_editor_preview()
+	change("editor")
+
+func close_editor():
+	editor_drag=false
+	editor_hover=-1
+	editor_rig.visible=false
+	if editor_preview:
+		editor_preview.free()
+		editor_preview=null
+	for z in enemies: z.node.visible=true
+	save()
+	change("menu")
+
 func key_id(mode=endless):
 	return ("frost-" if winter else "")+str(int(mode))+"-"+str(difficulty)
 
@@ -222,7 +336,11 @@ func unlocked():
 
 func start(mode,seed_value=0):
 	endless=mode
+	editor_rig.visible=false
+	weapon_toast=""
+	weapon_toast_time=0.0
 	new_map(seed_value if seed_value else randi_range(1,999999))
+	yard.mystery.loadouts=weapon_loadouts
 	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100; stamina=100
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
@@ -277,13 +395,13 @@ func choice(index):
 		next_wave()
 
 func loaded(id):
-	var g=R.gun(id)
+	var g=R.gun(id,weapon_loadout(id))
 	g.ammo=mag(g)
 	g.reserve=capacity(g)
 	return g
 
-func mag(g): return roundi(g.mag*(1+0.15*levels[5]+0.3*g.ext))
-func capacity(g): return roundi(g.mag*(6 if g.group!=5 else 3)*(1+0.25*levels[10]))
+func mag(g): return maxi(1,roundi(g.mag*g.mods.mag_mul*(1+0.15*levels[5]+0.3*g.ext)))
+func capacity(g): return maxi(1,roundi(g.mag*g.mods.mag_mul*g.mods.reserve_mul*(6 if g.group!=5 else 3)*(1+0.25*levels[10])))
 func gun(): return weapons[slot]
 
 func equip():
@@ -315,22 +433,28 @@ func position_gun():
 		return
 	var g=gun()
 	var ads=smoothstep(0,1,aim_fraction)
-	if g.group==4: held.get_node("Glass").mesh.material.set_shader_parameter("aiming",smoothstep(.88,1.,ads))
+	var glass_node=held.get_node_or_null("Glass")
+	if glass_node and g.mods.has_scope:
+		glass_node.mesh.material.set_shader_parameter("aiming",smoothstep(.88,1.,ads))
 	var hip=Vector3(.191,-.137,-.325) if g.group==0 else Vector3(.223,-.19,-.37)
-	held.position=hip.lerp(Vector3(0,-sight_height,-.249 if g.group==4 else -.289),ads)
+	var ads_z=-0.249 if g.mods.has_scope else (-0.275 if g.atts.optic==3 else (-0.289 if g.atts.optic>0 else (-0.275 if g.group==0 else -0.305)))
+	held.position=hip.lerp(Vector3(0,-sight_height,ads_z),ads)
 	held.position+=Vector3(cos(bob*0.5),sin(bob),0)*(1.0-ads)*0.005
-	var recoil=kick*(0.5 if g.group==1 else (1.25 if g.group==2 else 0.85))
+	var recoil=kick*(0.5 if g.group==1 else (1.25 if g.group==2 else 0.85))*g.mods.recoil_mul
 	held.position.z+=recoil*0.042
 	var lean=muzzle_sway*(1-ads)
 	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*.225,lean*.4-(1-ads)*.084)
 	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
-	var cycle=shot_age/minf(0.42,g.delay/(1+levels[8]*0.08))
+	var cycle=shot_age/minf(0.42,(g.delay/g.mods.rpm_mul)/(1+levels[8]*0.08))
 	pump.position.z=0.109*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
-	magazine.position.y=0.0
+	magazine.position=Vector3.ZERO
 	if reload_time>0:
-		var phase=reload_time/(g.reload*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0)))
+		var phase=reload_time/(g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0)))
 		var amount=smoothstep(0,0.27,phase)*(1.0-smoothstep(0.65,1.0,phase))
-		magazine.position.y=-0.43*smoothstep(0.28,0.5,phase)*(1.0-smoothstep(0.59,0.77,phase))
+		var mag_move=smoothstep(0.28,0.5,phase)*(1.0-smoothstep(0.59,0.77,phase))
+		if g.style=="p90": magazine.position.y=0.20*mag_move
+		elif g.style=="revolver": magazine.position.x=-0.14*mag_move
+		else: magazine.position.y=-0.43*mag_move
 		held.rotation.z=-0.75*amount
 		held.rotation.x+=0.45*amount
 		held.rotation.y-=0.36*amount
@@ -530,6 +654,36 @@ func _input(e):
 		if key and e.keycode==KEY_ESCAPE:
 			close_controls()
 			return
+	if state=="editor":
+		if e is InputEventMouseMotion and editor_drag:
+			editor_yaw+=e.relative.x*0.01
+			editor_pitch=clampf(editor_pitch+e.relative.y*0.008,-0.7,0.7)
+			return
+		if e is InputEventMouseButton:
+			if not e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+				editor_drag=false
+				return
+			if e.pressed:
+				var box=Rect2(290,86,640,390)
+				if e.button_index==MOUSE_BUTTON_WHEEL_UP and box.has_point(e.position):
+					editor_zoom=clampf(editor_zoom+0.08,0.72,1.4)
+					return
+				if e.button_index==MOUSE_BUTTON_WHEEL_DOWN and box.has_point(e.position):
+					editor_zoom=clampf(editor_zoom-0.08,0.72,1.4)
+					return
+				if e.button_index==MOUSE_BUTTON_LEFT:
+					if not hud.click(e.position) and box.has_point(e.position):
+						editor_drag=true
+					return
+		if key and e.keycode==KEY_ESCAPE:
+			close_editor()
+			return
+		if key and e.keycode==KEY_R:
+			editor_yaw=-0.52
+			editor_pitch=0.12
+			editor_zoom=1.0
+			return
+		return
 	if e is InputEventMouseMotion: pad_index=-1
 	if e is InputEventJoypadButton and e.pressed:
 		var b=e.button_index
@@ -587,7 +741,7 @@ func reload_weapon():
 	if knife_out or knife_time>0: return
 	var g=gun()
 	if reload_time>0 or g.ammo>=mag(g) or g.reserve<=0: return
-	reload_time=g.reload*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))
+	reload_time=g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))
 	audio.play_sfx("reload")
 
 func toggle_blade():
@@ -673,15 +827,17 @@ func shoot():
 	var g=gun()
 	if g.ammo<=0: reload_weapon(); return
 	g.ammo-=1
-	Actor.Guns.eject(held,g.group)
+	Actor.Guns.eject(held,g.group,g.id)
 	flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
-	fire_time=g.delay/(1+levels[8]*0.08)
-	audio.play_sfx("smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang"),0.77 if g.group in [4,5] else 1.0)
+	fire_time=(g.delay/g.mods.rpm_mul)/(1+levels[8]*0.08)
+	var sfx="smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang")
+	var pitch=0.58 if g.mods.suppressed else (0.77 if g.group in [4,5] else 1.0)
+	audio.play_sfx(sfx,pitch)
 	kick=1.0
 	shot_age=0.0
 	var origin=cam.global_position
 	for pellet in range(g.pellets):
-		var spread=g.spread*(0.46 if zoom else 1.0)/(1+levels[1]*0.1+g.tune*0.36)
+		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul/(1+levels[1]*0.1+g.tune*0.36)
 		var dir=cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1).normalized()
 		var end=origin+dir*75.0
 		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,1))
@@ -706,19 +862,22 @@ func shoot():
 				index+=1
 			if part>=0: hits.append([depth,z,part])
 		hits.sort_custom(func(a,b): return a[0]<b[0])
-		var max_targets=1+g.pierce+levels[17]+(levels[20] if element==4 else 0)
+		var max_targets=1+g.pierce+g.mods.pierce_add+levels[17]+(levels[20] if element==4 else 0)
 		for j in mini(max_targets,hits.size()):
 			var hit=hits[j]
-			var amount=g.dmg*(1+0.20*g.level+0.12*levels[0])
+			var amount=g.dmg*g.mods.dmg_mul*(1+0.20*g.level+0.12*levels[0])
 			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false)
 		if hits.is_empty() and wall: puff(end,"!feb774",2)
-	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005))
+	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005)*g.mods.recoil_mul)
 
 func apply_hit(z,zone,damage,distance,dir,point,knife):
 	var head=zone==0
-	if head: damage*=2+levels[9]*0.25
-	if distance>10: damage*=1+levels[12]*0.2
+	var active_gun=gun()
+	if head: damage*=(2+levels[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
+	if distance>10: damage*=(1+levels[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
 	if distance<5: damage*=1+levels[13]*0.15
+	z.last_gun=-1 if knife else active_gun.id
+	z.last_head=head
 	if zone==2 and z.kind in ["Läufer","Infizierter"]: z.crawl=true
 	if not knife and zone==1 and damage>=45: z.arm=true
 	var n=levels[20]+(levels[23] if knife else 0)
@@ -766,6 +925,8 @@ func eliminate(z):
 	kills+=1
 	money+=100+levels[16]*10
 	hp=minf(max_hp,hp+levels[11]*3)
+	if int(z.get("last_gun",-1))>=0:
+		award_weapon_xp(int(z.last_gun),Arsenal.kill_xp(z.kind,bool(z.get("last_head",false)),bool(z.boss)))
 	var fall=z.node.create_tween()
 	fall.tween_property(z.node,"rotation:x",1.49,0.28)
 	fall.tween_property(z.node,"position:y",-1.1,0.7)
@@ -940,7 +1101,7 @@ func move_player(input,sprint_key,dt):
 		body.velocity=direction*run_speed
 	else:
 		stamina=minf(100,stamina+dt*13)
-		body.velocity=direction*speed*(0.6 if zoom else 1.0)
+		body.velocity=direction*speed*(minf(0.95,0.6*gun().mods.ads_move_mul) if zoom else 1.0)
 	body.velocity.y=-2
 
 func update_slide_camera(dt):
@@ -980,9 +1141,15 @@ func find_station():
 
 func step(dt):
 	time+=dt
+	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
 	if state=="menu":
 		cam.rotation.y=-0.38+0.045*sin(time*0.25)
 		for z in enemies: Actor.animate(z,dt*0.27)
+		return
+	if state=="editor":
+		if not editor_drag: editor_yaw+=dt*0.28
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		editor_pivot.scale=Vector3.ONE*editor_zoom
 		return
 	if state!="fight": return
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
@@ -1008,10 +1175,10 @@ func step(dt):
 		cam.rotation.x=clampf(cam.rotation.x-look.y*amount,-1.42,1.42)
 	var secondary=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
 	zoom=secondary and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
-	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7))
+	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
 	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
 	move_player(input,sprint_key,dt)
-	var target_fov=(44.0 if g.group==4 else 60.0) if zoom else (75.0+slide_blend*9.0)
+	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0)
 	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
 	for z in enemies:
 		if z.rising>0: continue
@@ -1072,18 +1239,148 @@ func studio():
 				await screenshot("soda"+str(st.id))
 		if not await check_mystery(true): fail("mystery visual test")
 		return
-	for id in [0,5,11,16,22,26,29]:
+	if OS.get_cmdline_user_args().has("--all-weapons"):
+		var dir=ProjectSettings.globalize_path("res://../tmp/all_weapons")
+		DirAccess.make_dir_recursive_absolute(dir)
+		menu()
+		open_editor()
+		for id in R.NAMES.size():
+			editor_weapon=id
+			editor_group=R.gun(id).group
+			editor_slot="optic"
+			editor_yaw=-0.58
+			editor_pitch=0.13
+			editor_zoom=1.08
+			editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+			editor_pivot.scale=Vector3.ONE*editor_zoom
+			rebuild_editor_preview()
+			await screenshot("all_weapons/%02d_%s"%[id,R.gun(id).style])
+		award_weapon_xp(16,5000)
+		for pair in [["optic",2],["muzzle",2],["underbarrel",2],["magazine",3],["stock",3]]:
+			equip_attachment(16,pair[0],pair[1])
+		editor_weapon=16
+		editor_group=R.gun(16).group
+		editor_slot="optic"
+		editor_yaw=-0.54
+		editor_pitch=0.13
+		editor_zoom=1.06
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		editor_pivot.scale=Vector3.ONE*editor_zoom
+		rebuild_editor_preview()
+		await screenshot("all_weapons/32_anker16_voll")
+		award_weapon_xp(22,5000)
+		for pair in [["optic",4],["muzzle",2],["underbarrel",1],["magazine",2],["stock",3]]:
+			equip_attachment(22,pair[0],pair[1])
+		editor_weapon=22
+		editor_group=R.gun(22).group
+		editor_slot="optic"
+		editor_yaw=-0.56
+		editor_pitch=0.12
+		editor_zoom=1.02
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		editor_pivot.scale=Vector3.ONE*editor_zoom
+		rebuild_editor_preview()
+		await screenshot("all_weapons/33_ferne_scope")
+		close_editor()
+		weapon_xp.clear()
+		weapon_loadouts.clear()
+		return
+	if OS.get_cmdline_user_args().has("--all-zombies"):
+		var dir=ProjectSettings.globalize_path("res://../tmp/all_zombies")
+		DirAccess.make_dir_recursive_absolute(dir)
+		menu()
+		await screenshot("all_zombies/08_menu")
+		for e in enemies: e.node.queue_free()
+		enemies.clear()
+		hud.visible=false
+		var anchor=yard.center(9)+Vector3(-0.6,0,2.8)
+		body.position=anchor
+		cam.fov=70
+		var spot=yard.center(9)+Vector3(-0.6,0,0.4)
+		yard.light(spot+Vector3(-1.8,2.5,2.2),"ffd8b4",1.6,10.0)
+		yard.light(spot+Vector3(2.2,2.2,-1.8),"68e4ff",1.8,10.0)
+		yard.light(spot+Vector3(1.8,1.3,2.3),"9eb8d8",0.65,9.0)
+		var kinds=[
+			["Infizierter","00_infizierter",2.05,0.96,0.38],
+			["Läufer","01_laeufer",2.05,0.96,0.40],
+			["Rufer","02_rufer",2.05,0.96,0.35],
+			["Kletterer","03_kletterer",2.05,0.96,-0.38],
+			["Brecher","04_brecher",2.48,1.18,0.44],
+			["Taucher","05_taucher",3.08,1.48,0.52],
+			["Lotsin","06_lotsin",3.08,1.48,-0.36],
+			["Echogeber","07_echogeber",3.35,1.62,0.54]
+		]
+		for row in kinds:
+			var kind=row[0]
+			var fname=row[1]
+			var dist=row[2]
+			var look_y=row[3]
+			var yaw_off=row[4]
+			body.position=spot+Vector3(0,0,dist)
+			cam.position=Vector3(0,look_y+0.10,0)
+			cam.look_at(spot+Vector3(0,look_y,0),Vector3.UP)
+			var z=Actor.zombie(yard,kind,spot,1.0)
+			z.t=0.42
+			z.node.rotation.y=PI+yaw_off
+			Actor.animate(z,0.016)
+			await screenshot("all_zombies/"+fname)
+			z.node.queue_free()
+		cam.fov=75
+		cam.position=Vector3.UP*1.63
+		hud.visible=true
+		return
+	menu()
+	await screenshot("studio_menu")
+	open_editor()
+	for pair in [[3,"editor_revolver"],[6,"editor_vector"],[9,"editor_bizon"],[14,"editor_double_barrel"],[16,"editor_m4"],[17,"editor_ak"],[18,"editor_scar"],[29,"editor_railgun"]]:
+		editor_weapon=pair[0]
+		editor_group=R.gun(editor_weapon).group
+		editor_yaw=-0.52
+		editor_pitch=0.14
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		editor_pivot.scale=Vector3.ONE
+		rebuild_editor_preview()
+		await screenshot(pair[1])
+	award_weapon_xp(16,5000)
+	equip_attachment(16,"optic",2)
+	equip_attachment(16,"muzzle",2)
+	equip_attachment(16,"underbarrel",2)
+	equip_attachment(16,"magazine",3)
+	equip_attachment(16,"stock",3)
+	editor_weapon=16
+	editor_group=R.gun(16).group
+	editor_slot="optic"
+	editor_yaw=-0.46
+	editor_pitch=0.14
+	editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+	rebuild_editor_preview()
+	await screenshot("editor_full")
+	close_editor()
+	start(true,752)
+	await get_tree().physics_frame
+	title_time=0
+	info_time=0
+	for id in [0,3,5,6,11,16,17,18,22,29]:
 		weapons[slot]=loaded(id)
 		equip()
 		await screenshot("study"+str(id))
-		if id in [0,5,11,22]:
+		if id in [5,16,17]:
 			aim_fraction=1
-			cam.fov=44 if id==22 else 60
+			cam.fov=60
 			position_gun()
-			await screenshot("sight"+str(id))
+			await screenshot("iron"+str(id))
 			cam.fov=75
 			aim_fraction=0
-
+	award_weapon_xp(22,5000)
+	equip_attachment(22,"optic",4)
+	weapons[slot]=loaded(22)
+	equip()
+	aim_fraction=1
+	cam.fov=42
+	position_gun()
+	await screenshot("scope_22")
+	cam.fov=75
+	aim_fraction=0
 	for st in yard.stations:
 		if st.kind=="gun":
 			inspect_station=1.
@@ -1091,7 +1388,9 @@ func studio():
 			last_room=st.room
 			body.position=st.p+st.normal*2.35
 			cam.look_at(st.p+Vector3.UP*1.72)
-			await screenshot("rack"+str(R.gun(st.id).group))
+			await screenshot("rack_"+R.gun(st.id).style)
+	weapon_xp.clear()
+	weapon_loadouts.clear()
 
 func verify():
 	var take_pictures=OS.get_cmdline_user_args().has("--capture")
@@ -1248,6 +1547,7 @@ func verify():
 	if not await check_mystery(take_pictures): return fail("mystery box")
 	if not await check_arrivals(take_pictures): return fail("hatch entry")
 	if not await check_actions(take_pictures): return fail("slide or blade")
+	if not await check_gunsmith(take_pictures): return fail("gunsmith")
 	await get_tree().process_frame
 	print("PASS NACHTSCHICHT: 1000 waves, 8 maps, hits, instant next wave, 6 dispensers, upgrades, radio, bosses, loss, victory")
 	get_tree().quit()
@@ -1905,6 +2205,78 @@ func check_actions(take_pictures):
 	move_player(Vector3.BACK,true,dt)
 	if slide_time>0: return false
 	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, stamina, cooldown, wall stop")
+	return true
+
+func check_gunsmith(take_pictures):
+	weapon_xp.clear()
+	weapon_loadouts.clear()
+	weapon_toast=""
+	weapon_toast_time=0.0
+	var drafts=preload("res://drafts.gd")
+	var seen_styles={}
+	for id in R.NAMES.size():
+		if weapon_level(id)!=1: return false
+		var bare=R.gun(id,weapon_loadout(id))
+		if Arsenal.equipped_count(bare.atts)!=0: return false
+		var mat=drafts.material(id,yard.paint)
+		if mat==null:
+			printerr("Wall plate failed for ",id)
+			return false
+		seen_styles[bare.style]=true
+		var disp=Actor.Guns.model(yard,bare,true)
+		if disp==null: return false
+		if disp.get_node_or_null("Glass")!=null: return false
+		disp.free()
+		weapons[0]=loaded(id)
+		slot=0
+		equip()
+		if held.get_node_or_null("Glass")!=null: return false
+	if seen_styles.size()!=R.NAMES.size(): return false
+	if equip_attachment(16,"optic",1): return false
+	var base_m4=loaded(16)
+	var base_mag=mag(base_m4)
+	award_weapon_xp(16,100)
+	if weapon_level(16)!=2 or weapon_toast_time<=0.0: return false
+	if not equip_attachment(16,"optic",1): return false
+	weapons[0]=loaded(16)
+	equip()
+	if not gun().mods.has_glass or held.get_node_or_null("Glass")==null: return false
+	award_weapon_xp(16,5000)
+	award_weapon_xp(22,5000)
+	if weapon_level(16)!=Arsenal.MAX_LEVEL or weapon_level(22)!=Arsenal.MAX_LEVEL: return false
+	for pair in [["optic",4],["muzzle",2],["underbarrel",3],["magazine",3],["stock",3]]:
+		if not equip_attachment(16,pair[0],pair[1]): return false
+	weapons[0]=loaded(16)
+	equip()
+	aim_fraction=1.0
+	position_gun()
+	aim_fraction=0.0
+	if mag(gun())<=base_mag or not gun().mods.suppressed or not gun().mods.has_scope: return false
+	if held.get_node_or_null("Glass")==null: return false
+	var cfg=ConfigFile.new()
+	var test_xp={16:5100,0:0}
+	var test_load={16:weapon_loadout(16),0:{"optic":2,"muzzle":0,"underbarrel":0,"magazine":0,"stock":0}}
+	Arsenal.write_to(cfg,test_xp,test_load)
+	var copy=ConfigFile.new()
+	if copy.parse(cfg.encode_to_text())!=OK: return false
+	var restored=Arsenal.restore_from(copy)
+	if restored.xp.get(16,0)!=5100 or restored.loadouts.has(0): return false
+	if restored.loadouts.get(16,{}).get("optic",0)!=4: return false
+	menu()
+	open_editor()
+	if state!="editor" or not editor_rig.visible or editor_preview==null: return false
+	editor_weapon=16
+	editor_group=R.gun(16).group
+	editor_slot="optic"
+	rebuild_editor_preview()
+	if take_pictures: await screenshot("editor")
+	close_editor()
+	if state!="menu" or editor_rig.visible or editor_preview!=null: return false
+	weapon_xp.clear()
+	weapon_loadouts.clear()
+	weapon_toast=""
+	weapon_toast_time=0.0
+	print("PASS: gunsmith, 32 distinct models & wallplates, weapon XP/levels, attachment unlocks, profile round trip")
 	return true
 
 func fail(reason):

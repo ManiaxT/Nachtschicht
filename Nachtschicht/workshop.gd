@@ -165,6 +165,138 @@ func screw(p,r,b=FRONT,c="697175",finish_type=STEEL):
 	cyl(p,r,r*.44,c,finish_type,b,12,r*.094)
 	cyl(p+b.z*r*.23,r*.53,r*.055,"0d1218",SATIN if finish_type==SATIN else RUBBER,b,6)
 
+# Extrude a 2D (z, y) side-profile silhouette symmetrically along X (-half_w .. +half_w).
+func extrude_side(pts_in,half_w,c,kind=STEEL,bevel=.0):
+	var pts=PackedVector2Array()
+	for q in pts_in:
+		var v=Vector2(q[0],q[1]) if typeof(q)!=TYPE_VECTOR2 else q
+		if pts.is_empty() or pts[pts.size()-1].distance_squared_to(v)>.00000001:
+			pts.append(v)
+	if pts.size()>1 and pts[0].distance_squared_to(pts[pts.size()-1])<=.00000001:
+		pts.remove_at(pts.size()-1)
+	if pts.size()<3: return
+	var area=0.
+	for i in pts.size():
+		var p0=pts[i]
+		var p1=pts[(i+1)%pts.size()]
+		area+=p0.x*p1.y-p1.x*p0.y
+	if absf(area)<.00000001: return
+	if area<0.: pts.reverse()
+	var n=pts.size()
+	var e=minf(bevel,half_w*.72)
+	var p_in=pts
+	var use_bevel=e>.0001
+	if use_bevel:
+		var inset=PackedVector2Array()
+		for i in n:
+			var prev_p=pts[(i-1+n)%n]
+			var cur_p=pts[i]
+			var next_p=pts[(i+1)%n]
+			var e0=(cur_p-prev_p).normalized()
+			var e1=(next_p-cur_p).normalized()
+			var n0=Vector2(-e0.y,e0.x)
+			var n1=Vector2(-e1.y,e1.x)
+			var m_dir=n0+n1
+			var scale=e
+			if m_dir.length_squared()<.0001:
+				m_dir=n0
+			else:
+				m_dir=m_dir.normalized()
+				scale=e/maxf(.42,n0.dot(m_dir))
+			var max_lim=minf(cur_p.distance_to(prev_p),cur_p.distance_to(next_p))*.38
+			scale=minf(scale,minf(e*1.9,max_lim))
+			inset.append(cur_p+m_dir*scale)
+		var in_area=0.
+		for i in n:
+			var a=inset[i]
+			var b=inset[(i+1)%n]
+			in_area+=a.x*b.y-b.x*a.y
+		var test_tris=Geometry2D.triangulate_polygon(inset)
+		if in_area>.00000001 and test_tris.size()==(n-2)*3:
+			p_in=inset
+		else:
+			use_bevel=false
+			e=0.
+	var tris=Geometry2D.triangulate_polygon(p_in)
+	if tris.is_empty():
+		use_bevel=false
+		e=0.
+		p_in=pts
+		tris=Geometry2D.triangulate_polygon(pts)
+	if tris.is_empty(): return
+	ink(c,kind)
+	var wall_x=half_w-e if use_bevel else half_w
+	var base_r=verts.size()
+	for q in p_in: vertex(Vector3(half_w,q.y,q.x),X)
+	var base_l=verts.size()
+	for q in p_in: vertex(Vector3(-half_w,q.y,q.x),-X)
+	for k in range(0,tris.size(),3):
+		var i0=tris[k]
+		var i1=tris[k+1]
+		var i2=tris[k+2]
+		if (p_in[i1]-p_in[i0]).cross(p_in[i2]-p_in[i0])<0.:
+			var tmp=i1
+			i1=i2
+			i2=tmp
+		indices.append_array(PackedInt32Array([base_r+i0,base_r+i1,base_r+i2,base_l+i0,base_l+i2,base_l+i1]))
+	for i in n:
+		var j=(i+1)%n
+		var r0=Vector3(wall_x,pts[i].y,pts[i].x)
+		var r1=Vector3(wall_x,pts[j].y,pts[j].x)
+		var l0=Vector3(-wall_x,pts[i].y,pts[i].x)
+		var l1=Vector3(-wall_x,pts[j].y,pts[j].x)
+		tag.y=0.
+		quad(r0,l0,l1,r1)
+		if use_bevel:
+			var ri0=Vector3(half_w,p_in[i].y,p_in[i].x)
+			var ri1=Vector3(half_w,p_in[j].y,p_in[j].x)
+			var li0=Vector3(-half_w,p_in[i].y,p_in[i].x)
+			var li1=Vector3(-half_w,p_in[j].y,p_in[j].x)
+			tag.y=.84
+			quad(ri0,r0,r1,ri1)
+			quad(l0,li0,li1,l1)
+	tag.y=0.
+
+# Loft chamfered octagonal cross-sections ordered from +Z (back) to -Z (front).
+# Row format: [z, w_bot, w_top, y_bot, y_top, c_bot, c_top]
+func loft_oct(sections,c,kind=STEEL):
+	if sections.size()<2: return
+	ink(c,kind)
+	var prev=null
+	var first=null
+	for row in sections:
+		var z=row[0]
+		var hb=row[1]*.5
+		var ht=row[2]*.5
+		var yb=row[3]
+		var yt=row[4]
+		var hh=maxf(.0005,(yt-yb)*.45)
+		var cb=clampf(row[5],.0002,minf(hb*.86,hh))
+		var ct=clampf(row[6],.0002,minf(ht*.86,hh))
+		var ring=PackedVector3Array([
+			Vector3(ht-ct,yt,z),
+			Vector3(-ht+ct,yt,z),
+			Vector3(-ht,yt-ct,z),
+			Vector3(-hb,yb+cb,z),
+			Vector3(-hb+cb,yb,z),
+			Vector3(hb-cb,yb,z),
+			Vector3(hb,yb+cb,z),
+			Vector3(ht,yt-ct,z)
+		])
+		if prev!=null:
+			for idx in 8:
+				var nxt=(idx+1)%8
+				tag.y=.80 if (idx==1 or idx==3 or idx==5 or idx==7) else 0.
+				quad(prev[idx],prev[nxt],ring[nxt],ring[idx])
+		else:
+			first=ring
+			tag.y=0.
+			face(ring,Z)
+		prev=ring
+	tag.y=0.
+	prev.reverse()
+	face(prev,-Z)
+
 func finish_mesh(key=""):
 	if cache.has(key): return cache[key]
 	if verts.is_empty(): return null

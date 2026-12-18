@@ -1,5 +1,6 @@
 extends Control
 const R=preload("res://rules.gd")
+const Arsenal=preload("res://arsenal.gd")
 const LIGHT=Color("f3eddc")
 const ORANGE=Color("edbf77")
 const MINT=Color("9ee6ee")
@@ -65,7 +66,42 @@ func click(p):
 				var id=act.left(-1)
 				c.adjust(id,c.get(id)+(0.05 if act.ends_with("+") else -0.05))
 				g.save()
-			return
+			return true
+		if g.state=="editor":
+			if act=="ed_close": g.close_editor()
+			elif act=="ed_strip":
+				g.strip_attachments(g.editor_weapon)
+				g.audio.play_sfx("draw",0.85)
+				g.rebuild_editor_preview()
+			elif act=="ed_starter":
+				if g.editor_weapon<5 and g.editor_weapon<g.unlocked():
+					g.starter=g.editor_weapon
+					g.save()
+					g.audio.play_sfx("buy",1.1)
+			elif act.begins_with("ed_grp/"):
+				g.editor_group=int(act.trim_prefix("ed_grp/"))
+				g.editor_weapon=Arsenal.group_ids(g.editor_group)[0]
+				g.editor_hover=-1
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("draw",1.0)
+			elif act.begins_with("ed_wpn/"):
+				g.editor_weapon=int(act.trim_prefix("ed_wpn/"))
+				g.editor_hover=-1
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("draw",1.05)
+			elif act.begins_with("ed_slot/"):
+				g.editor_slot=act.trim_prefix("ed_slot/")
+				g.editor_hover=-1
+				g.audio.play_sfx("draw",0.95)
+			elif act.begins_with("ed_att/"):
+				var att_id=int(act.trim_prefix("ed_att/"))
+				if g.equip_attachment(g.editor_weapon,g.editor_slot,att_id):
+					g.audio.play_sfx("buy",1.08)
+					g.rebuild_editor_preview()
+				else:
+					g.audio.play_sfx("draw",0.55)
+			buttons=[]
+			return true
 		match act:
 			"location":
 				g.winter=not g.winter
@@ -73,6 +109,7 @@ func click(p):
 				g.menu()
 			"endless": g.start(true)
 			"story": g.start(false)
+			"editor": g.open_editor()
 			"menu": g.menu()
 			"help": g.change("help")
 			"resume": g.change(g.previous)
@@ -86,7 +123,8 @@ func click(p):
 			"laut": g.loudness=fmod(snappedf(g.loudness+0.2,0.2),1.2); g.audio.volume=g.loudness; g.save()
 			_: g.choice(act)
 		buttons=[]
-		return
+		return true
+	return false
 
 func move_slider(x):
 	if drag=="": return
@@ -147,18 +185,159 @@ func menu(g):
 		rect(i*12,0,12,720,Color(0.018,0.053,0.071,clampf(1.14-i/78.0,0,0.98)))
 	header(71,82)
 	txt(65,191,"NACHTSCHICHT",92,LIGHT,heading)
-	btn(73,209,394,45,"Karte   /   "+("FROSTWACHT" if g.winter else "HAFEN"),"location")
-	btn(73,266,394,53,"ENDLOS","endless",true)
-	txt(74,344,"Überlebe so viele Runden wie möglich.",17,LIGHT)
-	btn(73,361,394,49,"FUNKSPUR","story")
-	txt(74,435,"Entschlüssle das Signal und besiege seinen Ursprung.",17,LIGHT)
-	btn(73,460,190,43,["Leicht","Normal","Schwer"][g.difficulty],"difficulty")
-	btn(275,460,192,43,R.ELEMENTS[g.element],"element")
-	btn(73,511,394,43,"Start   /   "+R.NAMES[g.starter]+"     "+str(g.unlocked())+"/5","starter")
+	btn(73,207,394,42,"Karte   /   "+("FROSTWACHT" if g.winter else "HAFEN"),"location")
+	btn(73,258,394,48,"ENDLOS","endless",true)
+	txt(74,325,"Überlebe so viele Runden wie möglich.",16,LIGHT)
+	btn(73,336,394,44,"FUNKSPUR","story")
+	txt(74,399,"Entschlüssle das Signal und besiege seinen Ursprung.",16,LIGHT)
+	btn(73,412,394,44,"WAFFEN-EDITOR   /   GUNSMITH","editor")
+	btn(73,464,190,41,["Leicht","Normal","Schwer"][g.difficulty],"difficulty")
+	btn(275,464,192,41,R.ELEMENTS[g.element],"element")
+	btn(73,513,394,41,"Start   /   "+R.NAMES[g.starter]+"     "+str(g.unlocked())+"/5","starter")
 	btn(73,562,394,43,"Steuerung & Maus","controls")
 	btn(73,614,190,43,"Anleitung","help")
 	btn(275,614,192,43,"Beenden","quit")
 	txt(74,694,"BESTE RUNDE   /   ENDLOS  %02d    FUNKSPUR  %02d"%[g.records.get(g.key_id(true),0),g.records.get(g.key_id(false),0)],15,MINT,mono)
+
+const CLASS_SHORT=["PISTOLE","SMG","SCHROT","STURM","PRÄZISION","MG","SPEZIAL"]
+
+func tab_btn(x,y,w,h,s,action,selected=false,sub=""):
+	var b=Rect2(x,y,w,h)
+	var hover=b.has_point(get_local_mouse_position())
+	var bg=ORANGE if selected else (Color("24424ef2") if hover else Color("11212aed"))
+	rect(x,y,w,h,bg)
+	rect(x,y+h-2,w,2,MINT if hover and not selected else (LIGHT if selected else Color("344b57")))
+	if sub=="":
+		txt(x+w*.5,y+h*.5+5,s,13,DARK if selected else LIGHT,mono,.5)
+	else:
+		txt(x+10,y+16,s,12,DARK if selected else ORANGE,mono)
+		txt(x+10,y+31,sub,11,DARK if selected else MUTED,font)
+	buttons.append([b,action])
+
+func draw_editor(g):
+	var mouse=get_local_mouse_position()
+	# Solid framed panels around the transparent 3D turntable showcase (290, 86, 640, 390)
+	rect(0,0,1280,76,Color("07141bf2"))
+	rect(0,75,1280,1,Color("3c5561"))
+	rect(20,86,260,390,Color("0a1820eb"))
+	rect(940,86,320,390,Color("0a1820eb"))
+	rect(20,486,1240,222,Color("0a1820f2"))
+	# Showcase corner brackets only (no opaque fill over the 3D weapon!)
+	var sx=290; var sy=86; var sw=640; var sh=390
+	for c in [
+		[sx,sy,1,1],[sx+sw,sy,-1,1],
+		[sx,sy+sh,1,-1],[sx+sw,sy+sh,-1,-1]]:
+		rect(c[0]+(0 if c[2]>0 else -20),c[1],20,2,MINT)
+		rect(c[0]+(0 if c[2]>0 else -2),c[1]+(0 if c[3]>0 else -20),2,20,MINT)
+	txt(26,52,"WAFFEN-EDITOR",36,LIGHT,heading)
+	txt(28,68,"BO4 / MW   ·   GUNSMITH",11,MINT,mono)
+	for grp in CLASS_SHORT.size():
+		tab_btn(336+grp*112,18,106,38,CLASS_SHORT[grp],"ed_grp/"+str(grp),g.editor_group==grp)
+	tab_btn(1134,18,126,38,"ZURÜCK","ed_close",false)
+	# Left weapon list
+	var ids=Arsenal.group_ids(g.editor_group)
+	for idx in ids.size():
+		var wid=ids[idx]
+		var wx=28; var wy=94+idx*62; var ww=244; var wh=56
+		var r=Rect2(wx,wy,ww,wh)
+		var hover=r.has_point(mouse)
+		var sel=wid==g.editor_weapon
+		rect(wx,wy,ww,wh,Color("213f4bf2") if sel else (Color("182d38ed") if hover else Color("102029dd")))
+		rect(wx,wy,3,wh,ORANGE if sel else (MINT if hover else Color("304753")))
+		var xp=int(g.weapon_xp.get(wid,0))
+		var prog=Arsenal.xp_progress(xp)
+		var spec=Arsenal.spec(wid)
+		var cur_load=g.weapon_loadout(wid)
+		var eq_n=Arsenal.equipped_count(cur_load)
+		txt(wx+10,wy+20,R.NAMES[wid],16,ORANGE if sel else LIGHT,font)
+		txt(wx+ww-8,wy+19,"LVL %d"%prog.level,13,MINT,mono,1)
+		txt(wx+10,wy+36,spec.tag,11,MUTED,font)
+		txt(wx+ww-8,wy+36,"%d/5"%eq_n,11,ORANGE if eq_n>0 else MUTED,mono,1)
+		rect(wx+10,wy+46,ww-20,3,Color("22343d"))
+		var ratio=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
+		rect(wx+10,wy+46,(ww-20)*ratio,3,GOLD if prog.maxed else MINT)
+		buttons.append([r,"ed_wpn/"+str(wid)])
+	# Showcase overlays
+	var w_id=g.editor_weapon
+	var w_spec=Arsenal.spec(w_id)
+	var w_xp=int(g.weapon_xp.get(w_id,0))
+	var w_prog=Arsenal.xp_progress(w_xp)
+	txt(sx+16,sy+34,R.NAMES[w_id].to_upper(),28,LIGHT,heading)
+	txt(sx+17,sy+52,R.CLASS_NAMES[R.gun(w_id).group].to_upper()+"   ·   "+w_spec.tag,13,MINT,mono)
+	txt(sx+sw-16,sy+28,"LVL %d / %d"%[w_prog.level,Arsenal.MAX_LEVEL],16,GOLD if w_prog.maxed else ORANGE,mono,1)
+	var xp_label="MAX LEVEL" if w_prog.maxed else ("%d / %d XP"%[w_prog.cur,w_prog.need])
+	txt(sx+sw-16,sy+45,xp_label,11,MUTED,mono,1)
+	rect(sx+sw-176,sy+52,160,5,Color("1e3038"))
+	var xp_ratio=1.0 if w_prog.maxed else clampf(float(w_prog.cur)/maxf(1.0,float(w_prog.need)),0.0,1.0)
+	rect(sx+sw-176,sy+52,160*xp_ratio,5,GOLD if w_prog.maxed else ORANGE)
+	txt(sx+16,sy+sh-14,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",12,MUTED,mono)
+	# Bottom slot tabs & cards (evaluate hover before drawing right-hand stat deltas!)
+	var active_load=g.weapon_loadout(w_id)
+	for s_idx in Arsenal.SLOTS.size():
+		var sl=Arsenal.SLOTS[s_idx]
+		var eq_opt=Arsenal.option_by_id(w_id,sl,active_load[sl])
+		tab_btn(32+s_idx*204,496,196,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,eq_opt.name)
+	tab_btn(1068,496,180,38,"ALLE ENTFERNEN","ed_strip",false)
+	var opts=Arsenal.options_for(w_id,g.editor_slot)
+	var hovered_opt=null
+	g.editor_hover=-1
+	for o_idx in opts.size():
+		var opt=opts[o_idx]
+		var cx=32+o_idx*244; var cy=544; var cw=236; var ch=152
+		var r=Rect2(cx,cy,cw,ch)
+		var hover=r.has_point(mouse)
+		if hover:
+			g.editor_hover=opt.id
+			hovered_opt=opt
+		var unlocked=opt.req<=w_prog.level
+		var equipped=active_load[g.editor_slot]==opt.id
+		var bg=Color("293a3fef") if equipped else (Color("1a313ced") if hover else Color("101f27e8"))
+		rect(cx,cy,cw,ch,bg)
+		rect(cx,cy,cw,4,ORANGE if equipped else (MINT if unlocked and hover else (Color("486370") if unlocked else Color("6e302c"))))
+		txt(cx+12,cy+28,opt.name,16,LIGHT if unlocked else MUTED,font)
+		var status_txt="AUSGERÜSTET" if equipped else ("BEREIT" if unlocked else "LVL %d NÖTIG"%opt.req)
+		var status_col=ORANGE if equipped else (MINT if unlocked else BLOOD)
+		txt(cx+12,cy+48,status_txt,12,status_col,mono)
+		draw_multiline_string(font,Vector2(cx+12,cy+72),opt.desc,HORIZONTAL_ALIGNMENT_LEFT,cw-24,13,-1,LIGHT if unlocked else MUTED)
+		if not unlocked:
+			txt(cx+12,cy+ch-14,"Durch Abschüsse freischalten",11,MUTED,font)
+		elif equipped:
+			txt(cx+12,cy+ch-14,"Aktiv im Durchlauf",11,ORANGE,font)
+		else:
+			txt(cx+12,cy+ch-14,"Klicken zum Ausrüsten",11,MINT,font)
+		buttons.append([r,"ed_att/"+str(opt.id)])
+	# Right stats & starter panel (uses live hover preview!)
+	var preview_load=active_load.duplicate()
+	if hovered_opt!=null:
+		preview_load[g.editor_slot]=hovered_opt.id
+	var base_gun=R.gun(w_id)
+	var bars=Arsenal.stat_bars(base_gun,preview_load)
+	txt(956,114,"WAFFENWERTE",17,LIGHT,heading)
+	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / 5 AUFSÄTZE"%Arsenal.equipped_count(active_load)),11,MINT if hovered_opt!=null else ORANGE,mono,1)
+	rect(956,124,288,1,Color("304753"))
+	for b_idx in bars.size():
+		var st=bars[b_idx]
+		var by=148+b_idx*32
+		txt(956,by,st.name,11,MUTED,mono)
+		txt(1244,by,st.text,11,LIGHT,mono,1)
+		rect(956,by+6,288,8,Color("1a2a33"))
+		var bw=288.0*st.base
+		var cw=288.0*st.cur
+		rect(956,by+6,minf(bw,cw),8,Color("5a7e8f"))
+		if cw>bw+0.5:
+			rect(956+bw,by+6,cw-bw,8,Color("4ce09a"))
+		elif cw<bw-0.5:
+			rect(956+cw,by+6,bw-cw,8,Color("e85c4f"))
+	rect(956,342,288,1,Color("304753"))
+	if hovered_opt!=null:
+		txt(956,364,hovered_opt.name.to_upper(),13,ORANGE if hovered_opt.req<=w_prog.level else BLOOD,mono)
+		draw_multiline_string(font,Vector2(956,384),hovered_opt.desc,HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,LIGHT)
+	else:
+		txt(956,364,"FORTSCHRITT",12,MINT,mono)
+		draw_multiline_string(font,Vector2(956,384),"Jede Waffe startet auf Level 1 ohne Aufsätze. Abschüsse bringen XP für Visiere, Mündungen, Griffe, Magazine und Schäfte.",HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,MUTED)
+	if w_id<5 and w_id<g.unlocked():
+		var is_start=g.starter==w_id
+		tab_btn(956,426,288,38,"AKTIVE STARTWAFFE" if is_start else "ALS STARTWAFFE WÄHLEN","ed_starter",is_start)
 
 var map_scale=1.
 var map_origin=Vector2.ZERO
@@ -353,6 +532,13 @@ func counters(g,w):
 	if g.sprinting or g.slide_time>0:
 		ink(315,637,"Rutschen" if g.slide_time>0 else c.label("slide")+" · Rutschen",14,ICE if g.stamina>=g.SLIDE_COST else MUTED,mono,1)
 	var blade=g.knife_out or g.knife_time>0
+	if not blade:
+		var prog=Arsenal.xp_progress(int(g.weapon_xp.get(w.id,0)))
+		var wlvl_txt="LVL %d"%prog.level
+		ink(1108,579,wlvl_txt,12,GOLD if prog.maxed else MINT,mono,1)
+		rect(1118,572,122,4,Color("1a2a33cc"))
+		var pr=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
+		rect(1118,572,122*pr,4,GOLD if prog.maxed else accent)
 	var nameplate="Messer" if blade else w.name+("  +"+str(w.level) if w.level else "")
 	ink(1241,605,nameplate,24,accent,serif,1)
 	if blade:
@@ -409,6 +595,14 @@ func gameplay(g):
 			var tip=Vector2(640,360)+d*130
 			draw_colored_polygon(PackedVector2Array([tip,tip-d.rotated(0.52)*14,tip-d.rotated(-0.52)*14]),ORANGE if delta.length()<2.6 else MUTED)
 	if g.title_time>0 and (g.boss!="" or g.wave>=15 and g.wave%10==5): ink(640,188,g.banner,30,GOLD,serif,0.5)
+	if g.weapon_toast_time>0:
+		var alpha=clampf(g.weapon_toast_time/0.6,0.0,1.0)
+		var tw=clampf(mono.get_string_size(g.weapon_toast,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+48.0,320.0,1100.0)
+		var tx=640.0-tw*0.5
+		rect(tx,108,tw,34,Color(0.03,0.08,0.11,0.88*alpha))
+		rect(tx,108,tw,3,Color(0.95,0.78,0.50,alpha))
+		txt(640,130,g.weapon_toast,15,Color(0.95,0.93,0.86,alpha),mono,0.5)
+	var optic_id=int(w.get("atts",{}).get("optic",0))
 	for i in 4:
 		var dir=Vector2.RIGHT.rotated(i*PI/2)
 		var center=Vector2(640,360)
@@ -417,8 +611,21 @@ func gameplay(g):
 			draw_line(center+dir*gap,center+dir*(gap+7),Color.BLACK,4)
 			draw_line(center+dir*gap,center+dir*(gap+7),LIGHT,2)
 		elif i==0:
-			draw_circle(center,3.8,Color("3a1614"))
-			draw_circle(center,2.4,Color("ff5f43"))
+			match optic_id:
+				0: pass # Bare iron sights: rely on the 3D iron sight posts!
+				1:
+					draw_circle(center,3.6,Color("3a1614"))
+					draw_circle(center,2.3,Color("ff5f43"))
+				2:
+					draw_arc(center,10.0,0,TAU,28,Color("ff5f43cc"),1.6,true)
+					draw_circle(center,2.2,Color("ff7a5c"))
+				3:
+					for s in [-1,1]:
+						draw_line(center+Vector2(s*4,0),center+Vector2(s*11,0),Color("ffb64a"),1.6)
+						draw_line(center+Vector2(0,s*4),center+Vector2(0,s*11),Color("ffb64a"),1.6)
+					draw_circle(center,2.1,Color("ff5f43"))
+				4:
+					draw_circle(center,1.9,Color("ff5f43"))
 		if g.hit_time>0:
 			dir=dir.rotated(PI/4)
 			draw_line(center+dir*8,center+dir*17,ORANGE if g.hit_head else Color.WHITE,3)
@@ -430,6 +637,7 @@ func _draw():
 	if not g or not g.yard: return
 	buttons=[]
 	if g.state=="menu": menu(g); return
+	if g.state=="editor": draw_editor(g); return
 	if g.state=="fight": gameplay(g); return
 	rect(0,0,1280,720,Color("05141adf"))
 	if g.state=="controls":
@@ -445,7 +653,8 @@ func _draw():
 				txt(84,209+i*38,rows[i][0],18,MINT,mono)
 				txt(426,209+i*38,rows[i][1],19,LIGHT)
 			txt(84,522,"Öffne Wege, schalte den Strom ein und verbessere Waffen an der Werkbank.",20,LIGHT)
-			txt(84,557,"Funkspur: Aktiviere die drei Empfänger in der angezeigten Reihenfolge, dann den Sendemast.",19,LIGHT)
+			txt(84,554,"Funkspur: Aktiviere die drei Empfänger in der angezeigten Reihenfolge, dann den Sendemast.",18,LIGHT)
+			txt(84,583,"Waffen sammeln durch Abschüsse XP und schalten Aufsätze für den Waffen-Editor frei.",18,MINT)
 			btn(84,605,275,51,"Zurück","menu")
 		"draft":
 			txt(80,182,"WÄHLE EINE VERBESSERUNG",53,LIGHT,heading)
