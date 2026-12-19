@@ -7,7 +7,7 @@ void vertex(){
 	float u=8.5*t-3.4*TIME+phase+UV.y*.83;
 	float wind=.15*sin(u)+.037*sin(2.4*u);
 	VERTEX=vec3(2.04*t,(.5-UV.y)*.86+t*(.054*sin(u)-.092*t),wind*t);
-	NORMAL=normalize(vec3(-t*1.38*cos(u),.14*t*cos(u),1.));
+	NORMAL=normalize(vec3(-t*.625*cos(u),.14*t*cos(u),1.));
 }
 void fragment(){
 	float wear=texture(silk,UV*vec2(.67,.34)).r;
@@ -18,7 +18,6 @@ void fragment(){
 	float star=1.-smoothstep(.26,.31,max(abs(q.x),abs(q.y))+min(abs(q.x),abs(q.y))*3.);
 	float mark=max(star,max(rim,trim));
 	ALBEDO=mix(vec3(.39,.009,.025),vec3(.98,.56,.165),mark)*(.54+wear);
-	if(!FRONT_FACING) NORMAL=-NORMAL;
 	EMISSION=ALBEDO*.23;
 	ROUGHNESS=.72;
 }

@@ -14,6 +14,8 @@ var lamp=OmniLight3D.new()
 var readout=[]
 var charge=[]
 var spin
+var powered_state=false
+var flash_time=0.0
 
 func cabinet(m):
 	# A naval induction press with ribbed copper columns and a recessed display.
@@ -95,7 +97,21 @@ func build(y,p,normal):
 	lamp.distance_fade_begin=12
 	lamp.distance_fade_length=6
 	add_child(lamp)
+	shell.set_instance_shader_parameter("current",.025)
+	rotor.set_instance_shader_parameter("current",.025)
+	lamp.light_energy=0.
+	for bar_node in charge: bar_node.set_instance_shader_parameter("current",.02)
 	return readout[0]
+
+func _process(dt):
+	if powered_state:
+		rotor.rotate_z(dt*0.65)
+	if flash_time>0.:
+		flash_time=maxf(0.,flash_time-dt)
+		lamp.light_energy=lerpf(.78 if powered_state else 0.,4.,flash_time/.65)
+
+func hide_readout():
+	for lbl in readout: lbl.visible=false
 
 func line(i,word,color,size):
 	var label=readout[i]
@@ -104,26 +120,36 @@ func line(i,word,color,size):
 	label.pixel_size=minf(size,1.401/maxf(1.,label.font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,84).x))
 
 func refresh(powered,g,element,controls):
+	powered_state=powered
+	for lbl in readout: lbl.visible=true
 	var tint=R.TINT[element]
+	var tc=Color(tint).srgb_to_linear()
+	var tv=Vector3(tc.r,tc.g,tc.b)
 	var full=g.level>=R.FORGE_MAX
+	var switching=full and element!=g.infusion
 	var next=mini(g.level+1,R.FORGE_MAX)
-	var nameplate=R.forge_name(g.id,element,next).to_upper()
+	var nameplate=R.forge_name(g.id,element,g.level if switching else next).to_upper()
 	shell.set_instance_shader_parameter("current",1. if powered else .025)
+	shell.set_instance_shader_parameter("resonance",tv if powered else Vector3.ZERO)
 	rotor.set_instance_shader_parameter("current",1.4 if powered else .025)
+	rotor.set_instance_shader_parameter("resonance",tv if powered else Vector3.ZERO)
 	lamp.light_color=Color(tint)
-	lamp.light_energy=.78 if powered else 0.
+	if flash_time<=0.: lamp.light_energy=.78 if powered else 0.
 	for i in charge.size():
 		charge[i].set_instance_shader_parameter("current",4.1 if powered and i<g.level else .02)
+		charge[i].set_instance_shader_parameter("resonance",tv if powered and i<g.level else Vector3.ZERO)
 	line(0,("MAXIMUM" if full else "STUFE %02d"%next)+"   /   "+nameplate,EDGE,.00155)
-	line(1,("" if full else "["+controls.label("mod")+"]  ")+R.ELEMENTS[element].to_upper()+"  ·  "+R.ELEMENT_EFFECT[element],tint,.00153)
-	line(2,"SCHADEN +20%  FEUERRATE +4%  MUN +10%" if not full else "ALLE 20 STUFEN AKTIV","c6dfef",.00118)
+	line(1,("["+controls.label("mod")+"]  " if powered else "")+R.ELEMENTS[element].to_upper()+"  ·  "+R.ELEMENT_EFFECT[element],tint,.00153)
+	line(2,"SCHADEN +20%  FEUERRATE +4%  MUN +10%" if not full else ("ELEMENT WECHSELN" if switching else "ALLE 20 STUFEN AKTIV"),"c6dfef",.00118)
 	var command="["+controls.label("use")+"]  SCHMIEDEN   %d P"%R.forge_price(g.level)
-	if full: command="VOLL AUSGEBAUT"
+	if switching: command="["+controls.label("use")+"]  WECHSELN   %d P"%R.REINFUSE_PRICE
+	elif full: command="VOLL AUSGEBAUT"
 	if not powered: command="STROM EINSCHALTEN"
 	line(3,command,"fff2cf" if powered else "ff9163",.00161)
 
 func strike():
+	flash_time=.65
 	if spin and spin.is_valid(): spin.kill()
 	spin=create_tween()
 	spin.tween_property(rotor,"rotation:z",rotor.rotation.z+PI*1.25,.72).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	spin.parallel().tween_property(lamp,"light_energy",.78,.65).from(4.).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	lamp.light_energy=4.

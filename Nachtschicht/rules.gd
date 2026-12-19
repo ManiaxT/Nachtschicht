@@ -3,7 +3,8 @@ extends RefCounted
 const Arsenal = preload("res://arsenal.gd")
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const FORGE_MAX = 20
-const TINT = ["61e6ff","ff642b","b996ff","52ffc2","ffc456"]
+const REINFUSE_PRICE = 2500
+const TINT = ["61e6ff","ff642b","eb5cff","52ffc2","ffc456"]
 const ELEMENT_EFFECT = ["Kälteschock","Brandwunden","Kettenblitz","Druckwelle","Durchschlag"]
 const PREFIX = ["Frost","Glut","Sturm","Schall","Stahl"]
 # Each weapon keeps its own call sign beneath the element and forge rank.
@@ -88,13 +89,18 @@ static func gun(id, loadout = {}):
 
 static func forge_price(level):
 	if level>=FORGE_MAX: return 0
-	return 2500+1000*level+100*level*level
+	return 2500+800*level+25*level*level
 
 static func forge_name(id,infusion,level):
 	return PREFIX[infusion]+CALLSIGN[id]+" "+MARK[level]
 
 static func forge(g,infusion):
-	if g.level>=FORGE_MAX or infusion<0 or infusion>=ELEMENTS.size(): return false
+	if infusion<0 or infusion>=ELEMENTS.size(): return false
+	if g.level>=FORGE_MAX:
+		if infusion==g.infusion: return false
+		g.infusion=infusion
+		g.name=forge_name(g.id,infusion,g.level)
+		return true
 	g.level+=1
 	g.infusion=infusion
 	g.name=forge_name(g.id,infusion,g.level)
@@ -134,7 +140,7 @@ static func wave(n, difficulty, echo, deferred):
 			queue.append(focus if focus!="" else kinds[(j+n)%mini(4,floori(n/3.0))])
 			j+=1
 		else: queue.append("Infizierter")
-	return {"queue":queue,"deferred":next,"boss":boss,"scale":1.0+0.08*(n-1)}
+	return {"queue":queue,"deferred":next,"boss":boss,"scale":1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)}
 
 static func offer(levels):
 	var pool = []

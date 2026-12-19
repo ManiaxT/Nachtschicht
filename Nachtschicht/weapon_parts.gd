@@ -295,62 +295,62 @@ static func barrel_with_crown(m,z_start,z_end,y,rad,col,style,muz_id,trim):
 		return
 	match style:
 		"m4","kilo","ebr14","m249","m13","ram7","aug_smg","mp7":
-			m.turned(end_p,I,[[.020,rad*.94],[.010,rad*1.16],[-.036,rad*1.16],[-.040,rad*1.02]],B,H.STEEL,22)
-			m.ring(end_p-Z*.040,rad*1.08,rad*.62,.007,L,H.STEEL,I,22)
+			m.turned(end_p,I,[[.020,rad*.94],[.010,rad*1.16],[-.036,rad*1.16],[-.040,rad*1.02]],B,H.SATIN,22)
+			m.ring(end_p-Z*.040,rad*1.08,rad*.62,.007,L,H.SATIN,I,22)
 			for j in 3:
 				var p=end_p-Z*(.006+j*.0095)
-				m.ring(p,rad*1.18,rad*.96,.0025,G,H.STEEL,I,18)
+				m.ring(p,rad*1.18,rad*.96,.0025,G,H.SATIN,I,18)
 				for s in [-1,1]: m.box(p+X*s*rad*1.12,Vector3(.0024,.008,.0045),D,H.RUBBER)
 		"ak47","bizon":
-			m.cyl(end_p-Z*.010,rad*1.18,.026,B,H.STEEL,I,20,.0015)
-			m.ring(end_p-Z*.024,rad*1.14,rad*.64,.008,L,H.STEEL,I,20)
-			m.box(end_p+Vector3(0,.007,-.026),Vector3(rad*1.5,.006,.012),B,H.STEEL,.0015)
+			m.cyl(end_p-Z*.010,rad*1.18,.026,B,H.SATIN,I,20,.0015)
+			m.ring(end_p-Z*.024,rad*1.14,rad*.64,.008,L,H.SATIN,I,20)
+			m.box(end_p+Vector3(0,.007,-.026),Vector3(rad*1.5,.006,.012),B,H.SATIN,.0015)
 		"mp5":
-			m.cyl(end_p-Z*.010,rad*1.16,.024,B,H.STEEL,I,20,.0015)
+			m.cyl(end_p-Z*.010,rad*1.16,.024,B,H.SATIN,I,20,.0015)
 			for k in 3:
 				var f=Basis(Z,k*TAU/3.)
-				m.box(end_p-Z*.010+f.y*rad*1.14,Vector3(.005,.005,.011),G,H.STEEL,.0015,f)
-			m.ring(end_p-Z*.023,rad*1.02,rad*.64,.005,L,H.STEEL,I,18)
+				m.box(end_p-Z*.010+f.y*rad*1.14,Vector3(.005,.005,.011),G,H.SATIN,.0015,f)
+			m.ring(end_p-Z*.023,rad*1.02,rad*.64,.005,L,H.SATIN,I,18)
 		"origin12":
-			m.cyl(end_p-Z*.018,rad*1.18,.040,B,H.STEEL,I,22,.002)
+			m.cyl(end_p-Z*.018,rad*1.18,.040,B,H.SATIN,I,22,.002)
 			for k in 8:
 				var f=Basis(Z,k*TAU/8.)
-				m.box(end_p-Z*.041+f.y*rad*1.04,Vector3(.005,.005,.012),L,H.STEEL,.001,f)
-			m.ring(end_p-Z*.038,rad*1.10,rad*.72,.005,D,H.STEEL,I,22)
+				m.box(end_p-Z*.041+f.y*rad*1.04,Vector3(.005,.005,.012),L,H.SATIN,.001,f)
+			m.ring(end_p-Z*.038,rad*1.10,rad*.72,.005,D,H.SATIN,I,22)
 		"ax50","hdr","scar":
-			m.cyl(end_p-Z*.008,rad*1.18,.020,B,H.STEEL,I,20,.0015)
+			m.cyl(end_p-Z*.008,rad*1.18,.020,B,H.SATIN,I,20,.0015)
 			var bw=rad*(2.8 if style!="scar" else 2.2)
 			var bh=rad*(1.9 if style!="scar" else 1.7)
 			var bl=.058 if style!="scar" else .042
-			m.box(end_p-Z*(bl*.5+.003),Vector3(bw,bh,bl),B,H.STEEL,.005,I,.002,3)
+			m.box(end_p-Z*(bl*.5+.003),Vector3(bw,bh,bl),B,H.SATIN,.005,I,.002,3)
 			for s in [-1,1]:
 				for j in (2 if style!="scar" else 1):
 					m.box(end_p+Vector3(s*bw*.47,0,-.018-j*.020),Vector3(.006,bh*.62,.013),D,H.RUBBER,.0015)
-			m.ring(end_p-Z*(bl+.004),rad*1.04,rad*.64,.006,L,H.STEEL,I,20)
+			m.ring(end_p-Z*(bl+.004),rad*1.04,rad*.64,.006,L,H.SATIN,I,20)
 		"pkm":
-			m.turned(end_p,I,[[.026,rad*.94],[.0,rad*1.08],[-.040,rad*1.68]],B,H.STEEL,22)
-			m.ring(end_p-Z*.041,rad*1.68,rad*.82,.005,L,H.STEEL,I,22)
+			m.turned(end_p,I,[[.026,rad*.94],[.0,rad*1.08],[-.040,rad*1.68]],B,H.SATIN,22)
+			m.ring(end_p-Z*.041,rad*1.68,rad*.82,.005,L,H.SATIN,I,22)
 		"flak":
-			m.turned(end_p,I,[[.028,rad*1.02],[.0,rad*1.14],[-.032,rad*1.52],[-.052,rad*1.48]],B,H.STEEL,26)
+			m.turned(end_p,I,[[.028,rad*1.02],[.0,rad*1.14],[-.032,rad*1.52],[-.052,rad*1.48]],B,H.SATIN,26)
 			m.ring(end_p-Z*.053,rad*1.50,rad*1.04,.008,trim,H.BRASS,I,26)
 		_:
-			m.ring(end_p-Z*.004,rad*1.08,rad*.64,.010,B,H.STEEL,I,20)
-			m.ring(end_p-Z*.009,rad*.98,rad*.62,.004,L,H.STEEL,I,20)
+			m.ring(end_p-Z*.004,rad*1.08,rad*.64,.010,B,H.SATIN,I,20)
+			m.ring(end_p-Z*.009,rad*.98,rad*.62,.004,L,H.SATIN,I,20)
 
 static func muzzle_attachment(m,pos,rad,muz_id,trim):
 	if muz_id==0: return
 	match muz_id:
 		1: # Machined ported compensator.
 			var c=pos-Z*.021
-			m.box(c,Vector3(rad*2.2,rad*2.1,.044),D,H.STEEL,.005,I,.0022,3)
+			m.box(c,Vector3(rad*2.2,rad*2.1,.044),D,H.SATIN,.005,I,.0022,3)
 			for j in 3:
 				m.box(Vector3(0,c.y,c.z+.012-j*.012),Vector3(rad*2.26,rad*.72,.0055),B,H.RUBBER,.001)
-			m.ring(pos-Z*.043,rad*1.00,rad*.60,.006,L,H.STEEL,I,20)
+			m.ring(pos-Z*.043,rad*1.00,rad*.60,.006,L,H.SATIN,I,20)
 		2: # Slim fluted suppressor with knurled lock collar & brass crown.
 			var length=.138
 			var sr=maxf(.0185,rad*1.32)
-			m.turned(pos,I,[[.008,sr*.84],[.0,sr],[-.022,sr],[-.027,sr*.96],[-length+.010,sr*.96],[-length,sr*.88]],D,H.STEEL,26)
-			m.cyl(pos-Z*.011,sr*1.04,.019,G,H.STEEL,I,22,.0015)
+			m.turned(pos,I,[[.008,sr*.84],[.0,sr],[-.022,sr],[-.027,sr*.96],[-length+.010,sr*.96],[-length,sr*.88]],D,H.SATIN,26)
+			m.cyl(pos-Z*.011,sr*1.04,.019,G,H.SATIN,I,22,.0015)
 			for j in 10:
 				var f=Basis(Z,j*TAU/10.)
 				m.box(pos-Z*.011+f.y*sr*1.04,Vector3(.0032,.0024,.014),B,H.RUBBER,0.,f)
@@ -359,12 +359,12 @@ static func muzzle_attachment(m,pos,rad,muz_id,trim):
 			m.ring(pos-Z*(length+.001),sr*.80,sr*.44,.0045,trim,H.BRASS,I,20)
 		3: # Dual-port extended tank muzzle brake.
 			var c=pos-Z*.038
-			m.cyl(pos-Z*.012,rad*1.16,.024,B,H.STEEL,I,20,.0015)
-			m.box(c,Vector3(rad*3.0,rad*2.0,.058),D,H.STEEL,.006,I,.0025,3)
+			m.cyl(pos-Z*.012,rad*1.16,.024,B,H.SATIN,I,20,.0015)
+			m.box(c,Vector3(rad*3.0,rad*2.0,.058),D,H.SATIN,.006,I,.0025,3)
 			for s in [-1,1]:
 				m.box(c+X*s*rad*1.32,Vector3(.008,rad*1.42,.038),B,H.RUBBER,.0015)
-				for j in 2: m.box(c+Vector3(s*rad*1.42,0,.010-j*.020),Vector3(.003,rad*1.1,.012),L,H.STEEL)
-			m.ring(pos-Z*.068,rad*1.06,rad*.64,.007,L,H.STEEL,I,20)
+				for j in 2: m.box(c+Vector3(s*rad*1.42,0,.010-j*.020),Vector3(.003,rad*1.1,.012),L,H.SATIN)
+			m.ring(pos-Z*.068,rad*1.06,rad*.64,.007,L,H.SATIN,I,20)
 
 # Drum magazine with explicit vertical feed tower connecting cleanly into receiver magwell.
 static func drum_mag(m,z_pos,y_c,rad,depth,col,trim,twin=false,y_top=-.018):
@@ -459,9 +459,9 @@ static func underbarrel_attachment(m,g,ub_id,y_bottom,fore_z,side_x=.023):
 				for s in [-1,1]: m.screw(p+X*s*.017,.0036,Basis(U,s*PI*.5),trim,H.BRASS)
 			3: # Pro tactical laser/light module.
 				var p=Vector3(0,y_bottom-.010,fore_z)
-				m.box(p,Vector3(.030,.020,.068),B,H.STEEL,.004,I,.002,3)
-				m.cyl(p+Vector3(.009,0,-.035),.0055,.004,"42ff70",H.LIGHT,I,12)
-				m.cyl(p+Vector3(-.008,0,-.035),.007,.004,"ffeeb0",H.LIGHT,I,14)
+				m.box(p,Vector3(.030,.020,.054),B,H.STEEL,.004,I,.002,3)
+				m.cyl(p+Vector3(.009,0,-.028),.0055,.004,"42ff70",H.LIGHT,I,12)
+				m.cyl(p+Vector3(-.008,0,-.028),.007,.004,"ffeeb0",H.LIGHT,I,14)
 		return
 	match ub_id:
 		1: # Sculpted MW angled polymer foregrip flush on rail.
@@ -501,17 +501,17 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 	var front_span=maxf(.010,sight_h-front_base)
 	match style:
 		"mp5":
-			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.030,rear_span*.84,.032),B,H.STEEL,.004,I,.0015,3)
-			m.cyl(Vector3(0,sight_h-.011,rear_z+.002),.012,.011,D,H.STEEL,V,16,.0015)
-			m.ring(Vector3(0,sight_h+.001,rear_z+.002),.009,.0055,.006,G,H.STEEL,I,16)
+			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.030,rear_span*.84,.032),B,H.SATIN,.004,I,.0015,3)
+			m.cyl(Vector3(0,sight_h-.011,rear_z+.002),.012,.011,D,H.SATIN,V,16,.0015)
+			m.ring(Vector3(0,sight_h+.001,rear_z+.002),.009,.0055,.006,G,H.SATIN,I,16)
 			# Solid HK drum hood anchored squarely onto barrel top front_y.
-			m.box(Vector3(0,front_base+front_span*.5,front_z),Vector3(.014,front_span,.016),B,H.STEEL,.002,I,.0012,2)
-			m.ring(Vector3(0,sight_h+.001,front_z),.014,.010,.013,B,H.STEEL,I,20)
-			m.box(Vector3(0,sight_h-.006,front_z),Vector3(.003,.011,.006),D,H.STEEL)
+			m.box(Vector3(0,front_base+front_span*.5,front_z),Vector3(.014,front_span,.016),B,H.SATIN,.002,I,.0012,2)
+			m.ring(Vector3(0,sight_h+.001,front_z),.014,.010,.013,B,H.SATIN,I,20)
+			m.box(Vector3(0,sight_h-.006,front_z),Vector3(.003,.011,.006),D,H.SATIN)
 			m.cyl(Vector3(0,sight_h-.001,front_z),.0020,.011,glow,H.LIGHT)
 		"m4":
-			m.box(Vector3(0,rear_base+rear_span*.40,rear_z),Vector3(.032,rear_span*.80,.026),B,H.STEEL,.003,I,.0015,2)
-			for s in [-1,1]: m.box(Vector3(s*.011,sight_h-.002,rear_z),Vector3(.0055,.016,.012),D,H.STEEL,.0015)
+			m.box(Vector3(0,rear_base+rear_span*.40,rear_z),Vector3(.032,rear_span*.80,.026),B,H.SATIN,.003,I,.0015,2)
+			for s in [-1,1]: m.box(Vector3(s*.011,sight_h-.002,rear_z),Vector3(.0055,.016,.012),D,H.SATIN,.0015)
 			# Classic M4 triangular A-frame front sight gas block anchored straight around barrel!
 			m.extrude_side([
 				[front_z-.018,front_base-.004],
@@ -520,22 +520,22 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 				[front_z+.005,sight_h+.004],
 				[front_z-.005,sight_h+.004],
 				[front_z-.014,front_y+.006]
-			],.0085,B,H.STEEL,.0018)
-			for s in [-1,1]: m.box(Vector3(s*.009,sight_h+.002,front_z),Vector3(.0035,.014,.012),B,H.STEEL,.001)
+			],.0085,B,H.SATIN,.0018)
+			for s in [-1,1]: m.box(Vector3(s*.009,sight_h+.002,front_z),Vector3(.0035,.014,.012),B,H.SATIN,.001)
 			m.box(Vector3(0,sight_h-.001,front_z),Vector3(.0028,.010,.005),glow,H.LIGHT)
 		"ak47","bizon","pkm":
 			# Tangent leaf rear sight block seated firmly on trunnion.
-			m.box(Vector3(0,rear_base+rear_span*.45,rear_z),Vector3(.022,rear_span*.90,.052),D,H.STEEL,.0025,I,.0012,2)
-			m.box(Vector3(0,sight_h-.006,rear_z),Vector3(.018,.006,.042),L,H.STEEL,.001)
-			for s in [-1,1]: m.box(Vector3(s*.009,sight_h-.001,rear_z+.018),Vector3(.005,.010,.007),B,H.STEEL)
+			m.box(Vector3(0,rear_base+rear_span*.45,rear_z),Vector3(.022,rear_span*.90,.052),D,H.SATIN,.0025,I,.0012,2)
+			m.box(Vector3(0,sight_h-.006,rear_z),Vector3(.018,.006,.042),L,H.SATIN,.001)
+			for s in [-1,1]: m.box(Vector3(s*.009,sight_h-.001,rear_z+.018),Vector3(.005,.010,.007),B,H.SATIN)
 			# Hooded AK front sight tower wrapped down onto barrel.
 			m.extrude_side([
 				[front_z-.014,front_base-.006],
 				[front_z+.016,front_base-.006],
 				[front_z+.008,sight_h+.001],
 				[front_z-.008,sight_h+.001]
-			],.0085,B,H.STEEL,.0015)
-			m.ring(Vector3(0,sight_h+.001,front_z),.011,.008,.012,B,H.STEEL,I,16)
+			],.0085,B,H.SATIN,.0015)
+			m.ring(Vector3(0,sight_h+.001,front_z),.011,.008,.012,B,H.SATIN,I,16)
 			m.cyl(Vector3(0,sight_h-.002,front_z),.0020,.010,glow,H.LIGHT)
 		"double_barrel","pump":
 			# Low classic shotgun bead sight anchored cleanly onto receiver & barrel rib.
@@ -543,25 +543,25 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 			for s in [-1,1]:
 				m.box(Vector3(s*.008,sight_h-.003,rear_z),Vector3(.008,.010,.018),B,H.SATIN,.001)
 				m.cyl(Vector3(s*.008,sight_h-.001,rear_z+.010),.0020,.003,"a3f5d0",H.LIGHT)
-			m.box(Vector3(0,front_base+front_span*.42,front_z),Vector3(.009,front_span*.84,.012),B,H.STEEL,.0015)
+			m.box(Vector3(0,front_base+front_span*.42,front_z),Vector3(.009,front_span*.84,.012),B,H.SATIN,.0015)
 			m.cyl(Vector3(0,sight_h-.001,front_z),.0031,.006,glow,H.LIGHT,V,12,.0008)
 		"glock","m1911","beretta","revolver","deagle":
 			# Crisp slim dovetail pistol iron sights.
-			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.028,rear_span*.84,.016),B,H.STEEL,.002,I,.001,2)
+			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.028,rear_span*.84,.016),B,H.SATIN,.002,I,.001,2)
 			for s in [-1,1]:
 				var q=Vector3(.0085*s,sight_h-.001,rear_z+.001)
-				m.box(q,Vector3(.0085,.011,.013),D,H.STEEL,.0015,I,.0008,2)
+				m.box(q,Vector3(.0085,.011,.013),D,H.SATIN,.0015,I,.0008,2)
 				m.cyl(q+Vector3(0,.001,.007),.0020,.0015,"8dffbb",H.LIGHT)
-			m.box(Vector3(0,front_base+front_span*.5,front_z),Vector3(.0062,front_span,.016),B,H.STEEL,.001,I,.0008,2)
+			m.box(Vector3(0,front_base+front_span*.5,front_z),Vector3(.0062,front_span,.016),B,H.SATIN,.001,I,.0008,2)
 			m.cyl(Vector3(0,sight_h-.001,front_z+.006),.0019,.003,glow,H.LIGHT)
 		_:
 			# Sleek MW low-profile flip-up sights strictly anchored to rear_y and front_y!
-			m.box(Vector3(0,rear_base+rear_span*.38,rear_z),Vector3(.030,rear_span*.76,.024),B,H.STEEL,.0025,I,.0012,2)
+			m.box(Vector3(0,rear_base+rear_span*.38,rear_z),Vector3(.030,rear_span*.76,.024),B,H.SATIN,.0025,I,.0012,2)
 			for s in [-1,1]:
-				m.box(Vector3(s*.010,sight_h-.002,rear_z),Vector3(.0055,.015,.012),D,H.STEEL,.0012)
+				m.box(Vector3(s*.010,sight_h-.002,rear_z),Vector3(.0055,.015,.012),D,H.SATIN,.0012)
 				m.cyl(Vector3(s*.010,sight_h-.001,rear_z+.0065),.0018,.0018,"8dffbb",H.LIGHT)
-			m.box(Vector3(0,front_base+front_span*.48,front_z),Vector3(.020,front_span*.96,.020),B,H.STEEL,.0025,I,.0012,2)
-			for s in [-1,1]: m.box(Vector3(s*.0085,sight_h-.001,front_z),Vector3(.0038,.014,.011),D,H.STEEL,.001)
+			m.box(Vector3(0,front_base+front_span*.48,front_z),Vector3(.020,front_span*.96,.020),B,H.SATIN,.0025,I,.0012,2)
+			for s in [-1,1]: m.box(Vector3(s*.0085,sight_h-.001,front_z),Vector3(.0038,.014,.011),D,H.SATIN,.001)
 			m.box(Vector3(0,sight_h-.002,front_z),Vector3(.0026,.010,.004),glow,H.LIGHT)
 
 static func optic(m,g,opt_id,ry,h,trim):
@@ -570,7 +570,7 @@ static func optic(m,g,opt_id,ry,h,trim):
 	var foot_y=ry+.003
 	var foot_len=.058 if pistol else (.110 if opt_id==4 else .072)
 	var foot_w=.032 if pistol else .036
-	m.box(Vector3(0,foot_y,z),Vector3(foot_w,.011,foot_len),D,H.STEEL,.0025,I,.0015,3)
+	m.box(Vector3(0,foot_y,z),Vector3(foot_w,.011,foot_len),D,H.SATIN,.0025,I,.0015,3)
 	for s in [-1,1]:
 		m.screw(Vector3(s*(foot_w*.48),foot_y,z+.018),.0034,Basis(U,s*PI*.5),L)
 		m.screw(Vector3(s*(foot_w*.48),foot_y,z-.018),.0034,Basis(U,s*PI*.5),L)
@@ -578,10 +578,10 @@ static func optic(m,g,opt_id,ry,h,trim):
 	match opt_id:
 		1: # Sleek open Reflex sight.
 			var stem_h=maxf(.008,(h-.021)-(foot_y+.003))
-			m.box(Vector3(0,foot_y+.003+stem_h*.5,z+.002),Vector3(.036,stem_h+.006,.046),B,H.STEEL,.003,I,.0015,3)
-			m.box(o+Vector3(0,-.020,.004),Vector3(.044,.010,.048),B,H.STEEL,.003,I,.0015,3)
+			m.box(Vector3(0,foot_y+.003+stem_h*.5,z+.002),Vector3(.036,stem_h+.006,.046),B,H.SATIN,.003,I,.0015,3)
+			m.box(o+Vector3(0,-.020,.004),Vector3(.044,.010,.048),B,H.SATIN,.003,I,.0015,3)
 			for s in [-1,1]:
-				m.box(o+Vector3(s*.021,-.006,0),Vector3(.005,.030,.022),G,H.STEEL,.0015,I,.0008,2)
+				m.box(o+Vector3(s*.021,-.006,0),Vector3(.005,.030,.022),G,H.SATIN,.0015,I,.0008,2)
 			for n in 20:
 				var a0=PI*n/20.
 				var a1=PI*(n+1)/20.
@@ -590,7 +590,7 @@ static func optic(m,g,opt_id,ry,h,trim):
 				var q=o+U*.004
 				var fg=q+Z*.012
 				var bg=q-Z*.012
-				m.ink(G,H.STEEL)
+				m.ink(G,H.SATIN)
 				m.quad(fg+d0*.024,fg+d1*.024,bg+d1*.024,bg+d0*.024)
 				m.ink(D,H.RUBBER)
 				m.quad(fg+d1*.020,fg+d0*.020,bg+d0*.020,bg+d1*.020)
@@ -600,37 +600,37 @@ static func optic(m,g,opt_id,ry,h,trim):
 			return {"pos":o+Z*.003,"size":Vector2(.042,.042),"scope":false}
 		2: # Armored squared Holo-Visier (EOTech).
 			var riser_h=maxf(.008,(h-.024)-(foot_y+.003))
-			m.box(Vector3(0,foot_y+.003+riser_h*.5,z+.006),Vector3(.044,riser_h+.006,.068),B,H.STEEL,.003,I,.0015,3)
-			m.box(o+Vector3(0,-.022,.008),Vector3(.052,.014,.072),B,H.STEEL,.0035,I,.0018,3)
-			m.box(o+Vector3(0,.024,0),Vector3(.054,.007,.054),G,H.STEEL,.002,I,.0012,2)
+			m.box(Vector3(0,foot_y+.003+riser_h*.5,z+.006),Vector3(.044,riser_h+.006,.068),B,H.SATIN,.003,I,.0015,3)
+			m.box(o+Vector3(0,-.022,.008),Vector3(.052,.014,.072),B,H.SATIN,.0035,I,.0018,3)
+			m.box(o+Vector3(0,.024,0),Vector3(.054,.007,.054),G,H.SATIN,.002,I,.0012,2)
 			for s in [-1,1]:
-				m.box(o+Vector3(s*.025,0,0),Vector3(.0065,.052,.054),G,H.STEEL,.002,I,.001,2)
+				m.box(o+Vector3(s*.025,0,0),Vector3(.0065,.052,.054),G,H.SATIN,.002,I,.001,2)
 				m.box(o+Vector3(s*.022,0,0),Vector3(.003,.040,.042),D,H.RUBBER,.0008)
 			m.box(o+Vector3(0,-.012,.032),Vector3(.048,.018,.018),D,H.RUBBER,.002,I,.001,2)
-			m.cyl(o+Vector3(.018,-.011,-.031),.009,.036,B,H.STEEL,I,16,.0015)
+			m.cyl(o+Vector3(.018,-.011,-.031),.009,.036,B,H.SATIN,I,16,.0015)
 			m.box(o+Vector3(0,.028,-.004),Vector3(.054,.002,.006),trim,H.BRASS)
 			return {"pos":o+Z*.002,"size":Vector2(.044,.040),"scope":false}
 		3: # Compact Taktik-Optik 2x tube.
 			var mount_h=maxf(.010,(h-.025)-(foot_y+.002))
-			m.box(Vector3(0,foot_y+.002+mount_h*.5,z),Vector3(.032,mount_h+.008,.062),B,H.STEEL,.003,I,.0015,3)
-			m.ring(o,.029,.023,.092,D,H.STEEL,I,30)
+			m.box(Vector3(0,foot_y+.002+mount_h*.5,z),Vector3(.032,mount_h+.008,.062),B,H.SATIN,.003,I,.0015,3)
+			m.ring(o,.029,.023,.092,D,H.SATIN,I,30)
 			for s in [-1,1]:
 				var q=o+Z*s*.040
-				m.ring(q,.033,.023,.018,G,H.STEEL,I,30)
+				m.ring(q,.033,.023,.018,G,H.SATIN,I,30)
 				m.ring(q-Z*s*.006,.034,.030,.0028,trim,H.BRASS,I,26)
 			dial(m,o+U*.034,V,.010,.011,trim)
 			dial(m,o-X*.036,Basis(U,-PI/2),.011,.015,trim)
 			return {"pos":o+Z*.024,"size":Vector2(.046,.046),"scope":false}
 		4: # Sleek Zielfernrohr 4x telescopic scope clamped solidly via dual rings.
-			m.ring(o,.029,.024,.248,B,H.STEEL,I,34)
+			m.ring(o,.029,.024,.248,B,H.SATIN,I,34)
 			for s in [-1,1]:
 				var p=o+Z*.046*s
-				m.ring(p,.035,.028,.019,G,H.STEEL,I,30)
+				m.ring(p,.035,.028,.019,G,H.SATIN,I,30)
 				var leg_h=maxf(.008,(h-.028)-(foot_y+.002))
-				m.box(Vector3(0,foot_y+.002+leg_h*.5,p.z),Vector3(.036,leg_h+.008,.019),B,H.STEEL,.003,I,.0015,2)
+				m.box(Vector3(0,foot_y+.002+leg_h*.5,p.z),Vector3(.036,leg_h+.008,.019),B,H.SATIN,.003,I,.0015,2)
 				for k in [-1,1]: m.screw(p+X*.034*k+U*.006,.0034,V,L)
 				var q=o+Z*.108*s
-				m.ring(q,.041,.028,.044,D,H.STEEL,I,32)
+				m.ring(q,.041,.028,.044,D,H.SATIN,I,32)
 				m.ring(q-Z*s*.015,.042,.038,.003,trim,H.BRASS,I,28)
 				m.ring(q+Z*s*.022,.036,.028,.006,G,H.RUBBER,I,28)
 				for j in 22:

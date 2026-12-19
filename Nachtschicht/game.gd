@@ -59,6 +59,7 @@ var controls_from="menu"
 var bench_index=0
 const Flux=preload("res://element_effects.gd")
 var loudness=0.6
+var music_volume=0.5
 var high_detail=true
 var perks=[]
 var levels=[]
@@ -150,6 +151,7 @@ func _ready():
 		records=profile.get_value("profil","rekorde",{})
 		controls.restore(profile)
 		loudness=profile.get_value("option","lautstaerke",0.6)
+		music_volume=profile.get_value("option","musik",0.5)
 		high_detail=profile.get_value("option","grafik",true)
 		element=profile.get_value("option","element",0)
 		difficulty=profile.get_value("option","stufe",1)
@@ -161,6 +163,8 @@ func _ready():
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
+	audio.music_volume=0.0 if testing else music_volume
+	audio.init_music(testing)
 	shape.position.y=0.92
 	shape.shape=CapsuleShape3D.new()
 	shape.shape.radius=0.33
@@ -208,6 +212,7 @@ func save():
 	profile.set_value("profil","rekorde",records)
 	controls.write_to(profile)
 	profile.set_value("option","lautstaerke",loudness)
+	profile.set_value("option","musik",music_volume)
 	profile.set_value("option","grafik",high_detail)
 	profile.set_value("option","element",element)
 	profile.set_value("option","stufe",difficulty)
@@ -216,11 +221,24 @@ func save():
 	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
 	profile.save("user://profil.cfg")
 
+func map_music_key():
+	return "nuketown" if town else ("frostwacht" if winter else "hafen")
+
+func sync_music():
+	if not audio: return
+	if state in ["menu","editor","help","dead","win"] or (state=="controls" and controls_from=="menu"):
+		audio.set_music_mode("menu",1.0)
+	elif state=="fight":
+		audio.set_music_mode(map_music_key(),1.0)
+	elif state in ["pause","draft"] or (state=="controls" and controls_from=="pause"):
+		audio.set_music_mode(map_music_key(),0.45)
+
 func change(next):
 	state=next
 	pad_index=-1
 	hud.buttons.clear()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next=="fight" and not testing else Input.MOUSE_MODE_VISIBLE
+	sync_music()
 	hud.queue_redraw()
 
 func new_map(value):
@@ -275,6 +293,7 @@ func menu():
 	for st in yard.stations:
 		st.label.visible=false
 		if st.kind=="door": st.back.visible=false
+		elif st.kind=="bench": st.machine.hide_readout()
 	body.position=yard.center(9)+Vector3(-1,0.3,4)
 	cam.rotation_degrees=Vector3(-6,-23,0)
 	cam.position.y=1.21
@@ -518,7 +537,9 @@ func hint(msg,dur=2.4):
 
 func cost(st):
 	if st.kind=="mystery" and st.box.phase==st.box.READY: return 0
-	if st.kind=="bench": return R.forge_price(gun().level)
+	if st.kind=="bench":
+		var g=gun()
+		return R.REINFUSE_PRICE if g.level>=R.FORGE_MAX and bench_index!=g.infusion else R.forge_price(g.level)
 	if st.kind=="ammo": return 200 if gun().group==0 else 400
 	if st.kind=="gun":
 		for g in weapons:
@@ -609,10 +630,12 @@ func use():
 			if st.id==4: max_hp+=65; hp=max_hp
 		"bench":
 			var current=gun()
+			var was_full=current.level>=R.FORGE_MAX
 			if not R.forge(current,bench_index): return
 			st.machine.strike()
-			current.ammo=mag(current)
-			current.reserve=capacity(current)
+			if not was_full:
+				current.ammo=mag(current)
+				current.reserve=capacity(current)
 			equip()
 		"gun":
 			if price==200:
@@ -671,7 +694,7 @@ func action_pressed(action):
 					equip()
 		"swap": swap()
 		"mod":
-			if interact!=null and interact.kind=="bench" and gun().level<R.FORGE_MAX:
+			if interact!=null and interact.kind=="bench" and yard.power:
 				bench_index=(bench_index+1)%R.ELEMENTS.size()
 				refresh_prices()
 				info_time=0
@@ -787,7 +810,7 @@ func reload_weapon():
 	if knife_out or knife_time>0: return
 	var g=gun()
 	if reload_time>0 or g.ammo>=mag(g) or g.reserve<=0: return
-	reload_time=g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))
+	reload_time=g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))*(1.0-0.04*floori(g.level/5.0))
 	audio.play_sfx("reload")
 
 func toggle_blade():
@@ -939,8 +962,8 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 			if z.slow>0: damage*=1+0.25*levels[21]
 			if n>0: z.slow=maxf(z.slow,1.1*n)
 		1:
-			if z.fire>0: damage*=1+0.25*levels[21]
-			if n>0: z.fire=maxf(z.fire,1.2*n)
+			if z.fire>0 or z.ember>0: damage*=1+0.25*levels[21]
+			if n>0: Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id)
 		2,4:
 			var multi=(n if element==2 else 0)+(levels[21] if head else 0)
 			if multi>0:
@@ -957,8 +980,10 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 	z.hurt=0.18
 	if head and z.hp<=0: money+=25+levels[6]*20
 	hit_time=0.135; hit_head=head
-	if knife or active_gun.level==0:
+	if knife or active_gun.level==0 or head:
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
+	elif z.flux_delay>0:
+		puff(point-dir*.18,"!"+R.TINT[active_gun.infusion],2)
 	if knife:
 		var cut=Actor.pivot(yard,point)
 		cut.basis=cam.global_basis
@@ -979,6 +1004,8 @@ func puff(pos,color,num):
 func eliminate(z):
 	enemies.erase(z)
 	kills+=1
+	Flux.extinguish(z)
+	if z.get("shadow"): z.shadow.visible=false
 	money+=100+levels[16]*10
 	hp=minf(max_hp,hp+levels[11]*3)
 	if int(z.get("last_gun",-1))>=0:
@@ -993,7 +1020,7 @@ func eliminate(z):
 			if offset.length()<4:
 				match element:
 					0: other.slow=maxf(other.slow,levels[22]*2)
-					1: other.fire=maxf(other.fire,levels[22]*1.3)
+					1: Flux.ignite_card(other,levels[22]*1.3,22.+8.*levels[22],-1)
 					2,4: other.hp-=levels[22]*34
 					3: other.push=offset.normalized()*levels[22]*8
 
@@ -1035,13 +1062,12 @@ func advance_enemy(z,dt):
 	var dist=loc.distance_to(goal)
 	var exposed=yard.room(loc)==last_room
 	if dist<9:
-		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,goal+Vector3.UP*0.68,1)
+		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,body.position+Vector3.UP*0.68,1)
 		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.fire-=dt; z.slow-=dt
 	Flux.tick(z,dt)
-	if z.fire>0: z.hp-=dt*36
 	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
 	if z.recover>0:
@@ -1386,6 +1412,8 @@ func step(dt):
 		var z=enemies[i]
 		if z.hp<=0: eliminate(z)
 		else: advance_enemy(z,dt)
+	if town and yard.pop_label:
+		yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+spawn_list.size())
 	if state=="fight" and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
 
 func studio():
@@ -2054,6 +2082,13 @@ func check_frost(take_pictures):
 	if take_pictures:
 		cam.rotation.x=0.22
 		await screenshot("frost")
+		var prev_st_f=state
+		var prev_pk_f=picks
+		state="draft"
+		picks=[0,20,4]
+		await screenshot("frostdraft")
+		picks=prev_pk_f
+		state=prev_st_f
 		body.position=yard.layout.mouth(9,Vector3.FORWARD)+Vector3(0,.02,2.2)
 		body.position.y=yard.ground(body.position)+0.02
 		cam.look_at(yard.layout.mouth(9,Vector3.FORWARD)+Vector3(-2.2,1.8,0))
@@ -2657,7 +2692,8 @@ func check_forge(take_pictures):
 			if not R.forge(sample,index%5) or sample.name==prior.name: return false
 			if mag(sample)<=mag(prior) or capacity(sample)<=capacity(prior): return false
 			if R.shot_delay(sample,0)>=R.shot_delay(prior,0) or R.damage(sample,0)<=R.damage(prior,0): return false
-		if R.forge(sample,0): return false
+		if R.forge(sample,4): return false
+		if not R.forge(sample,0) or sample.level!=R.FORGE_MAX or sample.infusion!=0: return false
 	print("PASS: 32 weapons, 640 forge steps, name, magazine, reserve, damage, shot delay")
 	title_time=0
 	var station=null
@@ -2700,12 +2736,15 @@ func check_forge(take_pictures):
 	gun().ammo-=1
 	action_pressed("mod")
 	use()
-	if money!=65000 or gun().level!=20 or gun().ammo!=mag(gun())-1: return false
+	if money!=65000-R.REINFUSE_PRICE or gun().level!=20 or gun().infusion!=(element+1)%5 or gun().ammo!=mag(gun())-1: return false
+	# Pressing use again with the same element at Lv 20 must be a free no-op.
+	use()
+	if money!=65000-R.REINFUSE_PRICE or gun().level!=20: return false
 	swap()
 	if gun().level!=0 or gun().infusion!=-1: return false
 	swap()
-	if gun().level!=20 or gun().infusion!=element: return false
-	print("PASS: power, payment, refill, independent slots, cap, total cost ",spent)
+	if gun().level!=20 or gun().infusion!=(element+1)%5: return false
+	print("PASS: power, payment, refill, independent slots, cap, Lv20 re-infusion, total cost ",spent)
 	inspect_station=0.
 	last_room=9
 	body.position=yard.center(9)+Vector3.BACK*3.0
@@ -2752,7 +2791,7 @@ func check_forge(take_pictures):
 				if z.slow<=0 or not z.ice.visible: return false
 			1:
 				Flux.tick(z,.25)
-				if z.fire<=0 or z.hp>=before: return false
+				if z.ember<=0 or z.hp>=before: return false
 			2:
 				if near.hp>=near.max or far.hp>=far.max: return false
 			3:
@@ -2834,7 +2873,49 @@ func check_town_shortcuts():
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty()!=(h>1.):
 			printerr("Car cover failed at ",h)
 			valid=false
-	if valid: print("PASS: all three cargo jumps, pursuits and exits, eight jump exits at walk and sprint speed, low car cover")
+	# School bus walk-through interior, zombie pursuits from rear & side doors, and jump exits.
+	var bus=yard.bus_frame
+	var bhub=bus*Vector3(0,0,0.4)
+	var bentrances=[bus*Vector3(0,0,yard.Vehicles.BUS_REAR-1.2),bus*Vector3(yard.Vehicles.BUS_HALF+1.2,0,yard.Vehicles.BUS_DOOR_Z)]
+	for bp in bentrances:
+		body.position=bhub+Vector3.UP*yard.Vehicles.BUS_BED
+		last_room=yard.room(body.position)
+		var bwalker=Actor.zombie(yard,"Infizierter",bp,1.0)
+		bwalker.speed=3.
+		enemies=[bwalker]
+		for tick in 240:
+			advance_enemy(bwalker,1./60.)
+			if bwalker.node.position.distance_to(body.position)<1.25: break
+		if bwalker.node.position.distance_to(body.position)>=1.25 or bwalker.node.position.y<.55:
+			printerr("Bus pursuit failed from ",bp," at ",bwalker.node.position)
+			valid=false
+		bwalker.node.free()
+		enemies=[]
+	# Rear upstairs stairs → gallery A* path must stay open (< 22 m).
+	for s in [-1,1]:
+		var st_a=yard.lanes.free_cell(yard.at(s,48.,10.))
+		var st_b=yard.lanes.free_cell(yard.at(s,36.,10.,yard.LEVEL))
+		var st_path=yard.lanes.grid.get_point_path(st_a,st_b)
+		if st_path.is_empty() or st_path.size()*yard.lanes.CELL>=22.:
+			printerr("Rear stairs A* sealed/too long for house ",s,": ",st_path.size()*yard.lanes.CELL)
+			valid=false
+	# Upstairs window jump+dash must stay inside perimeter boundary.
+	for s in [-1,1]:
+		var out=yard.frame(s)*Vector3.BACK
+		var sill=yard.at(s,28.,12.,yard.LEVEL)
+		body.position=sill-out*1.72+Vector3.UP*.025
+		body.velocity=Vector3.ZERO
+		dash_cooldown=0.
+		for i in 4: movement_tick(Vector3.ZERO,false)
+		jump_request=.12
+		dash_dir=out; dash_time=DASH_DURATION
+		for i in 75:
+			movement_tick(out,true)
+			if body.position.y<.09: break
+		if not Geometry2D.is_point_in_polygon(Vector2(body.position.x,body.position.z),yard.boundary):
+			printerr("Window jump+dash escaped boundary for house ",s," at ",body.position)
+			valid=false
+	if valid: print("PASS: all three cargo jumps, pursuits and exits, bus pursuits, rear stairs A*, window escape guard, eight jump exits, low car cover")
 	return valid
 
 func check_town(take_pictures):
@@ -2853,6 +2934,13 @@ func check_town(take_pictures):
 		test_map=true
 		await screenshot("townmap")
 		test_map=false
+		var prev_st_t=state
+		var prev_pk_t=picks
+		state="draft"
+		picks=[8,22,11]
+		await screenshot("towndraft")
+		picks=prev_pk_t
+		state=prev_st_t
 		held.visible=false
 		hud.visible=false
 		body.position=Vector3(0,59,0)

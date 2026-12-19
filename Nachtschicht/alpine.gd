@@ -3,9 +3,9 @@ extends RefCounted
 const UP=Vector3.UP
 const RIDGE=preload("res://ridge.gdshader")
 const FIR=preload("res://fir.gdshader")
-const SEGMENTS=960
-const STEPS=20
-static var panorama: ArrayMesh
+const SEGMENTS=480
+const STEPS=14
+static var panorama=[]
 var forest=[[],[],[],[],[],[]]
 static var branches=[]
 
@@ -92,52 +92,59 @@ func draw_group(yard,mat,index,instances):
 
 # Rings extend below the parapets so the valley is closed from every balcony.
 func build_range():
-	var ridges=SurfaceTool.new()
-	ridges.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sectors=[]
 	var noise=FastNoiseLite.new()
 	noise.seed=7052
 	noise.frequency=0.026
 	noise.fractal_octaves=5
 	noise.fractal_gain=0.54
 	var center=Vector3(14,0,21)
-	for tier in 3:
+	var per_sector=SEGMENTS/8
+	for sec in 8:
+		var ridges=SurfaceTool.new()
+		ridges.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var stride=STEPS+1
-		var start=tier*SEGMENTS*stride
-		for n in SEGMENTS:
-			var a=n*TAU/SEGMENTS
-			var dir=Vector3(cos(a),0,sin(a))
-			# Asymmetric summits, separated by saddles. Keep the foothills below the peaks.
-			var point=dir*(188.+tier*106.)
-			var summit=0.
-			for j in 17:
-				var angle=(j+.26*sin(j*13.9+tier))*TAU/17.+tier*.21
-				var offset=wrapf(a-angle,-PI,PI)
-				var slope=(3.4 if offset<0 else 6.1)+sin(j*3.3+tier)
-				summit=maxf(summit,(1.-absf(offset)*slope)*(.71+.29*sin(j*41.7+tier*5.)))
-			var profile=noise.get_noise_2d(point.x,point.z)
-			var h=[21.,39.,75.][tier]+[20.,60.,87.][tier]*summit+profile*(12.+tier*10.)
-			for i in stride:
-				var f=i/float(STEPS)
-				var shear=noise.get_noise_3d(point.x,point.z,f*47.)
-				var fold=noise.get_noise_3d(point.z*3.6,point.x*3.6,f*66.)
-				var dist=174.+87.*tier+(46.+tier*19.)*f+shear*30.+fold*9.
-				var alt=lerpf(-20.,h,f)+fold*6.+shear*5.+profile*7.
-				ridges.set_uv(Vector2(f,tier*.5))
-				ridges.add_vertex(center+dir*dist+UP*alt)
-				if i==STEPS: continue
-				var b=start+n*stride+i
-				var c=start+(n+1)%SEGMENTS*stride+i
-				for v in [b,c,b+1,c,c+1,b+1]: ridges.add_index(v)
-	ridges.generate_normals()
-	return ridges.commit()
+		var start_seg=sec*per_sector
+		for tier in 3:
+			var tbase=tier*(per_sector+1)*stride
+			for k in per_sector+1:
+				var n=(start_seg+k)%SEGMENTS
+				var a=n*TAU/SEGMENTS
+				var dir=Vector3(cos(a),0,sin(a))
+				# Asymmetric summits, separated by saddles. Keep the foothills below the peaks.
+				var point=dir*(188.+tier*106.)
+				var summit=0.
+				for j in 17:
+					var angle=(j+.26*sin(j*13.9+tier))*TAU/17.+tier*.21
+					var offset=wrapf(a-angle,-PI,PI)
+					var slope=(3.4 if offset<0 else 6.1)+sin(j*3.3+tier)
+					summit=maxf(summit,(1.-absf(offset)*slope)*(.71+.29*sin(j*41.7+tier*5.)))
+				var profile=noise.get_noise_2d(point.x,point.z)
+				var h=[21.,39.,75.][tier]+[20.,60.,87.][tier]*summit+profile*(12.+tier*10.)
+				for i in stride:
+					var f=i/float(STEPS)
+					var shear=noise.get_noise_3d(point.x,point.z,f*47.)
+					var fold=noise.get_noise_3d(point.z*3.6,point.x*3.6,f*66.)
+					var dist=174.+87.*tier+(46.+tier*19.)*f+shear*30.+fold*9.
+					var alt=lerpf(-20.,h,f)+fold*6.+shear*5.+profile*7.
+					ridges.set_uv(Vector2(f,tier*.5))
+					ridges.add_vertex(center+dir*dist+UP*alt)
+					if k==per_sector or i==STEPS: continue
+					var b=tbase+k*stride+i
+					var c=tbase+(k+1)*stride+i
+					for v in [b,c,b+1,c,c+1,b+1]: ridges.add_index(v)
+		ridges.generate_normals()
+		sectors.append(ridges.commit())
+	return sectors
 
 func mountains(yard):
-	if not panorama: panorama=build_range()
+	if panorama.is_empty(): panorama=build_range()
 	var rock=ShaderMaterial.new()
 	rock.shader=RIDGE
 	rock.set_shader_parameter("strata",yard.paint)
-	var far_range=MeshInstance3D.new()
-	far_range.mesh=panorama
-	far_range.material_override=rock
-	far_range.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	yard.add_child(far_range)
+	for sector_mesh in panorama:
+		var far_range=MeshInstance3D.new()
+		far_range.mesh=sector_mesh
+		far_range.material_override=rock
+		far_range.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		yard.add_child(far_range)

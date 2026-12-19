@@ -34,8 +34,8 @@ func build(yard):
 			size=Vector3(col.shape.radius*2,col.shape.height,col.shape.radius*2)
 		elif col.shape is BoxShape3D:
 			size=col.shape.size
-			# The harbor lintels have colliders above the walkable opening.
-			if size.y<.5 or (not yard.winter and frame.origin.y-size.y*.5>2.6): continue
+			# Skip overhead lintels, roofs and explicitly excluded shapes.
+			if col.has_meta("nav_skip") or frame.origin.y-size.y*.5>2.6: continue
 		else: continue
 		paint(frame,size,col.shape is CylinderShape3D)
 	for gate in yard.gates.values():

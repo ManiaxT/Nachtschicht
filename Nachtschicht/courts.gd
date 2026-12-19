@@ -148,7 +148,7 @@ func wall(y,i,a,b,quadrant,feature,outlook):
 				var phase=mid.x*5.7+mid.z*11.3+j*63.3
 				if sin(phase)<-.38: continue
 				var tip=face+UP*(h-.012)+normal*.078+side*length*((j+.5)/count-.5)
-				y.cone(tip,.024+.017*absf(sin(phase)),-.12-.29*pow(absf(cos(phase)),5.),"8dc9e1")
+				y.cone(tip,.024+.017*absf(sin(phase)),-.12-.29*pow(absf(cos(phase)),5.),"8dc9e1",false)
 		if not indoor and not outlook:
 			for j in maxi(1,roundi(length/2.1)):
 				var p=a.lerp(b,(j+.5)/maxi(1,roundi(length/2.1)))

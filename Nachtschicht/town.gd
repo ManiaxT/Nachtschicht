@@ -29,6 +29,10 @@ var plan_shapes=[]
 var scenery=RandomNumberGenerator.new()
 var frames={}
 var truck_frame=Transform3D(Basis(U,Vehicles.YAW),Vehicles.TRUCK_POS)
+var bus_frame=Transform3D(Basis(U,Vehicles.BUS_YAW),Vehicles.BUS_POS)
+var pending_rails=[]
+var pop_label: Label3D
+static var desert_ridge: ArrayMesh
 
 func frame(s): return frames[s]
 func at(s,x,z,h=0.): return frames[s]*Vector3(x,h,z)
@@ -57,6 +61,8 @@ func room(p):
 # Single-valued walk surface. The two flights run on opposite sides of a
 # solid spine, so navigation and physical collision share the same heights.
 func ground(p):
+	var bh=Vehicles.bus_height(bus_frame.affine_inverse()*p)
+	if bh>0.: return bh
 	if absf(p.x)<9 and p.z<0: return Vehicles.cargo_height(truck_frame.affine_inverse()*p)
 	var q=p*frames[-1 if p.x<0 else 1]
 	if q.z<5 or q.z>12 or q.x<18: return 0.
@@ -65,13 +71,17 @@ func ground(p):
 
 func walk_surface(loc,next):
 	var result=super.walk_surface(loc,next)
+	var bh=Vehicles.bus_climbing_height(bus_frame.affine_inverse()*result)
+	if bh>0.:
+		result.y=bh
+		return result
 	if absf(result.x)<9 and result.z<0:
 		result.y=Vehicles.climbing_height(truck_frame.affine_inverse()*result)
 	return result
 
 func material(code):
 	if materials.has(code): return materials[code]
-	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","65766a"]: return super.material(code)
+	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","e2c28e","c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: return super.material(code)
 	var m=ShaderMaterial.new()
 	m.shader=preload("res://siding.gdshader")
 	m.set_shader_parameter("tint",Color(code))
@@ -81,9 +91,10 @@ func material(code):
 	elif code==ROOF: kind=2
 	elif code==WOOD: kind=3
 	elif code in ["75513a","ce9c62"]: kind=7
+	elif code=="e2c28e": kind=8
 	elif code==PANE: kind=4
 	elif code==HEDGE: kind=5
-	elif code in [MINT,YELLOW,RED]: kind=6
+	elif code in [MINT,YELLOW,RED,"c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: kind=6
 	m.set_shader_parameter("kind",kind)
 	materials[code]=m
 	return m
@@ -111,10 +122,12 @@ func build(value):
 	firehouse()
 	avenue()
 	services()
+	mannequins()
 	surroundings()
 	entries()
 	bake()
 	lanes.build(self)
+	for r in pending_rails: lanes.paint(r[0],r[1],false)
 	for col in solid_body.get_children():
 		if col.has_meta("upper_furniture"): lanes.paint(col.transform,col.shape.size,false)
 	repath(START)
@@ -183,7 +196,7 @@ func fence(a,b,height,code,open_slats=false):
 	col.shape.size=Vector3(length+.15,height,.148)
 	col.transform=Transform3D(basis,mid+U*height*.5)
 	solid_body.add_child(col)
-	guard_edge(mid,basis,length+.15,.15)
+	guard_edge(mid,basis,length+.15,.15,7.0)
 
 func terrain():
 	var plane=MeshInstance3D.new()
@@ -235,7 +248,7 @@ func gate(p,normal,a,b,cost):
 	var title=NAMES[b].to_upper()+"   /   "+str(cost)+" P"
 	var front=signboard_local(root,1,title)
 	var back=signboard_local(root,-1,title)
-	var st={"p":p,"kind":"door","id":0,"price":cost,"pair":[a,b],"node":root,"label":front,"back":back,"normal":normal}
+	var st={"p":p,"kind":"door","id":0,"price":cost,"pair":[a,b],"node":root,"label":front,"back":back,"normal":normal,"shutter":true}
 	stations.append(st)
 	gates[Vector2i(a,b)]=st
 
@@ -273,27 +286,28 @@ func rail(s,x1,x2,v,h1,h2):
 		var base=a.lerp(b,float(k)/count)
 		pipe(base,base+U*1.13,.031,CREAM)
 	for h in [.15,1.12]: pipe(a+U*h,b+U*h,.069,CREAM)
-	# Extend to the ground to keep pathfinding on the same side as the player.
-	var segments=1 if h1==h2 else 16
-	var length=absf(x2-x1)/segments
-	for k in segments:
-		var t=(k+.5)/segments
-		var p=at(s,lerpf(x1,x2,t),v)
-		var top=lerpf(h1,h2,t)
-		var shape=CollisionShape3D.new()
-		shape.shape=BoxShape3D.new()
-		shape.shape.size=Vector3(length+.018,top+1.16,.145)
-		shape.transform=Transform3D(frame(s),p+U*shape.shape.size.y*.5)
-		solid_body.add_child(shape)
-		guard_edge(p+U*top,frame(s),length+.018,.16)
+	# One sloped Layer-4 guard lets bullets pass between balusters while blocking jumps.
+	# Paint the footprint on the A* grid so zombies stay on the same side.
+	var dx=x2-x1
+	var dh=h2-h1
+	var span=Vector2(dx,dh).length()
+	var slope=atan2(dh,dx)
+	var mid_h=(h1+h2)*.5
+	var col_mid=at(s,(x1+x2)*.5,v,mid_h+.58)
+	var col_b=frame(s)*Basis(Z,slope)
+	guard_edge(col_mid-U*(0.5+(span*0.0+1.16)*0.5),col_b,span+.08,.16,1.16)
+	var ground_mid=at(s,(x1+x2)*.5,v)
+	pending_rails.append([Transform3D(frame(s),ground_mid),Vector3(absf(dx)+.08,1.2,.16)])
 
 func window(s,x,y,v,w,h,facing,open=false):
-	# Tall picture windows set in cream aluminium frames.
+	# Tall picture windows set in cream aluminium frames with projecting sill & drip cap.
 	var dx=.17*facing
 	if not open: part(s,x+dx,y,v,.08,h,w,PANE)
 	for k in [-1,1]:
 		part(s,x+dx*1.35,y+h*.5*k,v,.25,.115,w+.28,CREAM)
 		part(s,x+dx*1.3,y,v+w*.5*k,.17,h,.116,CREAM)
+	part(s,x+dx*1.85,y-h*.5-.065,v,.34,.085,w+.42,CREAM)
+	part(s,x+dx*1.65,y+h*.5+.085,v,.29,.075,w+.38,CREAM)
 	if not open:
 		for j in [-1,1]:
 			part(s,x+dx*1.36,y,v+w*.222*j,.061,h,.075,CREAM)
@@ -310,20 +324,29 @@ func home(s):
 		part(s,x,1.58,-1.23,.32,3.16,1.54,BRICK,true)
 		part(s,x,1.58,3.76,.32,3.16,2.52,STUCCO,true)
 		part(s,x,3.11,1.,.32,.62,3.13,wall,true)
+		solid_body.get_child(-1).set_meta("nav_skip",true)
 		for k in [-1,1]: part(s,x,1.4,1.+1.47*k,.39,2.8,.098,CREAM)
 		part(s,x,5.04,1.5,.32,3.88,7.,wall,true)
-		part(s,x,1.71,8.5,.32,3.42,7.,wall,true)
+		solid_body.get_child(-1).set_meta("nav_skip",true)
 		if f<0:
+			part(s,x,1.71,8.5,.32,3.42,7.,wall,true)
 			# Sill 44 cm above the floor, with clearance for a full jump.
 			part(s,x,3.65,8.5,.34,.48,7.,wall,true)
+			solid_body.get_child(-1).set_meta("nav_skip",true)
 			part(s,x,6.69,8.5,.34,.66,7.,wall,true)
-			for k in [-1,1]: part(s,x,5.125,8.5+2.89*k,.34,2.47,1.25,wall,true)
+			solid_body.get_child(-1).set_meta("nav_skip",true)
+			for k in [-1,1]:
+				part(s,x,5.125,8.5+2.89*k,.34,2.47,1.25,wall,true)
+				solid_body.get_child(-1).set_meta("nav_skip",true)
 			window(s,x,5.125,8.5,4.55,2.47,f,true)
 			window(s,x,1.71,8.5,4.,1.62,f)
 		else:
+			# Keep z∈[8,12] clear of wall nav blockers so the rear stairs stay open.
+			part(s,x,1.71,6.5,.32,3.42,3.,wall,true)
 			part(s,x,4.94,6.5,.32,4.12,3.,wall,true)
+			solid_body.get_child(-1).set_meta("nav_skip",true)
 			part(s,x,6.55,10,.32,.94,4.,wall,true)
-			window(s,x,1.75,9.97,2.5,1.42,f)
+			solid_body.get_child(-1).set_meta("nav_skip",true)
 		window(s,x,5.16,1.55,4.64,1.69,f)
 		part(s,x+f*.42,3.32,5,1.27,.18,14.4,CREAM)
 		part(s,x+f*1.01,3.23,5,.12,.19,14.42,WOOD)
@@ -332,6 +355,13 @@ func home(s):
 		for v in [-.94,3.26]:
 			part(s,x+f*2.35,1.55,v,.17,3.1,.17,CREAM,true)
 			part(s,x+f*2.35,.27,v,.34,.54,.34,BRICK)
+			# Decorative mid-century wrought-iron porch filigree column (non-blocking, inward of post).
+			var fv=v+(.28 if v<1. else -.28)
+			pipe(at(s,x+f*2.35,fv,.54),at(s,x+f*2.35,fv,3.04),.018,INK)
+			for ji in 5:
+				var fy=.76+ji*.46
+				pipe(at(s,x+f*2.35,v,fy-.18),at(s,x+f*2.35,fv,fy+.18),.013,INK)
+				pipe(at(s,x+f*2.35,fv,fy-.18),at(s,x+f*2.35,v,fy+.18),.013,INK)
 		part(s,x+f*1.6,3.12,1.16,3.01,.156,4.99,CREAM)
 		part(s,x+f*3.06,3.06,1.16,.16,.21,5.,wall)
 		part(s,x+f*1.42,.017,1.16,3.,.03,4.95,STUCCO)
@@ -360,29 +390,44 @@ func home(s):
 				for k in [-1,1]:
 					part(s,xx,h+k*.772,z+side*.23,3.65,.095,.15,CREAM)
 					part(s,xx+1.79*k,h,z+side*.23,.108,1.58,.15,CREAM)
+				part(s,xx,h-.835,z+side*.30,3.82,.08,.24,CREAM)
+				part(s,xx,h+.845,z+side*.27,3.78,.07,.20,CREAM)
 				part(s,xx,h,z+side*.212,.061,1.53,.062,CREAM)
 				part(s,xx,h+.135,z+side*.212,3.5,.053,.062,CREAM)
-	# A shallow pitched roof with bargeboards, chimney, aerial and eaves.
+	# A shallow pitched roof with bargeboards, gutters, downspouts, chimney flues & aerial.
 	for k in [-1,1]:
 		var pitch=Basis(X,k*.189)
 		part(s,28,7.61,5+k*3.94,21.64,.211,8.17,ROOF,false,pitch)
 		part(s,28,6.84,5+k*7.9,21.78,.27,.189,CREAM)
+		part(s,28,6.72,5+k*8.02,21.82,.16,.20,CREAM)
 		for f in [-1,1]:
 			part(s,28+f*10.83,7.56,5+k*3.91,.158,.428,8.24,CREAM,false,pitch)
 			for j in 7:
 				var hh=j*.19
 				part(s,28+f*10,6.97+hh,5,.31,.215,14.-hh*10.,wall)
+	for cx in [18.08,37.92]:
+		for cz in [-2.14,12.14]:
+			pipe(at(s,cx,cz,6.72),at(s,cx,cz,.22),.055,CREAM)
+			pipe(at(s,cx,cz,.24),at(s,cx+(-0.35 if cx<28. else 0.35),cz,.12),.05,CREAM)
 	part(s,28,8.38,5,21.8,.19,.29,INK)
 	part(s,33.5,7.68,1.66,1.54,3.12,1.15,BRICK)
+	part(s,33.5,9.08,1.66,1.72,.18,1.32,BRICK)
 	part(s,33.5,9.25,1.66,1.8,.22,1.39,CREAM)
+	for fl in [-.36,.36]:
+		pipe(at(s,33.5+fl,1.66,9.34),at(s,33.5+fl,1.66,9.72),.17,"b85f3e")
+		pipe(at(s,33.5+fl,1.66,9.68),at(s,33.5+fl,1.66,9.76),.20,CREAM)
+	pipe(at(s,25.8,8.8,7.65),at(s,25.8,8.8,8.65),.055,INK)
 	pipe(at(s,23,4,7.45),at(s,23,4,11.06),.039,INK)
 	for j in 5: pipe(at(s,23,3.23,10.+.24*j),at(s,23,4.77,10.+.24*j),.02,INK)
 	# Downstairs living area and a raised gallery with two separate exits.
 	part(s,28,3.31,1.55,19.86,.17,6.92,CREAM,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,24.5,3.45,5.,13.,6.9,.26,STUCCO,true)
 	part(s,31.5,3.45,8.,13.,6.9,.26,STUCCO,true)
 	part(s,28,6.74,8.5,20,.17,7.,CREAM,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,34.5,3.31,6.5,7.,.17,3.,CREAM,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	platform(s,21.5,6.5,7.,3.)
 	platform(s,29.5,10,23.,4.)
 	stairs(s,31,6.5,3.,-1.)
@@ -390,16 +435,17 @@ func home(s):
 	for z in [8.,12.]:
 		rail(s,38,41,z,LEVEL,LEVEL)
 		rail(s,41,47,z,LEVEL,0.)
-		for j in 5:
-			part(s,39.46,2.16,z,.124,4.3,.12,CREAM,false,Basis(Z,(j-2)*.22))
+		# Clean mid-century steel support post, knee-brace and angled wood stair stringer (non-blocking).
+		part(s,40.85,1.72,z,.18,3.44,.18,CREAM)
+		part(s,40.85,.16,z,.32,.32,.32,BRICK)
+		pipe(at(s,40.85,z,2.25),at(s,38.3,z,3.35),.065,CREAM)
+		part(s,44.0,1.72,z,6.88,.22,.11,WOOD,false,Basis(Z,-atan2(3.27,6.0)))
 	for u in [21.,28.,35.]:
 		var z=2. if u<32 else 4.
-		part(s,u,3.17,z,1.44,.084,.26,"!ffe8bb")
-		light(at(s,u,z,2.91),"ffd6a2",.89,6.3)
-		light(at(s,u,10.,6.11),"ffe6c4",.9,6.45)
+		light(at(s,u,z,2.55),"ffd6a2",.48,7.2)
 	for x in [23.,31.]:
-		part(s,x,6.62,10.,1.25,.092,.314,"!fff2c4")
-	light(at(s,28.,6.5,5.55),"ffcc91",1.18,5.9)
+		light(at(s,x,10.,5.65),"ffe6c4",.56,8.0)
+	light(at(s,28.,6.5,5.40),"ffcc91",.56,6.4)
 	lounge(s,wall)
 	# Single car garage. The roller shutter is its only entrance.
 	var id=4 if s<0 else 13
@@ -409,29 +455,43 @@ func home(s):
 		part(s,ENTRY,1.81,-7.+k*3.6,.31,3.62,2.8,wall,true)
 		part(s,ENTRY-.21,1.5,-7.+k*2.31,.215,3.,.22,CREAM)
 	part(s,ENTRY,3.27,-7.,.33,.68,4.46,CREAM,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,28.,3.68,-7.,13.24,.24,10.81,ROOF,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,ENTRY-.63,3.54,-7.,.188,.38,10.85,CREAM)
+	part(s,ENTRY-.75,3.40,-7.,.18,.15,10.90,CREAM)
+	for gz in [-9.42,-4.58]:
+		part(s,ENTRY-.28,2.45,gz,.20,.38,.20,INK)
+		part(s,ENTRY-.34,2.45,gz,.13,.24,.13,"!ffca7a")
+		part(s,ENTRY-.28,2.67,gz,.24,.06,.24,INK)
 	gate(at(s,ENTRY,-7),-b.x,6 if s<0 else 10,id,600 if s<0 else 950)
-	light(at(s,27,-7,3.13),"ffbc7c",3.9,7.8)
+	if s<0:
+		var pst=stations[-1]
+		pst.label.text="STROM   /   600 P"
+		pst.back.text=pst.label.text
+		pst.label.modulate=Color("71ffe2")
+		pst.back.modulate=Color("71ffe2")
+		light(at(s,ENTRY-1.1,-7,2.7),"51ffc3",2.4,5.5)
+	light(at(s,27,-7,3.13),"ffbc7c",2.1,5.4)
 	for k in [-1,1]:
 		part(s,28.,3.44,-7.+k*2.39,3.26,.14,.208,"!ffefcc")
 		for i in 3:
 			part(s,32.9,.22+i*.388,-7.+k*3.32,1.44,.369,1.24,WOOD,true)
 
 func lounge(s,wall):
-	# Walnut dividers, a tufted couch, television and kitchen counter.
-	part(s,27.,1.21,-.57,.246,2.42,2.84,WOOD,true)
-	for k in 6: part(s,27.,2.85,-1.82+k*.44,.119,.84,.111,WOOD)
+	# Invisible collider + minimap footprint matching the slatted walnut divider from interiors.gd.
+	var dcol=CollisionShape3D.new()
+	dcol.shape=BoxShape3D.new()
+	dcol.shape.size=Vector3(.246,2.42,2.84)
+	dcol.transform=Transform3D(frame(s),at(s,27.,-.57,1.21))
+	solid_body.add_child(dcol)
+	mark(at(s,27.,-.57,1.21),Vector3(.246,2.42,2.84),frame(s),"89a7aa")
 	preload("res://interiors.gd").new().install(self,s)
 	for i in 16:
 		for j in 6:
-			part(s,28.22+i*.607,.041,-1.57+j*.615,.593,.003,.6,CREAM if (i+j)%2 else ("407574" if s<0 else "374457"))
+			part(s,28.22+i*.607,.044,-1.57+j*.615,.593,.004,.6,CREAM if (i+j)%2 else ("407574" if s<0 else "374457"))
 	part(s,34.,.516,-1.24,6.8,1.04,1.11,wall,true)
 	part(s,34.,1.093,-1.24,6.98,.11,1.32,CREAM)
-	for j in 6:
-		part(s,31.23+j*1.088,.56,-.664,1.025,.842,.07,STUCCO)
-		part(s,31.48+j*1.088,.77,-.611,.33,.041,.067,INK)
-	part(s,33.1,1.22,-1.26,.98,.17,.81,INK)
 	part(s,21.6,3.94,5.63,3.62,.98,.938,WOOD,true)
 	solid_body.get_child(-1).set_meta("upper_furniture",true)
 	part(s,21.6,4.47,5.68,3.77,.13,1.15,CREAM)
@@ -448,20 +508,14 @@ func accents(s):
 		part(s,17.451,.282,v,.837,.564,1.74,BRICK,true)
 		part(s,17.451,.574,v,.917,.081,1.82,CREAM)
 		for j in 7:
-			var h=scenery.randf_range(.824,1.04)
-			part(s,17.442,h-.15,v-.73+.24*j,.677,.52,.33,HEDGE,false,Basis(X,.196*cos(j)))
-			part(s,17.371,h+.119,v-.73+.24*j,.17,.117,.127,RED if j%2 else YELLOW)
+			var h=scenery.randf_range(.82,1.08)
+			var dz=v-.73+.24*j
+			part(s,17.442,h-.15,dz,.66,.52,.34,HEDGE,false,Basis(X,.22*cos(j))*Basis(U,.3*sin(j)))
+			part(s,17.371,h+.08,dz,.42,.26,.28,HEDGE,false,Basis(Z,.18*sin(j)))
+			part(s,17.33,h+.20,dz,.15,.11,.13,[RED,YELLOW,"e6804a"][j%3])
+		part(s,17.45,.72,v-.55,.28,.24,.28,"b85f3e")
 	part(s,17.79,1.86,-1.23,.192,.939,1.046,INK)
 	signboard(at(s,17.673,-1.23,1.9),f,"61" if s<0 else "62",.75)
-	# Clock and a geometric print over the sofa.
-	part(s,23,2.148,4.821,3.98,1.28,.074,WOOD)
-	part(s,23,2.148,4.776,3.85,1.162,.041,CREAM)
-	for i in 6:
-		part(s,21.56+i*.58,2.148,4.745,.314,.788,.035,[color,"b2573b","dc9946"][i%3],false,Basis(Z,.48))
-	var clock=at(s,27.15,-.514,1.918)
-	pipe(clock,clock+b.x*.075,.39,INK)
-	pipe(clock+b.x*.075,clock+b.x*.088,.351,CREAM)
-	for d in [U*.289,(-b.z+U)*.138]: pipe(clock+b.x*.107,clock+b.x*.107+d,.019,INK)
 	# Small details on the street side. Keep the centre of each drive clear.
 	var post=at(s,13.,-2.62)
 	block(post+U*.581,Vector3(.116,1.162,.116),CREAM,b,true)
@@ -485,41 +539,126 @@ func backyard(s):
 		part(s,52.4,1.66,v+2.76*j,.22,3.32,1.49,color,true)
 		part(s,52.2,1.64,v+2.03*j,.22,3.28,.136,CREAM)
 	part(s,55.25,3.42,v,6.83,.24,7.83,ROOF,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,55.25,.019,v,5.81,.031,7.,STUCCO)
 	part(s,52,2.95,v,.3,.162,3.05,"!ffdd88")
 	light(at(s,54,v,2.85),"ffc381",2.63,5.)
 	signboard(at(s,51.8,v,3.42),-b.x,"GARDEN SUPPLY" if s<0 else "FALLOUT SHELTER",3.9)
-	# Broken hedgerows and a staggered line of paving stones around the garage.
-	for a in [[39.,-10.3,1.74,4.2],[48.,-4.1*f,5.7,1.45],[59.7,-8.*f,1.84,8.],[37.6,17.2,3.18,1.15],[16.,12.45,1.02,2.4]]:
-		part(s,a[0],.674,a[1],a[2],1.348,a[3],HEDGE,true)
-		part(s,a[0],1.35,a[1],a[2]-.16,.135,a[3]-.16,HEDGE)
+	# Manicured layered mid-century hedgerows (front corner hedge tucked along outer fence, clear of window [22,12]).
+	for a in [[39.,-10.3,1.74,4.2],[48.,-4.1*f,5.7,1.45],[59.7,-8.*f,1.84,8.],[37.6,17.2,3.18,1.15],[18.2,17.35,2.8,.95]]:
+		var hcol=CollisionShape3D.new()
+		hcol.shape=BoxShape3D.new()
+		hcol.shape.size=Vector3(a[2],1.35,a[3])
+		hcol.transform=Transform3D(b,at(s,a[0],a[1],.675))
+		solid_body.add_child(hcol)
+		mark(at(s,a[0],a[1]),hcol.shape.size,b,"57757a")
+		# Low timber landscape edging curb at base.
+		part(s,a[0],.07,a[1],a[2]+.08,.14,a[3]+.08,WOOD)
+		# Stepped trimmed hedge body + inset crown.
+		part(s,a[0],.70,a[1],a[2]-.04,1.18,a[3]-.04,HEDGE)
+		part(s,a[0],1.34,a[1],a[2]-.20,.20,a[3]-.20,HEDGE)
+		# Organic staggered shrub tufts & subtle garden blossom flecks along the longer axis.
+		var along_x=a[2]>=a[3]
+		var span=a[2] if along_x else a[3]
+		var thick=a[3] if along_x else a[2]
+		var n_tufts=maxi(2,int(span/.82))
+		for ti in n_tufts:
+			var t_off=(ti+.5)/n_tufts*span-span*.5
+			var lat=scenery.randf_range(-thick*.14,thick*.14)
+			var tx=a[0]+(t_off if along_x else lat)
+			var tz=a[1]+(lat if along_x else t_off)
+			var tw=scenery.randf_range(.72,.98)
+			var th=scenery.randf_range(.92,1.22)
+			var td=scenery.randf_range(.62,.86)*minf(thick,1.15)
+			var tilt=Basis(U,scenery.randf_range(-.35,.35))*Basis(X,scenery.randf_range(-.12,.12))*Basis(Z,scenery.randf_range(-.12,.12))
+			part(s,tx,.76+scenery.randf_range(-.06,.12),tz,tw,th,td,HEDGE,false,tilt)
+			if ti%2==0:
+				var fx=tx+scenery.randf_range(-.22,.22)
+				var fz=tz+scenery.randf_range(-.22,.22)
+				part(s,fx,1.38+scenery.randf_range(-.06,.06),fz,.13,.10,.12,[RED,YELLOW,CREAM][(ti/2)%3],false,tilt)
 	for j in 17:
 		part(s,20+j*1.25,.017,-14.5+cos(j*.34)*.62,.87,.027,1.18,STUCCO,false,Basis(U,.22*sin(j*.47)))
 	for j in 7:
 		part(s,41.8+j*1.29,.017,1.2+sin(j*.37)*1.32,.99,.029,1.15,STUCCO)
-	# A-frame swing with two suspended seats and sand underneath.
+	# A-frame swing with raised timber sandpit border, gussets & suspended seats.
 	var u=51. if s<0 else 52.
 	var z=-10. if s<0 else 5.2
-	part(s,u,.019,z,5.75,.032,4.3,"ce9c62")
+	part(s,u,.019,z,5.75,.032,4.3,"e2c28e")
 	for k in [-1,1]:
+		part(s,u,.09,z+k*2.15,5.92,.18,.18,WOOD)
+		part(s,u+k*2.88,.09,z,.18,.18,4.48,WOOD)
 		var apex=at(s,u+k*2.35,z,3.04)
 		for j in [-1,1]: pipe(apex,at(s,u+k*2.35,z+j*1.48),.069,RED)
+		part(s,u+k*2.35,2.94,z,.24,.28,.24,CREAM)
 		part(s,u+k*2.35,.86,z,.095,.082,2.2,CREAM)
 		for j in [-1,1]: pipe(at(s,u+k*1.03+j*.48,z,3.),at(s,u+k*1.03+j*.48,z-.31*k,.74),.015,INK)
 		part(s,u+k*1.03,.71,z-.31*k,1.095,.12,.51,WOOD)
 	part(s,u,3.03,z,5.1,.139,.136,RED)
 	# Leave the metal frame passable under its crossbar.
 	for k in [-1,1]: part(s,u+k*2.35,1.51,z,.13,3.,.13,RED,true)
-	# Neighbourhood landmarks and a patio table.
-	part(s,44,.47,-4.55,.47,.94,.46,INK,true)
-	part(s,44,.966,-4.55,2.36,.138,1.66,WOOD,true)
-	pipe(at(s,44,-4.55,1.),at(s,44,-4.55,3.04),.042,CREAM)
-	for i in 12:
-		var rot=Basis(U,i*TAU/12)
-		var d=rot.z
-		part(s,44+d.x*.95,2.76,-4.55+d.z*.95,.59,.064,1.97,CREAM if i%2 else color,false,rot*Basis(X,.254))
-	for i in 3:
-		part(s,44,2.95-i*.082,-4.55,.62+i*.66,.144,.62+i*.66,color)
+	# Exact invisible patio table colliders + cached slatted redwood table, chairs, umbrella & kettle grill.
+	for a in [[44.,.47,-4.55,.47,.94,.46],[44.,.966,-4.55,2.36,.138,1.66]]:
+		var pcol=CollisionShape3D.new()
+		pcol.shape=BoxShape3D.new()
+		pcol.shape.size=Vector3(a[3],a[4],a[5])
+		pcol.transform=Transform3D(b,at(s,a[0],a[2],a[1]))
+		solid_body.add_child(pcol)
+		mark(at(s,a[0],a[2],a[1]),pcol.shape.size,b,"57757a")
+	var pkey="patio set "+str(s)
+	var pm=H.new()
+	if not H.cache.has(pkey):
+		# Slatted redwood tabletop & steel pedestal base.
+		pm.box(U*.04,Vector3(.52,.08,.52),INK,H.STEEL,.03)
+		pm.cyl(U*.48,.11,.88,INK,H.STEEL,H.VERTICAL,14)
+		pm.box(U*.93,Vector3(2.36,.07,1.66),INK,H.STEEL,.05,I,.02)
+		for si in 9:
+			pm.box(Vector3(0,.985,-.72+si*.18),Vector3(2.32,.042,.15),WOOD,H.WOOD,.012,I,.006)
+		pm.ring(U*1.01,.07,.045,.04,CREAM,H.ENAMEL,H.VERTICAL,14)
+		# 4 tucked wire-frame patio chairs flush inside the table footprint.
+		for cx in [-.62,.62]:
+			for cz in [-1,1]:
+				var cp=Vector3(cx,0,cz*.58)
+				pm.box(cp+U*.48,Vector3(.48,.05,.44),CREAM if cz>0 else color,H.ENAMEL,.02)
+				pm.box(cp+Vector3(0,.78,cz*.22),Vector3(.48,.34,.04),CREAM if cz>0 else color,H.ENAMEL,.02)
+				for lx in [-.19,.19]:
+					for lz in [-.18,.18]:
+						pm.rod(cp+Vector3(lx,0,lz),cp+Vector3(lx,.46,lz),.015,INK,H.STEEL,6)
+		# Turned wood umbrella pole, 12-ribbed scalloped canopy & brass finial.
+		pm.turned(Vector3.ZERO,H.VERTICAL,[[3.18,.045,.85],[3.08,.032],[1.0,.032]],WOOD,H.WOOD,14)
+		pm.cyl(U*3.22,.05,.08,"d69f52",H.BRASS,H.VERTICAL,12,.02)
+		for i in 12:
+			var rot=Basis(U,i*TAU/12.)
+			var dir=rot.z
+			pm.box(Vector3(dir.x*.94,2.80,dir.z*.94),Vector3(.58,.04,1.94),CREAM if i%2 else color,H.CLOTH,.012,rot*Basis(X,.25))
+			pm.rod(U*2.55,Vector3(dir.x*1.82,2.55,dir.z*1.82),.012,WOOD,H.WOOD,6)
+		for i in 3:
+			pm.cyl(U*(3.02-i*.09),.32+i*.34,.08,color,H.CLOTH,H.VERTICAL,18)
+		# Retro 1950s charcoal kettle grill at local x=-1.75 (world at(s, 42.25, -4.55), clear of hedges on both yards!).
+		var gp=Vector3(-1.75,0,0)
+		pm.turned(gp+U*.72,H.VERTICAL,[[.08,.36],[.0,.35],[-.18,.26],[-.28,.12],[-.31,.03]],"c43b2f" if s<0 else INK,H.ENAMEL,22)
+		pm.ring(gp+U*.80,.365,.34,.025,INK,H.STEEL,H.VERTICAL,22)
+		pm.cyl(gp+U*.77,.28,.025,"231614",H.RUBBER,H.VERTICAL,18)
+		pm.cyl(gp+U*.785,.18,.02,"ff5a18",H.LIGHT,H.VERTICAL,14)
+		for gi in 7:
+			pm.rod(gp+Vector3(-.30,.80,(gi-3)*.085),gp+Vector3(.30,.80,(gi-3)*.085),.006,"ced7da",H.CHROME,6)
+		for li in 3:
+			var ang=li*TAU/3.
+			var top=gp+Vector3(cos(ang)*.18,.48,sin(ang)*.18)
+			var bot=gp+Vector3(cos(ang)*.34,.08 if li<2 else 0.,sin(ang)*.34)
+			pm.rod(top,bot,.018,"ced7da",H.CHROME,8)
+			if li<2:
+				var wb=Basis(U,PI*.5-ang)
+				pm.cyl(bot,.08,.04,"1a1e22",H.RUBBER,wb,14,.012)
+				pm.cyl(bot+Vector3(cos(ang)*.024,0,sin(ang)*.024),.048,.012,CREAM,H.ENAMEL,wb,12)
+		pm.turned(gp+U*.28,H.VERTICAL,[[.03,.24],[.0,.23],[-.02,.18]],"b8c2c5",H.STEEL,16)
+		# Cocked domed lid resting off the side rim with wood handle.
+		var lrot=Basis(Z,.58)
+		var lp=gp+Vector3(-.38,1.02,0)
+		pm.turned(lp,lrot*H.VERTICAL,[[.24,.06],[.20,.19],[.11,.31],[.0,.36]],"c43b2f" if s<0 else INK,H.ENAMEL,20)
+		pm.box(lp+lrot*U*.28,Vector3(.16,.04,.05),WOOD,H.WOOD,.012,lrot)
+	var pnode=pm.attach(self,pkey)
+	pnode.transform=Transform3D(b,at(s,44.,-4.55))
+	pnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func firehouse():
 	for k in [-1,1]:
@@ -534,20 +673,47 @@ func firehouse():
 		light(Vector3(4*k,3.75,-20),"ffcf92",2.6,7.7)
 	part(0,0,2.29,-25.72,17.,4.58,.34,BRICK,true)
 	part(0,0,3.79,-16,4.42,1.58,.33,RED,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(0,0,4.62,-21,18.75,.246,11.31,ROOF,true)
+	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(0,0,4.54,-15.33,18.84,.261,.15,CREAM)
+	part(0,0,4.74,-15.85,17.4,.18,.48,CREAM)
+	# Mounted brass alarm bell & red roof revolving siren/beacon light.
+	pipe(Vector3(-2.47,3.35,-15.82),Vector3(-2.47,3.35,-15.65),.05,"d69f52")
+	pipe(Vector3(-2.47,3.35,-15.66),Vector3(-2.47,3.35,-15.56),.18,"d69f52")
+	pipe(Vector3(0,4.74,-15.55),Vector3(0,4.90,-15.55),.14,"ced7da")
+	pipe(Vector3(0,4.90,-15.55),Vector3(0,5.20,-15.55),.13,"!ff3222")
 	part(0,0,.013,-20,17.,.024,11.75,STUCCO)
+	# Cached sculpted 1950s red cast-iron fire hydrant on safe corner of firehouse apron (non-blocking).
+	var hkey="fire hydrant"
+	var hm=H.new()
+	if not H.cache.has(hkey):
+		hm.cyl(U*.04,.24,.08,RED,H.ENAMEL,H.VERTICAL,16,.012)
+		for bi in 6:
+			var a=bi*TAU/6.
+			hm.cyl(Vector3(cos(a)*.19,.085,sin(a)*.19),.022,.025,"ced7da",H.CHROME,H.VERTICAL,6)
+		hm.turned(Vector3.ZERO,H.VERTICAL,[[.86,.06],[.80,.18,.80],[.72,.20],[.66,.16],[.10,.17],[.04,.22]],RED,H.ENAMEL,18)
+		hm.cyl(U*.90,.06,.09,"d69f52",H.BRASS,H.VERTICAL,6)
+		for s in [-1,1]:
+			hm.cyl(Vector3(s*.19,.52,0),.08,.12,RED,H.ENAMEL,H.SIDE,14)
+			hm.cyl(Vector3(s*.26,.52,0),.062,.05,"d69f52",H.BRASS,H.SIDE,6)
+		hm.cyl(Vector3(0,.48,.20),.10,.12,RED,H.ENAMEL,H.FRONT,14)
+		hm.cyl(Vector3(0,.48,.27),.078,.05,"d69f52",H.BRASS,H.FRONT,6)
+	var hnode=hm.attach(self,hkey)
+	hnode.position=Vector3(-8.15,0,-15.10)
+	hnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	signboard(Vector3(0,3.833,-15.78),Z,"FIRE   •   03",3.79)
 	gate(Vector3(0,0,-16),Z,8,7,950)
 
 func avenue():
-	Vehicles.place(self,Vector3(-3.78,0,3.96),.246,"bus")
+	Vehicles.place(self,Vehicles.BUS_POS,Vehicles.BUS_YAW,"bus")
 	Vehicles.place(self,Vehicles.TRUCK_POS,Vehicles.YAW,"truck")
 	Vehicles.place(self,at(-1,15,-7),-1.9,"aqua")
 	Vehicles.place(self,at(1,15,-7),1.83,"rose")
 	Vehicles.place(self,Vehicles.CAR_POS,1.55,"ivory")
 	for s in [-1,1]:
 		for i in 4:
+			if s==1 and i==2: continue
 			part(0,7.49*s,.49,13.43+3.26*i,.41,.98,.46,BRICK,true)
 			part(0,7.49*s,1.02,13.43+3.26*i,.52,.105,.52,CREAM)
 		for z in [12.,-12.]:
@@ -568,48 +734,132 @@ func avenue():
 					var next=p+Z*2*k-U*sin(PI*k/12.)*1.38
 					pipe(prev,next,.022,INK)
 					prev=next
-	# Mid-century roadside marque with a pinwheel of neon rays.
+	# Mid-century roadside marquee with chrome boomerang trim, marquee bulbs & 3D Sputnik starburst.
 	var b=Basis(U,.659)
 	var p=Vector3(-6.78,0,10.95)
 	for k in [-1,1]:
 		block(p+b.x*1.24*k+U*1.76,Vector3(.17,3.52,.17),CREAM,b,true)
-	block(p+U*2.99,Vector3(4.44,1.84,.215),CREAM,b)
-	block(p+U*2.99,Vector3(4.26,1.69,.251),"1a635c",b)
-	block(p+U*2.74+b.z*.135,Vector3(4.13,.061,.038),"!ffb636",b)
-	signboard(p+U*3.59+b.z*.14,b.z,"Welcome to",1.82,"ffdf99","script")
-	signboard(p+U*3.068+b.z*.14,b.z,"NUKETOWN",3.73)
-	signboard(p+U*2.421+b.z*.14,b.z,"NEVADA    •    TEST SITE",3.32,"ffdb95","mono")
+	block(p+U*2.99,Vector3(4.56,1.94,.20),"ced7da",b)
+	block(p+U*2.99,Vector3(4.42,1.82,.23),CREAM,b)
+	block(p+U*2.99,Vector3(4.24,1.66,.26),"1a635c",b)
+	block(p+U*2.74+b.z*.14,Vector3(4.12,.061,.038),"!ffb636",b)
+	for bi in 12:
+		var bx=-1.98+bi*(3.96/11.)
+		for by in [2.14,3.84]:
+			block(p+b.x*bx+U*by+b.z*.145,Vector3(.08,.08,.08),"!ffde8a",b)
+	signboard(p+U*3.59+b.z*.15,b.z,"Welcome to",1.82,"ffdf99","script")
+	signboard(p+U*3.068+b.z*.15,b.z,"NUKETOWN",3.73)
+	pop_label=signboard(p+U*2.421+b.z*.15,b.z,"NEVADA  •  POP 00",3.32,"ffdb95","mono")
 	var star=p+U*4.04-b.x*1.87+b.z*.201
-	for i in 8:
-		var d=b*Basis(Z,PI*i/4.+.16)*X
-		pipe(star,star+d*(.86 if i%2==0 else .525),.048,"!ffac32")
-	pipe(star-b.z*.064,star+b.z*.064,.256,RED)
-	pipe(star+b.z*.066,star+b.z*.09,.158,"!ffe0ab")
+	var skey="nuketown sputnik"
+	var sm=H.new()
+	if not H.cache.has(skey):
+		sm.turned(Vector3.ZERO,H.VERTICAL,[[.24,.04],[.19,.16],[.0,.25],[-.19,.16],[-.24,.04]],RED,H.ENAMEL,20)
+		for ob in [Basis(X,.45)*Basis(Z,.55),Basis(X,-.55)*Basis(Z,-.45)]:
+			sm.ring(Vector3.ZERO,.68,.64,.032,"ced7da",H.CHROME,ob,28)
+			sm.cyl(ob.x*.66,.065,.065,"ffcb48",H.LIGHT,H.FRONT,12,.02)
+		for i in 12:
+			var ang=i*TAU/12.+.16
+			var d=Vector3(cos(ang),sin(ang),0)
+			var ln=.94 if i%2==0 else .58
+			sm.rod(d*.22,d*ln,.028 if i%2==0 else .018,"ffac32",H.BRASS,8)
+			sm.cyl(d*ln,.055 if i%2==0 else .038,.065,"ffe0ab",H.LIGHT,Basis(Z,ang),10,.02)
+	var snode=sm.attach(self,skey)
+	snode.transform=Transform3D(b,star)
+	snode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	part(0,7.48,1.317,19.5,.26,2.634,3.7,WOOD,true)
 
 func services():
-	# Keep two reliable starting guns and roll the other six by family.
-	Armory.mount(self,9,{"p":Vector3(7.23,0,19.5),"normal":-X},5,750)
-	Armory.mount(self,8,{"p":Vector3(5.35,0,-15.58),"normal":Z},rng.randi_range(12,15),1550)
+	# Compensate for Armory.mount's +0.53*normal and Mystery.build's +1.52*normal
+	# so every rack and the Mystery Box sit flush against its wall face.
+	Armory.mount(self,9,{"p":Vector3(7.61,0,19.5),"normal":-X},5,750)
+	Armory.mount(self,8,{"p":Vector3(5.35,0,-16.005),"normal":Z},rng.randi_range(12,15),1550)
 	for s in [-1,1]:
 		var b=frame(s)
 		var west=s<0
 		var v=-s*9.3
-		Armory.mount(self,6 if west else 10,{"p":at(s,17.73,6.17),"normal":-b.x},11 if west else rng.randi_range(16,21),1000 if west else 1300)
-		Armory.mount(self,3 if west else 12,{"p":at(s,32.,8.18,LEVEL),"normal":b.z},rng.randi_range(22,25) if west else rng.randi_range(29,31),1950)
-		Armory.mount(self,0 if west else 14,{"p":at(s,38.26,4.),"normal":b.x},rng.randi_range(6,10) if west else rng.randi_range(26,28),1700)
+		Armory.mount(self,6 if west else 10,{"p":at(s,18.02,6.17),"normal":-b.x},11 if west else rng.randi_range(16,21),1000 if west else 1300)
+		Armory.mount(self,3 if west else 12,{"p":at(s,32.,7.99,LEVEL),"normal":b.z},rng.randi_range(22,25) if west else rng.randi_range(29,31),1950)
+		Armory.mount(self,0 if west else 14,{"p":at(s,37.90,4.),"normal":b.x},rng.randi_range(6,10) if west else rng.randi_range(26,28),1700)
 		station(at(s,57.,v),"perk",0 if west else 1,R.PRICES[0 if west else 1],-b.x)
 		station(at(s,29.24,4.14),"perk",2 if west else 3,R.PRICES[2 if west else 3],-b.z)
 		if west: station(at(s,29.,-12.93),"perk",4,R.PRICES[4],-b.z)
 		else: station(at(s,28.,-11.07),"perk",5,R.PRICES[5],b.z)
-		Armory.supply(self,at(s,40.,-8.))
-		station(at(s,36.68,6.56),"radio",0 if west else 1,0)
-	station(at(-1,32.96,-7),"power",0,0)
+		Armory.supply(self,at(s,40.7,-6.3))
+		station(at(s,36.68,6.56),"radio",0 if west else 1,0,-b.x)
+	station(at(-1,32.96,-7),"power",0,0,-frame(-1).x)
 	station(at(1,32.85,-7),"bench",0,R.forge_price(0),-frame(1).x)
-	station(Vector3(6.96,0,-23.9),"radio",2,0)
-	station(Vector3(-5.54,0,-14.53),"tower",0,0)
+	station(Vector3(6.96,0,-23.9),"radio",2,0,Z)
+	station(Vector3(-5.54,0,-14.53),"tower",0,0,Z)
 	add_child(mystery)
-	mystery.build(self,{"p":Vector3(0,0,-25.34),"normal":Z})
+	mystery.build(self,{"p":Vector3(0,0,-26.42),"normal":Z})
+
+func mannequins():
+	# Sculpted, non-blocking 1950s atomic-test mannequins (cached male & female silhouettes).
+	var poses=[
+		[Vector3(-7.0,0,10.0),0.6,"c94f3d"],
+		[Vector3(6.9,0,8.1),-1.1,"2c8c83"],
+		[at(-1,46.0,4.5),1.9,"d8a43e"],
+		[at(1,46.5,-2.5),-2.1,"5c7b99"],
+		[at(-1,23.5,2.2,.06),0.2,"e0d4be"],
+		[at(1,23.8,1.9,.06),-0.3,"b85360"]]
+	var skin="e3d3bc"
+	var hair_m="4b3426"
+	var hair_f="78492c"
+	for idx in poses.size():
+		var item=poses[idx]
+		var coat=item[2]
+		var female=idx%2==1
+		var key="mannequin "+("f " if female else "m ")+coat
+		var mm=H.new()
+		if not H.cache.has(key):
+			# Chamfered round steel display plinth.
+			mm.cyl(U*.025,.28,.05,"52575c",H.STEEL,H.VERTICAL,22,.012)
+			mm.ring(U*.05,.25,.22,.015,"ced7da",H.CHROME,H.VERTICAL,20)
+			if not female:
+				# 1950s Dad: pressed trousers, shoes, rounded suit jacket + shirt V + tie, waving arm & fedora-ish hair.
+				for k in [-1,1]:
+					mm.box(Vector3(k*.11,.08,.05),Vector3(.10,.08,.22),"261e1a",H.ENAMEL,.03,I,.015)
+					mm.rod(Vector3(k*.11,.10,0),Vector3(k*.10,.88,0),.072,"2f363d",H.PAINT,12)
+				mm.box(Vector3(0,.88,0),Vector3(.38,.18,.24),"2f363d",H.PAINT,.07,I,.03)
+				mm.box(Vector3(0,1.18,0),Vector3(.42,.56,.24),coat,H.PAINT,.09,I,.055)
+				mm.box(Vector3(0,1.31,.11),Vector3(.14,.28,.04),"f5efe2",H.ENAMEL,.02)
+				mm.box(Vector3(0,1.25,.134),Vector3(.05,.26,.02),RED,H.PAINT,.012)
+				for k in [-1,1]:
+					mm.box(Vector3(k*.10,1.31,.12),Vector3(.09,.22,.03),coat,H.PAINT,.015,Basis(Z,-k*.25))
+				# Right arm raised waving (+X), left arm relaxed at side (-X).
+				mm.rod(Vector3(.22,1.38,0),Vector3(.38,1.52,.04),.055,coat,H.PAINT,10)
+				mm.rod(Vector3(.38,1.52,.04),Vector3(.42,1.78,.10),.044,coat,H.PAINT,10)
+				mm.turned(Vector3(.42,1.81,.11),H.VERTICAL,[[.06,.03],[.02,.045],[-.04,.032]],skin,H.ENAMEL,12)
+				mm.rod(Vector3(-.22,1.38,0),Vector3(-.28,1.10,.02),.055,coat,H.PAINT,10)
+				mm.rod(Vector3(-.28,1.10,.02),Vector3(-.24,.84,.08),.044,coat,H.PAINT,10)
+				mm.turned(Vector3(-.24,.80,.09),H.VERTICAL,[[.04,.03],[-.04,.035],[-.07,.02]],skin,H.ENAMEL,12)
+				# Neck, smooth ovoid plaster head & sculpted 1950s hair wave.
+				mm.cyl(Vector3(0,1.52,0),.062,.14,skin,H.ENAMEL,H.VERTICAL,14)
+				mm.turned(Vector3(0,1.69,0),H.VERTICAL,[[.14,.04],[.11,.09],[.04,.115],[-.05,.105],[-.11,.075],[-.14,.03]],skin,H.ENAMEL,18)
+				mm.turned(Vector3(0,1.73,-.02),H.VERTICAL,[[.11,.05],[.07,.105],[.0,.118],[-.05,.105]],hair_m,H.ENAMEL,16)
+			else:
+				# 1950s Mom: pumps, tapered calves, flared A-line skirt, waist belt, pearl necklace & bouffant bob.
+				for k in [-1,1]:
+					mm.box(Vector3(k*.09,.07,.04),Vector3(.085,.07,.19),"241e1d",H.ENAMEL,.026,I,.012)
+					mm.rod(Vector3(k*.09,.09,0),Vector3(k*.08,.56,0),.048,skin,H.ENAMEL,12)
+				mm.turned(Vector3.ZERO,H.VERTICAL,[[1.04,.16],[.86,.24],[.68,.33],[.50,.40],[.46,.38]],coat,H.PAINT,22)
+				mm.ring(U*1.04,.175,.15,.045,"f2e8d2",H.ENAMEL,H.VERTICAL,20)
+				mm.box(Vector3(0,1.25,0),Vector3(.35,.40,.21),"f2e8d2",H.PAINT,.085,I,.045)
+				mm.ring(Vector3(0,1.44,.01),.088,.070,.022,"f7f3ea",H.ENAMEL,Basis(X,.22),16)
+				# Left arm hand-on-hip (-X), right arm raised softly (+X).
+				mm.rod(Vector3(-.18,1.38,0),Vector3(-.32,1.20,-.02),.044,"f2e8d2",H.PAINT,10)
+				mm.rod(Vector3(-.32,1.20,-.02),Vector3(-.19,1.03,.04),.036,skin,H.ENAMEL,10)
+				mm.rod(Vector3(.18,1.38,0),Vector3(.34,1.34,.08),.044,"f2e8d2",H.PAINT,10)
+				mm.rod(Vector3(.34,1.34,.08),Vector3(.38,1.58,.14),.036,skin,H.ENAMEL,10)
+				mm.turned(Vector3(.38,1.62,.15),H.VERTICAL,[[.05,.028],[.01,.040],[-.04,.028]],skin,H.ENAMEL,12)
+				# Neck, smooth ovoid head & 1950s bouffant bob coiffure.
+				mm.cyl(Vector3(0,1.50,0),.054,.14,skin,H.ENAMEL,H.VERTICAL,14)
+				mm.turned(Vector3(0,1.66,0),H.VERTICAL,[[.13,.035],[.10,.085],[.03,.108],[-.05,.098],[-.10,.070],[-.13,.025]],skin,H.ENAMEL,18)
+				mm.turned(Vector3(0,1.70,-.03),H.VERTICAL,[[.12,.055],[.07,.118],[-.02,.135],[-.11,.125],[-.15,.085]],hair_f,H.ENAMEL,18)
+		var mn=mm.attach(self,key)
+		mn.transform=Transform3D(Basis(U,item[1]),item[0])
+		mn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func aerial(p,h):
 	var tip=p+U*h
@@ -624,60 +874,291 @@ func aerial(p,h):
 			pipe(start,c.lerp(tip,(j+1)*.09),.043,INK)
 	pipe(tip,tip+U*.35,.129,"!ff4121")
 
+func outside_clear(q,pad,avoid_rects,avoid_pts):
+	if absf(q.x)<10.5 and q.y>10.: return false
+	for off in [Vector2.ZERO,Vector2(pad,pad),Vector2(-pad,pad),Vector2(pad,-pad),Vector2(-pad,-pad)]:
+		if Geometry2D.is_point_in_polygon(q+off,boundary): return false
+	for r in avoid_rects:
+		if absf(q.x-r[0])<r[2] and absf(q.y-r[1])<r[3]: return false
+	for pt in avoid_pts:
+		if q.distance_squared_to(Vector2(pt[0],pt[1]))<pt[2]: return false
+	return true
+
 func surroundings():
 	aerial(Vector3(-6,0,-29),19.)
 	aerial(Vector3(49,0,-53),32.)
 	aerial(Vector3(-82,0,15),35.)
+	# 12 pastel mid-century bungalows framing the outer neighborhood (purely visual, no colliders).
+	var pastels=["c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]
+	var bpositions=[
+		Vector3(-24,0,32),Vector3(24,0,32),
+		Vector3(-33,0,-44),Vector3(33,0,-44),
+		Vector3(-79,0,-16),Vector3(79,0,-16),
+		Vector3(-24,0,56),Vector3(24,0,56),
+		Vector3(-56,0,22),Vector3(56,0,22),
+		Vector3(-68,0,-48),Vector3(68,0,-48)
+	]
+	var avoid_rects=[]
+	for bi in bpositions.size():
+		var pos=bpositions[bi]
+		var sid=pastels[bi%pastels.size()]
+		var face_z=-1. if pos.z>0 else 1.
+		avoid_rects.append([pos.x,pos.z,13.5,11.5])
+		block(pos+U*2.15,Vector3(19,4.3,15),sid)
+		for k in [-1,1]:
+			block(pos+U*4.8+Z*k*4,Vector3(20,.27,8.35),ROOF,Basis(X,k*.16))
+			block(pos+U*4.18+Z*k*8.05,Vector3(20.1,.24,.18),CREAM)
+			block(pos+Z*k*7.52+U*2.1,Vector3(13,1.67,.1),PANE)
+			for i in range(-4,5): block(pos+Z*k*7.6+U*2.1+X*1.6*i,Vector3(.1,1.88,.14),CREAM)
+		# Covered porch overhang, cream support posts, front door & glowing warm porch lamp.
+		block(pos+Vector3(0,2.75,face_z*8.8),Vector3(5.6,.18,2.6),CREAM)
+		for px in [-2.55,2.55]:
+			block(pos+Vector3(px,1.38,face_z*9.85),Vector3(.16,2.76,.16),CREAM)
+		block(pos+Vector3(0,1.15,face_z*7.56),Vector3(1.25,2.3,.12),WOOD)
+		block(pos+Vector3(1.25,1.85,face_z*7.68),Vector3(.18,.32,.18),"!ffca7a")
+		# Brick chimney & cap.
+		block(pos+Vector3(4.5,5.5,-1.5),Vector3(1.4,2.6,1.2),BRICK)
+		block(pos+Vector3(4.5,6.85,-1.5),Vector3(1.65,.22,1.45),CREAM)
+		# Poured concrete driveway slab, visual yard hedges & flanking low white picket fence segments.
+		var drv_s=-1. if pos.x>0 else 1.
+		block(pos+Vector3(drv_s*6.2,.02,face_z*11.2),Vector3(4.6,.04,7.8),STUCCO)
+		avoid_rects.append([pos.x+drv_s*6.2,pos.z+face_z*11.2,3.4,5.0])
+		block(pos+Vector3(-drv_s*9.8,.62,0),Vector3(.95,1.24,14.8),HEDGE)
+		block(pos+Vector3(0,.55,face_z*10.8)-X*drv_s*3.2,Vector3(9.0,1.1,.12),CREAM)
+		# Park cached classic 1950s cars on 6 bungalow driveways (purely visual, zero colliders).
+		if bi in [0,1,2,3,6,9]:
+			var ckey=["nevada aqua","nevada rose","nevada ivory"][bi%3]
+			if H.cache.has(ckey):
+				var parked=H.new().attach(self,ckey)
+				parked.transform=Transform3D(Basis(U,0. if face_z>0 else PI),pos+Vector3(drv_s*6.2,.03,face_z*11.2))
+				parked.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bi<4 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Continue utility poles & sagging power lines down the southern approach avenue (z=36, 60).
 	for s in [-1,1]:
-		# Low bungalows on the other side of the fences.
-		for pos in [Vector3(24*s,0,32),Vector3(33*s,0,-44),Vector3(79*s,0,-16)]:
-			block(pos+U*2.15,Vector3(19,4.3,15),STUCCO)
-			for k in [-1,1]:
-				block(pos+U*4.8+Z*k*4,Vector3(20,.27,8.35),ROOF,Basis(X,k*.16))
-				block(pos+Z*k*7.52+U*2.1,Vector3(13,1.67,.1),PANE)
-				for i in range(-4,5): block(pos+Z*k*7.6+U*2.1+X*1.6*i,Vector3(.1,1.88,.14),CREAM)
-	# Layered, wind-eroded ridges. Vary radius and elevation independently
-	# so the silhouettes break up even from the first-floor windows.
-	var ridges=FastNoiseLite.new()
-	ridges.seed=141
-	ridges.frequency=.021
-	ridges.fractal_octaves=5
-	var mesh=SurfaceTool.new()
-	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var bands=[]
-	var radii=[66.,78.,90.,97.,108.,121.,140.,164.,186.]
-	var heights=[-1.,1.4,3.,4.6,3.,6.,9.,12.,7.]
-	for j in radii.size():
-		var ring=[]
-		for i in 300:
-			var a=TAU*i/300.
-			var dir=Vector3(sin(a),0,cos(a))
-			var p=dir*(radii[j]+scenery.randf_range(-2.,2.))
-			var rough=ridges.get_noise_2d(p.x,p.z)
-			p.y=heights[j]*(1.+rough*.83+.24*sin(9.*a))+.67*ridges.get_noise_2d(p.z*4.,p.x*4.)
-			ring.append(p)
-		bands.append(ring)
-	for j in range(1,bands.size()):
-		for i in 300:
-			var k=(i+1)%300
-			for p in [bands[j-1][i],bands[j-1][k],bands[j][i],bands[j][i],bands[j-1][k],bands[j][k]]:
-				var layer=smoothstep(-1.,1.,sin(p.y*1.77+p.x*.18))
-				var c=Color("895f47").lerp(Color("c3986f"),layer).srgb_to_linear()
-				mesh.set_color(c)
-				mesh.add_vertex(p)
-	mesh.generate_normals()
-	var rock=StandardMaterial3D.new()
-	rock.vertex_color_use_as_albedo=true
-	rock.cull_mode=BaseMaterial3D.CULL_DISABLED
-	mesh.set_material(rock)
+		for z in [36.,60.]:
+			var pp=Vector3(s*9.79,0,z)
+			pipe(pp,pp+U*10.4,.136,WOOD)
+			block(pp+U*4.85,Vector3(.191,9.7,.191),WOOD)
+			for h in [8.52,9.91]:
+				block(pp+U*h,Vector3(3.48,.128,.21),WOOD)
+				for k in [-1,1]: pipe(pp+X*1.47*k+U*h,pp+X*1.47*k+U*(h+.33),.095,CREAM)
+			pipe(pp+U*6.6,pp+U*7.31-X*s*2.47,.064,INK)
+			block(pp+U*7.28-X*s*2.47,Vector3(.85,.22,.464),INK)
+			block(pp+U*7.15-X*s*2.47,Vector3(.67,.084,.359),"!ffdb92")
+		for dx in [-1.47,1.47]:
+			for z0 in [12.,36.]:
+				var start_p=Vector3(9.79*s+dx,10.22,z0)
+				var prev_p=start_p
+				for k in range(1,13):
+					var next_p=start_p+Z*2.*k-U*sin(PI*k/12.)*1.38
+					pipe(prev_p,next_p,.022,INK)
+					prev_p=next_p
+	# Southern Road Security Checkpoint outside south fence (z=30.5..36.2, purely visual).
+	var booth=Vector3(-9.5,0,30.5)
+	block(booth+U*.55,Vector3(2.4,1.1,2.4),CREAM)
+	block(booth+U*1.65,Vector3(2.26,1.1,2.26),PANE)
+	block(booth+U*1.65,Vector3(1.1,.7,.15),"!ffd58a")
+	for cx in [-1.1,1.1]:
+		for cz in [-1.1,1.1]:
+			block(booth+Vector3(cx,1.65,cz),Vector3(.16,1.12,.16),CREAM)
+	block(booth+U*2.42,Vector3(3.25,.28,3.25),ROOF)
+	block(booth+U*2.28,Vector3(3.32,.14,3.32),CREAM)
+	pipe(booth+U*2.56,booth+U*2.90,.13,"!ff3b22")
+	# Striped drop-arm barrier & concrete jersey blocks across south road at z=32.5.
+	block(Vector3(-6.2,.55,32.5),Vector3(.42,1.1,.42),INK)
+	for j in 12:
+		block(Vector3(-5.5+j*.85,.98,32.5),Vector3(.82,.14,.10),YELLOW if j%2==0 else INK)
+	for jx in [-7.2,7.2]:
+		block(Vector3(jx,.42,32.5),Vector3(1.8,.84,.68),STUCCO)
+	if H.cache.has("nevada ivory"):
+		var patrol=H.new().attach(self,"nevada ivory")
+		patrol.transform=Transform3D(Basis(U,-.35),Vector3(3.2,0,36.2))
+		patrol.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	avoid_rects.append([-9.5,30.5,3.5,3.5])
+	# Iconic Nevada Test Site landmarks (purely visual, no colliders).
+	# 1) Municipal Water Tower at (-18, 0, -58), height ~25m.
+	var wt_pos=Vector3(-18,0,-58)
+	var wt_key="nevada water tower"
+	var wm=H.new()
+	if not H.cache.has(wt_key):
+		for lx in [-1,1]:
+			for lz in [-1,1]:
+				var bot=Vector3(lx*4.6,0,lz*4.6)
+				var top=Vector3(lx*3.2,16.0,lz*3.2)
+				wm.rod(bot,top,.22,"586268",H.STEEL,10)
+				wm.box(bot+U*.28,Vector3(.9,.56,.9),STUCCO,H.PAINT,.04)
+		for level in [5.5,11.0]:
+			var frac=level/16.0
+			var hw=lerpf(4.6,3.2,frac)
+			for s in [-1,1]:
+				wm.rod(Vector3(-hw,level,s*hw),Vector3(hw,level,s*hw),.10,"4e575d",H.STEEL,8)
+				wm.rod(Vector3(s*hw,level,-hw),Vector3(s*hw,level,hw),.10,"4e575d",H.STEEL,8)
+		for s in [-1,1]:
+			wm.rod(Vector3(-4.6,0,s*4.6),Vector3(3.9,5.5,s*3.9),.07,"4e575d",H.STEEL,6)
+			wm.rod(Vector3(4.6,0,s*4.6),Vector3(-3.9,5.5,s*3.9),.07,"4e575d",H.STEEL,6)
+			wm.rod(Vector3(-3.9,5.5,s*3.9),Vector3(3.55,11.,s*3.55),.07,"4e575d",H.STEEL,6)
+			wm.rod(Vector3(3.9,5.5,s*3.9),Vector3(-3.55,11.,s*3.55),.07,"4e575d",H.STEEL,6)
+		wm.cyl(U*7.0,.62,14.0,"6e787e",H.STEEL,H.VERTICAL,18)
+		wm.ring(U*15.9,4.65,3.80,.14,"586268",H.STEEL,H.VERTICAL,28)
+		wm.ring(U*17.0,4.62,4.52,.07,"ced7da",H.CHROME,H.VERTICAL,28)
+		for j in 12:
+			var a=j*TAU/12.
+			wm.rod(Vector3(cos(a)*4.57,15.9,sin(a)*4.57),Vector3(cos(a)*4.57,17.0,sin(a)*4.57),.045,"ced7da",H.CHROME,6)
+		# Tank rows strictly top-to-bottom for outward normals.
+		wm.turned(U*16.0,H.VERTICAL,[[9.0,.08],[8.5,.65],[7.0,2.15],[5.5,3.55],[4.6,3.95],[4.3,3.82],[.0,3.82],[-.8,3.62],[-1.7,2.85],[-2.3,1.55],[-2.55,.45]],"dcd6c8",H.ENAMEL,28)
+		wm.cyl(U*25.25,.18,.45,"ff3b22",H.LIGHT,H.VERTICAL,12,.04)
+	var wt_node=wm.attach(self,wt_key)
+	wt_node.position=wt_pos
+	wt_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	signboard(wt_pos+Vector3(0,18.2,3.90),Z,"SITE B",4.2,"b03931")
+	# 2) Atomic Shot / Blast-Monitoring Gantry Tower at (16, 0, -64), height ~30m.
+	var st_pos=Vector3(16,0,-64)
+	for lx in [-1,1]:
+		for lz in [-1,1]:
+			var b0=st_pos+Vector3(lx*3.6,0,lz*3.6)
+			var t0=st_pos+Vector3(lx*1.7,27.0,lz*1.7)
+			pipe(b0,t0,.14,INK)
+			for lv in [6.5,13.0,19.5,26.0]:
+				var hw=lerpf(3.6,1.7,lv/27.0)
+				if lx==1: pipe(st_pos+Vector3(-hw,lv,lz*hw),st_pos+Vector3(hw,lv,lz*hw),.07,INK)
+				if lz==1: pipe(st_pos+Vector3(lx*hw,lv,-hw),st_pos+Vector3(lx*hw,lv,hw),.07,INK)
+	for s in [-1,1]:
+		for lv in [0.,6.5,13.0,19.5]:
+			var h0=lerpf(3.6,1.7,lv/27.0)
+			var h1=lerpf(3.6,1.7,(lv+6.5)/27.0)
+			pipe(st_pos+Vector3(-h0,lv,s*h0),st_pos+Vector3(h1,lv+6.5,s*h1),.05,INK)
+			pipe(st_pos+Vector3(h0,lv,s*h0),st_pos+Vector3(-h1,lv+6.5,s*h1),.05,INK)
+	block(st_pos+U*28.5,Vector3(4.6,3.2,4.6),ROOF)
+	block(st_pos+U*27.0,Vector3(5.6,.18,5.6),CREAM)
+	block(st_pos+U*28.7+Z*2.32,Vector3(3.2,1.1,.12),PANE)
+	pipe(st_pos+U*30.1,st_pos+U*33.5,.09,INK)
+	pipe(st_pos+U*33.5,st_pos+U*34.0,.18,"!ff3b22")
+	# 3) Concrete Blast-Observation Bunker at (4, 0, -40).
+	var bk_pos=Vector3(4,0,-40)
+	block(bk_pos+U*1.55,Vector3(10.5,3.1,6.2),STUCCO)
+	block(bk_pos+U*3.22,Vector3(11.3,.32,7.0),ROOF)
+	block(bk_pos+Vector3(0,2.25,3.12),Vector3(7.6,.48,.16),INK)
+	block(bk_pos+Vector3(-3.8,1.15,3.14),Vector3(1.25,2.3,.12),WOOD)
+	pipe(bk_pos+Vector3(2.8,3.38,-1.2),bk_pos+Vector3(2.8,4.6,-1.2),.22,INK)
+	pipe(bk_pos+Vector3(2.8,4.6,-1.2),bk_pos+Vector3(2.8,4.85,-1.2),.34,CREAM)
+	pipe(bk_pos+Vector3(-1.5,3.38,0),bk_pos+Vector3(-1.5,5.2,0),.09,INK)
+	block(bk_pos+Vector3(-1.5,5.3,.25),Vector3(.9,.65,.22),CREAM,Basis(X,-.28))
+	var avoid_pts=[[-6,-29,64.],[49,-53,64.],[-82,15,64.],[-18,-58,64.],[16,-64,64.],[4,-40,64.]]
+	# Layered, stratified red-rock Nevada mesas outside bungalows and landmarks, statically cached.
+	if desert_ridge==null:
+		var ridges=FastNoiseLite.new()
+		ridges.seed=141
+		ridges.frequency=.021
+		ridges.fractal_octaves=5
+		var mesh=SurfaceTool.new()
+		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var bands=[]
+		var radii=[92.,108.,126.,148.,172.,200.,228.]
+		var heights=[-1.2,3.0,7.5,13.5,21.0,29.0,14.0]
+		for j in radii.size():
+			var ring=[]
+			for i in 300:
+				var a=TAU*i/300.
+				var dir=Vector3(sin(a),0,cos(a))
+				var p=dir*(radii[j]+scenery.randf_range(-2.,2.))
+				var rough=ridges.get_noise_2d(p.x,p.z)
+				var raw_y=heights[j]*(1.+rough*.86+.26*sin(9.*a))+.78*ridges.get_noise_2d(p.z*4.,p.x*4.)
+				if j>=3 and j<=5:
+					# Subtle flat-topped Mojave mesa plateau & stepped sedimentary ledges.
+					raw_y=minf(raw_y,heights[j]*1.18)
+					raw_y=lerpf(raw_y,snappedf(raw_y,3.2),.22)
+				p.y=raw_y
+				ring.append(p)
+			bands.append(ring)
+		for j in range(1,bands.size()):
+			for i in 300:
+				var k=(i+1)%300
+				for p in [bands[j-1][i],bands[j-1][k],bands[j][i],bands[j][i],bands[j-1][k],bands[j][k]]:
+					var layer=smoothstep(-1.,1.,sin(p.y*.85+p.x*.09))
+					var crest=smoothstep(10.,26.,p.y)
+					var c=Color("7d4d38").lerp(Color("ba855c"),layer).lerp(Color("d4aa82"),crest*.48).srgb_to_linear()
+					mesh.set_color(c)
+					mesh.add_vertex(p)
+		mesh.generate_normals()
+		var rock=StandardMaterial3D.new()
+		rock.vertex_color_use_as_albedo=true
+		rock.cull_mode=BaseMaterial3D.CULL_DISABLED
+		mesh.set_material(rock)
+		desert_ridge=mesh.commit()
 	var ridge=MeshInstance3D.new()
-	ridge.mesh=mesh.commit()
+	ridge.mesh=desert_ridge
+	ridge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ridge)
-	# Sparse clusters of Joshua trees around the dry lots.
-	for j in 59:
-		var p=Vector3(scenery.randf_range(-74,74),0,scenery.randf_range(29,39) if j%2 else scenery.randf_range(-43,-32))
-		if absf(p.x)<10: continue
-		var h=scenery.randf_range(2.,5.)
+	# Cached suburban shade trees filling green outer yard strips around bungalows.
+	var tkey="suburb tree"
+	var tm=H.new()
+	if not H.cache.has(tkey):
+		tm.turned(Vector3.ZERO,H.VERTICAL,[[3.3,.16],[2.1,.24],[.3,.32],[.0,.42]],"6d4c37",H.PAINT,12)
+		for br in 3:
+			var ang=br*TAU/3.+.35
+			var tip=Vector3(cos(ang)*1.35,4.35,sin(ang)*1.35)
+			tm.rod(U*2.55,tip,.12,"6d4c37",H.PAINT,8)
+			tm.turned(tip+U*.75,H.VERTICAL,[[1.4,.35],[1.0,1.25],[.2,1.68],[-.6,1.35],[-1.1,.45]],["426133","55783c","37522b"][br],H.PAINT,14)
+		tm.turned(U*5.45,H.VERTICAL,[[1.6,.45],[1.1,1.62],[.2,2.05],[-.8,1.55],[-1.3,.55]],"55783c",H.PAINT,16)
+	var placed_trees=0
+	for attempt in 90:
+		if placed_trees>=26: break
+		var tp=Vector3(scenery.randf_range(-78.,78.),0,scenery.randf_range(-52.,64.))
+		if not outside_clear(Vector2(tp.x,tp.z),4.2,avoid_rects,avoid_pts): continue
+		var tn=tm.attach(self,tkey)
+		var sc=scenery.randf_range(.85,1.30)
+		tn.transform=Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(sc,sc,sc)),tp)
+		tn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if tp.length()<68. else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		placed_trees+=1
+	# Cached desert sandstone boulders across 360° perimeter desert floor.
+	var rkeys=["desert rock a","desert rock b"]
+	for ri in 2:
+		var rm=H.new()
+		if not H.cache.has(rkeys[ri]):
+			var col="a97655" if ri==0 else "8e5e43"
+			rm.box(U*.85,Vector3(3.0,1.7,2.4),col,H.PAINT,.55,Basis(U,.3)*Basis(Z,.12),.28,2)
+			rm.box(Vector3(1.4,.52,.8),Vector3(1.8,1.04,1.6),"8e5e43" if ri==0 else "a97655",H.PAINT,.35,Basis(U,-.45),.2,2)
+			rm.box(Vector3(-1.1,.42,-.9),Vector3(1.4,.84,1.3),col,H.PAINT,.28,Basis(X,.18),.18,2)
+			rm.finish_mesh(rkeys[ri])
+	var placed_rocks=0
+	for attempt in 130:
+		if placed_rocks>=48: break
+		var ang=scenery.randf_range(0.,TAU)
+		var rad=scenery.randf_range(52.,92.)
+		var rp=Vector3(cos(ang)*rad,0,sin(ang)*rad)
+		if not outside_clear(Vector2(rp.x,rp.z),4.0,avoid_rects,avoid_pts): continue
+		var rn=H.new().attach(self,rkeys[placed_rocks%2])
+		var rsc=scenery.randf_range(.75,1.85)
+		rn.transform=Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*scenery.randf_range(.7,1.25),rsc)),rp)
+		rn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		placed_rocks+=1
+	# Cached desert scrub & yucca bushes across entire 360° perimeter.
+	var sckey="desert scrub"
+	var scm=H.new()
+	if not H.cache.has(sckey):
+		for si in 7:
+			var ang=si*TAU/7.
+			var tilt=Basis(U,ang)*Basis(X,.48)
+			scm.box(Vector3(cos(ang)*.32,.36,sin(ang)*.32),Vector3(.26,.72,.16),"5d6e43" if si%2==0 else "738052",H.PAINT,.08,tilt)
+		scm.turned(U*.42,H.VERTICAL,[[.42,.18],[.22,.56],[-.12,.68],[-.38,.32]],"5d6e43",H.PAINT,10)
+	var placed_scrub=0
+	for attempt in 220:
+		if placed_scrub>=95: break
+		var ang=scenery.randf_range(0.,TAU)
+		var rad=scenery.randf_range(46.,94.)
+		var sp=Vector3(cos(ang)*rad,0,sin(ang)*rad)
+		if not outside_clear(Vector2(sp.x,sp.z),3.5,avoid_rects,avoid_pts): continue
+		var sn=scm.attach(self,sckey)
+		var ssc=scenery.randf_range(.7,1.55)
+		sn.transform=Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(ssc,ssc,ssc)),sp)
+		sn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		placed_scrub+=1
+	# Expanded 360° Joshua trees filling east, west, north & south flanks.
+	for j in 115:
+		var ang=scenery.randf_range(0.,TAU)
+		var rad=scenery.randf_range(48.,92.)
+		var p=Vector3(cos(ang)*rad,0,sin(ang)*rad)
+		if not outside_clear(Vector2(p.x,p.z),4.5,avoid_rects,avoid_pts): continue
+		var h=scenery.randf_range(2.2,5.4)
 		var fork=p+U*h
 		pipe(p,fork,.177,WOOD)
 		for a in 4:
@@ -695,6 +1176,7 @@ func entries():
 	for s in [-1,1]:
 		for a in [[58,0,-1,0],[44,14.7,-1,0],[36,-15.,-1,0],[31.,2.26,1,0],[27.,-8.9,0,1],[25,14.8,-1,0],[19,-14.8,0,1],[13,5.75,0,-1],[49,1.2,-1,0],[43,-10,0,1],[33.,10.11,-1,0]]:
 			hatch(s,a)
+	hatch(1,[54.2,-9.3,-1,0])
 	for a in [[-4.9,19,0,-1],[5.3,10.,-1,0],[6.36,-13.,-1,0],[-8.75,-2.36,1,0],[-5.66,-21.,1,0]]:
 		hatch(0,a)
 
@@ -702,7 +1184,7 @@ func hatch(s,a):
 	var p=at(s,a[0],a[1])
 	p.y=ground(p)
 	var dir=frame(s)*Vector3(a[2],0,a[3])*3.7
-	arrivals.add_hatch(self,room(p),p+dir,-dir)
+	arrivals.add_hatch(self,room(p),p+dir,-dir,atan2(dir.x,dir.z))
 
 func draw_plan(hud,here):
 	var outline=PackedVector2Array()

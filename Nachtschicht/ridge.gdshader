@@ -19,7 +19,7 @@ void fragment(){
 	vec3 facets=normalize(cross(dFdx(pos),dFdy(pos)));
 	if(dot(facets,n)<0.) facets=-facets;
 	n=normalize(mix(n,facets,.42)+vec3(.67*(ridge-.5),scree-.5,.49*(grit-.5)));
-	float light=smoothstep(-.38,.94,dot(n,normalize(vec3(-.72,.59,-1.)))+.76*(scree-.5)+.39*(grit-.5));
+	float light=smoothstep(-.38,.94,dot(n,normalize(vec3(-.72,.67,-1.)))+.76*(scree-.5)+.39*(grit-.5));
 	float snow=smoothstep(.57,.74,.33*UV.x+.39*n.y+.19*layer+.92*(ridge-.5)+.75*(scree-.5)+.36*(grit-.5));
 	vec3 rock=mix(vec3(.006,.013,.03),vec3(.047,.086,.165),light);
 	vec3 ice=mix(vec3(.053,.102,.21),vec3(.27,.39,.59),light);

@@ -171,7 +171,7 @@ static func sleeve(m,wrist,left,compact=false):
 	var b=Basis(Quaternion(Z,(end-wrist).normalized()))
 	tactical_cuff(m,wrist,b,end.distance_to(wrist),left and not compact)
 
-static func tactical_cuff(m,wrist,b,length,watch):
+static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
 	# Sleeves taper at the wrist. Offset each seam and pleat around the arm
 	# so that folds don't form a stack of concentric rings.
 	var previous=[]
@@ -193,6 +193,10 @@ static func tactical_cuff(m,wrist,b,length,watch):
 			for k in [3,4,16]:
 				m.rod(previous[k],ring[k],.00145,"484532",H.CLOTH,6)
 		previous=ring
+	if with_cuff:
+		cuff_band(m,wrist,b,watch)
+
+static func cuff_band(m,wrist,b,watch):
 	m.turned(wrist,b,[[.104,.043],[.083,.049],[.073,.046],[.067,.042],[.021,.04],[.003,.034],[-.016,.031]],SHELL,H.GLOVE,18)
 	m.cyl(wrist+b.z*.041,.043,.039,PAD,H.GLOVE,b,24,.003)
 	for a in [.028,.058]: m.ring(wrist+b.z*a,.044,.042,.002,SEAM,H.RUBBER,b,24)
@@ -378,7 +382,8 @@ static func model(parent,g,display=false):
 			3: glass_info={"pos":Vector3(0,sight,z+.024),"size":Vector2(.046,.046),"scope":false}
 			4: glass_info={"pos":Vector3(0,sight,z+.124),"size":Vector2(.056,.056),"scope":true}
 	var metal=[frame.attach(root,frame_key),slide.attach(bolt,slide_key),
-		action.attach(pump,pump_key),clip.attach(mag,mag_key)]
+		action.attach(pump,pump_key)]
+	clip.attach(mag,mag_key)
 	if not glass_info.is_empty():
 		glass(root,glass_info.pos,glass_info.size,glass_info.scope)
 	if g.group>0:
@@ -400,15 +405,21 @@ static func model(parent,g,display=false):
 	var ub_id=int(atts.get("underbarrel",0))
 	firing_hand(root,g)
 	if g.group==0:
-		if ub_id in [1,3]: laser_beam(root,Vector3(.009 if ub_id==3 else 0,-.046,-g.length-.02),4.0)
+		var f_bot=-.038 if spec.style=="deagle" else -.034
+		var p_ub_z=(-.106+(-g.length+.010))*.5
+		if ub_id in [1,3]:
+			var l_y=f_bot-(.016 if ub_id==3 else .014)
+			var l_z=p_ub_z-(.028 if ub_id==3 else .026)
+			laser_beam(root,Vector3(.009 if ub_id==3 else 0.,l_y,l_z),4.0)
 		if spec.style!="revolver":
-			H.lettering(bolt,Vector3(-.0185,.006,-g.length*.52),g.name.to_upper()+" / N-%02d"%(g.id+1),"c5bca4",.000090,"mono",Basis(U,-PI/2))
+			var sx=-.0206 if spec.style=="deagle" else (-.0156 if spec.style=="m1911" else -.0176)
+			H.lettering(bolt,Vector3(sx,.006,-g.length*.52),g.name.to_upper()+" / N-%02d"%(g.id+1),"c5bca4",.000090,"mono",Basis(U,-PI/2))
 		support_hand(root,g,Vector3.ZERO,ub_id)
 	else:
 		var mount=mounts[g.id]
 		var forward=pump if spec.style in ["pump","ksg"] else root
 		support_hand(forward,g,mount,ub_id)
-		if ub_id==3: laser_beam(forward,Vector3(mount.x+.012,.01,mount.z-.04),5.5)
+		if ub_id==3: laser_beam(root,Vector3(mount.x+.012,.016,mount.z-.04),5.5)
 		var serial=H.lettering(root,Vector3(-.0245,-.016,-.156),g.name.to_upper()+" • %03d"%(g.id+1),"c3b699",.000105,"mono",Basis(U,-PI/2))
 		serial.visibility_range_end=1.
 	var barrel_y=.015 if spec.style=="revolver" else (.016 if spec.style in ["pump","ksg"] else (.018 if spec.style=="double_barrel" else (.012 if spec.style in ["origin12","aa12","flak"] else (-.014 if spec.style=="vector" else (.010 if (g.group==0 or spec.style in ["ram7","aug_smg"]) else .008)))))

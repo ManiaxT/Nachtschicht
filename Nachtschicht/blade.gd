@@ -8,6 +8,7 @@ const REST=Vector3(0.321,-0.197,-0.52)
 const REST_ROT=Vector3(-0.46,0.19,0.59)
 var grip=Node3D.new()
 var wrist=Node3D.new()
+var cuff_node: MeshInstance3D
 
 func build(y):
 	add_child(grip)
@@ -68,9 +69,15 @@ func build(y):
 			guns.digit(hand,[Vector3(.036,h,-.019),Vector3(.008,h,-.045),Vector3(-.031,h,-.034),Vector3(-.046,h,.003),Vector3(-.022,h,.039),Vector3(.009,h,.045)],.0172)
 		guns.digit(hand,[Vector3(.053,-.035,.059),Vector3(.027,.008,.069),Vector3(-.014,.042,.058),Vector3(-.045,.044,.022)],.021)
 	hand.attach(grip,"knife glove")
+	var cuff=H.new()
+	if not H.cache.has("knife cuff"):
+		guns.cuff_band(cuff,Vector3.ZERO,Basis(Vector3.RIGHT,-PI*.5),false)
+	cuff_node=cuff.attach(grip,"knife cuff")
+	cuff_node.position=Vector3(.062,-.045,.065)
+	cuff_node.scale=Vector3.ONE*1.22
 	var arm=H.new()
 	if not H.cache.has("knife sleeve"):
-		guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false)
+		guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false,false)
 	arm.attach(wrist,"knife sleeve")
 	wrist.scale=Vector3.ONE*1.22
 	visible=false
@@ -102,5 +109,8 @@ func pose(t,side,stab,bob,slide):
 	grip.rotation=rot
 	wrist.position=pos+grip.basis*Vector3(.062,-.045,.065)
 	var toward=Vector3(0.38,-0.43,0.1)-wrist.position
-	wrist.quaternion=Quaternion(Vector3.UP,toward.normalized())
+	var dir=toward.normalized()
+	wrist.quaternion=Quaternion(Vector3.UP,dir)
 	wrist.scale.y=toward.length()/.316
+	if cuff_node:
+		cuff_node.quaternion=Quaternion(Vector3.UP,(grip.basis.inverse()*dir).normalized())

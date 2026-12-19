@@ -57,19 +57,20 @@ void fragment(){
 		base*=1.-.78*split;
 		h-=.005*split+.002*pits;
 		// Dark worn wheel tracks with a broken chevron tread and lighter edges.
-		float track=abs(local.x+.28*sin(uv.y*.37)+.067*stain)-1.064;
+		float track=abs(local.x+.28*sin(local.y*.37)+.067*stain)-1.064;
 		float trace=1.-smoothstep(.142,.181+aa,abs(track));
-		float blocks=1.-smoothstep(.24,.316+aa*4.,abs(fract((uv.y+abs(track)*.68)*5.47)-.5));
+		float blocks=1.-smoothstep(.24,.316+aa*4.,abs(fract((local.y+abs(track)*.68)*5.47)-.5));
 		float rubber=trace*(.17+.28*blocks)*smoothstep(.36,.65,stain+.16*(grain-.5));
 		base*=1.-rubber;
 		h+=.0009*rubber;
 		float seam=1.0-smoothstep(0.004,0.013+fwidth(line),line);
 		float edge=1.0-smoothstep(0.0,0.06,line);
-		float border=bridge ? 2.65-abs(local.x) : 16.0-length(local);
+		float border=bridge ? max(0.0,2.65-abs(local.x)) : 16.0-length(local);
+		float gate_mark=float(!bridge);
 		float paint=1.0-smoothstep(0.035,0.042,abs(abs(local.x)-2.69));
-		paint+=step(5.78,abs(local.y))*step(abs(local.y),6.1)*step(abs(local.x),2.22)*step(0.46,fract((uv.x+uv.y)*2.1));
+		paint+=gate_mark*step(5.78,abs(local.y))*step(abs(local.y),6.1)*step(abs(local.x),2.22)*step(0.46,fract((uv.x+uv.y)*2.1));
 		float dashed=step(.24,fract((local.y+.23)*.86))*(1.-smoothstep(.02,.031+aa,abs(abs(local.x)-2.51)));
-		float stops=(1.-smoothstep(.059,.066+aa,abs(abs(local.y)-5.49)))*step(abs(local.x),2.34);
+		float stops=gate_mark*(1.-smoothstep(.059,.066+aa,abs(abs(local.y)-5.49)))*step(abs(local.x),2.34);
 		paint+=dashed+stops;
 		paint*=smoothstep(.347,.528,.42*grain+.39*fine+.19*grit);
 		base=mix(base,vec3(0.76,0.41,0.085),clamp(paint,0.,1.));

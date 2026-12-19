@@ -25,6 +25,7 @@ const X=Vector3.RIGHT
 const Z=Vector3.BACK
 var decor_rng=RandomNumberGenerator.new()
 var cones={}
+var cones_noshadow={}
 var alpine=preload("res://alpine.gd").new()
 var orbit=[]
 var firelights=[]
@@ -39,6 +40,9 @@ func _process(dt):
 			if camera.global_position.distance_squared_to(p)>625.: continue
 			var phase=flame_time+p.x*1.7+p.z*.61
 			lamp.light_energy=2.46+.28*sin(phase*13.)+.19*sin(phase*21.)+.14*cos(phase*5.)
+	elif not environment.glow_enabled:
+		for lamp in firelights:
+			if lamp.light_energy!=2.46: lamp.light_energy=2.46
 	if power:
 		for n in orbit.size():
 			orbit[n].rotate_y(dt*(0.11+0.07*n))
@@ -102,30 +106,34 @@ func build(value):
 	for i in 16: room_details(i)
 	supplies(5)
 	skyline()
-	for code in cones:
-		var mesh=CylinderMesh.new()
-		mesh.top_radius=0.0
-		mesh.bottom_radius=1.0
-		mesh.height=1.0
-		mesh.radial_segments=12
-		mesh.rings=1
-		mesh.material=material(code)
-		var m=MultiMesh.new()
-		m.transform_format=MultiMesh.TRANSFORM_3D
-		m.mesh=mesh
-		m.instance_count=cones[code].size()
-		for n in m.instance_count: m.set_instance_transform(n,cones[code][n])
-		var draw=MultiMeshInstance3D.new()
-		draw.multimesh=m
-		add_child(draw)
-	cones.clear()
+	for group_pair in [[cones,true],[cones_noshadow,false]]:
+		var table=group_pair[0]
+		var shadows=group_pair[1]
+		for code in table:
+			var mesh=CylinderMesh.new()
+			mesh.top_radius=0.0
+			mesh.bottom_radius=1.0
+			mesh.height=1.0
+			mesh.radial_segments=12
+			mesh.rings=1
+			mesh.material=material(code)
+			var m=MultiMesh.new()
+			m.transform_format=MultiMesh.TRANSFORM_3D
+			m.mesh=mesh
+			m.instance_count=table[code].size()
+			for n in m.instance_count: m.set_instance_transform(n,table[code][n])
+			var draw=MultiMeshInstance3D.new()
+			draw.multimesh=m
+			if not shadows: draw.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(draw)
+		table.clear()
 	alpine.finish(self)
-	cloth_and_fire(flags,STANDARD,"silk",true)
-	cloth_and_fire(pennons,preload("res://pennon.gdshader"),"silk",true)
-	cloth_and_fire(flames,FIRE,"smoke",false)
+	cloth_and_fire(flags,STANDARD,"silk",true,true)
+	cloth_and_fire(pennons,preload("res://pennon.gdshader"),"silk",true,false)
+	cloth_and_fire(flames,FIRE,"smoke",false,false)
 	complete_map()
 
-func cloth_and_fire(transforms,shader,uniform_name,is_cloth):
+func cloth_and_fire(transforms,shader,uniform_name,is_cloth,cast_shadow=true):
 	var mat=ShaderMaterial.new()
 	mat.shader=shader
 	mat.set_shader_parameter(uniform_name,paint)
@@ -142,15 +150,16 @@ func cloth_and_fire(transforms,shader,uniform_name,is_cloth):
 	var node=MultiMeshInstance3D.new()
 	node.multimesh=batch
 	node.extra_cull_margin=3.0
-	if not is_cloth: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not cast_shadow: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 
 func fire(p,w,h):
 	flames.append(Transform3D(Basis.from_scale(Vector3(w,h,1)),p))
 
-func cone(base,radius,h,c):
-	if not cones.has(c): cones[c]=[]
-	cones[c].append(Transform3D(Basis.from_scale(Vector3(radius,h,radius)),base +U*h*0.5))
+func cone(base,radius,h,c,shadow=true):
+	var table=cones if shadow else cones_noshadow
+	if not table.has(c): table[c]=[]
+	table[c].append(Transform3D(Basis.from_scale(Vector3(radius,h,radius)),base +U*h*0.5))
 
 func covered(i): return i in COVERED
 func ceiling(i): return 8.9 if i==1 else 6.15

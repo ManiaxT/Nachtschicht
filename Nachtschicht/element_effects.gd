@@ -6,16 +6,25 @@ static var fire_mesh
 
 static func tick(z,dt):
 	if z.flux_delay>0.: z.flux_delay-=dt
+	var flames=z.body.get_node_or_null("Embers")
 	if z.ember>0.:
 		z.hp-=minf(dt,z.ember)*z.burn_dps
 		z.ember-=dt
+		if flames: flames.position.y=.22 if z.crawl else 0.
 		if z.hp<=0:
 			z.last_gun=z.burn_source
 			z.last_head=false
-		if z.ember<=0: z.body.get_node("Embers").visible=false
+		if z.ember<=0 and flames: flames.visible=false
 	if z.slow<=0 and z.get("ice",null)!=null: z.ice.visible=false
 
-static func ignite(z,g):
+static func extinguish(z):
+	z.ember=0.
+	z.fire=0.
+	var flames=z.body.get_node_or_null("Embers")
+	if flames: flames.visible=false
+	if z.get("ice",null)!=null: z.ice.visible=false
+
+static func _ensure_flames(z):
 	if not fire_mesh:
 		fire_mesh=QuadMesh.new()
 		var mat=ShaderMaterial.new()
@@ -27,19 +36,34 @@ static func ignite(z,g):
 		flames=Node3D.new()
 		flames.name="Embers"
 		z.body.add_child(flames)
-		for p in [Vector3(-.25,.04,-.09),Vector3(.22,.22,-.12),Vector3(.03,-.12,-.20)]:
+		var pts=[Vector3(-.25,.04,-.09),Vector3(.22,.22,-.12),Vector3(.03,-.12,-.20)]
+		for i in pts.size():
 			var plume=MeshInstance3D.new()
 			plume.mesh=fire_mesh
-			plume.position=p
+			plume.position=pts[i]
 			plume.scale=Vector3(.95,.92,1.)
 			plume.extra_cull_margin=1.
 			plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			plume.set_instance_shader_parameter("seed",1.13+i*2.17+float(z.node.get_instance_id()%17)*.31)
 			flames.add_child(plume)
+	flames.scale=Vector3.ONE/sqrt(maxf(1.,z.scale))
+	flames.position.y=.22 if z.crawl else 0.
 	flames.visible=true
-	z.fire=maxf(z.fire,1.8)
+
+static func ignite(z,g):
+	_ensure_flames(z)
+	z.fire=0.
 	z.ember=1.8
 	z.burn_dps=8.+g.level*5.
 	z.burn_source=g.id
+
+static func ignite_card(z,dur,dps=18.,source=-1):
+	_ensure_flames(z)
+	z.fire=0.
+	z.ember=maxf(z.ember,dur)
+	if dps>=z.burn_dps or z.ember<=dur:
+		z.burn_dps=maxf(z.burn_dps,dps)
+		if source>=0: z.burn_source=source
 
 static func freeze(z,level):
 	z.slow=maxf(z.slow,1.15+.065*level)
@@ -52,6 +76,7 @@ static func freeze(z,level):
 				var p=turn*Vector3(0,.29+.155*sin(i*1.72),.197)
 				m.turned(p,b,[[.17+.05*cos(i),.001],[.053,.043],[-.04,.031]],"94ecff" if i%2 else "339bcc",H.LIGHT,5)
 		z.ice=m.attach(z.body,"rime")
+		if z.scale>1.1: z.ice.scale=Vector3(1.32,1.05,1.32)
 	z.ice.visible=true
 
 static func chest(z):
@@ -59,17 +84,21 @@ static func chest(z):
 
 static func arc(yard,start,end):
 	var m=H.new()
-	var a=Vector3.ZERO
+	if not H.cache.has("arc_bolt"):
+		var a=Vector3.ZERO
+		for i in range(1,10):
+			var t=i/9.
+			var b=Vector3(0,0,-t)
+			if i<9: b+=Vector3(sin(i*2.7)*.055,cos(i*3.4)*.075,0.)
+			m.rod(a,b,.016,"e7deff",H.LIGHT,5)
+			m.rod(a+Vector3.UP*.02,b+Vector3.UP*.02,.010,"8d4bff",H.LIGHT,5)
+			if i%3==1: m.rod(b,b+Vector3(.04*sin(i),.08*cos(i),-.10),.008,"b099ff",H.LIGHT,5)
+			a=b
+	var bolt=m.attach(yard,"arc_bolt")
 	var segment=end-start
-	for i in range(1,10):
-		var b=segment*(i/9.)
-		if i<9: b+=Vector3(randf_range(-.09,.09),randf_range(-.18,.18),randf_range(-.095,.095))
-		m.rod(a,b,.018,"e7deff",H.LIGHT,5)
-		m.rod(a+Vector3.UP*.025,b+Vector3.UP*.025,.011,"8d4bff",H.LIGHT,5)
-		if i%3==1: m.rod(b,b+segment*.1+Vector3.UP*randf_range(-.25,.25),.009,"b099ff",H.LIGHT,5)
-		a=b
-	var bolt=m.attach(yard)
-	bolt.position=start
+	var dist=maxf(.05,segment.length())
+	var up=Vector3.UP if absf(segment.normalized().y)<.9 else Vector3.RIGHT
+	bolt.transform=Transform3D(Basis.looking_at(segment,up)*Basis.from_scale(Vector3(1.,1.,dist)),start)
 	var tween=bolt.create_tween()
 	tween.tween_interval(.14)
 	tween.tween_callback(bolt.queue_free)
@@ -78,6 +107,7 @@ static func discharge(game,g,z):
 	var visited=[z]
 	var origin=chest(z)
 	var space=game.get_world_3d().direct_space_state
+	var per_shot=R.damage(g,game.levels[0])*sqrt(float(g.pellets))*clampf(g.delay/.14,.35,1.5)
 	for hop in 1+floori(g.level/10.):
 		var nearest=null
 		var distance=4.5*4.5
@@ -91,7 +121,7 @@ static func discharge(game,g,z):
 			distance=d
 		if nearest==null: break
 		visited.append(nearest)
-		nearest.hp-=R.damage(g,game.levels[0])*g.pellets*.42*pow(.8,hop)
+		nearest.hp-=per_shot*.42*pow(.8,hop)
 		nearest.hurt=.16
 		nearest.last_gun=g.id
 		nearest.last_head=false
@@ -108,8 +138,10 @@ static func repel(game,g,z,dir):
 		if other!=z:
 			var query=PhysicsRayQueryParameters3D.create(origin,chest(other),1)
 			if not game.get_world_3d().direct_space_state.intersect_ray(query).is_empty(): continue
-		var force=dir if other==z else offset.normalized()*.65
-		other.push+=Vector3(force.x,0,force.z)*(8.+.4*g.level)*(.3 if other.boss else 1.)
+		var force=dir if other==z else offset.normalized()
+		var hdir=Vector3(force.x,0,force.z)
+		if hdir.length_squared()>.0001: hdir=hdir.normalized()
+		other.push+=hdir*(8.+.4*g.level)*(.65 if other!=z else 1.)*(.3 if other.boss else 1.)
 		other.push=other.push.limit_length(19.)
 	var m=H.new()
 	if not H.cache.has("shock_front"):
@@ -119,7 +151,8 @@ static func repel(game,g,z,dir):
 	ripple.position=origin
 	ripple.scale=Vector3.ONE*.15
 	var tween=ripple.create_tween()
-	tween.tween_property(ripple,"scale",Vector3(radius,.08,radius),.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ripple,"scale",Vector3(radius,.08,radius),.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(ripple,"scale:y",.001,.08)
 	tween.tween_callback(ripple.queue_free)
 
 static func sparks(game,point,dir):
@@ -130,10 +163,12 @@ static func sparks(game,point,dir):
 			m.rod(d*.51,d,.007,"ffe89c" if i%2 else "ff943c",H.LIGHT,5)
 	var fan=m.attach(game.yard,"steel_sparks")
 	fan.position=point-dir*.23
-	fan.basis=Basis(Quaternion(Vector3.FORWARD,dir))
+	var up=Vector3.UP if absf(dir.y)<.9 else Vector3.RIGHT
+	fan.basis=Basis.looking_at(-dir.normalized(),up)
 	fan.scale=Vector3.ONE*.3
 	var tween=fan.create_tween()
-	tween.tween_property(fan,"scale",Vector3.ONE*1.5,.105)
+	tween.tween_property(fan,"scale",Vector3.ONE*1.5,.085)
+	tween.tween_property(fan,"scale",Vector3.ONE*.01,.04)
 	tween.tween_callback(fan.queue_free)
 
 static func inflict(game,g,z,dir,point):

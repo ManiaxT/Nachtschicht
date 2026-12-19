@@ -31,6 +31,7 @@ const FORKS=[Vector2i(8,9),Vector2i(7,11),Vector2i(9,10),Vector2i(13,14)]
 var LINKS=[]
 var ports=[]
 var spans={}
+var bridge_mat
 var winter=false
 
 func connect_rooms():
@@ -150,9 +151,10 @@ func make_span(y,link):
 	var data={"key":key,"points":[],"normals":[],"width":[],"bounds":Rect2(Vector2(start.x,start.z),Vector2.ZERO)}
 	var floor_mesh=SurfaceTool.new()
 	floor_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var deck_surface=y.material(y.PAVE if winter else "455259").duplicate()
-	deck_surface.set_shader_parameter("bridge",true)
-	floor_mesh.set_material(deck_surface)
+	if bridge_mat==null:
+		bridge_mat=y.material(y.PAVE if winter else "455259").duplicate()
+		bridge_mat.set_shader_parameter("bridge",true)
+	floor_mesh.set_material(bridge_mat)
 	var prev=[]
 	for step in count+1:
 		var t=float(step)/count

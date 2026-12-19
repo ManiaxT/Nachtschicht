@@ -140,14 +140,14 @@ void fragment() {
 	vec3 spec_env = (softbox * vec3(0.68, 0.82, 1.0) + glint * vec3(1.0, 0.72, 0.42)) * (0.10 + metal * 0.42 + coat * 0.24) * (1.0 - rough);
 	vec3 harbor_rim = vec3(0.36, 0.56, 0.74) * rim * (0.14 + metal * 0.12);
 
-	// Keep silhouettes readable in shade without lifting the whole scene.
-	float fill=.03;
+	// Keep silhouettes readable in shade without fighting directional shadows.
+	float fill=.02;
 	if (k==0. || k==3.) {
-		base*=k==0. ? 1.16 : 1.31;
-		fill=k==0. ? .129 : .169;
+		base*=k==0. ? 1.08 : 1.12;
+		fill=k==0. ? .065 : .075;
 	} else if (k==4. || k==5.) {
-		base*=1.13;
-		fill=.09;
+		base*=1.04;
+		fill=.045;
 	}
 	ALBEDO = base;
 	METALLIC = metal;

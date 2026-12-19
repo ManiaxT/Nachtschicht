@@ -110,10 +110,11 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			m.box(Vector3(0,-.002,-.116),Vector3(.046,.018,.148),trim,H.BRASS,.004,I,.0015,3)
 			for s in [-1,1]: m.screw(Vector3(s*.0235,-.006,-.072),.0042,Basis(U,s*PI*.5),L)
 			m.box(Vector3(0,.036,-.038),Vector3(.009,.008,.044),L,H.CHROME,.002,Basis(U,.15))
+			var dlen=l-.215
 			for by in [.018,-.014]:
-				m.cyl(Vector3(0,by,-l*.60),.015,l*.74,spec.upper,H.STEEL,I,26,.0015)
+				m.cyl(Vector3(0,by,-.215-dlen*.5),.015,dlen,spec.upper,H.STEEL,I,26,.0015)
 				m.ring(Vector3(0,by,-l-.002),.015,.0105,.008,L,H.STEEL,I,22)
-			m.box(Vector3(0,.002,-l*.60),Vector3(.012,.018,l*.70),D,H.STEEL)
+			m.box(Vector3(0,.002,-.215-dlen*.5),Vector3(.012,.018,dlen),D,H.STEEL)
 			# Sculpted tapered walnut forend hugging lower barrel.
 			m.loft_oct([
 				[-.218,.038,.036,-.042,-.010,.008,.006],
@@ -347,15 +348,17 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			m.extrude_side([
 				[.004,.044],[-.308,.044],[-.322,.024],[-.316,-.036],[.004,-.034]
 			],.025,spec.body,H.STEEL,.0045)
+			var rlen=l-.325
+			var rzc=-.305-rlen*.5
 			for s in [-1,1]:
-				m.box(Vector3(s*.017,.008,-.44),Vector3(.012,.038,.29),spec.upper,H.STEEL,.003,I,.0018,3)
+				m.box(Vector3(s*.017,.008,rzc),Vector3(.012,.038,rlen),spec.upper,H.STEEL,.003,I,.0018,3)
 				m.box(Vector3(s*.026,.008,-.15),Vector3(.003,.009,.20),spec.accent,H.LIGHT)
 				for j in 4: m.box(Vector3(s*.026,-.014,-.21-j*.024),Vector3(.003,.014,.009),D,H.RUBBER)
-			m.box(Vector3(0,.008,-.44),Vector3(.010,.012,.29),spec.accent,H.LIGHT)
+			m.box(Vector3(0,.008,rzc),Vector3(.010,.012,rlen),spec.accent,H.LIGHT)
 			for j in 5:
-				m.box(Vector3(0,.008,-.31-j*.058),Vector3(.054,.048,.012),trim,H.BRASS,.003,I,.0015,3)
-			# Beveled front accelerator muzzle housing cap.
-			m.loft_oct([[-.564,.058,.050,-.018,.034,.005,.006],[-.596,.052,.044,-.014,.030,.005,.006]],spec.upper,H.STEEL)
+				m.box(Vector3(0,.008,-.31-j*((rlen-.020)/4.)),Vector3(.054,.048,.012),trim,H.BRASS,.003,I,.0015,3)
+			# Beveled front accelerator muzzle housing cap anchored to barrel tip -l.
+			m.loft_oct([[-l+.032,.058,.050,-.018,.034,.005,.006],[-l,.052,.044,-.014,.030,.005,.006]],spec.upper,H.STEEL)
 			P.receiver_details(m,bolt,.026,.004,end,trim,"m13")
 			if muz_id>0: P.muzzle_attachment(m,Vector3(0,.008,-l),.016,muz_id,trim)
 			P.curved_mag(mag,z_mag,-.032,.028,.062,6,.0,.0,B,spec.accent,true,false,mag_id)
@@ -373,10 +376,11 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.box(Vector3(s*.0245,-.014,-.14),Vector3(.003,.014,.18),D,H.RUBBER,.003)
 				for j in 4: m.box(Vector3(s*.025,.006,-.31-j*.024),Vector3(.003,.024,.008),D,H.STEEL,.001)
 			m.cyl(Vector3(-.024,-.008,-.05),.009,.004,spec.accent,H.LIGHT,Basis(U,-PI*.5),12)
+			var nlen=l-.390
 			for k in 3:
 				var ang=k*TAU/3.
-				var bp=Vector3(cos(ang)*.011,.008+sin(ang)*.011,-l*.70)
-				m.cyl(bp,.0075,l*.54,trim,H.CHROME,I,14,.001)
+				var bp=Vector3(cos(ang)*.011,.008+sin(ang)*.011,-.390-nlen*.5)
+				m.cyl(bp,.0075,nlen,trim,H.CHROME,I,14,.001)
 				m.ring(Vector3(bp.x,bp.y,-l-.002),.0075,.004,.005,B,H.STEEL,I,12)
 			m.ring(Vector3(0,.008,-l+.045),.021,.016,.014,B,H.STEEL,I,20)
 			# Angled dual-row glowing crystal flechette rack flanking top rail (keeps optics clear!).
@@ -417,7 +421,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 		P.rail_picatinny(m,-.060,-.294,ry,.028)
 	elif style not in ["double_barrel","kar98"]:
 		P.rail_picatinny(m,-.036,-minf(l-.16,.38),ry,.030)
-	P.underbarrel_attachment(pump if style in ["pump","ksg"] else m,g,ub_id,ub_y,ub_z,side_x)
+	P.underbarrel_attachment(pump if (style in ["pump","ksg"] and ub_id!=3) else m,g,ub_id,ub_y,ub_z,side_x)
 	if opt_id==0:
 		P.iron_sights(m,rear_z,ry,front_z,front_y,h,style,trim)
 	return Vector3(side_x,ub_y,ub_z)

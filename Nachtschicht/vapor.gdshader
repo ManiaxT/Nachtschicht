@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 uniform sampler2D vapor : repeat_enable,filter_linear_mipmap;
 uniform vec3 smoke_tint : source_color;
 varying float phase;

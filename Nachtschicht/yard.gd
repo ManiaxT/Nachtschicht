@@ -40,15 +40,15 @@ var edge_guard=StaticBody3D.new()
 
 # Only the player collides with this extension above a low outside wall.
 # Keep bullet rays, sight lines and the floor navigation grid unchanged.
-func guard_edge(mid,frame,length,width):
+func guard_edge(mid,frame,length,width,height=2.4):
 	if not edge_guard.is_inside_tree():
 		edge_guard.collision_layer=4
 		edge_guard.collision_mask=0
 		add_child(edge_guard)
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
-	col.shape.size=Vector3(length,2.4,width)
-	col.transform=Transform3D(frame,mid+Vector3.UP*1.7)
+	col.shape.size=Vector3(length,height,width)
+	col.transform=Transform3D(frame,mid+Vector3.UP*(0.5+height*0.5))
 	edge_guard.add_child(col)
 
 func ground(p): return layout.ground(p)
@@ -259,6 +259,7 @@ func set_detail(high):
 	environment.glow_enabled=high
 	var shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if high else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_tree().set_group("infected_geometry","cast_shadow",shadow)
+	get_tree().set_group("infected_shadow","visible",high)
 	for emitter in rain_emitters: emitter.visible=high
 
 func rain_above(p):
@@ -457,7 +458,7 @@ func decor(i,p,area):
 			pipe(start,start+Vector3.UP*2.5,.7-k*.041,RUST if k%2==0 else "b9ac92")
 			pipe(start,start+Vector3.UP*.14,.74-k*.041,DARK)
 		var cap=q+Vector3.UP*15.0
-		steam(cap+Vector3.UP,11.,17.)
+		steam(cap+Vector3.UP*.22,11.,17.)
 		pipe(cap,cap+Vector3.UP*.24,.92,STEEL)
 		for k in 8:
 			var d=Vector3.RIGHT.rotated(Vector3.UP,k*PI/4.)
@@ -564,20 +565,21 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 		"power": txt="STROM"; color="!ff6843"
 		"radio": txt="FUNK   /   "+["A","B","C"][id]; color="!8fbcff"
 		"tower": txt="SENDEMAST"; color="!8fbcff"
-	box(self,p+Vector3.UP*0.65,Vector3(1.43,1.3,0.65),DARK,true)
-	box(self,p+Vector3.UP*0.21,Vector3(1.56,0.42,0.74),STEEL)
-	box(self,p+Vector3.UP*1.21,Vector3(1.49,0.075,0.71),color)
-	box(self,p+Vector3.UP*0.78,Vector3(0.9,0.38,0.68),STEEL)
+	var b=Basis(Vector3.UP,atan2(normal.x,normal.z))
+	angled(p+b*Vector3.UP*0.65,Vector3(1.43,1.3,0.65),DARK,b,true)
+	angled(p+b*Vector3.UP*0.21,Vector3(1.56,0.42,0.74),STEEL,b)
+	angled(p+b*Vector3.UP*1.21,Vector3(1.49,0.075,0.71),color,b)
+	angled(p+b*Vector3.UP*0.78,Vector3(0.9,0.38,0.68),STEEL,b)
 	for s in [-1,1]:
-		box(self,p+Vector3(s*0.61,0.83,0),Vector3(0.063,0.77,0.71),"5c727c")
-		box(self,p+Vector3(s*0.61,0.82,0),Vector3(0.025,0.52,0.73),color)
+		angled(p+b*Vector3(s*0.61,0.83,0),Vector3(0.063,0.77,0.71),"5c727c",b)
+		angled(p+b*Vector3(s*0.61,0.82,0),Vector3(0.025,0.52,0.73),color,b)
 	for v in 5:
-		box(self,p+Vector3(0,0.56+0.074*v,0),Vector3(0.86,0.04,0.72),DARK)
-	box(self,p+Vector3.UP*1.49,Vector3(1.2,0.36,0.53),STEEL)
-	box(self,p+Vector3.UP*1.51,Vector3(0.42,0.16,0.55),color)
+		angled(p+b*Vector3(0,0.56+0.074*v,0),Vector3(0.86,0.04,0.72),DARK,b)
+	angled(p+b*Vector3.UP*1.49,Vector3(1.2,0.36,0.53),STEEL,b)
+	angled(p+b*Vector3.UP*1.51,Vector3(0.42,0.16,0.55),color,b)
 	var lbl=text3(self,p+Vector3.UP*2.04,txt,color.substr(1),0.0061)
 	stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":lbl})
-	if kind=="power": light(p+Vector3.UP*2.2,color.substr(1),2.1,5.5)
+	if kind=="power": light(p+b*Vector3(0,2.2,0.35),color.substr(1),2.1,5.5)
 
 func unlock(st):
 	lanes.open_gate(st.pair)
@@ -588,7 +590,14 @@ func unlock(st):
 	stations.erase(st)
 	gates.erase(Vector2i(a,b))
 	st.node.collision_layer=0
-	create_tween().tween_property(st.node,"position:y",st.node.position.y-5.7 if winter else -3.9,0.45).finished.connect(st.node.queue_free)
+	var tw=create_tween()
+	if st.get("shutter",false):
+		tw.set_parallel(true)
+		tw.tween_property(st.node,"scale:y",0.04,0.45)
+		tw.tween_property(st.node,"position:y",st.node.position.y+2.98,0.45)
+	else:
+		tw.tween_property(st.node,"position:y",st.node.position.y-5.7 if winter else -3.9,0.45)
+	tw.finished.connect(st.node.queue_free)
 	repath(a)
 
 func repath(target):

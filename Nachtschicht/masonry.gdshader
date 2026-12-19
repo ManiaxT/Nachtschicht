@@ -103,7 +103,8 @@ void fragment(){
 		// Inset brass borders and a diagonal band of slate on the approaches.
 		float border=band(rail-1.753,.014,aa)+band(rail-1.93,.009,aa);
 		float zone=bridge ? 1. : smoothstep(2.07,2.38,max(edge.x,edge.y));
-		float diamonds=abs(fract((max(edge.x,edge.y)+.11)/.34)-.5);
+		float along=bridge ? local.y : max(edge.x,edge.y);
+		float diamonds=abs(fract((along+.11)/.34)-.5);
 		border+=band(abs(rail-1.84)+diamonds*.34-.068,.008,aa);
 		stone*=1.-.49*band(rail-1.84,.109,aa)*zone;
 		float ring=length(local);

@@ -301,7 +301,9 @@ func loft_oct(sections,c,kind=STEEL):
 
 func finish_mesh(key=""):
 	if cache.has(key): return cache[key]
-	if verts.is_empty(): return null
+	if verts.is_empty():
+		if key!="": cache[key]=null
+		return null
 	var a=[]
 	a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX]=verts

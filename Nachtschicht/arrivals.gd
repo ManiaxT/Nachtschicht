@@ -19,16 +19,16 @@ func build(yard):
 		for s in [-1,1]:
 			add_hatch(yard,room,center,Vector3(s*(2.61+.12*(room%3)),0,s*(7.6+.16*(room%4))))
 
-func add_hatch(y,room,center,offset):
+func add_hatch(y,room,center,offset,yaw=null):
 	var p=center+offset
 	var root=Node3D.new()
 	root.position=p
 	y.add_child(root)
-	var side=absf(offset.x)>absf(offset.z)
-	if side: root.rotation.y=PI/2
+	if yaw!=null: root.rotation.y=yaw
+	elif absf(offset.x)>absf(offset.z): root.rotation.y=PI/2
 	var exit=center+Vector3(offset.x*.54,0,offset.z*.47)
 	# Plates retract inside the frame. The floor stays walkable during the animation.
-	y.box(y,p+Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
+	y.box(root,Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
 	var rim=y.BRASS if y.winter else "596169"
 	var stud=y.IRON if y.winter else "d08732"
 	var plates=[]
@@ -40,11 +40,11 @@ func add_hatch(y,room,center,offset):
 		y.box(leaf,Vector3(-s*0.67,0.015,0),Vector3(0.043,0.017,1.38),rim)
 		plates.append(leaf)
 		for edge in [Vector3.RIGHT,Vector3.BACK]:
-			var rail=p+edge*s*0.827+Vector3.UP*0.065
+			var rail=edge*s*0.827+Vector3.UP*0.065
 			var across=Vector3.BACK if edge==Vector3.RIGHT else Vector3.RIGHT
-			y.box(y,rail,edge*0.1+across*1.72+Vector3.UP*0.05,rim)
+			y.box(root,rail,edge*0.1+across*1.72+Vector3.UP*0.05,rim)
 			for k in [-3,-2,2,3]:
-				y.box(y,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,stud)
+				y.box(root,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,stud)
 	hatches.append({"room":room,"p":p,"exit":exit,"plates":plates,"root":root,
 		"ready":0.0,"alarm":null,"age":0.0,"reserved":false})
 

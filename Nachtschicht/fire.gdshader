@@ -1,10 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 uniform sampler2D smoke : repeat_enable, filter_linear;
+instance uniform float seed = 0.0;
 varying float phase;
 void vertex(){
 	vec3 p=MODEL_MATRIX[3].xyz;
-	phase=dot(p,vec3(3.1,1.4,6.3));
+	phase=seed>0.0 ? seed : dot(p,vec3(3.1,1.4,6.3));
 	vec3 side=normalize(vec3(INV_VIEW_MATRIX[0].x,0.,INV_VIEW_MATRIX[0].z));
 	vec3 at=p+side*(UV.x-.5)*length(MODEL_MATRIX[0].xyz);
 	at.y+=(1.-UV.y)*length(MODEL_MATRIX[1].xyz);

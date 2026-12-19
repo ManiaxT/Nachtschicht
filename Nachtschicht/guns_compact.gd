@@ -77,8 +77,13 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 		[.016,-.010],[-l+.010,-.010],[-l+.006,f_bot+.004],[-l+.014,f_bot],
 		[-.016,f_bot],[-.002,-.024],[.020,-.022]
 	],fw,spec.body,H.RUBBER if style=="glock" else H.STEEL,.003)
-	m.box(Vector3(0,f_bot-.005,-l+.062),Vector3(fw*1.75,.010,.106),G,H.STEEL,.0025,I,.0012,3)
-	for j in 3: m.box(Vector3(0,f_bot-.009,-l+.032+j*.022),Vector3(fw*1.65,.003,.007),D,H.RUBBER)
+	var r_back=-.106
+	var r_front=-l+.010
+	var r_len=maxf(.032,r_back-r_front)
+	var r_c=(r_back+r_front)*.5
+	var p_ub_z=r_c
+	m.box(Vector3(0,f_bot-.005,r_c),Vector3(fw*1.75,.010,r_len),G,H.STEEL,.0025,I,.0012,3)
+	for j in 3: m.box(Vector3(0,f_bot-.009,r_front+.014+j*((r_len-.028)*.5)),Vector3(fw*1.65,.003,.007),D,H.RUBBER)
 	for s in [-1,1]:
 		m.cyl(Vector3(s*(fw+.0006),-.022,-.086),.0042,.0025,L,H.STEEL,S,12)
 		m.box(Vector3(s*(fw+.0006),-.018,-.056),Vector3(.032,.006,.0035),G,H.STEEL,.002,S,.0008)
@@ -105,7 +110,8 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 				[-.134,.040,.028,-.014,.038,.003,.009],
 				[-l+.004,.038,.026,-.014,.038,.003,.009]
 			],spec.upper,H.CHROME)
-			m.box(Vector3(0,.038,-l*.68),Vector3(.022,.005,l*.48),B,H.STEEL,.0015,I,.0008,2)
+			var d_len=maxf(.030,l-.148)
+			m.box(Vector3(0,.0405,-.140-d_len*.5),Vector3(.022,.005,d_len),B,H.STEEL,.0015,I,.0008,2)
 			for s in [-1,1]:
 				m.box(Vector3(s*.0195,.010,-l*.70),Vector3(.003,.024,l*.38),D,H.STEEL,.0012)
 				m.box(Vector3(s*.0198,.025,-l*.68),Vector3(.0024,.004,l*.34),trim,H.BRASS,.0008)
@@ -118,7 +124,7 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 				for j in 5: bolt.box(Vector3(s*.019,.010,-.018-j*.010),Vector3(.0028,.030,.0024),D,H.STEEL)
 				m.cyl(Vector3(s*.0195,.018,-.014),.0028,.0025,"c33229",H.PAINT,S,10)
 			P.muzzle_attachment(m,Vector3(0,.010,-l),.014,muz_id,trim)
-			P.underbarrel_attachment(m,g,ub_id,f_bot-.006,-l+.060)
+			P.underbarrel_attachment(m,g,ub_id,f_bot-.006,p_ub_z)
 			if opt_id==0:
 				P.iron_sights(m,-.028,.036,-l+.020,.038,h,style,trim)
 			return
@@ -154,14 +160,14 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 			bolt.box(Vector3(0,.009,.005),Vector3(.022,.030,.004),D,H.RUBBER,.003,I,.0008,2)
 			bolt.cyl(Vector3(0,-.006,.0075),.0024,.0016,"bb4b27",H.ENAMEL)
 			for s in [-1,1]:
-				for j in 7: bolt.box(Vector3(s*.0175,.007,-.020-j*.0082),Vector3(.0024,.028,.0018),D,H.STEEL)
+				for j in 5: bolt.box(Vector3(s*.0175,.007,-.014-j*.0085),Vector3(.0024,.028,.0018),D,H.STEEL)
 				for j in 4: bolt.box(Vector3(s*.0175,.007,-l+.058-j*.0082),Vector3(.0024,.026,.0018),D,H.STEEL)
 	if stock_id==2:
 		for s in [-1,1]:
 			for k in 2:
 				bolt.box(Vector3(s*.0175,.012,-l*(.62+.14*k)),Vector3(.004,.014,.022),trim,H.BRASS,.002)
 	P.muzzle_attachment(m,Vector3(0,.010,-l),.0125,muz_id,trim)
-	P.underbarrel_attachment(m,g,ub_id,f_bot-.006,-l+.060)
+	P.underbarrel_attachment(m,g,ub_id,f_bot-.006,p_ub_z)
 	if opt_id==0:
 		P.iron_sights(bolt,-.026,.030,-l+.020,.026 if style=="beretta" else .030,h,style,trim)
 
@@ -225,7 +231,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 				var mlen=.125*(1.38 if mag_id==2 else 1.0)
 				mag.box(Vector3(0,-.118-mlen*.42,-.194),Vector3(.024,mlen,.036),D,H.STEEL,.003,Basis(X,-.26),.0015,3)
 				mag.box(Vector3(0,-.120-mlen*.92,-.212-mlen*.12),Vector3(.028,.010,.042),B,H.RUBBER,.0025,Basis(X,-.26),.0015,2)
-			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.318; side_x=.023
+			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.292; side_x=.023
 		"p90":
 			# NO AR pistol grip! True monolithic sculpted P90 thumbhole bullpup chassis!
 			m.extrude_side([
@@ -297,7 +303,12 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			for j in 7: mag.ring(Vector3(0,-.036,-.170-j*.034),m_rad+.0018,m_rad-.002,.0035,trim,H.BRASS,I,24)
 			mag.box(Vector3(0,-.016,-.394),Vector3(.024,.028,.018),B,H.STEEL,.003)
 			P.barrel_with_crown(m,-.26,-l,.008,.0105,B,"bizon",muz_id,trim)
-			rear_z=-.110; front_z=-l+.036; front_y=.018; ub_z=-.275; ub_y=-.064; side_x=.022
+			# Receiver-mounted underbarrel cradle keeps grips off the removable helical drum.
+			if ub_id in [1,2]:
+				for s in [-1,1]:
+					m.box(Vector3(s*.032,-.046,-.220),Vector3(.005,.048,.056),B,H.STEEL,.0015)
+				m.box(Vector3(0,-.068,-.220),Vector3(.068,.007,.060),B,H.STEEL,.0015)
+			rear_z=-.110; front_z=-l+.036; front_y=.018; ub_z=-.220; ub_y=-.070; side_x=.022
 		_:
 			# AUG-9 sculpted two-tone bullpup chassis with rear mag & anchored front sight!
 			m.extrude_side([
