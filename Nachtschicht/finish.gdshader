@@ -31,16 +31,18 @@ void fragment() {
 	float coat=0.;
 	float glow=0.;
 	if (k==1. || k==8.) {
-		metal=.04;
-		rough=.74+.25*grain;
-		vec2 weave=p*(k==8.?540.:246.);
+		metal=.02;
+		rough=.78+.18*grain;
+		vec2 weave=p*(k==8.?520.:246.);
 		float cut=1.-smoothstep(.15,.55,length(fwidth(weave)));
 		float stitch=sin((weave.x+weave.y)*6.28)*sin((weave.y-weave.x)*6.28);
-		float folds=sin(104.*p.y+10.*m+7.*cloud+4.*grain);
-		base*=.79+.41*grit+stitch*cut*.21;
 		if(k==8.) {
-			base*=.78+.38*cloud+.13*folds;
-			rough=.64+.15*grain;
+			// Crisp tailored upholstery / tweed fabric (clean weave, subtle folds, no muddy blotches!).
+			float folds=sin(62.*p.y+4.*m+3.*cloud);
+			base=dye*(.88+.13*(cloud-.5)+.09*grain+.055*folds+.11*stitch*cut);
+			rough=.76+.10*grain;
+		} else {
+			base*=.79+.41*grit+stitch*cut*.21;
 		}
 		polish=0.;
 	} else if (k==2.) {
@@ -49,18 +51,19 @@ void fragment() {
 		base=mix(base,vec3(.04,.096,.088),chip*.72);
 		polish*=.42;
 	} else if (k==3.) {
-		metal=.24;
-		rough=.234+.13*grain+.102*cloud;
-		coat=.69;
-		polish*=.17;
-		base=mix(base,vec3(.08,.042,.023),smoothstep(.62,.85,chip+.17*edge));
+		metal=.22;
+		rough=.195+.10*grain+.08*cloud;
+		coat=.78;
+		polish*=.20;
+		base=mix(base,vec3(.08,.042,.023),smoothstep(.65,.88,chip+.15*edge));
 	} else if (k==4.) {
 		metal=.02;
 		vec2 uv=vec2(p.x*1.6,p.y*18.+.4*cloud+.33*m);
 		float w=texture(wear,uv).r;
-		float grainline=sin(uv.y*44.+w*11.);
-		base*=.42+1.23*w+.075*grainline;
-		rough=.49+.16*grain;
+		float grainline=sin(uv.y*46.+w*12.);
+		base=dye*(.54+.78*w+.10*grainline+.08*grain);
+		rough=.44+.14*grain;
+		coat=.18;
 		polish=0.;
 	} else if (k==5.) {
 		metal=.93;
@@ -200,29 +203,32 @@ void fragment() {
 		EMISSION = mix(EMISSION, neb_emit, cmul);
 	}
 	if(k==14.) {
-		// Suede panels on the player's gloves. Continuous across rounded edges.
+		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.
 		vec2 uv=local.xy+local.z*vec2(.48,-.86);
-		float nap=texture(wear,uv*64.).r;
-		float seam=abs(sin(uv.x*211.+uv.y*117.+cloud*4.));
-		ALBEDO=dye*(.63+.46*nap+.22*seam+.22*grain+.15*edge);
-		EMISSION=dye*.088+rim*vec3(.014,.013,.011);
+		float nap=texture(wear,uv*84.).r;
+		float micro=texture(wear,uv*210.).r;
+		float stitch=smoothstep(.88,.98,abs(sin(uv.x*220.+uv.y*120.+cloud*2.)));
+		ALBEDO=dye*(.76+.26*nap+.12*(micro-.5)+.09*stitch+.08*edge);
+		EMISSION=dye*.075+rim*vec3(.042,.038,.032);
 		METALLIC=0.;
-		ROUGHNESS=.76+.13*grain;
-		SPECULAR=.21;
+		ROUGHNESS=.68+.14*nap;
+		SPECULAR=.28;
 	}
 	if(k==13.) {
+		// Tailored ripstop combat sleeve with crisp camo & soft fabric sheen across smooth folds.
 		vec2 uv=local.xz+local.y*vec2(.65,-.59);
 		float island=texture(wear,uv*2.35).r;
 		float fleck=texture(wear,uv*vec2(8.,13.)).r;
+		float rip=sin(uv.x*420.)*sin(uv.y*420.);
 		float tone=.62*island+.28*fleck+.10*grit;
-		vec3 cloth=mix(dye*.41,dye,smoothstep(.419,.454,tone));
-		cloth=mix(cloth,vec3(.195,.143,.082),smoothstep(.535,.56,tone));
-		cloth=mix(cloth,vec3(.033,.035,.025),smoothstep(.61,.65,tone));
-		ALBEDO=cloth*(.59+.66*grit+.18*cloud);
-		EMISSION=cloth*.067;
-		ROUGHNESS=.88;
+		vec3 cloth=mix(dye*.44,dye,smoothstep(.415,.458,tone));
+		cloth=mix(cloth,vec3(.215,.158,.094),smoothstep(.532,.562,tone));
+		cloth=mix(cloth,vec3(.042,.045,.033),smoothstep(.612,.652,tone));
+		ALBEDO=cloth*(.72+.36*grit+.14*cloud+.045*rip);
+		EMISSION=cloth*.062+rim*vec3(.028,.026,.020);
+		ROUGHNESS=.84;
 		METALLIC=0.;
-		SPECULAR=.16;
+		SPECULAR=.18;
 	}
 	if(k==12.) {
 		// Matte, bead-blasted controls just below the sight line.

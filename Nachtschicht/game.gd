@@ -4,7 +4,9 @@ const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 const Town=preload("res://town.gd")
 const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN"]
+const TOD_NAMES=["Standard","Tag","Abend","Nacht"]
 var location=0
+var time_of_day=0
 var winter: bool:
 	get: return location==0
 	set(value): location=0 if value else 2
@@ -60,6 +62,8 @@ const Flux=preload("res://element_effects.gd")
 var loudness=0.6
 var music_volume=0.5
 var high_detail=true
+var show_fps=false
+var sandbox_mode=false
 var perks=[]
 var levels=[]
 var weapons=[]
@@ -147,23 +151,34 @@ var editor_drag=false
 var editor_rig=Node3D.new()
 var editor_pivot=Node3D.new()
 var editor_preview=null
+var profile_ready=false
 
 func _ready():
-	testing=OS.get_cmdline_user_args().has("--verify") or OS.get_cmdline_user_args().has("--capture")
-	if not testing and profile.load("user://profil.cfg")==OK:
-		career.restore(profile)
-		records=profile.get_value("profil","rekorde",{})
-		controls.restore(profile)
-		loudness=profile.get_value("option","lautstaerke",0.6)
-		music_volume=profile.get_value("option","musik",0.5)
-		high_detail=profile.get_value("option","grafik",true)
-		element=profile.get_value("option","element",0)
-		difficulty=profile.get_value("option","stufe",1)
-		location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
-		starter=profile.get_value("option","startwaffe",0)
-		var restored=Arsenal.restore_from(profile)
-		weapon_xp=restored.xp
-		weapon_loadouts=restored.loadouts
+	var uargs=OS.get_cmdline_user_args()
+	var cargs=OS.get_cmdline_args()
+	testing=uargs.has("--verify") or uargs.has("--capture") or cargs.has("--script") or cargs.has("-s")
+	if not testing:
+		var loaded_ok=profile.load("user://profil.cfg")==OK
+		if not loaded_ok and FileAccess.file_exists("user://profil.cfg.bak"):
+			loaded_ok=profile.load("user://profil.cfg.bak")==OK
+		if loaded_ok:
+			career.restore(profile)
+			records=profile.get_value("profil","rekorde",{})
+			controls.restore(profile)
+			loudness=profile.get_value("option","lautstaerke",0.6)
+			music_volume=profile.get_value("option","musik",0.5)
+			high_detail=profile.get_value("option","grafik",true)
+			show_fps=profile.get_value("option","fps",false)
+			sandbox_mode=profile.get_value("option","testmodus",false)
+			time_of_day=clampi(int(profile.get_value("option","tageszeit",0)),0,TOD_NAMES.size()-1)
+			element=profile.get_value("option","element",0)
+			difficulty=profile.get_value("option","stufe",1)
+			location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
+			starter=profile.get_value("option","startwaffe",0)
+			var restored=Arsenal.restore_from(profile)
+			weapon_xp=restored.xp
+			weapon_loadouts=restored.loadouts
+		profile_ready=true
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
@@ -212,12 +227,20 @@ func _ready():
 	if testing: call_deferred("verify")
 
 func save():
-	if testing: return
+	if testing or not profile_ready: return
+	if FileAccess.file_exists("user://profil.cfg"):
+		var raw=FileAccess.get_file_as_bytes("user://profil.cfg")
+		if raw.size()>32:
+			var bak=FileAccess.open("user://profil.cfg.bak",FileAccess.WRITE)
+			if bak: bak.store_buffer(raw)
 	profile.set_value("profil","rekorde",records)
 	controls.write_to(profile)
 	profile.set_value("option","lautstaerke",loudness)
 	profile.set_value("option","musik",music_volume)
 	profile.set_value("option","grafik",high_detail)
+	profile.set_value("option","fps",show_fps)
+	profile.set_value("option","testmodus",sandbox_mode)
+	profile.set_value("option","tageszeit",time_of_day)
 	profile.set_value("option","element",element)
 	profile.set_value("option","stufe",difficulty)
 	profile.set_value("option","startwaffe",starter)
@@ -266,6 +289,7 @@ func new_map(value):
 	yard=Town.new() if town else (Frost.new() if winter else Yard.new())
 	add_child(yard)
 	yard.build(value)
+	yard.apply_time_of_day(0 if testing else time_of_day)
 	yard.set_detail(high_detail)
 	if not blade.get_child_count(): blade.build(yard)
 	blade.visible=false
@@ -300,6 +324,8 @@ func new_map(value):
 	cam.rotation=Vector3.ZERO
 	cam.position=Vector3.UP*1.63
 	cam.fov=75
+	body.reset_physics_interpolation()
+	cam.reset_physics_interpolation()
 	last_room=9
 
 func menu():
@@ -311,6 +337,8 @@ func menu():
 	body.position=yard.center(9)+Vector3(-1,0.3,4)
 	cam.rotation_degrees=Vector3(-6,-23,0)
 	cam.position.y=1.21
+	body.reset_physics_interpolation()
+	cam.reset_physics_interpolation()
 	var front=Actor.zombie(yard,"Infizierter",yard.center(9)+Vector3(1.35,0,1.88),1)
 	var runner=Actor.zombie(yard,"Läufer",yard.center(9)+Vector3(2,0,-5 if town else -2),1)
 	front.node.rotation.y=2.36
@@ -359,7 +387,7 @@ func award_weapon_xp(id,amount):
 		elif not unlocked.is_empty():
 			weapon_toast+="  ·  NEU: "+" / ".join(unlocked)
 		weapon_toast_time=4.0
-		audio.play_sfx("reward",1.18)
+		audio.play_sfx("level_up")
 		save()
 
 func rebuild_editor_preview():
@@ -409,6 +437,7 @@ func key_id():
 	return ("town-" if town else ("frost-" if winter else ""))+"1-"+str(difficulty)
 
 func unlocked():
+	if sandbox_mode and not testing: return 5
 	var best=0
 	for value in records.values(): best=maxi(best,value)
 	return mini(5,1+floori(best/5.0))
@@ -419,6 +448,33 @@ func end_run():
 	save()
 	change("dead")
 
+func clear_zombies():
+	spawn_list=[]
+	if yard and yard.arrivals:
+		for h in yard.arrivals.hatches:
+			if h.alarm!=null: yard.arrivals.close(h)
+	for z in enemies:
+		Flux.extinguish(z)
+		if is_instance_valid(z.node): z.node.queue_free()
+	enemies.clear()
+
+func toggle_sandbox():
+	sandbox_mode=not sandbox_mode
+	if sandbox_mode and state in ["fight","pause"]:
+		money=999999
+		clear_zombies()
+		feedback="TESTMODUS AN  ·  ∞ Geld, keine Zombies"
+		info_time=2.6
+	elif not sandbox_mode and state in ["fight","pause"]:
+		feedback="TESTMODUS AUS  ·  Welle startet"
+		info_time=2.4
+		if enemies.is_empty() and spawn_list.is_empty():
+			var plan=R.wave(maxi(1,wave),difficulty)
+			boss=plan.boss; scale_hp=plan.scale; spawn_list=plan.queue
+			yard.arrivals.next_warning=yard.arrivals.clock+0.8
+	save()
+	hud.queue_redraw()
+
 func start(seed_value=0):
 	career.begin_run()
 	flux_wait=0.
@@ -427,7 +483,7 @@ func start(seed_value=0):
 	weapon_toast_time=0.0
 	new_map(seed_value if seed_value else randi_range(1,999999))
 	yard.mystery.loadouts=weapon_loadouts
-	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100
+	wave=0; cleared=0; kills=0; money=999999 if (sandbox_mode and not testing) else 500; hp=100; max_hp=100
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
 	fire_time=0; reload_time=0; hit_time=0; safe=0; hurt_time=0; kick=0; knife_time=0
@@ -439,6 +495,14 @@ func start(seed_value=0):
 
 func next_wave():
 	wave+=1
+	if sandbox_mode and not testing:
+		boss=""; scale_hp=1.0
+		spawn_list=[]
+		banner="TESTMODUS  ·  ∞ GELD"
+		title_time=2.1
+		change("fight")
+		audio.play_sfx("start")
+		return
 	var plan=R.wave(wave,difficulty)
 	boss=plan.boss; scale_hp=plan.scale
 	spawn_list=plan.queue
@@ -454,7 +518,8 @@ func finish_wave():
 	for h in yard.arrivals.hatches:
 		if h.alarm!=null: yard.arrivals.close(h)
 	cleared=wave
-	records[key_id()]=maxi(records.get(key_id(),0),cleared)
+	if not sandbox_mode:
+		records[key_id()]=maxi(records.get(key_id(),0),cleared)
 	save()
 	picks=R.offer(levels)
 	change("draft")
@@ -628,10 +693,10 @@ func use():
 	var price=cost(st)
 	info_time=0
 	if k in ["bench","perk"] and not yard.power:
-		audio.play_sfx("draw",.55)
+		audio.play_sfx("ui_deny")
 		return
 	if money<price:
-		audio.play_sfx("draw",.55)
+		audio.play_sfx("ui_deny")
 		return
 	match k:
 		"door":
@@ -645,11 +710,11 @@ func use():
 			if winter: yard.lift_grilles(last_room)
 			st.label.text="NETZ AKTIV"
 		"ammo":
-			if gun().reserve>=capacity(gun()): audio.play_sfx("draw",.55); return
+			if gun().reserve>=capacity(gun()): audio.play_sfx("ui_deny"); return
 			gun().reserve=capacity(gun())
 		"perk":
 			if st.id in perks: return
-			if perks.size()>=4: audio.play_sfx("draw",.55); return
+			if perks.size()>=4: audio.play_sfx("ui_deny"); return
 			perks.append(st.id)
 			st.machine.dispense()
 			if st.id==4: max_hp+=65+8*career.perk(4); hp=max_hp
@@ -666,7 +731,7 @@ func use():
 			if price==200:
 				for g in weapons:
 					if g.id==st.id:
-						if g.reserve>=capacity(g): audio.play_sfx("draw",.55); return
+						if g.reserve>=capacity(g): audio.play_sfx("ui_deny"); return
 						g.reserve=capacity(g)
 			else:
 				acquire_weapon(st.id)
@@ -679,6 +744,7 @@ func use():
 	money-=price
 	refresh_prices()
 	if k=="bench": audio.play_sfx("forge",.9+.015*gun().level)
+	elif k=="power": audio.play_sfx("power")
 	else: audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
 
 func _notification(what):
@@ -834,6 +900,14 @@ func _input(e):
 			return
 	if not key and not mouse: return
 	var k=e.keycode if key else -e.button_index
+	if k==KEY_F3:
+		show_fps=not show_fps
+		save()
+		hud.queue_redraw()
+		return
+	if k==KEY_F4:
+		toggle_sandbox()
+		return
 	if k==KEY_ESCAPE:
 		if active: previous=state; change("pause")
 		elif state=="pause": change(previous)
@@ -864,7 +938,7 @@ func reload_weapon():
 	var g=gun()
 	if reload_time>0 or g.ammo>=mag(g) or g.reserve<=0: return
 	reload_time=reload_duration(g)
-	audio.play_sfx("reload")
+	audio.play_sfx("reload",clampf(1.9/maxf(0.6,reload_time),0.72,1.45))
 
 func toggle_blade():
 	if knife_time>0: return
@@ -952,6 +1026,35 @@ func trigger(pressed,dt):
 			return
 		carry-=fire_time
 
+func weapon_sfx(g):
+	var sup=bool(g.mods.suppressed)
+	var pap=g.level>0
+	if pap:
+		match g.group:
+			0: return "pap_pistol_sup" if sup else "pap_pistol"
+			1: return "pap_smg_sup" if sup else "pap_smg"
+			2: return "pap_shotgun_sup" if sup else "pap_shotgun"
+			3: return "pap_ar_sup" if sup else "pap_ar"
+			4: return "pap_sniper_sup" if sup else "pap_sniper"
+			5: return "pap_lmg_sup" if sup else "pap_lmg"
+			6:
+				if sup:
+					return "pap_smg_sup" if g.style=="needler" else ("pap_shotgun_sup" if g.style=="flak" else "pap_sniper_sup")
+				return "pap_needler" if g.style=="needler" else ("pap_flak" if g.style=="flak" else "pap_railgun")
+		return "pap_ar_sup" if sup else "pap_ar"
+	match g.group:
+		0: return "pistol_sup" if sup else ("revolver" if g.style in ["revolver","deagle"] else "pistol")
+		1: return "smg_sup" if sup else "smg"
+		2: return "shotgun_sup" if sup else ("shotgun_auto" if g.style in ["origin12","aa12"] else "shotgun")
+		3: return "ar_sup" if sup else ("ar_ak" if g.style in ["ak47","scar"] else "ar")
+		4: return "sniper_sup" if sup else ("dmr" if g.style=="ebr14" else "sniper")
+		5: return "lmg_sup" if sup else "lmg"
+		6:
+			if sup:
+				return "smg_sup" if g.style=="needler" else ("shotgun_sup" if g.style=="flak" else "sniper_sup")
+			return "needler" if g.style=="needler" else ("flak" if g.style=="flak" else "railgun")
+	return "ar_sup" if sup else "ar"
+
 func shoot():
 	var g=gun()
 	if g.ammo<=0: reload_weapon(); return
@@ -963,9 +1066,9 @@ func shoot():
 	var muzzle_flash=left_parts[1] if shot_left else flash
 	muzzle_flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
 	fire_time=R.shot_delay(g,levels[8])
-	var sfx="smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang")
-	var pitch=0.58 if g.mods.suppressed else (0.77 if g.group in [4,5] else 1.0)
-	audio.play_sfx(sfx,pitch)
+	var sfx=weapon_sfx(g)
+	var pap_pitch=[1.04,0.96,1.07,0.91,1.00][clampi(g.infusion,0,4)] if g.level>0 else 1.0
+	audio.play_sfx(sfx,pap_pitch,0.88 if g.mods.suppressed else 1.0)
 	kick=1.0
 	shot_age=0.0
 	var origin=cam.global_position
@@ -1042,6 +1145,8 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 	z.hurt=0.18
 	if head and z.hp<=0: money+=25+levels[6]*20
 	hit_time=0.135; hit_head=head
+	if head: audio.play_sfx("headshot",1.0,0.72)
+	elif not knife: audio.play_sfx("hit",1.0,0.54)
 	if knife or active_gun.level==0 or head:
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
 	elif not effect:
@@ -1066,6 +1171,7 @@ func puff(pos,color,num):
 func eliminate(z):
 	enemies.erase(z)
 	kills+=1
+	audio.play_sfx("kill",1.08 if bool(z.get("last_head",false)) else 0.96,0.56)
 	Flux.extinguish(z)
 	if z.get("shadow"): z.shadow.visible=false
 	money+=100+levels[16]*10
@@ -1322,7 +1428,7 @@ func move_player(input,sprint_key,dt):
 		body.velocity=target+Vector3.UP*JUMP_SPEED
 		hop_window=0
 		jump_request=0
-		audio.play_sfx("step",1.24)
+		audio.play_sfx("step",1.24,0.48)
 	elif grounded:
 		body.velocity=target+Vector3.DOWN*2
 	else:
@@ -1359,7 +1465,7 @@ func update_slide_camera(dt):
 			landing_speed=Vector2(body.velocity.x,body.velocity.z).length()
 			landing_dip=0.055
 			foot_clock=0.18
-			audio.play_sfx("step",0.73)
+			audio.play_sfx("step",0.73,0.62)
 		air_time=0
 	else:
 		air_time+=dt
@@ -1368,7 +1474,7 @@ func update_slide_camera(dt):
 	bob+=dt*walk*2.7
 	foot_clock-=dt
 	if walk>0.35 and foot_clock<=0:
-		audio.play_sfx("step")
+		audio.play_sfx("step",1.0,0.42)
 		foot_clock=0.23 if sprinting else 0.34
 	cam.position.y=1.63-0.79*blend-landing_dip+sin(bob)*0.024*(1.0-blend)
 	cam.rotation.z=-0.047*blend
@@ -1472,7 +1578,10 @@ func step(dt):
 	if last_threat<=0 and not enemies.is_empty():
 		audio.play_sfx("groan",randf_range(0.85,1.3))
 		last_threat=randf_range(3.0,6.0)
-	yard.arrivals.tick(self,dt)
+	if sandbox_mode and not testing:
+		money=999999
+	else:
+		yard.arrivals.tick(self,dt)
 	for i in range(enemies.size()-1,-1,-1):
 		var z=enemies[i]
 		if z.hp<=0: eliminate(z)
@@ -1480,7 +1589,7 @@ func step(dt):
 		if state!="fight": return
 	if town and yard.pop_label:
 		yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+spawn_list.size())
-	if state=="fight" and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
+	if state=="fight" and not (sandbox_mode and not testing) and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
 
 func studio():
 	winter=false

@@ -81,17 +81,17 @@ void fragment(){
 		base+=vec3(.052,.042,.032)*smoothstep(.635,.716,.67*fine+.33*grit)*(1.-water);
 		base*=mix(1.,0.46,water)*(1.-seam*0.75-edge*0.12);
 		base*=0.43+0.57*smoothstep(0.,1.4,border);
-		ROUGHNESS=mix(0.76+0.12*dust,0.135+0.06*grain,water);
-		SPECULAR=0.53+water*.17;
-		CLEARCOAT=.44*water;
-		CLEARCOAT_ROUGHNESS=.18;
-		AO=1.-seam*.51;
+		ROUGHNESS=mix(0.74+0.12*dust,0.095+0.05*grain,water);
+		SPECULAR=0.56+water*.24;
+		CLEARCOAT=.62*water;
+		CLEARCOAT_ROUGHNESS=.12;
+		AO=1.-seam*.58;
 		METALLIC=0.03;
-		h=h*mix(1.,.039,water)-seam*.007;
-		h+=water*.00076*noise_at(uv*vec2(.31,1.8)+vec2(.0,TIME*.049));
+		h=(h+.0022*grit)*mix(1.,.035,water)-seam*.010;
+		h+=water*.00082*noise_at(uv*vec2(.31,1.8)+vec2(.0,TIME*.049));
 		if(rain){
 			float rings=ripple(uv*1.07)+ripple(uv*1.66+.231);
-			h+=water*rings*.00174*(1.-smoothstep(.006,.02,aa));
+			h+=water*rings*.0019*(1.-smoothstep(.006,.02,aa));
 		}
 	} else {
 		float drip=noise_at(uv*vec2(.65,.028));
@@ -100,23 +100,27 @@ void fragment(){
 		base=mix(base*runoff,vec3(0.21,0.067,0.025)*(0.5+grain),corrosion*(metal ? 0.84 : 0.39));
 		if(metal){
 			float oxide=smoothstep(.55,.74,.29*fine+.35*drip+.36*grain);
-			base=mix(base,vec3(.177,.048,.013),.67*oxide);
-			h+=oxide*.0021;
+			vec2 panel=abs(fract(uv/vec2(1.45,2.2))-0.5);
+			float weld=1.-smoothstep(.004,.014,min(panel.x,panel.y));
+			base=mix(base,vec3(.177,.048,.013),.67*oxide)*(1.-.32*weld);
+			h+=oxide*.0028-weld*.004;
 		} else {
 			float leaks=noise_at(uv*vec2(2.6,.063)+grain*.031);
 			float salt=smoothstep(.54,.77,.53*leaks+.36*drip+.11*fine);
 			float fouling=1.-smoothstep(1.05,1.78,world_p.y+.48*(grain-.5));
 			base=mix(base,vec3(.046,.063,.061),.48*salt+.33*fouling);
-			base+=.061*smoothstep(.62,.75,grit*.41+fine*.59);
+			base+=.068*smoothstep(.60,.75,grit*.41+fine*.59);
 			vec2 joint=abs(fract(uv/vec2(2.33,1.15))-0.5);
-			base*=0.56+0.44*smoothstep(0.,0.013,min(joint.x,joint.y));
+			float j_groove=1.-smoothstep(0.,0.015,min(joint.x,joint.y));
+			base*=1.-0.48*j_groove;
 			float hole=length((joint-vec2(0.074,0.14))*vec2(2.33,1.15));
 			base*=0.42+0.58*smoothstep(0.022,0.038,hole);
+			h+=grit*.0025-j_groove*.007;
 		}
 		base*=0.32+0.68*smoothstep(0.,1.,world_p.y);
-		METALLIC=metal ? 0.53 : 0.0;
-		ROUGHNESS=metal ? 0.38+stain*0.21 : 0.81;
-		h*=metal ? .26 : .88;
+		METALLIC=metal ? 0.58 : 0.0;
+		ROUGHNESS=metal ? 0.34+stain*0.21 : 0.78;
+		h*=metal ? .36 : 1.05;
 	}
 	// Perturb the actual surface normal, independent of the mesh UV scale.
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);

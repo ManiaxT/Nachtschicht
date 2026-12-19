@@ -18,9 +18,10 @@ window/stretch/aspect="keep"
 [rendering]
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"
-anti_aliasing/quality/screen_space_aa=1
+anti_aliasing/quality/screen_space_aa=0
 anti_aliasing/quality/use_taa=true
 environment/defaults/default_clear_color=Color(0.055, 0.09, 0.135, 1)
 
 [physics]
 common/physics_ticks_per_second=60
+common/physics_interpolation=true

@@ -242,8 +242,9 @@ static func plate(id):
 			s+=dot(618,268,68)+dot(618,268,36)+grip_std(392,212)+trigger_guard(436,212)+irons(372,988,122)
 	return s
 
-static func material(id,pattern):
-	if prints.has(id): return prints[id]
+static func material(id,pattern,vintage=false):
+	var key=str(id)+("_v" if vintage else "")
+	if prints.has(key): return prints[key]
 	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="410" viewBox="0 0 1200 410"><g stroke-linejoin="round" stroke-linecap="round">'
 	svg+=plate(id)+'</g></svg>'
 	var image=Image.new()
@@ -255,5 +256,6 @@ static func material(id,pattern):
 	mat.shader=BLUEPRINT
 	mat.set_shader_parameter("drawing",ImageTexture.create_from_image(image))
 	mat.set_shader_parameter("grain",pattern)
-	prints[id]=mat
+	mat.set_shader_parameter("vintage",vintage)
+	prints[key]=mat
 	return mat

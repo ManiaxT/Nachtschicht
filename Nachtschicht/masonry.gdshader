@@ -130,13 +130,16 @@ void fragment(){
 		float salt=smoothstep(.583,.78,.26*fine+.44*grain+.3*streak);
 		stone+=vec3(.08,.091,.1)*salt*(1.-.73*bevel);
 	}
-	float height=(.024*bevel+.012*mortar+.018*grain+.005*fine-.002*pits)*(1.-snow*.94)*(1.-.73*slick)+snow*.019;
+	float height=(.032*bevel+.016*mortar+.022*grain+.008*fine-.004*pits)*(1.-snow*.92)*(1.-.68*slick)+snow*.022;
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 	vec3 a=cross(dy,NORMAL),b=cross(NORMAL,dx);
 	float det=dot(dx,a);
 	NORMAL=normalize(max(abs(det),.0000001)*NORMAL-sign(det)*(dFdx(height)*a+dFdy(height)*b));
-	AO=mix(.53+.47*bevel,1.,snow);
+	float wall_ao=world_n.y>.68 ? 1.0 : mix(.68,1.0,smoothstep(.0,.65,world_p.y+.25*grain));
+	AO=mix(.48+.52*bevel,1.,snow)*wall_ao;
 	ALBEDO=stone;
-	METALLIC=(forging?.67:.46)*metal;
-	ROUGHNESS=forging?.29+.16*grain:mix(mix(paving?.47+.27*grain:.84,.19,slick),.88,snow)-metal*.066;
+	METALLIC=(forging?.72:.52)*metal;
+	CLEARCOAT=slick*.38;
+	CLEARCOAT_ROUGHNESS=.18;
+	ROUGHNESS=forging?.26+.14*grain:mix(mix(paving?.44+.26*grain:.82,.15,slick),.86,snow)-metal*.08;
 }

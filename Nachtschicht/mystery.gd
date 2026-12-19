@@ -270,7 +270,7 @@ func advance(dt,audio,key):
 		var i=mini(sequence.size()-1,int((1.-pow(1.-t,1.44))*sequence.size()))
 		if candidate!=sequence[i]:
 			show_gun(sequence[i])
-			audio.play_sfx("draw",.8+i*.088)
+			audio.play_sfx("box_tick",.86+i*.055)
 		stage.visible=true
 		stage.position=Vector3(0,.99+1.037*smoothstep(.35,1.14,age),.151)
 		stage.rotation=Vector3(.12,.28*sin(5.*age),.07*cos(9.*age))

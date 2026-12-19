@@ -591,12 +591,12 @@ static func optic(m,g,opt_id,ry,h,trim):
 		m.screw(Vector3(s*(foot_w*.48),foot_y,z-.018),.0034,Basis(U,s*PI*.5),L)
 	var o=Vector3(0,h,z)
 	match opt_id:
-		1: # Sleek open Reflex sight.
-			var stem_h=maxf(.008,(h-.021)-(foot_y+.003))
+		1: # Sleek open Reflex sight (glass fully clear from y=-.021 to +.021).
+			var stem_h=maxf(.008,(h-.028)-(foot_y+.003))
 			m.box(Vector3(0,foot_y+.003+stem_h*.5,z+.002),Vector3(.036,stem_h+.006,.046),B,H.SATIN,.003,I,.0015,3)
-			m.box(o+Vector3(0,-.020,.004),Vector3(.044,.010,.048),B,H.SATIN,.003,I,.0015,3)
+			m.box(o+Vector3(0,-.024,.004),Vector3(.046,.008,.048),B,H.SATIN,.0025,I,.0012,3)
 			for s in [-1,1]:
-				m.box(o+Vector3(s*.021,-.006,0),Vector3(.005,.030,.022),G,H.SATIN,.0015,I,.0008,2)
+				m.box(o+Vector3(s*.0225,-.006,0),Vector3(.005,.034,.022),G,H.SATIN,.0015,I,.0008,2)
 			for n in 20:
 				var a0=PI*n/20.
 				var a1=PI*(n+1)/20.
@@ -610,20 +610,23 @@ static func optic(m,g,opt_id,ry,h,trim):
 				m.ink(D,H.RUBBER)
 				m.quad(fg+d1*.020,fg+d0*.020,bg+d0*.020,bg+d1*.020)
 				m.quad(fg+d0*.020,fg+d1*.020,fg+d1*.024,fg+d0*.024)
-			dial(m,o+Vector3(-.026,-.012,0),Basis(U,-PI/2),.008,.010,trim)
-			m.cyl(o+Vector3(0,-.014,.018),.0024,.0016,"ff4b3a",H.LIGHT)
+			dial(m,o+Vector3(-.027,-.014,0),Basis(U,-PI/2),.008,.010,trim)
+			m.cyl(o+Vector3(0,-.0195,.018),.0022,.0014,"ff4b3a",H.LIGHT)
 			return {"pos":o+Z*.003,"size":Vector2(.042,.042),"scope":false}
-		2: # Armored squared Holo-Visier (EOTech).
-			var riser_h=maxf(.008,(h-.024)-(foot_y+.003))
+		2: # Armored squared Holo-Visier (EOTech) with completely unobstructed sight window.
+			var riser_h=maxf(.008,(h-.030)-(foot_y+.003))
 			m.box(Vector3(0,foot_y+.003+riser_h*.5,z+.006),Vector3(.044,riser_h+.006,.068),B,H.SATIN,.003,I,.0015,3)
-			m.box(o+Vector3(0,-.022,.008),Vector3(.052,.014,.072),B,H.SATIN,.0035,I,.0018,3)
-			m.box(o+Vector3(0,.024,0),Vector3(.054,.007,.054),G,H.SATIN,.002,I,.0012,2)
+			m.box(o+Vector3(0,-.025,.006),Vector3(.052,.010,.072),B,H.SATIN,.003,I,.0015,3)
+			m.box(o+Vector3(0,.024,0),Vector3(.058,.008,.054),G,H.SATIN,.002,I,.0012,2)
 			for s in [-1,1]:
-				m.box(o+Vector3(s*.025,0,0),Vector3(.0065,.052,.054),G,H.SATIN,.002,I,.001,2)
-				m.box(o+Vector3(s*.022,0,0),Vector3(.003,.040,.042),D,H.RUBBER,.0008)
-			m.box(o+Vector3(0,-.012,.032),Vector3(.048,.018,.018),D,H.RUBBER,.002,I,.001,2)
-			m.cyl(o+Vector3(.018,-.011,-.031),.009,.036,B,H.SATIN,I,16,.0015)
-			m.box(o+Vector3(0,.028,-.004),Vector3(.054,.002,.006),trim,H.BRASS)
+				m.box(o+Vector3(s*.026,-.001,0),Vector3(.007,.056,.054),G,H.SATIN,.002,I,.001,2)
+				m.box(o+Vector3(s*.0225,0,0),Vector3(.002,.040,.042),D,H.RUBBER,.0006)
+			# Rear control button pod & front battery cap sit strictly below glass bottom (o.y - .020).
+			m.box(o+Vector3(0,-.026,.036),Vector3(.048,.010,.014),D,H.RUBBER,.002,I,.001,2)
+			for bx in [-.008,.008]:
+				m.box(o+Vector3(bx,-.025,.0435),Vector3(.006,.005,.002),L,H.RUBBER,.001)
+			m.cyl(o+Vector3(.018,-.028,-.026),.0075,.034,B,H.SATIN,I,16,.0015)
+			m.box(o+Vector3(0,.029,-.004),Vector3(.054,.002,.006),trim,H.BRASS)
 			return {"pos":o+Z*.002,"size":Vector2(.044,.040),"scope":false}
 		3: # Compact Taktik-Optik 2x tube.
 			var mount_h=maxf(.010,(h-.025)-(foot_y+.002))
@@ -637,23 +640,24 @@ static func optic(m,g,opt_id,ry,h,trim):
 			dial(m,o-X*.036,Basis(U,-PI/2),.011,.015,trim)
 			return {"pos":o+Z*.024,"size":Vector2(.046,.046),"scope":false}
 		4: # Sleek Zielfernrohr 4x telescopic scope clamped solidly via dual rings.
-			m.ring(o,.029,.024,.248,B,H.SATIN,I,34)
+			# Central tube stops cleanly inside front/rear bells (±0.092) so it never Z-fights with the rear lens at +0.124!
+			m.ring(o,.029,.024,.184,B,H.SATIN,I,36)
 			for s in [-1,1]:
 				var p=o+Z*.046*s
-				m.ring(p,.035,.028,.019,G,H.SATIN,I,30)
+				m.ring(p,.035,.028,.019,G,H.SATIN,I,32)
 				var leg_h=maxf(.008,(h-.028)-(foot_y+.002))
 				m.box(Vector3(0,foot_y+.002+leg_h*.5,p.z),Vector3(.036,leg_h+.008,.019),B,H.SATIN,.003,I,.0015,2)
 				for k in [-1,1]: m.screw(p+X*.034*k+U*.006,.0034,V,L)
 				var q=o+Z*.108*s
-				m.ring(q,.041,.028,.044,D,H.SATIN,I,32)
-				m.ring(q-Z*s*.015,.042,.038,.003,trim,H.BRASS,I,28)
-				m.ring(q+Z*s*.022,.036,.028,.006,G,H.RUBBER,I,28)
+				m.ring(q,.041,.028,.044,D,H.SATIN,I,36)
+				m.ring(q-Z*s*.015,.042,.038,.003,trim,H.BRASS,I,32)
+				m.ring(q+Z*s*.024,.036,.028,.006,G,H.RUBBER,I,36)
 				for j in 22:
 					var b=Basis(Z,TAU*j/22.)
 					m.box(q+b.y*.041,Vector3(.0034,.0026,.020),G,H.RUBBER,0.,b)
 			dial(m,o+U*.040,V,.016,.024,trim)
 			dial(m,o-X*.042,Basis(U,-PI/2),.015,.022,trim)
-			return {"pos":o+Z*.124,"size":Vector2(.056,.056),"scope":true}
+			return {"pos":o+Z*.124,"size":Vector2(.0568,.0568),"scope":true}
 	return {}
 
 # Subtle flush rubber recoil-pad grooves (zero saw-tooth sticking out!).

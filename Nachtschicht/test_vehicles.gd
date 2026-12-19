@@ -89,9 +89,9 @@ static func wheels(m,half,r,axles,whitewall=false):
 			m.cyl(p-X*s*r*.28,r*.56,.06,"24282d",H.STEEL,H.SIDE,20)
 			p+=X*s*r*.326
 			if whitewall:
-				# A dark wheel well behind the tire, with a rolled chrome lip.
+				# A dark wheel well behind the upper tire (bottom clears the ground cleanly!), with a rolled chrome lip.
 				var well=Vector3(1.145*s,r,z)
-				m.cyl(well,r+.055,.014,"0e1114",H.RUBBER,H.SIDE,32)
+				m.cyl(well+U*.065,r+.015,.014,"0e1114",H.RUBBER,H.SIDE,32)
 				var last=well+Z*(r+.062)
 				for k in range(1,19):
 					var angle=PI*k/18.
@@ -152,7 +152,7 @@ static func coachwork(m,s,convertible):
 		m.rod(Vector3(s*1.12,.41+dy*.4,-1.3+.067*j),Vector3(s*1.125,.51+dy*.55,-1.26+.067*j),.01,CHROME,H.CHROME,6)
 	m.rod(Vector3(s*1.103,.51,-2.86),Vector3(s*1.116,.62,-2.34),.018,CHROME,H.CHROME)
 
-static func nose(m,z,c):
+static func nose(m,z,c,wheel_z=0.0,wheel_r=.56):
 	m.box(Vector3(0,1.18,z-.82),Vector3(1.69,1.02,1.75),c,H.ENAMEL,.248,I,.086)
 	m.box(Vector3(0,1.09,z+.062),Vector3(1.32,.964,.125),CHROME,H.CHROME,.14,I,.026)
 	m.box(Vector3(0,1.09,z+.133),Vector3(1.21,.86,.036),BLACK,H.STEEL,.094)
@@ -171,8 +171,24 @@ static func nose(m,z,c):
 			m.box(Vector3(s*.847,1.498,z-.45-.14*j),Vector3(.052,.126,.026),BLACK,H.STEEL,.016,H.SIDE*Basis(Z,.18))
 	m.box(Vector3(0,.478,z+.074),Vector3(2.82,.278,.303),BLACK,H.RUBBER,.061,I,.029)
 	m.box(Vector3(0,.484,z+.236),Vector3(.581,.201,.021),WHITE,H.ENAMEL,.03)
+	var wz=wheel_z if wheel_z!=0.0 else z-1.02
+	var fender_bot=wheel_r*2.0+0.085
+	var front_back=maxf(wz+wheel_r+0.075,z-0.36)
+	var front_len=maxf(.18,z+0.06-front_back)
 	for s in [-1,1]:
-		m.box(Vector3(s*1.031,1.08,z-.84),Vector3(.718,.693,1.81),c,H.ENAMEL,.218,I,.097)
+		# Sculpted front fender deck sits cleanly above the front tire, with aligned wheel-well & arch lip!
+		m.box(Vector3(s*1.031,fender_bot+.145,z-.84),Vector3(.72,.29,1.72),c,H.ENAMEL,.12,I,.055)
+		m.box(Vector3(s*1.031,.94,front_back+front_len*.5),Vector3(.68,.46,front_len),c,H.ENAMEL,.10,I,.04)
+		# Dark recessed wheel-well backing strictly inboard and centered on the actual front axle.
+		m.cyl(Vector3(s*.94,wheel_r,wz),wheel_r+.04,.24,"101417",H.RUBBER,H.SIDE,24)
+		# Rolled black fender arch hugging the front tire cleanly.
+		var fc=Vector3(s*1.36,wheel_r,wz)
+		var flast=fc+Z*(wheel_r+.068)
+		for fk in range(1,17):
+			var ang=PI*fk/16.
+			var fpt=fc+(Z*cos(ang)+U*sin(ang))*(wheel_r+.068)
+			m.rod(flast,fpt,.028,BLACK,H.RUBBER,8)
+			flast=fpt
 		m.cyl(Vector3(s*1.056,1.128,z+.083),.194,.126,CHROME,H.CHROME)
 		m.cyl(Vector3(s*1.056,1.128,z+.149),.143,.029,"ffe5ac",H.LIGHT)
 		m.box(Vector3(s*1.06,.801,z+.098),Vector3(.279,.096,.044),"ff6b0e",H.ENAMEL,.04)
@@ -183,18 +199,23 @@ static func bus(m):
 	for j in [-1,1]: m.box(Vector3(j*.26,BUS_BED+.003,BUS_MID),Vector3(.03,.007,9.7),"696c6b",H.RUBBER)
 	m.box(Vector3(0,3.266,BUS_MID),Vector3(2.858,.356,9.88),WHITE,H.ENAMEL,.175,I,.055)
 	m.box(Vector3(0,3.10,BUS_MID),Vector3(2.58,.045,9.56),"dfd8c8",H.ENAMEL)
-	# Left solid wall and right wall split around the passenger doorway (z=2.35..3.75).
-	m.box(Vector3(-1.33,1.28,BUS_MID),Vector3(.16,1.32,9.86),GOLD,H.PAINT,.05)
+	# Left solid wall and right wall split around the passenger doorway (z=2.35..3.75) & rear/front wheel arches!
+	m.box(Vector3(-1.33,1.58,BUS_MID),Vector3(.16,.72,9.86),GOLD,H.PAINT,.04)
+	m.box(Vector3(-1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,H.PAINT,.03)
+	m.box(Vector3(-1.33,.92,.61),Vector3(.16,.62,6.46),GOLD,H.PAINT,.03)
 	m.box(Vector3(-1.33,2.93,BUS_MID),Vector3(.16,.38,9.86),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,1.28,-1.655),Vector3(.16,1.32,8.01),GOLD,H.PAINT,.05)
+	m.box(Vector3(1.33,1.58,-1.655),Vector3(.16,.72,8.01),GOLD,H.PAINT,.04)
+	m.box(Vector3(1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,H.PAINT,.03)
+	m.box(Vector3(1.33,.92,-.14),Vector3(.16,.62,4.98),GOLD,H.PAINT,.03)
 	m.box(Vector3(1.33,2.93,-1.655),Vector3(.16,.38,8.01),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,1.97,3.975),Vector3(.16,2.74,.45),GOLD,H.PAINT,.04)
+	m.box(Vector3(1.33,2.28,3.975),Vector3(.16,2.12,.45),GOLD,H.PAINT,.04)
 	m.box(Vector3(1.33,2.93,3.05),Vector3(.16,.38,1.40),GOLD,H.PAINT,.03)
 	m.box(Vector3(1.24,.32,3.05),Vector3(.38,.12,1.36),"2f353b",H.STEEL,.02)
 	m.box(Vector3(1.41,.38,3.05),Vector3(.05,.04,1.36),GOLD,H.ENAMEL)
 	for z in [2.35,3.75]: m.box(Vector3(1.33,1.88,z),Vector3(.20,2.52,.07),BLACK,H.RUBBER,.015)
-	# Front bulkhead below windshield & rear piers framing open emergency exit.
-	m.box(Vector3(0,1.22,4.12),Vector3(2.76,1.18,.16),GOLD,H.PAINT,.05)
+	# Front bulkhead narrowed below wheel arch height (y<1.20) so it never clips the front tires!
+	m.box(Vector3(0,1.51,4.12),Vector3(2.76,.62,.16),GOLD,H.PAINT,.04)
+	m.box(Vector3(0,.91,4.12),Vector3(1.86,.58,.16),GOLD,H.PAINT,.04)
 	m.box(Vector3(0,2.93,4.12),Vector3(2.76,.38,.16),GOLD,H.PAINT,.04)
 	for s in [-1,1]:
 		m.box(Vector3(s*.99,1.97,-5.58),Vector3(.78,2.74,.16),GOLD,H.PAINT,.05)
@@ -210,8 +231,24 @@ static func bus(m):
 			m.rod(Vector3(s*1.20,BUS_BED,z),Vector3(s*1.20,BUS_BED+.34,z),.022,BLACK)
 			m.rod(Vector3(s*.64,BUS_BED,z),Vector3(s*.64,BUS_BED+.34,z),.022,BLACK)
 	for s in [-1,1]:
+		# Dark recessed rear wheel-arch housing + rolled black steel fender arch around z=-3.29!
+		var arch_c=Vector3(s*1.39,.562,-3.29)
+		m.cyl(Vector3(s*1.22,.562,-3.29),.63,.30,"101417",H.RUBBER,H.SIDE,28)
+		var alast=arch_c+Z*.64
+		for ak in range(1,19):
+			var ang=PI*ak/18.
+			var apt=arch_c+(Z*cos(ang)+U*sin(ang))*.64
+			m.rod(alast,apt,.034,BLACK,H.RUBBER,8)
+			alast=apt
 		for h in [.772,1.347,1.863,2.855]:
-			if s>0 and h<2.5:
+			if h<.9:
+				# Split lower rub-rail cleanly around both rear (-3.96..-2.62) & front (3.86..5.16) wheel arches!
+				m.box(Vector3(s*1.418,h,-4.80),Vector3(.068,.102,1.62),BLACK,H.RUBBER,.024)
+				if s>0:
+					m.box(Vector3(s*1.418,h,-.14),Vector3(.068,.102,4.90),BLACK,H.RUBBER,.024)
+				else:
+					m.box(Vector3(s*1.418,h,.61),Vector3(.068,.102,6.44),BLACK,H.RUBBER,.024)
+			elif s>0 and h<2.5:
 				m.box(Vector3(s*1.418,h,-1.655),Vector3(.068,.102,7.90),BLACK,H.RUBBER,.026)
 			else:
 				m.box(Vector3(s*1.418,h,BUS_MID),Vector3(.068,.102,9.741),BLACK,H.RUBBER,.026)
@@ -221,7 +258,7 @@ static func bus(m):
 			m.box(p,Vector3(.044,.873,.872),BLACK,H.RUBBER,.016)
 			m.box(p+X*s*.023,Vector3(.038,.781,.793),GLASS,H.GLASS,.015)
 			m.box(p+X*s*.04+U*.088,Vector3(.029,.044,.82),CHROME,H.CHROME)
-			m.box(p-U*1.314,Vector3(.02,.412,.903),"e3950c",H.ENAMEL)
+			if j!=2: m.box(p-U*1.314,Vector3(.02,.412,.903),"e3950c",H.ENAMEL)
 		for j in 5: m.box(Vector3(s*1.399,2.989,-5.28+j*2.276),Vector3(.04,.087,.19),"ff7018",H.LIGHT)
 		var mirror=Vector3(s*1.716,2.19,4.433)
 		m.rod(Vector3(s*1.27,2.82,4.1),mirror+U*.197,.033,BLACK)
@@ -286,8 +323,8 @@ static func bus(m):
 	for z in [-3.5,-.7,2.1]:
 		m.cyl(Vector3(0,3.07,z),.18,.045,CHROME,H.CHROME,H.VERTICAL,16)
 		m.cyl(Vector3(0,3.04,z),.14,.035,"fff0c6",H.LIGHT,H.VERTICAL,14)
-	nose(m,5.739,GOLD)
-	wheels(m,1.242,.562,[-3.29,4.517])
+	nose(m,5.739,GOLD,4.517,.555)
+	wheels(m,1.265,.555,[-3.29,4.517])
 
 # The cargo lip sits below the apex of an ordinary jump.
 const BUS_POS=Vector3(-3.78,0,3.96)
@@ -338,20 +375,29 @@ static func truck(m):
 	m.box(Vector3(0,.458,REAR),Vector3(3.12,.298,.13),BLACK,H.RUBBER,.052)
 	for j in 10:
 		m.box(Vector3((j-4.5)*.298,.564,REAR-.073),Vector3(.289,.103,.033),GOLD if j%2 else BLACK,H.ENAMEL)
-	m.box(Vector3(0,BED-.091,DOOR_Z),Vector3(3.12,.182,10.48),"76553d",H.WOOD)
+	# Keep wood deck cleanly inboard of the exterior tandem wheels while steel wheel wells seal the interior!
+	m.box(Vector3(0,BED-.091,DOOR_Z),Vector3(2.58,.182,10.48),"76553d",H.WOOD)
+	m.box(Vector3(0,BED-.091,DOOR_Z),Vector3(3.12,.182,3.16),"76553d",H.WOOD)
 	m.box(Vector3(0,4.217,DOOR_Z),Vector3(3.23,.155,10.55),WHITE,H.PAINT,.06)
 	m.box(Vector3(0,2.38,2.78),Vector3(3.12,3.54,.16),"818887",H.STEEL)
 	for j in 13:
 		m.box(Vector3(0,4.1,-7.42+j*.843),Vector3(3.1,.094,.084),CHROME,H.STEEL)
+	# Ribbed aluminum interior ceiling stringers & subtle steel wall ribs inside trailer panels.
+	for sx in [-.92,0.,.92]:
+		m.box(Vector3(sx,4.13,DOOR_Z),Vector3(.07,.04,10.2),"a6b0b2",H.STEEL)
 	for j in range(-5,6):
 		m.box(Vector3(.26*j,BED+.002,DOOR_Z),Vector3(.014,.007,10.44),"352923",H.WOOD)
 	for z in [-5.7,.89]:
-		m.box(Vector3(0,4.,z),Vector3(.19,.084,1.42),"fff2ce",H.LIGHT)
+		m.box(Vector3(0,4.04,z),Vector3(.24,.045,1.50),"6e7678",H.STEEL,.01)
+		m.box(Vector3(0,3.99,z),Vector3(.17,.052,1.38),"ffe8b4",H.LIGHT)
 	for s in [-1,1]:
 		# The livery ends at the jambs instead of spanning the open doors.
 		for z in [-5.76,1.04]:
-			m.box(Vector3(s*1.479,2.37,z),Vector3(.162,3.55,3.68),"bac3bc",H.SATIN)
-			for j in 20:
+			# Trailer exterior lower wall stops cleanly above tandem tires (y=1.06..4.15) with recessed wheel arches!
+			m.box(Vector3(s*1.479,2.60,z),Vector3(.162,3.09,3.68),"a5b0ac",H.SATIN)
+			for rv in range(-2,3):
+				m.box(Vector3(s*1.392,2.60,z+rv*.84),Vector3(.024,2.98,.048),"869092",H.STEEL)
+			for j in range(2,20):
 				m.box(Vector3(s*1.562,.882+.165*j,z),Vector3(.048,.059,3.63),CHROME,H.CHROME,.021)
 			m.box(Vector3(s*1.606,2.682,z),Vector3(.06,1.56,3.466),RED,H.ENAMEL)
 			for h in [1.97,3.39]: m.box(Vector3(s*1.64,h,z),Vector3(.019,.046,3.35),WHITE,H.ENAMEL)
@@ -360,16 +406,38 @@ static func truck(m):
 			for h in [1.48,2.33,3.17]:
 				m.box(Vector3(s*1.38,h,z),Vector3(.061,.155,3.62),"8b6344",H.WOOD)
 			for j in 5: m.box(Vector3(s*1.564,1.226,z-1.42+.71*j),Vector3(.052,.08,.68),WHITE if j%2 else RED,H.PAINT)
+		# Solid lower aluminum trailer skirts filling all gaps between the deck and upper wall (clear of wheel arches)!
+		for sk in [[-7.26,.68],[-4.195,.55],[-.115,1.37]]:
+			m.box(Vector3(s*1.479,.77,sk[0]),Vector3(.162,.60,sk[1]),"a5b0ac",H.SATIN)
+			for j in 2:
+				m.box(Vector3(s*1.562,.717+.165*j,sk[0]),Vector3(.048,.059,sk[1]-.04),CHROME,H.CHROME,.018)
+		# Heavy dark steel underbody frame rail, tandem suspension bogies & under-doorway support beam!
+		m.box(Vector3(s*1.36,.36,DOOR_Z),Vector3(.26,.24,3.18),BLACK,H.STEEL,.03)
+		for dz in [-3.45,-2.36,-1.27]:
+			m.box(Vector3(s*1.44,.38,dz),Vector3(.18,.26,.12),BLACK,H.STEEL,.015)
+		for bz in [-5.696,1.715]:
+			m.box(Vector3(s*1.32,.66,bz),Vector3(.30,.56,.26),"181d22",H.STEEL,.03)
+			m.box(Vector3(s*1.48,.96,bz),Vector3(.16,.22,.28),"181d22",H.STEEL,.02)
+		# Dark wheel-well backing & molded steel fender arches framing all 4 tandem trailer axles cleanly!
+		for tz in [-6.34,-5.052,1.15,2.28]:
+			m.cyl(Vector3(s*1.37,.497,tz),.55,.22,"101417",H.RUBBER,H.SIDE,26)
+			var tc=Vector3(s*1.56,.497,tz)
+			var tlast=tc+Z*.56
+			for tk in range(1,17):
+				var ang=PI*tk/16.
+				var tpt=tc+(Z*cos(ang)+U*sin(ang))*.56
+				m.rod(tlast,tpt,.030,BLACK,H.RUBBER,8)
+				tlast=tpt
 		m.box(Vector3(s*1.498,3.957,DOOR_Z),Vector3(.181,.38,3.12),"9ca6a6",H.STEEL)
-		for z in [-5.7,1.62]:
-			m.box(Vector3(s*1.282,.817,z),Vector3(.492,.424,2.04 if z>0 else 2.45),BLACK,H.STEEL,.056)
+		for z in [-5.7,1.715]:
+			m.box(Vector3(s*1.282,.855,z),Vector3(.492,.490,2.28 if z>0 else 2.58),BLACK,H.STEEL,.056)
 		for j in 10:
 			m.box(Vector3(s*1.563,.552,DOOR_Z+(j-4.5)*.305),Vector3(.032,.132,.297),GOLD if j%2 else BLACK,H.ENAMEL)
 		for z in [-3.98,-.74,REAR]:
-			m.box(Vector3(s*1.494,2.25,z),Vector3(.186,3.28,.085),GOLD,H.PAINT)
+			m.box(Vector3(s*1.494,2.18,z),Vector3(.186,3.44,.085),GOLD,H.PAINT)
 		m.box(Vector3(s*1.493,3.9,REAR-.052),Vector3(.19,.139,.048),"ff4820",H.LIGHT)
-		m.cyl(Vector3(1.321*s,2.133,3.093),.104,3.98,CHROME,H.CHROME,H.VERTICAL)
-		m.cyl(Vector3(1.263*s,.72,3.32),.262,1.76,CHROME,H.CHROME)
+		m.cyl(Vector3(1.321*s,2.45,3.16),.104,3.30,CHROME,H.CHROME,H.VERTICAL)
+		m.cyl(Vector3(1.263*s,.72,4.02),.24,1.12,CHROME,H.CHROME)
 	m.box(Vector3(0,1.913,4.28),Vector3(2.746,2.372,2.12),RED,H.PAINT,.324,I,.103)
 	m.box(Vector3(0,2.379,4.46),Vector3(2.774,.894,1.822),GLASS,H.GLASS,.211,I,.073)
 	m.box(Vector3(0,3.01,4.39),Vector3(2.866,.259,2.377),WHITE,H.PAINT,.106,I,.039)
@@ -392,13 +460,13 @@ static func truck(m):
 		m.rod(Vector3(s*1.40,1.42,3.38),Vector3(s*1.40,2.45,3.38),.02,CHROME,H.CHROME,8)
 		m.box(Vector3(s*1.34,.68,4.32),Vector3(.28,.06,.78),"b8c2c5",H.STEEL,.012)
 		m.box(Vector3(s*1.34,.96,4.32),Vector3(.22,.05,.72),"b8c2c5",H.STEEL,.012)
-		# Exhaust heat-shield jacket + mitered curved top tip.
-		m.cyl(Vector3(1.321*s,1.88,3.093),.132,1.85,"adb6b9",H.CHROME,H.VERTICAL,16,.012)
-		m.rod(Vector3(1.321*s,4.10,3.093),Vector3(1.321*s,4.36,2.88),.092,CHROME,H.CHROME,14)
-		# Stainless fuel tank mounting straps & filler cap.
-		for dz in [-.46,.46]:
-			m.ring(Vector3(1.263*s,.72,3.32+dz),.278,.256,.055,"9ea8aa",H.CHROME,H.FRONT,20)
-		m.cyl(Vector3(1.263*s,1.00,3.32),.06,.055,CHROME,H.CHROME,H.VERTICAL,12)
+		# Exhaust heat-shield jacket + mitered curved top tip (safely forward & clear of front tandem arch).
+		m.cyl(Vector3(1.321*s,2.15,3.16),.132,1.52,"adb6b9",H.CHROME,H.VERTICAL,16,.012)
+		m.rod(Vector3(1.321*s,4.10,3.16),Vector3(1.321*s,4.36,2.94),.092,CHROME,H.CHROME,14)
+		# Stainless fuel tank mounting straps & filler cap under cab doors (clear of tandem tires).
+		for dz in [-.32,.32]:
+			m.ring(Vector3(1.263*s,.72,4.02+dz),.256,.234,.052,"9ea8aa",H.CHROME,H.FRONT,20)
+		m.cyl(Vector3(1.263*s,.98,4.02),.058,.052,CHROME,H.CHROME,H.VERTICAL,12)
 		# Trailer interior steel E-track cargo tie-down rails (segmented to stay clear of open side doors).
 		for z in [-5.76,1.04]:
 			for h in [1.10,2.02]:
@@ -438,6 +506,9 @@ static func truck(m):
 		[Vector3(.88,BED+1.16,2.34),Vector3(.64,.56,.60),"c09968",H.PAINT]
 	]:
 		m.box(b_info[0],b_info[1],b_info[2],b_info[3],.014,I,.008)
+		# Packing tape / crate bracing band across each moving carton.
+		m.box(b_info[0]+Vector3(0,0,-b_info[1].z*.5-.004),Vector3(b_info[1].x*.96,.042,.010),"d8c295",H.PAINT)
+		m.box(b_info[0]+Vector3(0,b_info[1].y*.5+.004,0),Vector3(.052,.010,b_info[1].z*.96),"d8c295",H.PAINT)
 		m.box(b_info[0]+U*(b_info[1].y*.5+.004),Vector3(b_info[1].x*.96,.008,.07),"d8c6a0",H.ENAMEL)
 		var face=b_info[0]-Z*(b_info[1].z*.5+.006)
 		m.box(face,Vector3(.07,b_info[1].y*.98,.009),"d8c6a0",H.ENAMEL)
@@ -460,9 +531,9 @@ static func truck(m):
 	m.box(Vector3(0,1.89,6.12),Vector3(.07,.10,.34),CHROME,H.CHROME,.02)
 	for s in [-1,1]:
 		m.ring(Vector3(s*.88,.48,7.62),.072,.042,.045,CHROME,H.CHROME,H.SIDE,12)
-	nose(m,7.456,RED)
-	wheels(m,1.448,.497,[-6.34,-5.052,1.465,2.687])
-	wheels(m,1.241,.59,[6.53])
+	nose(m,7.456,RED,6.53,.58)
+	wheels(m,1.475,.497,[-6.34,-5.052,1.15,2.28])
+	wheels(m,1.265,.58,[6.53])
 
 static func sedan(m,c,open_top):
 	if open_top: return roadster(m,c)

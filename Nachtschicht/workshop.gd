@@ -60,6 +60,79 @@ func bridge(a,b):
 		var j=(i+1)%a.size()
 		quad(a[i],a[j],b[j],b[i])
 
+# Smooth-shaded organic loft across closed cross-section rings (same winding as bridge).
+func smooth_loft(rings,close_start=false,close_end=false):
+	var rows=rings.size()
+	if rows<2: return
+	var cols=rings[0].size()
+	if cols<3: return
+	var total=rows*cols
+	var acc=PackedVector3Array()
+	acc.resize(total)
+	acc.fill(Vector3.ZERO)
+	for r in rows-1:
+		var a=rings[r]
+		var b=rings[r+1]
+		for i in cols:
+			var j=(i+1)%cols
+			var n=(b[j]-a[i]).cross(a[j]-a[i])
+			acc[r*cols+i]+=n
+			acc[r*cols+j]+=n
+			acc[(r+1)*cols+j]+=n
+			acc[(r+1)*cols+i]+=n
+	var base=verts.size()
+	for r in rows:
+		var ring=rings[r]
+		for i in cols:
+			var n=acc[r*cols+i]
+			n=n.normalized() if n.length_squared()>1e-12 else UP
+			vertex(ring[i],n)
+	for r in rows-1:
+		var r0=base+r*cols
+		var r1=base+(r+1)*cols
+		for i in cols:
+			var j=(i+1)%cols
+			indices.append_array(PackedInt32Array([r0+i,r0+j,r1+j,r0+i,r1+j,r1+i]))
+	if close_start:
+		var c0=Vector3.ZERO
+		for p in rings[0]: c0+=p
+		c0/=float(cols)
+		var dir0=(rings[0][1]-c0).cross(rings[0][0]-c0)
+		var n0=dir0.normalized() if dir0.length_squared()>1e-12 else Z
+		var ci=verts.size()
+		vertex(c0,n0)
+		for i in cols:
+			var j=(i+1)%cols
+			indices.append_array(PackedInt32Array([ci,base+j,base+i]))
+	if close_end:
+		var last_r=rings[rows-1]
+		var c1=Vector3.ZERO
+		for p in last_r: c1+=p
+		c1/=float(cols)
+		var dir1=(last_r[0]-c1).cross(last_r[1]-c1)
+		var n1=dir1.normalized() if dir1.length_squared()>1e-12 else -Z
+		var ci=verts.size()
+		vertex(c1,n1)
+		var rb=base+(rows-1)*cols
+		for i in cols:
+			var j=(i+1)%cols
+			indices.append_array(PackedInt32Array([ci,rb+i,rb+j]))
+
+# Smooth organic ellipsoid/dome for palms, thumb muscles, knuckle shells & padded joints.
+func smooth_ellipsoid(p,radii,c,kind=STEEL,b=FRONT,n=18,stacks=10):
+	ink(c,kind)
+	var rings=[]
+	for s in stacks+1:
+		var th=lerpf(PI*.5,-PI*.5,float(s)/stacks)
+		var rr=maxf(.002,cos(th))
+		var zz=sin(th)*radii.z
+		var ring=PackedVector3Array()
+		for k in n:
+			var a=TAU*k/n
+			ring.append(p+b*Vector3(cos(a)*radii.x*rr,sin(a)*radii.y*rr,zz))
+		rings.append(ring)
+	smooth_loft(rings,true,true)
+
 func face(ring,dir):
 	var i=verts.size()
 	for p in ring: vertex(p,dir)

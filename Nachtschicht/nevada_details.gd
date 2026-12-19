@@ -238,17 +238,34 @@ static func hedge(y,p,b,width,depth):
 	mount(y,m,key,p,b,true)
 
 static func crown(m,p,seed_value):
-	# A broken silhouette with individual branch tips instead of a sphere.
+	# Lush, dense volumetric suburban shade-tree canopy: forked twigs + deep shaded inner foliage + fine sunlit outer leaves.
 	var rng=RandomNumberGenerator.new()
 	rng.seed=seed_value
-	for j in 17:
-		var frame=Basis(U,2.4*j)
-		var end=p+frame.z*rng.randf_range(.58,1.46)+U*rng.randf_range(-.83,1.25)
-		m.rod(p-U*.65,end,.043,"604328",H.WOOD,5)
+	var deep_cols=["2f4d25","38582c","426532","345328"]
+	var outer_cols=["4d7238","5d8241","6e914a","7fa052","55793d","658946"]
+	# Inner shaded leaf mass (matte, dark forest greens) giving rich depth with zero smooth balloon shapes.
+	for i in 52:
+		var a=i*2.3999+rng.randf_range(-.15,.15)
+		var elev=rng.randf_range(-.55,.78)
+		var r=rng.randf_range(.18,.95)
+		var pos=p+Vector3(cos(a)*cos(elev)*r*1.12,sin(elev)*r*.74,sin(a)*cos(elev)*r*1.12)
+		var v=Basis(U,rng.randf()*TAU)*Basis(X,rng.randf_range(-.65,.65))
+		var sc=rng.randf_range(.95,1.38)
+		leaf(m,pos,(v.z*.17+U*.12)*sc,v.x*.138*sc,(v.z*.19+U*rng.randf_range(-.12,.14))*sc,deep_cols[rng.randi()%4])
+	# Forked dark-bark twigs radiating to outer bough tips dressed with dense fine multi-toned leaf clusters.
+	for j in 14:
+		var frame=Basis(U,2.3999*j+rng.randf_range(-.22,.22))
+		var mid=p-U*.44+frame.z*rng.randf_range(.38,.72)+U*rng.randf_range(.14,.50)
+		var end=p+frame.z*rng.randf_range(.82,1.52)+U*rng.randf_range(-.32,1.04)
+		m.rod(p-U*.68,mid,.044,"5c4026",H.WOOD,5)
+		m.rod(mid,end,.025,"64462a",H.WOOD,4)
 		for k in 11:
-			var v=Basis(U,rng.randf()*TAU)
-			var a=end+v.z*.24+U*rng.randf_range(-.40,.37)
-			leaf(m,a,v.z*.39+U*.27,v.x*.28,v.z*.38+U*rng.randf_range(-.34,.4),FOLIAGE[rng.randi()%6])
+			var v=Basis(U,rng.randf()*TAU)*Basis(X,rng.randf_range(-.55,.55))
+			var t=rng.randf_range(.42,1.08)
+			var a=mid.lerp(end,t)+v.z*rng.randf_range(.06,.42)+U*rng.randf_range(-.24,.28)
+			var sc=rng.randf_range(.82,1.30)
+			var tint=outer_cols[rng.randi()%6] if (a.y>p.y-.15 and t>.62) else deep_cols[rng.randi()%4]
+			leaf(m,a,(v.z*.15+U*.11)*sc,v.x*.12*sc,(v.z*.17+U*rng.randf_range(-.12,.15))*sc,tint)
 
 static func border(y,p,b,s):
 	var m=H.new()

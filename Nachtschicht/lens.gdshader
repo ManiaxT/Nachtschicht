@@ -15,7 +15,8 @@ void fragment(){
 	ALPHA=.048+.16*edge+.11*streak;
 	if(scope){
 		vec3 magnified=textureLod(view_color,vec2(.5)+(SCREEN_UV-vec2(.5))*.395,0.).rgb;
-		ALBEDO=mix(ALBEDO,magnified*(1.-.52*edge)+vec3(.017,.029,.035)*streak,aiming);
+		float rim_shadow=1.-.48*edge-.38*smoothstep(.84,.99,r);
+		ALBEDO=mix(ALBEDO,magnified*max(rim_shadow,0.08)+vec3(.017,.029,.035)*streak,aiming);
 		ALPHA=mix(ALPHA,1.,aiming);
 		vec2 q=abs(p);
 		float wire=min(q.x,q.y);

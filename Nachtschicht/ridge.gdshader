@@ -15,16 +15,17 @@ void fragment(){
 	float ridge=texture(strata,q*vec2(.026,.007)+p*.005).r;
 	float scree=texture(strata,p*.083+q*.029).r;
 	float grit=texture(strata,q*vec2(.22,.094)).r;
+	float fine=texture(strata,p*.36+q*.14).r;
 	float layer=UV.y;
 	vec3 facets=normalize(cross(dFdx(pos),dFdy(pos)));
 	if(dot(facets,n)<0.) facets=-facets;
-	n=normalize(mix(n,facets,.42)+vec3(.67*(ridge-.5),scree-.5,.49*(grit-.5)));
-	float light=smoothstep(-.38,.94,dot(n,normalize(vec3(-.72,.67,-1.)))+.76*(scree-.5)+.39*(grit-.5));
-	float snow=smoothstep(.57,.74,.33*UV.x+.39*n.y+.19*layer+.92*(ridge-.5)+.75*(scree-.5)+.36*(grit-.5));
-	vec3 rock=mix(vec3(.006,.013,.03),vec3(.047,.086,.165),light);
-	vec3 ice=mix(vec3(.053,.102,.21),vec3(.27,.39,.59),light);
-	vec3 face=mix(rock,ice,snow)*(.52+.65*scree+.24*grit);
-	float valley=1.-smoothstep(.0,.83,UV.x+.24*(ridge-.5));
-	vec3 air=mix(vec3(.047,.092,.17),vec3(.168,.24,.392),layer);
-	ALBEDO=mix(face,air,clamp(.22+.32*layer+.57*valley,.0,.93));
+	n=normalize(mix(n,facets,.48)+vec3(.74*(ridge-.5)+.22*(fine-.5),scree-.5,.55*(grit-.5)));
+	float light=smoothstep(-.34,.92,dot(n,normalize(vec3(-.72,.67,-1.)))+.72*(scree-.5)+.38*(grit-.5)+.16*(fine-.5));
+	float snow=smoothstep(.54,.73,.34*UV.x+.41*n.y+.18*layer+.90*(ridge-.5)+.72*(scree-.5)+.34*(grit-.5));
+	vec3 rock=mix(vec3(.006,.014,.032),vec3(.058,.098,.182),light);
+	vec3 ice=mix(vec3(.058,.112,.225),vec3(.31,.44,.66),light);
+	vec3 face=mix(rock,ice,snow)*(.50+.62*scree+.24*grit+.12*fine);
+	float valley=1.-smoothstep(.0,.84,UV.x+.22*(ridge-.5));
+	vec3 air=mix(vec3(.045,.094,.178),vec3(.175,.252,.410),layer);
+	ALBEDO=mix(face,air,clamp(.18+.30*layer+.58*valley,.0,.92));
 }

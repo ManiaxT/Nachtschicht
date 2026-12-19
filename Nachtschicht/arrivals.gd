@@ -19,7 +19,9 @@ func build(yard):
 		for s in [-1,1]:
 			add_hatch(yard,room,center,Vector3(s*(2.61+.12*(room%3)),0,s*(7.6+.16*(room%4))))
 
-func add_hatch(y,room,center,offset,yaw=null):
+const H=preload("res://workshop.gd")
+
+func add_hatch(y,room,center,offset,yaw=null,style=""):
 	var p=center+offset
 	var root=Node3D.new()
 	root.position=p
@@ -27,25 +29,93 @@ func add_hatch(y,room,center,offset,yaw=null):
 	if yaw!=null: root.rotation.y=yaw
 	elif absf(offset.x)>absf(offset.z): root.rotation.y=PI/2
 	var exit=center+Vector3(offset.x*.54,0,offset.z*.47)
-	# Plates retract inside the frame. The floor stays walkable during the animation.
-	y.box(root,Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
-	var rim=y.BRASS if y.winter else "596169"
-	var stud=y.IRON if y.winter else "d08732"
 	var plates=[]
-	for s in [-1,1]:
-		var leaf=Node3D.new()
-		root.add_child(leaf)
-		leaf.position=Vector3(s*0.77,0.064,0)
-		y.box(leaf,Vector3(-s*0.38,0,0),Vector3(0.75,0.018,1.52),"28363e")
-		y.box(leaf,Vector3(-s*0.67,0.015,0),Vector3(0.043,0.017,1.38),rim)
-		plates.append(leaf)
-		for edge in [Vector3.RIGHT,Vector3.BACK]:
-			var rail=edge*s*0.827+Vector3.UP*0.065
-			var across=Vector3.BACK if edge==Vector3.RIGHT else Vector3.RIGHT
-			y.box(root,rail,edge*0.1+across*1.72+Vector3.UP*0.05,rim)
-			for k in [-3,-2,2,3]:
-				y.box(root,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,stud)
-	hatches.append({"room":room,"p":p,"exit":exit,"plates":plates,"root":root,
+	if style=="manhole":
+		# 1950s Cast-Iron Municipal Sewer Manhole Cover ("Gullideckel") flush on asphalt/concrete!
+		var fkey="nuke manhole ring"
+		if not H.cache.has(fkey):
+			var fm=H.new()
+			fm.cyl(Vector3.UP*.014,.68,.024,"080c10",H.RUBBER,H.VERTICAL,24)
+			fm.ring(Vector3.UP*.028,.80,.64,.044,"3e454b",H.STEEL,H.VERTICAL,24)
+			for b in 8:
+				var ba=b*TAU/8.
+				fm.cyl(Vector3(cos(ba)*.72,.052,sin(ba)*.72),.028,.014,"2a3035",H.STEEL,H.VERTICAL,6)
+			fm.finish_mesh(fkey)
+		H.new().attach(root,fkey)
+		var lkey="nuke manhole lid"
+		if not H.cache.has(lkey):
+			var lm=H.new()
+			lm.cyl(Vector3.ZERO,.645,.034,"363d43",H.STEEL,H.VERTICAL,24,.008)
+			lm.ring(Vector3.UP*.018,.59,.54,.012,"49525a",H.STEEL,H.VERTICAL,24)
+			lm.ring(Vector3.UP*.018,.34,.29,.012,"49525a",H.STEEL,H.VERTICAL,20)
+			for r in 8:
+				var ra=r*TAU/8.
+				lm.rod(Vector3(cos(ra)*.32,.018,sin(ra)*.32),Vector3(cos(ra)*.56,.018,sin(ra)*.56),.016,"282e33",H.STEEL,6)
+			for k in [-1,1]:
+				lm.box(Vector3(k*.42,.019,0),Vector3(.08,.012,.038),"0e1216",H.RUBBER)
+			lm.finish_mesh(lkey)
+		var lid=H.new().attach(root,lkey)
+		lid.position=Vector3(0,.034,0)
+		plates.append(lid)
+	elif style=="cellar" or style=="floorboard":
+		# Backyard Wooden Storm-Cellar / Crawlspace Hatch OR Flush Indoor Hardwood Trapdoor!
+		var is_cellar=style=="cellar"
+		var fkey="nuke "+style+" frame"
+		if not H.cache.has(fkey):
+			var fm=H.new()
+			fm.box(Vector3.UP*.018,Vector3(1.56,.032,1.56),"090b0d",H.RUBBER)
+			var c_frame="9e9586" if is_cellar else "6d4a31"
+			var k_frame=H.PAINT if is_cellar else H.WOOD
+			for s in [-1,1]:
+				fm.box(Vector3(s*.83,.042,0),Vector3(.14,.082,1.80),c_frame,k_frame,.012)
+				fm.box(Vector3(0,.042,s*.83),Vector3(1.54,.082,.14),c_frame,k_frame,.012)
+			if is_cellar:
+				# Organic soil & gravel berm tucked around the concrete storm-cellar collar.
+				for d in 10:
+					var da=d*TAU/10.+.3
+					var dp=Vector3(cos(da)*1.04,.025,sin(da)*1.04)
+					fm.smooth_ellipsoid(dp,Vector3(.26,.055,.22),"7c6244" if d%2==0 else "695138",H.CLOTH,Basis(Vector3.UP,da),8,4)
+			fm.finish_mesh(fkey)
+		H.new().attach(root,fkey)
+		var lkey="nuke "+style+" leaf"
+		if not H.cache.has(lkey):
+			var lm=H.new()
+			var c_wood="765038" if is_cellar else "8b6040"
+			var c_trim="5d3d29" if is_cellar else "744e32"
+			# Leaf extends from hinge at x=0 to x=+0.74 (mirrored by scale/rotation for left/right).
+			lm.box(Vector3(.37,0,0),Vector3(.74,.036,1.50),c_wood,H.WOOD,.006)
+			for p_i in 4:
+				lm.box(Vector3(.10+p_i*.18,.020,0),Vector3(.014,.008,1.48),c_trim,H.WOOD)
+			for hz in [-.46,.46]:
+				lm.box(Vector3(.22,.024,hz),Vector3(.42,.016,.075),"24292e" if is_cellar else "c49a4c",H.STEEL if is_cellar else H.BRASS,.004)
+			lm.ring(Vector3(.62,.028,0),.052,.034,.014,"24292e" if is_cellar else "d4a952",H.STEEL if is_cellar else H.BRASS,H.VERTICAL,10)
+			lm.finish_mesh(lkey)
+		for s in [-1,1]:
+			var pivot=Node3D.new()
+			root.add_child(pivot)
+			pivot.position=Vector3(s*.76,.068,0)
+			var leaf=H.new().attach(pivot,lkey)
+			if s>0: leaf.rotation.y=PI
+			plates.append(pivot)
+	else:
+		# Default industrial retracting hatch for Frostwacht & Harbor.
+		y.box(root,Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
+		var rim=y.BRASS if y.winter else "596169"
+		var stud=y.IRON if y.winter else "d08732"
+		for s in [-1,1]:
+			var leaf=Node3D.new()
+			root.add_child(leaf)
+			leaf.position=Vector3(s*0.77,0.064,0)
+			y.box(leaf,Vector3(-s*0.38,0,0),Vector3(0.75,0.018,1.52),"28363e")
+			y.box(leaf,Vector3(-s*0.67,0.015,0),Vector3(0.043,0.017,1.38),rim)
+			plates.append(leaf)
+			for edge in [Vector3.RIGHT,Vector3.BACK]:
+				var rail=edge*s*0.827+Vector3.UP*0.065
+				var across=Vector3.BACK if edge==Vector3.RIGHT else Vector3.RIGHT
+				y.box(root,rail,edge*0.1+across*1.72+Vector3.UP*0.05,rim)
+				for k in [-3,-2,2,3]:
+					y.box(root,rail+Vector3.UP*0.029+across*k*0.215,edge*0.102+across*0.104+Vector3.UP*0.01,stud)
+	hatches.append({"room":room,"p":p,"exit":exit,"plates":plates,"root":root,"style":style,
 		"ready":0.0,"alarm":null,"age":0.0,"reserved":false})
 
 func safe(p,player,forward):
@@ -92,19 +162,29 @@ func warn(h,g):
 	h.reserved=true
 	h.age=0.0
 	h.alarm=OmniLight3D.new()
-	h.alarm.position=Vector3.UP*0.52
+	h.alarm.position=Vector3.UP*0.42
 	h.alarm.omni_range=3.0
-	h.alarm.light_color=Color("ff4512")
+	var st=h.get("style","")
+	h.alarm.light_color=Color("ff8c24") if st!="" else Color("ff4512")
 	h.root.add_child(h.alarm)
-	for s in [-1,1]:
-		g.yard.box(h.alarm,Vector3(0,-0.422,s*0.82),Vector3(0.78,0.028,0.093),"!ff4512")
+	if st=="":
+		for s in [-1,1]:
+			g.yard.box(h.alarm,Vector3(0,-0.322,s*0.82),Vector3(0.78,0.028,0.093),"!ff4512")
 	g.audio.hatch(h.p)
 
 func close(h):
 	h.alarm.queue_free()
 	h.alarm=null
 	h.ready=clock+0.65
-	for leaf in h.plates: leaf.scale.x=1.0
+	var st=h.get("style","")
+	if st=="manhole":
+		if h.plates.size()>0:
+			h.plates[0].position=Vector3(0,.034,0)
+			h.plates[0].rotation=Vector3.ZERO
+	elif st=="cellar" or st=="floorboard":
+		for leaf in h.plates: leaf.rotation.z=0.0
+	else:
+		for leaf in h.plates: leaf.scale.x=1.0
 
 func tick(g,dt):
 	clock+=dt
@@ -115,7 +195,17 @@ func tick(g,dt):
 		var age=h.age-WARNING
 		h.alarm.light_energy=2.8+1.8*sin(16*h.age)
 		var opening=smoothstep(-0.45,0.0,age)*(1.0-smoothstep(RISE,RELEASE,age))
-		for leaf in h.plates: leaf.scale.x=maxf(0.01,1.0-opening)
+		var st=h.get("style","")
+		if st=="manhole":
+			if h.plates.size()>0:
+				h.plates[0].position=Vector3(opening*1.12,.034+opening*.045,0)
+				h.plates[0].rotation.z=-opening*.24
+		elif st=="cellar" or st=="floorboard":
+			for i in h.plates.size():
+				var s=-1.0 if i==0 else 1.0
+				h.plates[i].rotation.z=-s*opening*1.75
+		else:
+			for leaf in h.plates: leaf.scale.x=maxf(0.01,1.0-opening)
 		if h.reserved and age>=0:
 			waiting-=1
 			h.reserved=false

@@ -25,6 +25,7 @@ var map_origin=Vector2.ZERO
 var dial=SystemFont.new()
 var ability_was_ready=[true,true,true]
 var ability_flash=[0.0,0.0,0.0]
+var fps_ms=16.6
 
 func _ready():
 	serif.font_names=PackedStringArray(["Cambria","Georgia","Times New Roman"])
@@ -39,6 +40,7 @@ func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 
 func _process(dt):
+	fps_ms=lerpf(fps_ms,clampf(dt*1000.0,0.1,250.0),clampf(dt*6.0,0.05,0.35))
 	for i in 3:
 		ability_flash[i]=maxf(0.0,ability_flash[i]-dt*2.2)
 	if game and game.state=="fight":
@@ -206,7 +208,7 @@ func btn(x,y,w,h,s,action,selected=false):
 
 func cycle(p,step):
 	for item in buttons:
-		if item[0].has_point(p) and item[1] in ["location","difficulty","starter","element"]:
+		if item[0].has_point(p) and item[1] in ["location","difficulty","starter","element","tod"]:
 			return click(p,step)
 	return false
 
@@ -224,7 +226,7 @@ func click(p,step=1):
 				if g.career.buy(int(act.get_slice("/",1))):
 					g.save()
 					g.audio.play_sfx("buy",1.15)
-				else: g.audio.play_sfx("draw",.55)
+				else: g.audio.play_sfx("ui_deny")
 			buttons=[]
 			return true
 		if g.state=="controls":
@@ -275,7 +277,7 @@ func click(p,step=1):
 					g.audio.play_sfx("buy",1.08)
 					g.rebuild_editor_preview()
 				else:
-					g.audio.play_sfx("draw",0.55)
+					g.audio.play_sfx("ui_deny")
 			buttons=[]
 			return true
 		match act:
@@ -298,6 +300,9 @@ func click(p,step=1):
 			"element": g.element=posmod(g.element+step,5); g.save()
 			"starter": g.starter=posmod(g.starter+step,g.unlocked()); g.save()
 			"detail": g.high_detail=not g.high_detail; g.yard.set_detail(g.high_detail); g.save()
+			"tod": g.time_of_day=posmod(g.time_of_day+step,g.TOD_NAMES.size()); g.yard.apply_time_of_day(g.time_of_day); g.save()
+			"fps": g.show_fps=not g.show_fps; g.save()
+			"sandbox": g.toggle_sandbox()
 			"controls": g.open_controls()
 			"laut": g.loudness=fmod(snappedf(g.loudness+0.2,0.2),1.2); g.audio.volume=g.loudness; g.save()
 			"music_vol": g.music_volume=fmod(snappedf(g.music_volume+0.2,0.2),1.2); g.audio.music_volume=0.0 if g.testing else g.music_volume; g.save()
@@ -412,9 +417,12 @@ func menu(g):
 	menu_row(272,369,208,56,"ELEMENT",R.ELEMENTS[g.element],"element",t)
 	btn(56,435,424,41,"Waffen-Editor","editor")
 	btn(56,483,424,41,"Upgrades    ·    %d Marken"%g.career.balance,"career")
-	btn(56,562,424,43,"Steuerung & Maus","controls")
-	btn(56,614,208,43,"Anleitung","help")
-	btn(272,614,208,43,"Beenden","quit")
+	btn(56,562,208,43,"Steuerung & Maus","controls")
+	btn(272,562,208,43,"Zeit   "+g.TOD_NAMES[g.time_of_day],"tod")
+	btn(56,614,102,43,"FPS "+("An" if g.show_fps else "Aus"),"fps")
+	btn(163,614,104,43,"Test "+("An" if g.sandbox_mode else "Aus"),"sandbox")
+	btn(272,614,101,43,"Hilfe","help")
+	btn(378,614,102,43,"Ende","quit")
 	txt(56,550,"OPTIONEN",15,t.accent,mono)
 	rect(142,544,338,1,t.border_dim)
 	txt(56,692,"↑ ↓  Auswählen      ← →  Ändern      Enter  Öffnen",15,t.text,font)
@@ -772,7 +780,7 @@ func wave_plate(g,t):
 	var face=serif if g.winter else dial
 	txt(93,56,place,fit_size(place,122,19,12,face),t.text,face)
 	draw_circle(Vector2(97,68),2.5,t.accent2)
-	txt(105,73,"1 Infizierter" if count==1 else "%d Infizierte"%count,13,t.accent2,dial)
+	txt(105,73,"TESTMODUS" if g.sandbox_mode else ("1 Infizierter" if count==1 else "%d Infizierte"%count),13,t.accent if g.sandbox_mode else t.accent2,dial)
 
 func perk_badge(p,id):
 	var col=Color(Dispenser.GLOW[id])
@@ -809,7 +817,7 @@ func status_plate(g,t):
 	txt(51,652,hp,hsz,health,dial)
 	var end=51+dial.get_string_size(hp,HORIZONTAL_ALIGNMENT_LEFT,-1,hsz).x
 	txt(end+4,651,"/ "+str(g.max_hp),13,t.muted,dial)
-	var cash=str(g.money)
+	var cash="∞" if g.sandbox_mode else str(g.money)
 	var sz=fit_size(cash,68,21,11,dial)
 	var coin=Vector2(216-dial.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x,644)
 	draw_arc(coin,6.6,0,TAU,24,t.accent,1.5,true)
@@ -1209,21 +1217,50 @@ func draw_career(g,t):
 		buttons.append([b,"rank/"+str(id)])
 	txt(86,663,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",15,t.muted,font)
 
+func draw_fps_badge(g,t):
+	if not g: return
+	var next_y=14.0
+	if g.show_fps:
+		var fps=roundi(Engine.get_frames_per_second())
+		var col=Color("52e596") if fps>=60 else (Color("ffb946") if fps>=35 else Color("ff5c5c"))
+		var x=1132.0
+		var y=next_y
+		var w=134.0
+		var h=26.0
+		var poly=chamfer_poly(x,y,w,h,5.0)
+		draw_colored_polygon(poly,Color(t.bg.r,t.bg.g,t.bg.b,0.84))
+		draw_polyline(closed_poly(poly),Color(col.r,col.g,col.b,0.72),1.2,true)
+		draw_circle(Vector2(x+12.0,y+h*0.5),3.4,col)
+		var label="%3d FPS · %4.1fms"%[fps,fps_ms]
+		txt(x+22.0,y+17.0,label,12,t.text,mono)
+		next_y=46.0
+	if g.sandbox_mode:
+		var sx=1132.0
+		var sy=next_y
+		var sw=134.0
+		var sh=24.0
+		var spoly=chamfer_poly(sx,sy,sw,sh,5.0)
+		draw_colored_polygon(spoly,Color(t.bg.r,t.bg.g,t.bg.b,0.86))
+		draw_polyline(closed_poly(spoly),Color(t.accent.r,t.accent.g,t.accent.b,0.85),1.2,true)
+		txt(sx+sw*.5,sy+16.0,"TESTMODUS (F4)",11,t.accent,mono,.5)
+
 func _draw():
 	var g=game
 	if not g or not g.yard: return
 	buttons=[]
-	if g.state=="menu": menu(g); return
-	if g.state=="editor": draw_editor(g); return
-	if g.state=="fight": gameplay(g); return
 	var t=theme(g)
+	if g.state=="menu": menu(g); draw_fps_badge(g,t); return
+	if g.state=="editor": draw_editor(g); draw_fps_badge(g,t); return
+	if g.state=="fight": gameplay(g); draw_fps_badge(g,t); return
 	rect(0,0,1280,720,t.overlay)
-	if g.state=="career": draw_career(g,t); return
+	if g.state=="career": draw_career(g,t); draw_fps_badge(g,t); return
 	if g.state=="controls":
 		bindings(g)
+		draw_fps_badge(g,t)
 		return
 	if g.state=="draft":
 		draw_draft(g,t)
+		draw_fps_badge(g,t)
 		return
 	header(80,78,t)
 	match g.state:
@@ -1231,7 +1268,7 @@ func _draw():
 			styled_panel(58,96,1164,580,t,false,t.border_dim,14.0)
 			txt(84,158,"DIE NACHT ÜBERLEBEN",52,t.text,heading)
 			var c=g.controls
-			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint einmal drücken, 1,15 s bis zum nächsten Slide"],[c.label("dash")+"  /  "+c.label("pulse"),"Dash in Laufrichtung, Schockwelle gegen nahe Gegner"],[c.label("jump"),"Slide-Jump im Rutschen, für Hops bei Landung neu drücken"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Element an der Schmiede wählen, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc   /   "+c.label("fullscreen"),"Pause und Optionen, Vollbild umschalten"]]
+			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint einmal drücken, 1,15 s bis zum nächsten Slide"],[c.label("dash")+"  /  "+c.label("pulse"),"Dash in Laufrichtung, Schockwelle gegen nahe Gegner"],[c.label("jump"),"Slide-Jump im Rutschen, für Hops bei Landung neu drücken"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Element an der Schmiede wählen, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc / "+c.label("fullscreen")+" / F3 / F4","Pause, Vollbild, FPS-Anzeige, Testmodus"]]
 			for i in rows.size():
 				txt(86,201+i*31,rows[i][0],17,t.accent2,mono)
 				txt(430,201+i*31,rows[i][1],18,t.text)
@@ -1247,13 +1284,16 @@ func _draw():
 			btn(80,276,400,46,"Steuerung & Maus","controls")
 			btn(80,334,194,46,"SFX   %d %%"%roundi(g.loudness*100),"laut")
 			btn(286,334,194,46,"Musik   %d %%"%roundi(g.music_volume*100),"music_vol")
-			btn(80,392,400,46,"Grafik   "+("Hoch" if g.high_detail else "Leistung"),"detail")
+			btn(80,392,130,46,"Grafik "+("Hoch" if g.high_detail else "Low"),"detail")
+			btn(215,392,130,46,g.TOD_NAMES[g.time_of_day],"tod")
+			btn(350,392,130,46,"FPS "+("An" if g.show_fps else "Aus"),"fps")
 			btn(80,450,194,46,"Musik-Ordner","music_dir")
 			btn(286,450,194,46,"Neu laden","music_reload")
-			btn(80,508,400,46,"Partie abrechnen","retire")
+			btn(80,508,194,46,"Testmodus  "+("An" if g.sandbox_mode else "Aus"),"sandbox")
+			btn(286,508,194,46,"Abrechnen","retire")
 			var pt="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Keine MP3 geladen")
 			txt(80,582,pt,fit_size(pt,400,13,11,mono),t.accent2 if g.audio.current_track!="" else t.muted,mono)
-			txt(80,616,"Esc    Weiterspielen",15,t.muted,mono)
+			txt(80,616,"Esc  Weiter   ·   F3  FPS   ·   F4  Testmodus",14,t.muted,mono)
 		"dead":
 			styled_panel(56,142,1168,382,t,true,t.danger,14.0)
 			txt(80,224,"SCHICHTENDE",70,t.text,heading)
@@ -1263,3 +1303,4 @@ func _draw():
 			btn(80,421,325,59,"Neue Partie","restart",true)
 			btn(424,421,286,59,"Hauptmenü","menu")
 			btn(730,421,334,59,"Dauerhafte Upgrades","career")
+	draw_fps_badge(g,t)

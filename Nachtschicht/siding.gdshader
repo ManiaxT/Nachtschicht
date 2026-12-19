@@ -17,81 +17,152 @@ void fragment(){
 	vec2 p=wn.y>.7 ? world.xz : (wn.x>wn.z ? vec2(world.z,world.y) : vec2(world.x,world.y));
 	vec2 q=world.xz+world.yy*vec2(.4,.71);
 	float fine=texture(grain,q*2.7).r;
+	float micro=texture(grain,p*11.5).r;
 	float wear=texture(grain,q*.147).r;
 	vec3 c=tint*(.81+.21*wear+.17*fine);
 	float shine=.81;
-	float h=(kind==0)?fine*.0032:fine*.011;
+	float coat=0.0;
+	float h=(kind==0)?fine*.0055:fine*.011;
 	if(kind==0){
-		c=tint*(.88+.12*wear+.07*fine);
-		shine=.76;
+		if(world_n.y>.7){
+			// Broom-finished poured concrete slabs (patios, driveways, stepping stones).
+			float broom=texture(grain,p*vec2(2.2,15.5)).r;
+			float agg=smoothstep(.64,.88,micro*.6+fine*.4);
+			c=tint*(.85+.10*wear+.08*broom+.06*micro)+vec3(.028,.026,.024)*agg;
+			h=broom*.0045+micro*.003+agg*.002;
+			shine=.78;
+		} else if(world_n.y<-.7){
+			// Stippled acoustic plaster ceiling with fine matte relief.
+			float stipple=texture(grain,p*16.0).r;
+			c=tint*(.89+.07*wear+.09*stipple);
+			h=stipple*.006+fine*.002;
+			shine=.88;
+		} else {
+			// Architectural troweled stucco / matte plaster walls with subtle fabric/plaster texture.
+			float trowel=texture(grain,p*vec2(1.1,2.6)+wear*.06).r;
+			float weave=sin(p.x*140.0)*sin(p.y*90.0)*.014;
+			c=tint*(.85+.11*wear+.09*trowel+.06*micro+weave);
+			h=trowel*.0065+micro*.003;
+			shine=.76;
+		}
 	} else if(kind==1 || kind==2) {
 		vec2 uv=p/(kind==1?vec2(.52,.232):vec2(.436,.28));
 		uv.x+=.5*mod(floor(uv.y),2.);
-		float grout=max(line(uv.x,.012),line(uv.y,.026));
+		float grout=max(line(uv.x,.013),line(uv.y,.028));
 		float variation=textureLod(grain,floor(uv)*.061,0.0).r;
-		c*=.77+.39*variation;
+		float kiln=textureLod(grain,floor(uv)*.19+vec2(.3,.7),0.0).r;
+		c*=.74+.36*variation;
 		if(kind==1){
-			c*=1.+smoothstep(.04,.18,fract(uv.y))*.06;
-			c=mix(c,vec3(.28,.205,.148),grout*.76);
-			h-=grout*.009;
+			// Kiln-fired terracotta bricks with recessed sandy mortar & pitted edges.
+			c*=mix(vec3(.88,.84,.82),vec3(1.12,1.02,.90),kiln);
+			c*=1.+smoothstep(.04,.18,fract(uv.y))*.09-.08*(1.-micro);
+			c=mix(c,vec3(.30,.24,.18)*(.85+.25*micro),grout*.82);
+			h+=micro*.0045-grout*.015;
+			shine=.82;
 		} else {
-			c*=(.86+.20*fract(uv.y));
-			c=mix(c,vec3(.018,.021,.029),grout*.72);
-			h-=grout*.008-.003*fract(uv.y);
+			// Granular asphalt roof shingles with crisp overlap shadows.
+			float grit=smoothstep(.45,.88,micro*.65+fine*.35);
+			c*=(.80+.28*fract(uv.y)+.10*grit);
+			c=mix(c,vec3(.015,.018,.024),grout*.78);
+			h+=grit*.004-grout*.012-.005*fract(uv.y);
+			shine=.86;
 		}
 	} else if(kind==3){
-		// Vertical grain on sawn fence planks and poles, with sun-worn fibres.
-		float streak=texture(grain,p*vec2(2.38,.16)+wear*.033).r;
-		float fibre=texture(grain,p*vec2(15.,.41)+streak*.093).r;
-		c*=.47+.68*streak+.36*fibre;
-		h+=streak*.006+fibre*.002;
+		// Rich sawn vertical fence/timber planks with individual board tones, grain, knots & deep joints.
+		float board=p.x/.18;
+		float bid=floor(board);
+		float seam=line(board,.018);
+		float btone=textureLod(grain,vec2(bid*.137,.27),0.0).r;
+		float bwarm=textureLod(grain,vec2(bid*.291,.63),0.0).r;
+		float streak=texture(grain,vec2(p.x*3.4+bid*.23,p.y*.22)+wear*.04).r;
+		float fibre=texture(grain,vec2(p.x*22.0,p.y*.58)+streak*.12).r;
+		float knot_d=length(fract(vec2(board*.5+btone,p.y*.62+bwarm))-.5);
+		float knot=1.-smoothstep(.04,.14,knot_d)*smoothstep(.58,.76,btone);
+		c*=mix(vec3(.88,.84,.80),vec3(1.12,1.02,.92),bwarm);
+		c*=(.48+.42*streak+.26*fibre+.28*btone)*(1.-.50*seam)*(1.-.26*(1.-knot));
+		h+=streak*.009+fibre*.004-seam*.013;
+		shine=.74+.12*(1.-streak);
 	} else if(kind==7){
+		// Varnished mid-century oak hardwood planks with beveled grooves & satin clearcoat.
 		vec2 board=p/vec2(2.1,.24);
 		board.x+=.39*floor(board.y);
-		float joint=max(line(board.x,.002),line(board.y,.013));
-		float stripe=texture(grain,p*vec2(.09,1.48)+wear*.029).r;
+		float joint=max(line(board.x,.003),line(board.y,.015));
+		float stripe=texture(grain,p*vec2(.09,1.65)+wear*.032).r;
+		float grain_fine=texture(grain,p*vec2(.55,14.0)).r;
 		float tone=textureLod(grain,floor(board)*.094,0.0).r;
-		c*=(.52+.58*stripe+.51*tone)*(1.-.49*joint);
-		shine=.53;
-		h-=joint*.005;
+		c*=(.56+.44*stripe+.18*grain_fine+.44*tone)*(1.-.56*joint);
+		shine=mix(.36,.82,joint);
+		coat=.28*(1.-joint);
+		h+=grain_fine*.0022-joint*.009;
 	} else if(kind==4){
 		vec3 r=reflect(-VIEW,NORMAL);
 		float y=(INV_VIEW_MATRIX*vec4(r,0.)).y;
-		float fresnel=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),2.5);
-		float blinds=0.84+0.16*sin(p.y*50.0);
-		c=c*blinds+vec3(.13,.22,.27)*(smoothstep(-.15,.62,y)*.85+fresnel*.55);
-		shine=.10;
+		float fresnel=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),2.4);
+		float blinds=0.80+0.20*sin(p.y*52.0);
+		vec3 sky_ref=mix(vec3(.12,.20,.26),vec3(.34,.50,.64),smoothstep(-.10,.65,y));
+		c=c*blinds+sky_ref*(.55+fresnel*.65);
+		shine=.08;
 	} else if(kind==5){
-		float leaves=texture(grain,p*.966+fine*.059).r;
-		float dapple=texture(grain,p*4.2).r;
-		c*=.40+1.22*smoothstep(.24,.74,leaves)+.34*dapple+.14*fine;
-		h+=leaves*.016+dapple*.006;
+		// Layered boxwood hedge foliage with deep twig shadows & sunlit leaf tips.
+		float leaves=texture(grain,p*1.15+fine*.065).r;
+		float dapple=texture(grain,p*5.2).r;
+		float twigs=smoothstep(.18,.48,leaves*.7+micro*.3);
+		c*=(.34+1.18*smoothstep(.22,.74,leaves)+.34*dapple+.18*micro)*(.62+.38*twigs);
+		h+=leaves*.020+dapple*.009+micro*.004;
+		shine=.84;
 	} else if(kind==6){
+		// Detailed vintage painted clapboard wood siding: per-plank variation, real wood grain, knots & shadow lips!
 		float course=p.y/.25;
-		float lap=line(course,.024);
-		float plank=p.x*.252+.37*floor(course);
-		float seam=line(plank,.0013);
-		float fibre=texture(grain,p*vec2(.17,7.44)+wear*.047).r;
-		vec2 fastener=vec2((abs(fract(plank+.5)-.5)-.013)*3.97,(fract(course)-.28)*.25);
-		float nail=(1.-smoothstep(.006,.011,length(fastener)))*(1.-smoothstep(.006,.027,fwidth(p.y)));
-		c*=(.79+.24*fract(course)-.38*lap-.25*seam-.36*nail+.118*fibre);
-		h+=fibre*.0018-.003*seam;
-		shine=.50;
-		h-=.007*lap-.003*fract(course);
+		float cid=floor(course);
+		float lap=line(course,.028);
+		float plank=p.x*.28+.37*cid;
+		float pid=floor(plank);
+		float seam=line(plank,.0022);
+		float board_var=textureLod(grain,vec2(pid*.173+cid*.071,cid*.193),0.0).r;
+		float board_hue=textureLod(grain,vec2(cid*.217,pid*.131+.42),0.0).r;
+		float grain_long=texture(grain,vec2(p.x*.32+board_var*.7,p.y*15.5+wear*.18)).r;
+		float grain_fine=texture(grain,vec2(p.x*1.15,p.y*38.0)+grain_long*.08).r;
+		float brush=sin(p.y*96.0+grain_long*7.5)*.5+.5;
+		float drip=texture(grain,p*vec2(2.6,.14)).r;
+		vec2 fastener=vec2((abs(fract(plank+.5)-.5)-.013)*3.57,(fract(course)-.28)*.25);
+		float nail=(1.-smoothstep(.006,.012,length(fastener)))*(1.-smoothstep(.006,.027,fwidth(p.y)));
+		float cf=fract(course);
+		float lip=smoothstep(.0,.18,cf);
+		float top_catch=smoothstep(.84,.98,cf)*.075;
+		float sun_fade=smoothstep(.45,.88,wear*.6+drip*.4)*.08;
+		c*=mix(vec3(.92,.90,.87),vec3(1.08,1.03,.96),board_hue);
+		c*=(.66+.24*board_var+.24*lip+top_catch+.15*grain_long+.09*grain_fine+.045*brush-sun_fade-.52*lap-.34*seam-.42*nail-.09*(1.-drip));
+		h+=grain_long*.0048+grain_fine*.0026+brush*.0012-.005*seam-.015*lap+.006*lip;
+		shine=clamp(.40+.24*(1.-grain_long)+.14*wear,.28,.82);
+		coat=.16*(1.-lap);
 	} else if(kind==8){
-		float ripple=sin(p.x*9.+wear*6.)*.08+fine*.14;
-		c=tint*(.84+ripple+.12*wear);
-		shine=.94;
-		h=ripple*.009;
+		float ripple=sin(p.x*9.+wear*6.)*.07+fine*.12+micro*.06;
+		c=tint*(.84+ripple+.10*wear);
+		shine=.92;
+		h=ripple*.010;
+	} else if(kind==9){
+		// Glossy 1950s waxed linoleum / terrazzo kitchen tiles aligned cleanly to each tile's UV.
+		float edge=min(min(UV.x,1.-UV.x),min(UV.y,1.-UV.y));
+		float grout=1.-smoothstep(.018,.048,edge);
+		float fleck=smoothstep(.68,.88,micro*.6+fine*.4);
+		float scuff=texture(grain,p*.42).r;
+		c=tint*(.90+.09*scuff+.08*fleck)*(1.-.28*grout);
+		h=micro*.0015-grout*.005;
+		shine=mix(.22+.08*scuff,.78,grout);
+		coat=.60*(1.-grout);
 	}
-	float ao=wn.y>.75 ? 1.0 : mix(.60,1.,smoothstep(.0,.58,world.y+wear*.24));
+	float floor_ao=smoothstep(.0,.55,world.y+wear*.20);
+	float ceil_ao=1.-.18*exp(-abs(world.y-3.22)*3.8)-.14*exp(-abs(world.y-6.65)*3.8);
+	float ao=wn.y>.75 ? 1.0 : mix(.62,1.0,floor_ao)*ceil_ao;
 	ALBEDO=c*ao;
 	ROUGHNESS=shine;
 	if(kind==4){
-		SPECULAR=.86;
-		CLEARCOAT=.85;
-		CLEARCOAT_ROUGHNESS=.08;
+		SPECULAR=.88;
+		CLEARCOAT=.88;
+		CLEARCOAT_ROUGHNESS=.07;
 	} else {
+		CLEARCOAT=coat;
+		CLEARCOAT_ROUGHNESS=.20;
 		vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 		vec3 rx=cross(dy,NORMAL),ry=cross(NORMAL,dx);
 		float det=dot(dx,rx);

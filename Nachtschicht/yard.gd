@@ -233,7 +233,7 @@ func atmosphere():
 		e.ssao_intensity=3.45
 		e.ssao_power=1.74
 		e.ssao_light_affect=.26
-		e.ssr_max_steps=48
+		e.ssr_max_steps=20
 		e.volumetric_fog_density=.014 if storm else (.006 if night else .004)
 		e.volumetric_fog_length=41.0
 		e.volumetric_fog_albedo=Color("839bb5")
@@ -251,11 +251,105 @@ func atmosphere():
 	sun.shadow_blur=1.6
 	add_child(sun)
 
+var use_ssr=true
+var use_vol_fog=true
+var default_sky_mat=null
+
+func apply_time_of_day(mode:int):
+	if environment==null: return
+	if default_sky_mat==null and environment.sky: default_sky_mat=environment.sky.sky_material
+	var sun:DirectionalLight3D=null
+	for n in get_children():
+		if n is DirectionalLight3D: sun=n; break
+	if mode==0:
+		if default_sky_mat!=null and environment.sky: environment.sky.sky_material=default_sky_mat
+		if winter:
+			environment.ambient_light_color=Color("acc8f8")
+			environment.ambient_light_energy=0.345
+			environment.fog_light_color=Color("637ea2")
+			environment.tonemap_exposure=0.895
+			if sun:
+				sun.basis=Basis.looking_at(Vector3(.72,-.67,1.).normalized(),Vector3.UP)
+				sun.light_energy=1.35
+				sun.light_color=Color("a3c8ff")
+		else:
+			var sk=environment.sky.sky_material as ShaderMaterial
+			if sk and sk.shader==SKY_SHADER:
+				sk.set_shader_parameter("zenith",Color("040d20" if night else "0e3457"))
+				sk.set_shader_parameter("horizon",Color("354966" if night else "ffa169"))
+				sk.set_shader_parameter("clouds",Color("182a43" if night else "485466"))
+				sk.set_shader_parameter("source_dir",Vector3(-0.45,0.32,-0.83))
+				sk.set_shader_parameter("is_night",night)
+			environment.ambient_light_color=Color("88b6d9" if night else "c3d7ee")
+			environment.ambient_light_energy=0.375 if night else 0.51
+			environment.fog_light_color=Color("425c73" if night else ("7e99aa" if storm else "a9988c"))
+			environment.tonemap_exposure=1.12 if night else (1.01 if storm else .824)
+			if sun:
+				sun.basis=Basis.looking_at(Vector3(.45,-.32,.83).normalized(),Vector3.UP)
+				sun.light_color=Color("89beff" if night else "ffca91")
+				sun.light_energy=1.03 if night else (1.21 if storm else 2.26)
+		return
+	var sk=ShaderMaterial.new()
+	sk.shader=SKY_SHADER
+	sk.set_shader_parameter("wisps",paint)
+	sk.set_shader_parameter("cover",0.48 if mode==1 else 0.52)
+	if mode==1:
+		# Tag (Bright Daylight)
+		sk.set_shader_parameter("zenith",Color("144e8c"))
+		sk.set_shader_parameter("horizon",Color("d6c7a8"))
+		sk.set_shader_parameter("clouds",Color("d4dde6"))
+		sk.set_shader_parameter("source_dir",Vector3(-0.52,0.68,-0.52))
+		sk.set_shader_parameter("is_night",false)
+		environment.ambient_light_color=Color("cfe0f2")
+		environment.ambient_light_energy=0.56
+		environment.fog_light_color=Color("b6c4d1")
+		environment.tonemap_exposure=0.84
+		if sun:
+			sun.basis=Basis.looking_at(Vector3(.52,-.68,.52).normalized(),Vector3.UP)
+			sun.light_color=Color("ffebb8")
+			sun.light_energy=2.05
+	elif mode==2:
+		# Abend (Golden Sunset)
+		sk.set_shader_parameter("zenith",Color("181e42"))
+		sk.set_shader_parameter("horizon",Color("ff7e42"))
+		sk.set_shader_parameter("clouds",Color("5c3d4d"))
+		sk.set_shader_parameter("source_dir",Vector3(-0.78,0.22,-0.58))
+		sk.set_shader_parameter("is_night",false)
+		environment.ambient_light_color=Color("b57e70")
+		environment.ambient_light_energy=0.40
+		environment.fog_light_color=Color("9e6b5c")
+		environment.tonemap_exposure=0.90
+		if sun:
+			sun.basis=Basis.looking_at(Vector3(.78,-.22,.58).normalized(),Vector3.UP)
+			sun.light_color=Color("ff9b52")
+			sun.light_energy=1.55
+	else:
+		# Nacht (Starlit / Moonlit Night)
+		if winter and default_sky_mat!=null:
+			environment.sky.sky_material=default_sky_mat
+		else:
+			sk.set_shader_parameter("zenith",Color("040c1e"))
+			sk.set_shader_parameter("horizon",Color("1e324d"))
+			sk.set_shader_parameter("clouds",Color("122238"))
+			sk.set_shader_parameter("source_dir",Vector3(-0.46,0.56,-0.68))
+			sk.set_shader_parameter("is_night",true)
+			environment.sky.sky_material=sk
+		environment.ambient_light_color=Color("4b6b96")
+		environment.ambient_light_energy=0.28
+		environment.fog_light_color=Color("22354f")
+		environment.tonemap_exposure=0.98
+		if sun:
+			sun.basis=Basis.looking_at(Vector3(.46,-.56,.68).normalized(),Vector3.UP)
+			sun.light_color=Color("8ab8ff")
+			sun.light_energy=0.72
+		return
+	environment.sky.sky_material=sk
+
 func set_detail(high):
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
 		environment.ssao_enabled=high
-		environment.ssr_enabled=high
-		environment.volumetric_fog_enabled=high
+		environment.ssr_enabled=high and use_ssr
+		environment.volumetric_fog_enabled=high and use_vol_fog
 	environment.glow_enabled=high
 	var shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if high else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	get_tree().set_group("infected_geometry","cast_shadow",shadow)
