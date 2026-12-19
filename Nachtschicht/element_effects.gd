@@ -4,22 +4,32 @@ const H=preload("res://workshop.gd")
 const R=preload("res://rules.gd")
 static var fire_mesh
 
+const BURN_TIME=1.8
+const FROST_BONUS=1.15
+
 static func tick(z,dt):
-	if z.flux_delay>0.: z.flux_delay-=dt
-	var flames=z.body.get_node_or_null("Embers")
-	if z.ember>0.:
-		z.hp-=minf(dt,z.ember)*z.burn_dps
-		z.ember-=dt
-		if flames: flames.position.y=.22 if z.crawl else 0.
+	# A card can refresh its own burn without extending the forge damage.
+	if z.ember>0. or z.fire>0.:
+		var forged=minf(dt,z.ember)*z.burn_dps
+		var card=minf(dt,z.fire)*z.get("card_dps",0.)
+		z.hp-=forged+card
+		z.ember=maxf(0.,z.ember-dt)
+		z.fire=maxf(0.,z.fire-dt)
+		var flames=z.body.get_node_or_null("Embers")
+		if flames:
+			flames.position.y=.22 if z.crawl else 0.
+			flames.visible=z.ember>0. or z.fire>0.
 		if z.hp<=0:
-			z.last_gun=z.burn_source
+			z.last_gun=z.burn_source if forged>=card else z.get("card_source",-1)
 			z.last_head=false
-		if z.ember<=0 and flames: flames.visible=false
-	if z.slow<=0 and z.get("ice",null)!=null: z.ice.visible=false
+	if z.rime>0.:
+		z.rime=maxf(0.,z.rime-dt)
+		if z.rime<=0.: z.ice.visible=false
 
 static func extinguish(z):
 	z.ember=0.
 	z.fire=0.
+	z.rime=0.
 	var flames=z.body.get_node_or_null("Embers")
 	if flames: flames.visible=false
 	if z.get("ice",null)!=null: z.ice.visible=false
@@ -50,23 +60,21 @@ static func _ensure_flames(z):
 	flames.position.y=.22 if z.crawl else 0.
 	flames.visible=true
 
-static func ignite(z,g):
-	_ensure_flames(z)
-	z.fire=0.
-	z.ember=1.8
-	z.burn_dps=8.+g.level*5.
-	z.burn_source=g.id
+# Balance a single proc against a short burst. Use base cadence and pellet
+# count so that a fast SMG or a shotgun is not penalised for low bullet damage.
+static func effect_damage(game,g):
+	return R.damage(g,game.levels[0])*sqrt(60.*.14*g.pellets/(g.delay*g.dmg))
 
 static func ignite_card(z,dur,dps=18.,source=-1):
 	_ensure_flames(z)
-	z.fire=0.
-	z.ember=maxf(z.ember,dur)
-	if dps>=z.burn_dps or z.ember<=dur:
-		z.burn_dps=maxf(z.burn_dps,dps)
-		if source>=0: z.burn_source=source
+	if z.fire<=0. or dps>=z.get("card_dps",0.):
+		z.card_dps=dps
+		z.card_source=source
+	z.fire=maxf(z.fire,dur)
 
-static func freeze(z,level):
-	z.slow=maxf(z.slow,1.15+.065*level)
+static func freeze(z,level,power):
+	z.rime=(1.15+.03*level)*power
+	z.slow=maxf(z.slow,z.rime)
 	if not z.has("ice"):
 		var m=H.new()
 		if not H.cache.has("rime"):
@@ -81,6 +89,41 @@ static func freeze(z,level):
 
 static func chest(z):
 	return z.node.position+Vector3.UP*(.52 if z.crawl else 1.16)*z.scale
+
+static func blast_targets(game,primary,radius,limit):
+	var origin=chest(primary)
+	var candidates=[]
+	for target in game.enemies:
+		if target==primary or target.hp<=0 or target.rising>0: continue
+		var d=origin.distance_squared_to(chest(target))
+		if d<=radius*radius: candidates.append([d,target])
+	candidates.sort_custom(func(a,b): return a[0]<b[0])
+	var space=game.get_world_3d().direct_space_state
+	var targets=[primary]
+	for pair in candidates:
+		if targets.size()>=limit: break
+		var trace=PhysicsRayQueryParameters3D.create(origin,chest(pair[1]),1)
+		if pair[0]<.001 or space.intersect_ray(trace).is_empty():
+			targets.append(pair[1])
+	return targets
+
+static func burst(game,g,z):
+	var cold=g.infusion==0
+	var tier=floori(g.level/10.)
+	var radius=(3.0 if cold else 2.5)+.5*tier
+	var targets=blast_targets(game,z,radius,(4 if cold else 3)+tier)
+	var power=game.career.power(g.infusion)
+	var damage=effect_damage(game,g)*power
+	for target in targets:
+		if cold:
+			freeze(target,g.level,power)
+		else:
+			_ensure_flames(target)
+			target.ember=BURN_TIME
+			target.burn_dps=damage*(.90 if target==z else .48)/BURN_TIME
+			target.burn_source=g.id
+		if target!=z:
+			game.puff(chest(target),"!"+R.TINT[g.infusion],3)
 
 static func arc(yard,start,end):
 	var m=H.new()
@@ -107,8 +150,8 @@ static func discharge(game,g,z):
 	var visited=[z]
 	var origin=chest(z)
 	var space=game.get_world_3d().direct_space_state
-	var per_shot=R.damage(g,game.levels[0])*sqrt(float(g.pellets))*clampf(g.delay/.14,.35,1.5)
-	for hop in 1+floori(g.level/10.):
+	var per_shot=effect_damage(game,g)
+	for hop in 2+floori(g.level/10.):
 		var nearest=null
 		var distance=4.5*4.5
 		for other in game.enemies:
@@ -121,7 +164,7 @@ static func discharge(game,g,z):
 			distance=d
 		if nearest==null: break
 		visited.append(nearest)
-		nearest.hp-=per_shot*.42*pow(.8,hop)
+		nearest.hp-=per_shot*.95*pow(.82,hop)*game.career.power(2)
 		nearest.hurt=.16
 		nearest.last_gun=g.id
 		nearest.last_head=false
@@ -131,6 +174,7 @@ static func discharge(game,g,z):
 static func repel(game,g,z,dir):
 	var origin=chest(z)
 	var radius=2.+.05*g.level
+	var impact=effect_damage(game,g)*.30
 	for other in game.enemies:
 		if other.hp<=0 or other.rising>0: continue
 		var offset=chest(other)-origin
@@ -138,10 +182,18 @@ static func repel(game,g,z,dir):
 		if other!=z:
 			var query=PhysicsRayQueryParameters3D.create(origin,chest(other),1)
 			if not game.get_world_3d().direct_space_state.intersect_ray(query).is_empty(): continue
+		if not other.boss:
+			other.wind=0.
+			other.delay=maxf(other.delay,.55)
+		if other!=z:
+			other.hp-=impact
+			other.hurt=.16
+			other.last_gun=g.id
+			other.last_head=false
 		var force=dir if other==z else offset.normalized()
 		var hdir=Vector3(force.x,0,force.z)
 		if hdir.length_squared()>.0001: hdir=hdir.normalized()
-		other.push+=hdir*(8.+.4*g.level)*(.65 if other!=z else 1.)*(.3 if other.boss else 1.)
+		other.push+=hdir*game.career.power(3)*(8.+.4*g.level)*(.65 if other!=z else 1.)*(.3 if other.boss else 1.)
 		other.push=other.push.limit_length(19.)
 	var m=H.new()
 	if not H.cache.has("shock_front"):
@@ -171,14 +223,12 @@ static func sparks(game,point,dir):
 	tween.tween_property(fan,"scale",Vector3.ONE*.01,.04)
 	tween.tween_callback(fan.queue_free)
 
+# One shared combat timer prevents stacking through pellets, penetration or swaps.
+const COOLDOWN=[2.,2.5,3.,3.5,2.]
 static func inflict(game,g,z,dir,point):
-	# A shotgun volley or a burst can only trigger one effect per target and interval.
-	if z.flux_delay>0.: return
-	z.flux_delay=[.25,.25,.32,.46,.095][g.infusion]
 	game.puff(point-dir*.22,"!"+R.TINT[g.infusion],5)
 	match g.infusion:
-		0: freeze(z,g.level)
-		1: ignite(z,g)
+		0,1: burst(game,g,z)
 		2: discharge(game,g,z)
 		3: repel(game,g,z,dir)
 		4: sparks(game,point,dir)

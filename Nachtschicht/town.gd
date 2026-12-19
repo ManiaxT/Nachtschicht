@@ -7,6 +7,7 @@ const U=Vector3.UP
 const Z=Vector3.BACK
 const I=Basis.IDENTITY
 const H=preload("res://workshop.gd")
+const Details=preload("res://nevada_details.gd")
 const Vehicles=preload("res://test_vehicles.gd")
 const NAMES=["Westgarten","Gartenhaus","Haus Mint","Mint · oben","Westgarage","Heckenweg","Westzufahrt","Feuerwache","Wendeplatz","Südtor","Ostzufahrt","Haus Sonne","Sonne · oben","Ostgarage","Ostgarten","Schutzraum"]
 const CREAM="eee3ca"
@@ -123,6 +124,7 @@ func build(value):
 	avenue()
 	services()
 	mannequins()
+	Details.install(self)
 	surroundings()
 	entries()
 	bake()
@@ -190,6 +192,9 @@ func fence(a,b,height,code,open_slats=false):
 		var p=a.lerp(b,(j+.5)/pickets)
 		var h=height+scenery.randf_range(-.035,.035)
 		angled(p+U*h*.5,Vector3(length/pickets*(.56 if open_slats else .945),h,.081),code,basis)
+		if open_slats:
+			var size=length/pickets*.396
+			angled(p+U*h,Vector3(size,size,.081),code,basis*Basis(Z,PI*.25))
 	# A solid boundary also prevents dash escapes through decorative gaps.
 	var col=CollisionShape3D.new()
 	col.shape=BoxShape3D.new()
@@ -491,7 +496,9 @@ func lounge(s,wall):
 		for j in 6:
 			part(s,28.22+i*.607,.044,-1.57+j*.615,.593,.004,.6,CREAM if (i+j)%2 else ("407574" if s<0 else "374457"))
 	part(s,34.,.516,-1.24,6.8,1.04,1.11,wall,true)
-	part(s,34.,1.093,-1.24,6.98,.11,1.32,CREAM)
+	# Stone counter around the sink opening, on top of the original cabinet collider.
+	for section in [[30.51,32.66,-1.9,-.58],[33.54,37.49,-1.9,-.58],[32.66,33.54,-1.9,-1.56],[32.66,33.54,-.96,-.58]]:
+		part(s,(section[0]+section[1])*.5,1.093,(section[2]+section[3])*.5,section[1]-section[0],.11,section[3]-section[2],CREAM)
 	part(s,21.6,3.94,5.63,3.62,.98,.938,WOOD,true)
 	solid_body.get_child(-1).set_meta("upper_furniture",true)
 	part(s,21.6,4.47,5.68,3.77,.13,1.15,CREAM)
@@ -507,22 +514,11 @@ func accents(s):
 	for v in [3.81,10.48]:
 		part(s,17.451,.282,v,.837,.564,1.74,BRICK,true)
 		part(s,17.451,.574,v,.917,.081,1.82,CREAM)
-		for j in 7:
-			var h=scenery.randf_range(.82,1.08)
-			var dz=v-.73+.24*j
-			part(s,17.442,h-.15,dz,.66,.52,.34,HEDGE,false,Basis(X,.22*cos(j))*Basis(U,.3*sin(j)))
-			part(s,17.371,h+.08,dz,.42,.26,.28,HEDGE,false,Basis(Z,.18*sin(j)))
-			part(s,17.33,h+.20,dz,.15,.11,.13,[RED,YELLOW,"e6804a"][j%3])
-		part(s,17.45,.72,v-.55,.28,.24,.28,"b85f3e")
 	part(s,17.79,1.86,-1.23,.192,.939,1.046,INK)
 	signboard(at(s,17.673,-1.23,1.9),f,"61" if s<0 else "62",.75)
 	# Small details on the street side. Keep the centre of each drive clear.
 	var post=at(s,13.,-2.62)
 	block(post+U*.581,Vector3(.116,1.162,.116),CREAM,b,true)
-	block(post+U*1.232,Vector3(.77,.42,.424),color,b)
-	block(post-b.x*.396+U*1.232,Vector3(.045,.405,.414),INK,b)
-	block(post+U*1.458+b.z*.227,Vector3(.04,.374,.043),RED,b)
-	block(post+U*1.636+b.z*.227+b.x*.081,Vector3(.19,.132,.044),RED,b)
 	# Surface striping gives the driveway a poured-slab grid.
 	for i in 6: part(s,11.12+i*1.985,.033,-7.,.033,.005,10.53,"887e71")
 	for i in 4: part(s,16.18,.033,-10.97+i*2.682,10.63,.005,.033,"887e71")
@@ -557,25 +553,7 @@ func backyard(s):
 		# Stepped trimmed hedge body + inset crown.
 		part(s,a[0],.70,a[1],a[2]-.04,1.18,a[3]-.04,HEDGE)
 		part(s,a[0],1.34,a[1],a[2]-.20,.20,a[3]-.20,HEDGE)
-		# Organic staggered shrub tufts & subtle garden blossom flecks along the longer axis.
-		var along_x=a[2]>=a[3]
-		var span=a[2] if along_x else a[3]
-		var thick=a[3] if along_x else a[2]
-		var n_tufts=maxi(2,int(span/.82))
-		for ti in n_tufts:
-			var t_off=(ti+.5)/n_tufts*span-span*.5
-			var lat=scenery.randf_range(-thick*.14,thick*.14)
-			var tx=a[0]+(t_off if along_x else lat)
-			var tz=a[1]+(lat if along_x else t_off)
-			var tw=scenery.randf_range(.72,.98)
-			var th=scenery.randf_range(.92,1.22)
-			var td=scenery.randf_range(.62,.86)*minf(thick,1.15)
-			var tilt=Basis(U,scenery.randf_range(-.35,.35))*Basis(X,scenery.randf_range(-.12,.12))*Basis(Z,scenery.randf_range(-.12,.12))
-			part(s,tx,.76+scenery.randf_range(-.06,.12),tz,tw,th,td,HEDGE,false,tilt)
-			if ti%2==0:
-				var fx=tx+scenery.randf_range(-.22,.22)
-				var fz=tz+scenery.randf_range(-.22,.22)
-				part(s,fx,1.38+scenery.randf_range(-.06,.06),fz,.13,.10,.12,[RED,YELLOW,CREAM][(ti/2)%3],false,tilt)
+		Details.hedge(self,at(s,a[0],a[1]),b,a[2],a[3])
 	for j in 17:
 		part(s,20+j*1.25,.017,-14.5+cos(j*.34)*.62,.87,.027,1.18,STUCCO,false,Basis(U,.22*sin(j*.47)))
 	for j in 7:
@@ -702,7 +680,7 @@ func firehouse():
 	var hnode=hm.attach(self,hkey)
 	hnode.position=Vector3(-8.15,0,-15.10)
 	hnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	signboard(Vector3(0,3.833,-15.78),Z,"FIRE   •   03",3.79)
+	signboard(Vector3(0,3.79,-15.697),Z,"FIRE   •   03",3.55)
 	gate(Vector3(0,0,-16),Z,8,7,950)
 
 func avenue():
@@ -786,11 +764,8 @@ func services():
 		if west: station(at(s,29.,-12.93),"perk",4,R.PRICES[4],-b.z)
 		else: station(at(s,28.,-11.07),"perk",5,R.PRICES[5],b.z)
 		Armory.supply(self,at(s,40.7,-6.3))
-		station(at(s,36.68,6.56),"radio",0 if west else 1,0,-b.x)
 	station(at(-1,32.96,-7),"power",0,0,-frame(-1).x)
 	station(at(1,32.85,-7),"bench",0,R.forge_price(0),-frame(1).x)
-	station(Vector3(6.96,0,-23.9),"radio",2,0,Z)
-	station(Vector3(-5.54,0,-14.53),"tower",0,0,Z)
 	add_child(mystery)
 	mystery.build(self,{"p":Vector3(0,0,-26.42),"normal":Z})
 
@@ -820,9 +795,15 @@ func mannequins():
 				# 1950s Dad: pressed trousers, shoes, rounded suit jacket + shirt V + tie, waving arm & fedora-ish hair.
 				for k in [-1,1]:
 					mm.box(Vector3(k*.11,.08,.05),Vector3(.10,.08,.22),"261e1a",H.ENAMEL,.03,I,.015)
-					mm.rod(Vector3(k*.11,.10,0),Vector3(k*.10,.88,0),.072,"2f363d",H.PAINT,12)
+					mm.turned(X*k*.106,H.VERTICAL,[[.943,.086],[.72,.094],[.51,.072],[.411,.075],[.382,.064],[.152,.069],[.116,.074],[.087,.067]],"303842",H.CLOTH,12)
+					mm.rod(Vector3(k*.106,.131,.068),Vector3(k*.106,.67,.085),.005,"555e62",H.CLOTH,4)
 				mm.box(Vector3(0,.88,0),Vector3(.38,.18,.24),"2f363d",H.PAINT,.07,I,.03)
-				mm.box(Vector3(0,1.18,0),Vector3(.42,.56,.24),coat,H.PAINT,.09,I,.055)
+				mm.turned(Vector3.ZERO,H.VERTICAL.scaled(Vector3(1.,1.,.594)),[[1.496,.077],[1.439,.219],[1.39,.25],[1.30,.216],[1.106,.178],[.954,.204],[.866,.197]],coat,H.CLOTH,20)
+				mm.cyl(U*1.488,.085,.047,CREAM,H.CLOTH,H.VERTICAL,16)
+				for k in [-1,1]:
+					mm.rod(Vector3(k*.086,1.45,.107),Vector3(k*.014,1.135,.121),.013,coat,H.CLOTH,6)
+					mm.box(Vector3(.117*k,1.019,.091),Vector3(.112,.034,.027),coat,H.CLOTH,.008,Basis(U,.38*k))
+				for j in 3: mm.cyl(Vector3(0,.958+j*.067,.119),.014,.016,"c99246",H.BRASS,I,8)
 				mm.box(Vector3(0,1.31,.11),Vector3(.14,.28,.04),"f5efe2",H.ENAMEL,.02)
 				mm.box(Vector3(0,1.25,.134),Vector3(.05,.26,.02),RED,H.PAINT,.012)
 				for k in [-1,1]:
@@ -842,10 +823,15 @@ func mannequins():
 				# 1950s Mom: pumps, tapered calves, flared A-line skirt, waist belt, pearl necklace & bouffant bob.
 				for k in [-1,1]:
 					mm.box(Vector3(k*.09,.07,.04),Vector3(.085,.07,.19),"241e1d",H.ENAMEL,.026,I,.012)
-					mm.rod(Vector3(k*.09,.09,0),Vector3(k*.08,.56,0),.048,skin,H.ENAMEL,12)
+					mm.turned(X*k*.089,H.VERTICAL,[[.548,.061],[.368,.062],[.176,.038],[.102,.031],[.076,.038]],skin,H.ENAMEL,12)
 				mm.turned(Vector3.ZERO,H.VERTICAL,[[1.04,.16],[.86,.24],[.68,.33],[.50,.40],[.46,.38]],coat,H.PAINT,22)
 				mm.ring(U*1.04,.175,.15,.045,"f2e8d2",H.ENAMEL,H.VERTICAL,20)
-				mm.box(Vector3(0,1.25,0),Vector3(.35,.40,.21),"f2e8d2",H.PAINT,.085,I,.045)
+				mm.turned(Vector3.ZERO,H.VERTICAL.scaled(Vector3(1.,1.,.686)),[[1.471,.073],[1.433,.193],[1.373,.207],[1.314,.184],[1.165,.151],[1.047,.138],[1.02,.16]],"f2e8d2",H.CLOTH,20)
+				mm.box(U*1.038+Z*.173,Vector3(.097,.058,.022),"c29750",H.BRASS,.009)
+				for j in 4: mm.cyl(Vector3(0,1.147+j*.069,.104+j*.011),.013,.018,coat,H.ENAMEL,I,8)
+				for j in 20:
+					var v=Basis(U,j*TAU/20.).z
+					mm.rod(v*.238+U*.86,v*.394+U*.516,.011,coat,H.CLOTH,5)
 				mm.ring(Vector3(0,1.44,.01),.088,.070,.022,"f7f3ea",H.ENAMEL,Basis(X,.22),16)
 				# Left arm hand-on-hip (-X), right arm raised softly (+X).
 				mm.rod(Vector3(-.18,1.38,0),Vector3(-.32,1.20,-.02),.044,"f2e8d2",H.PAINT,10)
@@ -857,6 +843,29 @@ func mannequins():
 				mm.cyl(Vector3(0,1.50,0),.054,.14,skin,H.ENAMEL,H.VERTICAL,14)
 				mm.turned(Vector3(0,1.66,0),H.VERTICAL,[[.13,.035],[.10,.085],[.03,.108],[-.05,.098],[-.10,.070],[-.13,.025]],skin,H.ENAMEL,18)
 				mm.turned(Vector3(0,1.70,-.03),H.VERTICAL,[[.12,.055],[.07,.118],[-.02,.135],[-.11,.125],[-.15,.085]],hair_f,H.ENAMEL,18)
+			# Moulded ears, brows, nose, jaw and period sunglasses on the display heads.
+			var head=U*(1.66 if female else 1.69)
+			var hair=hair_f if female else hair_m
+			for k in [-1,1]:
+				var eye=head+X*.05*k+Z*.106
+				mm.cyl(head+X*.105*k-U*.009,.031,.023,skin,H.ENAMEL,H.SIDE,12,.006)
+				mm.rod(head+X*.085*k-U*.059+Z*.014,head+X*.031*k-U*.104+Z*.062,.023,skin,H.ENAMEL)
+				mm.box(eye,Vector3(.097,.058,.033),hair,H.ENAMEL,.022,Basis(Z,k*.131),.006)
+				mm.box(eye+Z*.017,Vector3(.081,.042,.016),"243339",H.GLASS,.017,Basis(Z,k*.131))
+				mm.rod(eye+X*k*.046,head+X*k*.114+U*.013,.008,hair,H.ENAMEL,6)
+				if female:
+					mm.cyl(head+X*.108*k-U*.049+Z*.014,.014,.025,CREAM,H.ENAMEL,I,8)
+			mm.rod(head+Z*.124-U*.031,head+Z*.093+U*.012,.017,skin,H.ENAMEL)
+			mm.rod(head+Z*.11+U*.012-X*.028,head+Z*.11+U*.012+X*.028,.009,INK,H.ENAMEL,6)
+			mm.rod(head+Z*.084-U*.07-X*.027,head+Z*.084-U*.07+X*.027,.006,RED if female else "a37962",H.ENAMEL,6)
+			if not female:
+				var brim=head+U*.096
+				mm.turned(brim,H.VERTICAL,[[.125,.085],[.092,.114],[.015,.134],[.006,.189],[-.007,.191]],"736047",H.CLOTH,22)
+				mm.ring(brim+U*.036,.136,.112,.034,"42302a",H.CLOTH,H.VERTICAL,20)
+			var palm=Vector3(.38,1.62,.15) if female else Vector3(.42,1.81,.11)
+			for j in 4:
+				mm.rod(palm+X*(j-1.5)*.016,palm+U*(.107-.014*absf(j-1.3))+X*(j-1.5)*.024,.011,skin,H.ENAMEL,6)
+			mm.rod(palm-X*.015,palm-X*.062+U*.047,.015,skin,H.ENAMEL,8)
 		var mn=mm.attach(self,key)
 		mn.transform=Transform3D(Basis(U,item[1]),item[0])
 		mn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -1052,28 +1061,29 @@ func surroundings():
 		var mesh=SurfaceTool.new()
 		mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var bands=[]
-		var radii=[92.,108.,126.,148.,172.,200.,228.]
-		var heights=[-1.2,3.0,7.5,13.5,21.0,29.0,14.0]
+		# Eroded talus slopes below three bands of steep escarpments.
+		var radii=[90.,104.,111.,114.,115.,117.,121.,129.,135.,137.,138.,140.,145.,151.,157.,159.,160.,161.,165.,177.,183.,188.,194.,198.,204.,226.]
+		var heights=[-1.5,1.1,3.,4.,6.,6.4,6.6,7.5,9.,11.,14.,14.5,14.7,15.5,16.,17.,20.,22.,23.,23.4,25.,26.,29.,30.,30.,12.]
+		var slices=480
 		for j in radii.size():
 			var ring=[]
-			for i in 300:
-				var a=TAU*i/300.
+			for i in slices:
+				var a=TAU*i/slices
 				var dir=Vector3(sin(a),0,cos(a))
-				var p=dir*(radii[j]+scenery.randf_range(-2.,2.))
+				var spine=dir*156.
+				var fold=ridges.get_noise_2d(spine.x,spine.z)
+				var ravine=ridges.get_noise_2d(spine.x*4.,spine.z*4.)
+				var p=dir*(radii[j]+fold*15.+ravine*5.)
 				var rough=ridges.get_noise_2d(p.x,p.z)
-				var raw_y=heights[j]*(1.+rough*.86+.26*sin(9.*a))+.78*ridges.get_noise_2d(p.z*4.,p.x*4.)
-				if j>=3 and j<=5:
-					# Subtle flat-topped Mojave mesa plateau & stepped sedimentary ledges.
-					raw_y=minf(raw_y,heights[j]*1.18)
-					raw_y=lerpf(raw_y,snappedf(raw_y,3.2),.22)
-				p.y=raw_y
+				var cap=clampf(1.+rough*.67+.23*sin(9.*a)+ravine*.14,.55,1.22)
+				p.y=heights[j]*cap+.57*ridges.get_noise_2d(p.z*3.,p.x*3.)
 				ring.append(p)
 			bands.append(ring)
 		for j in range(1,bands.size()):
-			for i in 300:
-				var k=(i+1)%300
+			for i in slices:
+				var k=(i+1)%slices
 				for p in [bands[j-1][i],bands[j-1][k],bands[j][i],bands[j][i],bands[j-1][k],bands[j][k]]:
-					var layer=smoothstep(-1.,1.,sin(p.y*.85+p.x*.09))
+					var layer=smoothstep(-1.,1.,sin(p.y*1.19+p.x*.045))
 					var crest=smoothstep(10.,26.,p.y)
 					var c=Color("7d4d38").lerp(Color("ba855c"),layer).lerp(Color("d4aa82"),crest*.48).srgb_to_linear()
 					mesh.set_color(c)
@@ -1097,8 +1107,11 @@ func surroundings():
 			var ang=br*TAU/3.+.35
 			var tip=Vector3(cos(ang)*1.35,4.35,sin(ang)*1.35)
 			tm.rod(U*2.55,tip,.12,"6d4c37",H.PAINT,8)
-			tm.turned(tip+U*.75,H.VERTICAL,[[1.4,.35],[1.0,1.25],[.2,1.68],[-.6,1.35],[-1.1,.45]],["426133","55783c","37522b"][br],H.PAINT,14)
-		tm.turned(U*5.45,H.VERTICAL,[[1.6,.45],[1.1,1.62],[.2,2.05],[-.8,1.55],[-1.3,.55]],"55783c",H.PAINT,16)
+			Details.crown(tm,tip+U*.58,178+br)
+		tm.rod(U*3.1,U*5.4,.109,"6d4c37",H.WOOD,8)
+		Details.crown(tm,U*5.8,796)
+	# Independent of the cached ridge mesh and of fence geometry.
+	scenery.seed=8154
 	var placed_trees=0
 	for attempt in 90:
 		if placed_trees>=26: break

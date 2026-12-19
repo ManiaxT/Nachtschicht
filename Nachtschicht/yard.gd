@@ -365,8 +365,6 @@ func supplies(power_room):
 		var other=pads[2-side]
 		var a=other.p+other.normal*1.52
 		if i==power_room: station(a,"power",0,0)
-		elif f>=6 and f<9: station(a,"radio",f-6,0)
-		elif f==9: station(a,"tower",0,0)
 		elif f in [10,11]: station(a,"bench",0,R.forge_price(0),other.normal)
 	add_child(mystery)
 	mystery.build(self,layout.courts.mounts[13][0])
@@ -559,12 +557,9 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 		var status=machine.build(self,p,id,cost,normal)
 		stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":status,"machine":machine})
 		return
-	var txt=""
-	var color=CYAN
-	match kind:
-		"power": txt="STROM"; color="!ff6843"
-		"radio": txt="FUNK   /   "+["A","B","C"][id]; color="!8fbcff"
-		"tower": txt="SENDEMAST"; color="!8fbcff"
+	assert(kind=="power")
+	var txt="STROM"
+	var color="!ff6843"
 	var b=Basis(Vector3.UP,atan2(normal.x,normal.z))
 	angled(p+b*Vector3.UP*0.65,Vector3(1.43,1.3,0.65),DARK,b,true)
 	angled(p+b*Vector3.UP*0.21,Vector3(1.56,0.42,0.74),STEEL,b)

@@ -28,6 +28,7 @@ static func muzzle_extra(atts):
 		1: return .042
 		2: return .138
 		3: return .068
+		4: return .096
 	return 0.
 
 static func bounds_z(g):
@@ -414,7 +415,7 @@ static func model(parent,g,display=false):
 		if spec.style!="revolver":
 			var sx=-.0206 if spec.style=="deagle" else (-.0156 if spec.style=="m1911" else -.0176)
 			H.lettering(bolt,Vector3(sx,.006,-g.length*.52),g.name.to_upper()+" / N-%02d"%(g.id+1),"c5bca4",.000090,"mono",Basis(U,-PI/2))
-		support_hand(root,g,Vector3.ZERO,ub_id)
+		if not g.akimbo: support_hand(root,g,Vector3.ZERO,ub_id)
 	else:
 		var mount=mounts[g.id]
 		var forward=pump if spec.style in ["pump","ksg"] else root

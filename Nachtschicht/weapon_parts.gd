@@ -120,6 +120,12 @@ static func pistol_grip(m,spec,stock_id,is_pistol=false,grip_z=-.026,y_top=-.018
 		m.box(wrap_p,Vector3(hw*2.18,.062,.048),D,H.RUBBER,.007,p_b,.0025,4)
 		for j in 5:
 			m.box(wrap_p+p_b.y*(-.020+j*.010),Vector3(hw*2.24,.0028,.050),spec.trim if (j==0 or j==4) else G,H.RUBBER,.001,p_b)
+	if stock_id==4:
+		var center=Vector3(0,panel_y,panel_z)
+		for j in [-1,1]:
+			var band=center+p_b.y*(j*.025)
+			m.box(band,Vector3(hw*2.35,.012,.046),D,H.RUBBER,.004,p_b,.002,3)
+			m.box(band,Vector3(hw*2.38,.003,.047),spec.trim,H.BRASS,.001,p_b)
 	# Curved trigger guard loop + blade.
 	var yg=y_top-(.014 if is_pistol else .012)
 	var gz0=grip_z-(.018 if is_pistol else .012)
@@ -357,6 +363,15 @@ static func muzzle_attachment(m,pos,rad,muz_id,trim):
 			for j in 6:
 				m.ring(pos-Z*(.038+j*.014),sr+.0008,sr-.0018,.0022,B,H.RUBBER,I,20)
 			m.ring(pos-Z*(length+.001),sr*.80,sr*.44,.0045,trim,H.BRASS,I,20)
+		4: # Short suppressor with a spiral heat shield.
+			var sr=maxf(.019,rad*1.35)
+			m.cyl(pos-Z*.047,sr,.094,D,H.SATIN,I,24,.002)
+			for i in 3:
+				m.ring(pos-Z*(.009+i*.04),sr+.001,sr*.87,.004,trim,H.BRASS,I,24)
+			for i in 12:
+				var turn=Basis(Z,i*TAU/12.)
+				m.box(pos-Z*.048+turn.y*sr,Vector3(.003,.002,.062),B,H.RUBBER,.0008,turn*Basis(U,.07))
+			m.ring(pos-Z*.095,sr*.87,sr*.52,.004,G,H.SATIN,I,24)
 		3: # Dual-port extended tank muzzle brake.
 			var c=pos-Z*.038
 			m.cyl(pos-Z*.012,rad*1.16,.024,B,H.SATIN,I,20,.0015)

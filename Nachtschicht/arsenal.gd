@@ -1,14 +1,15 @@
 extends RefCounted
 
-const SLOTS = ["optic", "muzzle", "underbarrel", "magazine", "stock"]
+const SLOTS = ["optic", "muzzle", "underbarrel", "magazine", "stock", "ammo"]
 const SLOT_NAMES = {
 	"optic": "Visier",
 	"muzzle": "Mündung",
 	"underbarrel": "Unterlauf",
 	"magazine": "Magazin",
-	"stock": "Griff / Schaft"
+	"stock": "Griff / Schaft",
+	"ammo": "Munition"
 }
-const MAX_LEVEL = 10
+const MAX_LEVEL = 100
 const XP_LEVELS = [0, 100, 275, 525, 875, 1325, 1925, 2675, 3625, 4825]
 const GROUP_RANGES = [[0, 5], [5, 11], [11, 16], [16, 22], [22, 26], [26, 29], [29, 32]]
 
@@ -69,26 +70,35 @@ static func group_ids(group: int) -> Array:
 static func spec(id: int) -> Dictionary:
 	return SPECS[clampi(id, 0, SPECS.size() - 1)]
 
+# Preserve all original unlock thresholds. Each further rank costs 40 XP more.
+static func threshold(level: int) -> int:
+	if level <= XP_LEVELS.size(): return XP_LEVELS[maxi(0,level-1)]
+	var n = level-XP_LEVELS.size()
+	return XP_LEVELS.back()+1200*n+20*n*(n+1)
+
 static func level_for_xp(xp: int) -> int:
-	var lvl = 1
-	for i in range(1, XP_LEVELS.size()):
-		if xp >= XP_LEVELS[i]: lvl = i + 1
-	return mini(MAX_LEVEL, lvl)
+	var low=1
+	var high=MAX_LEVEL
+	while low<high:
+		var mid=(low+high+1)>>1
+		if threshold(mid)<=xp: low=mid
+		else: high=mid-1
+	return low
 
 static func xp_progress(xp: int) -> Dictionary:
 	var total = maxi(0, xp)
 	var lvl = level_for_xp(total)
 	if lvl >= MAX_LEVEL:
 		return {"level": MAX_LEVEL, "cur": 1, "need": 1, "maxed": true, "total": total}
-	var floor_xp = XP_LEVELS[lvl - 1]
-	var next_xp = XP_LEVELS[lvl]
+	var floor_xp = threshold(lvl)
+	var next_xp = threshold(lvl+1)
 	return {"level": lvl, "cur": total - floor_xp, "need": next_xp - floor_xp, "maxed": false, "total": total}
 
 static func kill_xp(kind: String, head: bool, boss: bool) -> int:
 	return (150 if boss else (40 if kind != "Infizierter" else 25)) + (15 if head else 0)
 
 static func empty_loadout() -> Dictionary:
-	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0}
+	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0}
 
 static func _neutral_mods() -> Dictionary:
 	return {
@@ -136,6 +146,7 @@ static func options_for(id: int, slot: String) -> Array:
 			out.append(_opt(1, "Kompensator", 3, "-20 % Rückstoß\n-10 % Streuung", {"recoil_mul": 0.80, "spread_mul": 0.90}))
 			out.append(_opt(2, "Schalldämpfer", 6, "Gedämpft · -14 % Streuung\n+10 % Fernschaden", {"spread_mul": 0.86, "long_dmg_mul": 1.10, "recoil_mul": 0.90, "suppressed": true}))
 			out.append(_opt(3, "Schwere Bremse", 9, "+10 % Schaden · -22 % Streuung\n+1 Durchschlag", {"dmg_mul": 1.10, "spread_mul": 0.78, "pierce_add": 1, "ads_mul": 0.94}))
+			out.append(_opt(4, "Wirbeldämpfer", 35, "-35 % Rückstoß · gedämpft\n+12 % Feuerrate · -10 % ADS", {"suppressed":true,"recoil_mul":.65,"rpm_mul":1.12,"ads_mul":.9}))
 		"underbarrel":
 			out.append(_opt(0, "Standard", 1, "Freie Unterlaufschiene" if pistol else "Freier Handschutz"))
 			if pistol:
@@ -160,6 +171,17 @@ static func options_for(id: int, slot: String) -> Array:
 			else:
 				out.append(_opt(2, "Skelett-Schaft", 5, "+22 % ADS · +18 % Zieltempo\n+5 % Feuerrate", {"ads_mul": 1.22, "ads_move_mul": 1.18, "rpm_mul": 1.05}))
 				out.append(_opt(3, "Taktik-Schaft", 8, "-22 % Rückstoß · -14 % Streuung\n+10 % Kopfschaden", {"recoil_mul": 0.78, "spread_mul": 0.86, "head_mul": 1.10}))
+			if pistol:
+				out.append(_opt(4,"Akimbo",12,"Zwei Pistolen · +70 % Feuerrate\nDoppelmagazin · nur Hüftfeuer\n+55 % Hüftstreuung",{"mag_mul":2.,"rpm_mul":1.7,"hip_spread_mul":1.55,"reload_mul":1.25}))
+			else:
+				out.append(_opt(4,"Sturmgriff",12,"-25 % Hüftstreuung\n+20 % Zieltempo · +8 % Feuerrate",{"hip_spread_mul":.75,"ads_move_mul":1.2,"rpm_mul":1.08}))
+		"ammo":
+			out.append(_opt(0,"Standard",1,"Normale Munition"))
+			out.append(_opt(1,"Hohlspitz",15,"+28 % Kopfschaden",{"head_mul":1.28}))
+			out.append(_opt(2,"Hartkern",25,"+2 Durchschlag\n+8 % Rückstoß",{"pierce_add":2,"recoil_mul":1.08}))
+			out.append(_opt(3,"Hochgeschwindigkeit",45,"+35 % Fernschaden\n-15 % Streuung",{"long_dmg_mul":1.35,"spread_mul":.85}))
+			out.append(_opt(4,"Überdruck",70,"+22 % Schaden\n+12 % Rückstoß",{"dmg_mul":1.22,"recoil_mul":1.12}))
+			out.append(_opt(5,"Meisterladung",100,"+25 % Schaden · +1 Durchschlag\n+15 % Reserve",{"dmg_mul":1.25,"pierce_add":1,"reserve_mul":1.15}))
 	return out
 
 static func option_by_id(id: int, slot: String, opt_id: int) -> Dictionary:
@@ -223,11 +245,11 @@ static func equipped_count(atts: Dictionary) -> int:
 		if int(atts.get(slot, 0)) > 0: n += 1
 	return n
 
-static func stat_bars(base_gun: Dictionary, atts: Dictionary) -> Array:
+static func stat_bars(base_gun: Dictionary, atts: Dictionary, class_bonus=1.) -> Array:
 	var base_m = _neutral_mods()
 	var cur_m = aggregate(base_gun.id, atts)
 	var b_dmg = base_gun.dmg * base_gun.pellets
-	var c_dmg = b_dmg * cur_m.dmg_mul
+	var c_dmg = b_dmg * cur_m.dmg_mul * class_bonus
 	var b_rpm = 60.0 / base_gun.delay
 	var c_rpm = b_rpm * cur_m.rpm_mul
 	var b_prec = 1.0 / maxf(0.002, base_gun.spread)

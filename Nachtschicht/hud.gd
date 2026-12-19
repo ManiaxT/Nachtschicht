@@ -1,6 +1,7 @@
 extends Control
 const R=preload("res://rules.gd")
 const Arsenal=preload("res://arsenal.gd")
+const Dispenser=preload("res://dispenser.gd")
 const LIGHT=Color("f3eddc")
 const ORANGE=Color("edbf77")
 const MINT=Color("9ee6ee")
@@ -21,15 +22,15 @@ var buttons=[]
 var drag=""
 var map_scale=1.
 var map_origin=Vector2.ZERO
-var mist:GradientTexture2D
-var scrim_l:GradientTexture2D
-var scrim_r:GradientTexture2D
+var dial=SystemFont.new()
 var ability_was_ready=[true,true,true]
 var ability_flash=[0.0,0.0,0.0]
 
 func _ready():
 	serif.font_names=PackedStringArray(["Cambria","Georgia","Times New Roman"])
 	serif.font_weight=700
+	dial.font_names=PackedStringArray(["Bahnschrift","Segoe UI","Arial"])
+	dial.font_weight=600
 	heading.font_names=PackedStringArray(["Impact","Bahnschrift","Arial"])
 	font.font_names=PackedStringArray(["Segoe UI","Arial"])
 	mono.font_names=PackedStringArray(["Consolas","Courier New"])
@@ -203,11 +204,29 @@ func btn(x,y,w,h,s,action,selected=false):
 	txt(x+w-16,y+h*0.5+7,"›",24,DARK if selected or hover else t.accent2,font,1)
 	buttons.append([b,action])
 
-func click(p):
+func cycle(p,step):
+	for item in buttons:
+		if item[0].has_point(p) and item[1] in ["location","difficulty","starter","element"]:
+			return click(p,step)
+	return false
+
+func click(p,step=1):
 	var g=game
 	for item in buttons:
 		if not item[0].has_point(p): continue
 		var act=item[1]
+		if g.state=="career":
+			if act=="back":
+				g.change(g.career_from)
+			elif act.begins_with("category/"):
+				g.career_tab=int(act.get_slice("/",1))
+			elif act.begins_with("rank/"):
+				if g.career.buy(int(act.get_slice("/",1))):
+					g.save()
+					g.audio.play_sfx("buy",1.15)
+				else: g.audio.play_sfx("draw",.55)
+			buttons=[]
+			return true
 		if g.state=="controls":
 			var c=g.controls
 			if act.begins_with("bind/"):
@@ -261,20 +280,23 @@ func click(p):
 			return true
 		match act:
 			"location":
-				g.location=(g.location+1)%g.LOCATIONS.size()
+				g.location=posmod(g.location+step,g.LOCATIONS.size())
 				g.save()
 				g.menu()
-			"endless": g.start(true)
-			"story": g.start(false)
+			"endless": g.start()
+			"career":
+				g.career_from=g.state
+				g.change("career")
+			"retire": g.end_run()
 			"editor": g.open_editor()
 			"menu": g.menu()
 			"help": g.change("help")
 			"resume": g.change(g.previous)
-			"restart": g.start(g.endless)
+			"restart": g.start()
 			"quit": g.get_tree().quit()
-			"difficulty": g.difficulty=(g.difficulty+1)%3; g.save()
-			"element": g.element=(g.element+1)%5; g.save()
-			"starter": g.starter=(g.starter+1)%g.unlocked(); g.save()
+			"difficulty": g.difficulty=posmod(g.difficulty+step,3); g.save()
+			"element": g.element=posmod(g.element+step,5); g.save()
+			"starter": g.starter=posmod(g.starter+step,g.unlocked()); g.save()
 			"detail": g.high_detail=not g.high_detail; g.yard.set_detail(g.high_detail); g.save()
 			"controls": g.open_controls()
 			"laut": g.loudness=fmod(snappedf(g.loudness+0.2,0.2),1.2); g.audio.volume=g.loudness; g.save()
@@ -357,30 +379,45 @@ func header(x,y,t=null):
 			draw_line(Vector2(x+i*10,y),Vector2(x+i*10+8,y-18),t.accent,4.5)
 	txt(x+54,y-2,t.tag,15,t.accent2,mono)
 
+func menu_row(x,y,w,h,title,value,act,t,primary=false):
+	var b=Rect2(x,y,w,h)
+	var focus=b.has_point(get_local_mouse_position()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var fill=t.accent2 if focus else (t.accent if primary else Color("132029dd"))
+	var fg=DARK if focus or primary else t.text
+	draw_rect(b,fill)
+	if not primary and not focus:
+		rect(x,y+h-1,w,1,t.border_dim)
+	if primary:
+		txt(x+16,y+31,title,25,fg,heading)
+		txt(x+17,y+52,value,15,fg if primary or focus else t.muted,font)
+		draw_colored_polygon(PackedVector2Array([Vector2(x+w-30,y+23),Vector2(x+w-17,y+32),Vector2(x+w-30,y+41)]),fg)
+	else:
+		txt(x+13,y+18,title,13,fg if focus else t.accent2,mono)
+		txt(x+13,y+41,value,fit_size(value,w-50,18,13,font),fg,font)
+		txt(x+w-14,y+33,"›",23,fg,font,1)
+	buttons.append([b,act])
+
 func menu(g):
 	var t=theme(g)
-	var mt=t.menu_tint
-	for i in range(84):
-		rect(i*12,0,12,720,Color(mt.r,mt.g,mt.b,clampf(1.14-i/80.0,0,0.97)))
-	header(71,82,t)
-	ink(65,191,"NACHTSCHICHT",92,t.text,heading)
-	rect(73,198,394,3,t.accent)
-	rect(73,201,110,2,t.accent2)
-	# Exact button coordinates preserved for check_controls (Steuerung & Maus at 73,562,394,43).
-	btn(73,207,394,42,"Karte   /   "+g.LOCATIONS[g.location],"location")
-	btn(73,258,394,48,"ENDLOS","endless",true)
-	txt(74,325,"Überlebe so viele Runden wie möglich.",16,t.text)
-	btn(73,336,394,44,"FUNKSPUR","story")
-	txt(74,399,"Entschlüssle das Signal und besiege seinen Ursprung.",16,t.text)
-	btn(73,412,394,44,"WAFFEN-EDITOR   /   GUNSMITH","editor")
-	btn(73,464,190,41,["Leicht","Normal","Schwer"][g.difficulty],"difficulty")
-	btn(275,464,192,41,R.ELEMENTS[g.element],"element")
-	btn(73,513,394,41,"Start   /   "+R.NAMES[g.starter]+"     "+str(g.unlocked())+"/5","starter")
-	btn(73,562,394,43,"Steuerung & Maus","controls")
-	btn(73,614,190,43,"Anleitung","help")
-	btn(275,614,192,43,"Beenden","quit")
-	styled_panel(68,668,404,34,t,false,t.border_dim,6.0)
-	txt(84,691,"BESTE RUNDE   ·   ENDLOS  %02d    FUNKSPUR  %02d"%[g.records.get(g.key_id(true),0),g.records.get(g.key_id(false),0)],14,t.accent2,mono)
+	for i in 100:
+		rect(i*8,0,8,720,Color(.018,.035,.05,.97*(1.0-smoothstep(42.,99.,float(i)))))
+	header(52,49,t)
+	txt(51,134,"NACHTSCHICHT",76,t.text,heading)
+	menu_row(56,174,424,64,"ENDLOS STARTEN","Beste Runde   %02d"%g.records.get(g.key_id(),0),"endless",t,true)
+	txt(56,288,"EINSATZ",15,t.accent,mono)
+	rect(132,282,348,1,t.border_dim)
+	menu_row(56,304,208,56,"KARTE",g.LOCATIONS[g.location],"location",t)
+	menu_row(272,304,208,56,"SCHWIERIGKEIT",["Leicht","Normal","Schwer"][g.difficulty],"difficulty",t)
+	menu_row(56,369,208,56,"STARTWAFFE",R.NAMES[g.starter],"starter",t)
+	menu_row(272,369,208,56,"ELEMENT",R.ELEMENTS[g.element],"element",t)
+	btn(56,435,424,41,"Waffen-Editor","editor")
+	btn(56,483,424,41,"Upgrades    ·    %d Marken"%g.career.balance,"career")
+	btn(56,562,424,43,"Steuerung & Maus","controls")
+	btn(56,614,208,43,"Anleitung","help")
+	btn(272,614,208,43,"Beenden","quit")
+	txt(56,550,"OPTIONEN",15,t.accent,mono)
+	rect(142,544,338,1,t.border_dim)
+	txt(56,692,"↑ ↓  Auswählen      ← →  Ändern      Enter  Öffnen",15,t.text,font)
 	# Bottom-right custom MP3 music bar widget (keeps left column & zombie clear).
 	styled_panel(816,634,438,68,t,false,t.border,9.0)
 	var mtitle="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Eigene MP3 in music/menu & music/game")
@@ -399,7 +436,7 @@ func menu(g):
 func tab_btn(x,y,w,h,s,action,selected=false,sub="",t=null):
 	if t==null: t=theme(game)
 	var b=Rect2(x,y,w,h)
-	var hover=b.has_point(get_local_mouse_position())
+	var hover=b.has_point(get_local_mouse_position()) if game.pad_index<0 else buttons.size()==game.pad_index
 	var bg=t.accent if selected else (t.bg_hi if hover else t.bg)
 	var poly=chamfer_poly(x,y,w,h,5.0)
 	draw_colored_polygon(poly,bg)
@@ -446,7 +483,7 @@ func draw_editor(g):
 		txt(wx+10,wy+20,R.NAMES[wid],16,t.accent if sel else t.text,font)
 		txt(wx+ww-8,wy+19,"LVL %d"%prog.level,13,t.accent2,mono,1)
 		txt(wx+10,wy+36,spec.tag,11,t.muted,font)
-		txt(wx+ww-8,wy+36,"%d/5"%eq_n,11,t.accent if eq_n>0 else t.muted,mono,1)
+		txt(wx+ww-8,wy+36,"%d/%d"%[eq_n,Arsenal.SLOTS.size()],11,t.accent if eq_n>0 else t.muted,mono,1)
 		rect(wx+10,wy+46,ww-20,3,t.bar_bg)
 		var ratio=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
 		rect(wx+10,wy+46,(ww-20)*ratio,3,t.accent if prog.maxed else t.accent2)
@@ -468,14 +505,15 @@ func draw_editor(g):
 	for s_idx in Arsenal.SLOTS.size():
 		var sl=Arsenal.SLOTS[s_idx]
 		var eq_opt=Arsenal.option_by_id(w_id,sl,active_load[sl])
-		tab_btn(32+s_idx*204,496,196,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,eq_opt.name,t)
-	tab_btn(1068,496,180,38,"ALLE ENTFERNEN","ed_strip",false,"",t)
+		tab_btn(32+s_idx*176,496,168,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,eq_opt.name,t)
+	tab_btn(1088,496,160,38,"ALLE ENTFERNEN","ed_strip",false,"",t)
 	var opts=Arsenal.options_for(w_id,g.editor_slot)
 	var hovered_opt=null
 	g.editor_hover=-1
 	for o_idx in opts.size():
 		var opt=opts[o_idx]
-		var cx=32+o_idx*244; var cy=544; var cw=236; var ch=152
+		var pitch=floori(1224./opts.size())
+		var cx=32+o_idx*pitch; var cy=544; var cw=pitch-8; var ch=152
 		var r=Rect2(cx,cy,cw,ch)
 		var hover=r.has_point(mouse)
 		if hover:
@@ -497,9 +535,9 @@ func draw_editor(g):
 	var preview_load=active_load.duplicate()
 	if hovered_opt!=null: preview_load[g.editor_slot]=hovered_opt.id
 	var base_gun=R.gun(w_id)
-	var bars=Arsenal.stat_bars(base_gun,preview_load)
+	var bars=Arsenal.stat_bars(base_gun,preview_load,g.career.damage_multiplier(base_gun.group))
 	txt(956,114,"WAFFENWERTE",17,t.text,heading)
-	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / 5 AUFSÄTZE"%Arsenal.equipped_count(active_load)),11,t.accent2 if hovered_opt!=null else t.accent,mono,1)
+	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / %d AUFSÄTZE"%[Arsenal.equipped_count(active_load),Arsenal.SLOTS.size()]),11,t.accent2 if hovered_opt!=null else t.accent,mono,1)
 	rect(956,124,288,1,t.border_dim)
 	for b_idx in bars.size():
 		var st=bars[b_idx]
@@ -518,7 +556,7 @@ func draw_editor(g):
 		draw_multiline_string(font,Vector2(956,384),hovered_opt.desc,HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,t.text)
 	else:
 		txt(956,364,"FORTSCHRITT",12,t.accent2,mono)
-		draw_multiline_string(font,Vector2(956,384),"Jede Waffe startet auf Level 1 ohne Aufsätze. Abschüsse bringen XP für Visiere, Mündungen, Griffe, Magazine und Schäfte.",HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,t.muted)
+		draw_multiline_string(font,Vector2(956,384),"Maximallevel 100. Pistolen können ab Level 12 unter Griff / Schaft mit Akimbo ausgerüstet werden.",HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,t.muted)
 	if w_id<5 and w_id<g.unlocked():
 		var is_start=g.starter==w_id
 		tab_btn(956,426,288,38,"AKTIVE STARTWAFFE" if is_start else "ALS STARTWAFFE WÄHLEN","ed_starter",is_start,"",t)
@@ -539,7 +577,7 @@ func draw_map(g):
 	var floor_closed=Color("1d2d3a")
 	styled_panel(65,30,1150,660,t,false,t.border,14.0)
 	txt(98,82,g.LOCATIONS[g.location].to_upper(),36,t.text,heading)
-	txt(624,78,"FUNK   "+(g.code_text() if yard.power else "KEIN STROM"),15,t.accent if yard.power else t.danger,mono,1)
+	txt(624,78,"NETZ AKTIV" if yard.power else "KEIN STROM",15,t.accent if yard.power else t.danger,mono,1)
 	rect(96,96,1091,1.5,t.border_dim)
 	rect(646,114,1.5,524,t.border_dim)
 	if g.town:
@@ -591,8 +629,7 @@ func draw_map(g):
 		var i=yard.room(st.p)
 		if st.kind=="gun": gear[i].append(R.NAMES[st.id])
 		elif st.kind=="perk": services[i].append(R.PERKS[st.id])
-		elif st.kind=="radio": services[i].append("Funk "+"ABC"[st.id])
-		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","tower":"Sender","bench":"Schmiede"}[st.kind])
+		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","bench":"Schmiede"}[st.kind])
 	txt(670,78,"GEBIET",15,t.muted,mono)
 	txt(832,78,"WANDKAUF",15,t.accent2,mono)
 	txt(1045,78,"STATIONEN",15,t.accent,mono)
@@ -610,18 +647,31 @@ func draw_map(g):
 	if g.winter: txt(500,668,"● Netztor",15,t.accent)
 	txt(1186,668,g.controls.label("map").to_upper()+"   /   ZURÜCK      •      DIE ZEIT LÄUFT WEITER",14,t.muted,mono,1)
 
-func shade(x,y,width,height):
-	if mist==null:
-		mist=GradientTexture2D.new()
-		mist.width=192
-		mist.height=96
-		mist.fill=GradientTexture2D.FILL_RADIAL
-		mist.fill_from=Vector2(0.5,0.5)
-		mist.fill_to=Vector2(1,0.5)
-		mist.gradient=Gradient.new()
-		mist.gradient.offsets=PackedFloat32Array([0,0.37,1])
-		mist.gradient.colors=PackedColorArray([Color("03070dc8"),Color("05091088"),Color("05091000")])
-	draw_texture_rect(mist,Rect2(x-width/2,y-height/2,width,height),false)
+# Opaque enamel face, a recessed keyline and a cut metal edge.
+func instrument(x,y,w,h,t,accent):
+	var cut=9 if t.style=="winter" else (5 if t.style=="town" else 7)
+	var rim=t.border
+	var face=Color(t.bg,1.)
+	var edge=chamfer_poly(x,y,w,h,cut)
+	draw_colored_polygon(chamfer_poly(x-1,y,w+2,h+2,cut+1),Color("050910"))
+	draw_colored_polygon(edge,face)
+	draw_polyline(closed_poly(edge),rim,1.35,true)
+	draw_polyline(closed_poly(chamfer_poly(x+3,y+3,w-6,h-6,cut-2)),t.border_dim,1.,true)
+	# Top and bottom clasps follow the three map motifs.
+	for side in [-1,1]:
+		var p=Vector2(x+w*.5,y if side<0 else y+h)
+		draw_line(p-Vector2(19,0),p+Vector2(19,0),face,3.)
+		if t.style=="winter":
+			for i in [-1,0,1]:
+				diamond(p+Vector2(i*9,0),3 if i==0 else 1.65,accent)
+		elif t.style=="town":
+			draw_circle(p,2.4,accent)
+			for d in [-1,1]:
+				draw_line(p+Vector2(d*5,0),p+Vector2(d*16,0),accent,1.6,true)
+		else:
+			for i in [-1,0,1]:
+				var q=p+Vector2(i*7,0)
+				draw_line(q+Vector2(-1,1.5),q+Vector2(1,-1.5),accent,2.5,true)
 
 func ink(x,y,s,sz,col=LIGHT,f=null,alignment=0):
 	if not f: f=mono
@@ -637,28 +687,7 @@ func draw_ellipse_ring(p,rx,ry,angle,col,width=1.4,steps=32):
 		pts.append(p+Vector2(cos(a)*rx,sin(a)*ry).rotated(angle))
 	draw_polyline(pts,col,width,true)
 
-func hud_scrim(x,y,w,h,from_right=false):
-	if scrim_l==null:
-		scrim_l=GradientTexture2D.new()
-		scrim_l.width=160
-		scrim_l.height=16
-		scrim_l.fill=GradientTexture2D.FILL_LINEAR
-		scrim_l.fill_from=Vector2(0.0,0.5)
-		scrim_l.fill_to=Vector2(1.0,0.5)
-		scrim_l.gradient=Gradient.new()
-		scrim_l.gradient.offsets=PackedFloat32Array([0.0,0.58,1.0])
-		scrim_l.gradient.colors=PackedColorArray([Color(0.015,0.032,0.045,0.68),Color(0.015,0.032,0.045,0.34),Color(0.015,0.032,0.045,0.0)])
-	if scrim_r==null:
-		scrim_r=GradientTexture2D.new()
-		scrim_r.width=160
-		scrim_r.height=16
-		scrim_r.fill=GradientTexture2D.FILL_LINEAR
-		scrim_r.fill_from=Vector2(1.0,0.5)
-		scrim_r.fill_to=Vector2(0.0,0.5)
-		scrim_r.gradient=Gradient.new()
-		scrim_r.gradient.offsets=PackedFloat32Array([0.0,0.58,1.0])
-		scrim_r.gradient.colors=PackedColorArray([Color(0.015,0.032,0.045,0.68),Color(0.015,0.032,0.045,0.34),Color(0.015,0.032,0.045,0.0)])
-	draw_texture_rect(scrim_r if from_right else scrim_l,Rect2(x,y,w,h),false)
+# The round number sits inside a different badge on each map.
 
 func emblem(p,r,t):
 	draw_circle(p,r+1.5,Color(0.02,0.04,0.06,0.82))
@@ -696,150 +725,172 @@ func gauge(x,y,w,h,amount,col,t):
 		rect(x+1,y+1,maxf(0.0,step-2.0),h-2.0,col)
 		draw_line(Vector2(x+1,y+1.5),Vector2(x+step-1,y+1.5),Color(1,1,1,0.36),1.0,true)
 
-func ability_bar(x,y,w,fill,kind,glow_col,flash,t):
-	var f=clampf(fill,0.0,1.0)
-	var ready=f>=0.999
-	var shimmer=0.78+0.22*sin(Time.get_ticks_msec()*0.005+kind*1.4)
-	var ip=Vector2(x+6,y+2.75)
-	var icon_col=(glow_col.lerp(Color.WHITE,0.28+0.5*flash)) if ready else Color(t.muted.r,t.muted.g,t.muted.b,0.58)
-	if ready:
-		draw_circle(ip,7.5,Color(glow_col.r,glow_col.g,glow_col.b,0.14*shimmer+0.22*flash))
+func ability_bar(x,y,w,fill,kind,col,flash,t):
+	var f=clampf(fill,0.,1.)
+	var ready=f>=.999
+	var light=col.lerp(Color.WHITE,flash*.8)
+	var icon=light if ready else t.muted
+	var p=Vector2(x+7,y)
 	if kind==0:
-		for dx in [-3.4,0.6]:
-			draw_polyline(PackedVector2Array([ip+Vector2(dx,-3.6),ip+Vector2(dx+3.2,0),ip+Vector2(dx,3.6)]),icon_col,1.5,true)
-	elif kind==2:
-		draw_line(ip+Vector2(-4.0,2.8),ip+Vector2(3.0,-2.8),icon_col,1.5,true)
-		draw_line(ip+Vector2(-1.6,3.4),ip+Vector2(4.2,3.4),icon_col,1.3,true)
+		for dx in [-5.,.5]:
+			draw_polyline(PackedVector2Array([p+Vector2(dx,-4.5),p+Vector2(dx+4.5,0),p+Vector2(dx,4.5)]),icon,2.,true)
+	elif kind==1:
+		draw_circle(p,2.,icon)
+		draw_arc(p,5.5,0,TAU,24,icon,1.5,true)
+		for a in [0.,PI]:
+			draw_arc(p,8.,a-.6,a+.6,10,icon,1.,true)
 	else:
-		draw_circle(ip,1.8,icon_col)
-		draw_arc(ip,4.6,0,TAU,18,icon_col,1.1,true)
-	var bx=x+15.0
-	var bw=w-15.0
-	var bh=5.5
-	if ready:
-		for gi in range(1,5):
-			var pad=gi*1.35
-			var ga=(0.24/gi)*shimmer+0.16*flash/gi
-			draw_rect(Rect2(bx-pad,y-pad,bw+pad*2.0,bh+pad*2.0),Color(glow_col.r,glow_col.g,glow_col.b,ga),false,1.5)
-	rect(bx,y,bw,bh,Color(0.04,0.07,0.10,0.76))
-	draw_rect(Rect2(bx,y,bw,bh),Color(glow_col.r,glow_col.g,glow_col.b,0.85 if ready else 0.28) if ready else Color(t.border_dim.r,t.border_dim.g,t.border_dim.b,0.62),false,1.0)
-	if f>0.01:
-		var fw=bw*f
-		if ready:
-			rect(bx,y,bw,bh,glow_col.lerp(Color.WHITE,0.22+0.55*flash))
-			draw_line(Vector2(bx+1,y+1),Vector2(bx+bw-1,y+1),Color(1,1,1,0.72),1.0,true)
-		else:
-			rect(bx+1,y+1,maxf(0.0,fw-1.0),bh-2.0,Color(glow_col.r,glow_col.g,glow_col.b,0.68))
-			rect(bx+maxf(0.0,fw-2.0),y,2.0,bh,glow_col.lerp(Color.WHITE,0.45))
+		# A descending arrow skimming the ground, distinct from the dash chevrons.
+		draw_polyline(PackedVector2Array([p+Vector2(-7,-5),p+Vector2(-2,1),p+Vector2(5,1)]),icon,2.1,true)
+		draw_colored_polygon(PackedVector2Array([p+Vector2(2,-3),p+Vector2(8,1),p+Vector2(2,5)]),icon)
+		draw_line(p+Vector2(-8,1),p+Vector2(-5,1),icon,1.4,true)
+		draw_line(p+Vector2(-7,5),p+Vector2(0,5),icon,1.5,true)
+	var bx=x+19
+	var span=w-19
+	rect(bx-1,y-3,span+2,6,INK)
+	rect(bx,y-2,span,4,t.border_dim)
+	if f>0.:
+		rect(bx,y-2,span*f,4,light if ready else col.darkened(.3))
+		if not ready: rect(bx+maxf(0,span*f-2),y-2,2,4,t.text)
 
-func counters(g,w):
-	var t=theme(g)
-	var c=g.controls
-	var pulse=0.5+0.5*sin(Time.get_ticks_msec()*0.006)
-	# 1) Top-left compact round & zone indicator (top-right box removed cleanly).
-	hud_scrim(14,16,224,54,false)
-	rect(16,22,2,42,t.accent)
-	emblem(Vector2(44,43),22,t)
-	ink(44,50,str(g.wave),20 if g.wave<100 else (16 if g.wave<1000 else 13),t.text,serif,0.5)
+func wave_plate(g,t):
 	var place=g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen"
-	ink(74,30,"RUNDE",9,t.accent)
-	draw_line(Vector2(114,27),Vector2(196,27),Color(t.accent.r,t.accent.g,t.accent.b,0.40),1.0,true)
-	var place_font=serif if g.winter else font
-	ink(74,48,place,fit_size(place,146,17,13,place_font),t.text,place_font)
 	var count=g.enemies.size()+g.spawn_list.size()
-	draw_circle(Vector2(77,59),2.2,t.accent2)
-	ink(84,63,("1 Infizierter" if count==1 else "%d Infizierte"%count),11,t.accent2)
-	# 2) Bottom-left compact perks, points, health & 3 luminous ability charge bars.
-	hud_scrim(14,614,260,86,false)
-	rect(20,626,2,64,t.accent)
-	# Horizontal compact active perks row.
+	instrument(46,21,181,60,t,t.accent)
+	var p=Vector2(51,51)
+	draw_circle(p,34,INK)
+	draw_arc(p,33,0,TAU,64,t.border_dim,1.4,true)
+	emblem(p,30,t)
+	var number=str(g.wave)
+	var sz=fit_size(number,40,26,10,dial)
+	if g.town:
+		draw_circle(p,15. if number.length()<3 else 20.,Color("09191cd9"),true,-1.,true)
+	ink(51,51+sz*.35,number,sz,t.text,dial,.5)
+	txt(94,37,"RUNDE",11,t.accent,dial)
+	rect(141,32,69,1,t.border_dim)
+	diamond(Vector2(211,32),2.4,t.accent)
+	var face=serif if g.winter else dial
+	txt(93,56,place,fit_size(place,122,19,12,face),t.text,face)
+	draw_circle(Vector2(97,68),2.5,t.accent2)
+	txt(105,73,"1 Infizierter" if count==1 else "%d Infizierte"%count,13,t.accent2,dial)
+
+func perk_badge(p,id):
+	var col=Color(Dispenser.GLOW[id])
+	var light=col.lerp(Color.WHITE,.35)
+	draw_circle(p,15.,INK,true,-1.,true)
+	draw_circle(p,12.,Color(Dispenser.ENAMEL[id]).darkened(.68),true,-1.,true)
+	draw_arc(p,12.5,0,TAU,36,col,1.8,true)
+	draw_arc(p,10.5,PI*1.15,PI*1.85,20,light.darkened(.4),.9,true)
+	# Project the dispenser's neon tubes onto the face of the miniature badge.
+	for line in Dispenser.SYMBOLS[id]:
+		var points=PackedVector2Array()
+		for j in range(0,line.size(),2):
+			points.append(p+Vector2(line[j],-line[j+1])*46.)
+		if id==2:
+			# Fill the lightning bolt so its narrow strokes survive downscaling.
+			points.resize(points.size()-1)
+			draw_colored_polygon(points,light)
+			draw_polyline(closed_poly(points),light,1.1,true)
+		else:
+			draw_polyline(points,light,3.8 if id==4 else 2.,true)
+
+func status_plate(g,t):
+	instrument(18,624,222,78,t,t.accent)
 	for i in g.perks.size():
-		var px=36+i*26
-		var py=602
-		var pcol=Color(preload("res://dispenser.gd").GLOW[g.perks[i]])
-		diamond(Vector2(px,py),9.0,Color(0.03,0.06,0.08,0.82))
-		var edge=PackedVector2Array([Vector2(px,py-9),Vector2(px+9,py),Vector2(px,py+9),Vector2(px-9,py),Vector2(px,py-9)])
-		draw_polyline(edge,pcol,1.3,true)
-		diamond(Vector2(px,py),3.6,pcol)
-	# Points.
-	var coin=Vector2(34,621)
-	draw_circle(coin,5.5,Color(0.03,0.05,0.07,0.85))
-	draw_arc(coin,4.8,0,TAU,20,t.accent,1.2,true)
-	diamond(coin,2.1,t.accent)
-	ink(45,627,str(g.money),18,t.accent,serif)
-	if g.info_time>0:
-		ink(122,626,g.feedback,12,t.text)
-	# Health readout + slim 6px segmented bar.
-	var hp_ratio=clampf(g.hp/g.max_hp,0.0,1.0)
-	var low_hp=hp_ratio<0.35
-	ink(28,648,str(ceili(g.hp)),19,t.danger if low_hp else t.text,serif)
-	ink(70,647,"/ "+str(g.max_hp),11,t.muted)
-	var hbx=28.0; var hby=655.0; var hbw=198.0; var hbh=6.0
-	if low_hp:
-		for gi in range(1,4):
-			var gp=gi*1.4
-			draw_rect(Rect2(hbx-gp,hby-gp,hbw+gp*2,hbh+gp*2),Color(t.danger.r,t.danger.g,t.danger.b,(0.24/gi)*(0.5+0.5*pulse)),false,1.3)
-	rect(hbx,hby,hbw,hbh,Color(0.04,0.06,0.08,0.80))
-	draw_rect(Rect2(hbx,hby,hbw,hbh),Color(t.danger.r,t.danger.g,t.danger.b,0.75) if low_hp else Color(t.border.r,t.border.g,t.border.b,0.45),false,1.0)
-	if hp_ratio>0.01:
-		var hw=maxf(0.0,hbw*hp_ratio-2.0)
-		rect(hbx+1,hby+1,hw,hbh-2.0,t.danger)
-		draw_line(Vector2(hbx+1,hby+1.5),Vector2(hbx+1+hw,hby+1.5),Color(1,1,1,0.38),1.0,true)
-	for n in range(1,5):
-		var sx=hbx+hbw*n/5.0
-		draw_line(Vector2(sx,hby),Vector2(sx,hby+hbh),Color(0.02,0.04,0.06,0.72),1.0)
-	# 3 sleek horizontal ability charge bars (no key text, glow brightly when full).
-	var dash_fill=1.0-g.dash_cooldown/maxf(0.01,g.ability_delay(2.4))
-	var pulse_fill=1.0-g.pulse_cooldown/maxf(0.01,g.ability_delay(9.0))
-	var slide_fill=1.0-g.slide_cooldown/maxf(0.01,g.SLIDE_INTERVAL)
-	ability_bar(28.0,673.0,60.0,dash_fill,0,t.accent2,ability_flash[0],t)
-	ability_bar(97.0,673.0,60.0,pulse_fill,1,t.accent,ability_flash[1],t)
-	ability_bar(166.0,673.0,60.0,slide_fill,2,t.accent2.lerp(Color.WHITE,0.28),ability_flash[2],t)
-	# 3) Bottom-right compact weapon, ammo & XP module.
+		perk_badge(Vector2(33+i*33,603),g.perks[i])
+	if g.info_time>0: ink(22,580,g.feedback,14,t.text,dial)
+	var ratio=clampf(float(g.hp)/g.max_hp,0.,1.)
+	var low=ratio<.35
+	var health=t.danger.lightened(.18) if low else t.text
+	rect(31,642,14,4,health)
+	rect(36,637,4,14,health)
+	var hp=str(ceili(g.hp))
+	var hsz=fit_size(hp,54,23,14,dial)
+	txt(51,652,hp,hsz,health,dial)
+	var end=51+dial.get_string_size(hp,HORIZONTAL_ALIGNMENT_LEFT,-1,hsz).x
+	txt(end+4,651,"/ "+str(g.max_hp),13,t.muted,dial)
+	var cash=str(g.money)
+	var sz=fit_size(cash,68,21,11,dial)
+	var coin=Vector2(216-dial.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x,644)
+	draw_arc(coin,6.6,0,TAU,24,t.accent,1.5,true)
+	diamond(coin,3.3,t.accent)
+	txt(228,651,cash,sz,t.accent,dial,1)
+	var red=t.danger.lerp(t.text,.18+.18*sin(Time.get_ticks_msec()*.01)) if low else t.danger
+	rect(29,658,200,10,INK)
+	for i in 10:
+		var x=30+i*20
+		rect(x,659,18,8,t.bar_bg)
+		var amount=18*clampf(ratio*10-i,0.,1.)
+		if amount>0:
+			rect(x,659,amount,8,red)
+			rect(x,659,amount,1,red.lightened(.4))
+	var timers=[g.dash_cooldown,g.pulse_cooldown,g.slide_cooldown]
+	var delays=[g.ability_delay(2.4),g.ability_delay(9.),g.SLIDE_INTERVAL]
+	for i in 3:
+		var col=[t.accent2,t.accent,t.accent2.lerp(Color.WHITE,.35)][i]
+		var x=31+i*69
+		if i>0: rect(x-6,676,1,14,t.border_dim)
+		ability_bar(x,683,58,1.-timers[i]/maxf(.01,delays[i]),i,col,ability_flash[i],t)
+
+func weapon_plate(g,w,t):
+	var c=g.controls
 	var blade=g.knife_out or g.knife_time>0
 	var forged=not blade and w.level>0
 	var tint=Color(R.TINT[w.infusion]) if forged else t.accent
-	hud_scrim(1018,614,248,86,true)
-	rect(1256,624,2,66,tint)
-	if not blade:
-		if forged:
-			var ftxt="%s  ·  %s %02d/20"%[R.NAMES[w.id].to_upper(),R.ELEMENTS[w.infusion].to_upper(),w.level]
-			ink(1248,626,ftxt,fit_size(ftxt,198,10,9,mono),tint,mono,1)
-			var fw=mono.get_string_size(ftxt,HORIZONTAL_ALIGNMENT_LEFT,-1,fit_size(ftxt,198,10,9,mono)).x
-			draw_circle(Vector2(1248-fw-8,622),2.5,tint)
-		else:
-			var prog=Arsenal.xp_progress(int(g.weapon_xp.get(w.id,0)))
-			ink(1152,626,"LVL %d"%prog.level,10,t.accent if prog.maxed else t.accent2,mono,1)
-			rect(1160,621,88,3,Color(0.05,0.08,0.11,0.78))
-			var pr=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
-			if pr>0.01:
-				var xp_col=t.accent if prog.maxed else t.accent2
-				rect(1160,621,88*pr,3,xp_col)
-				draw_line(Vector2(1160,621.5),Vector2(1160+88*pr,621.5),Color(1,1,1,0.45),1.0,true)
-	else:
-		ink(1248,626,"NAHKAMPF",10,t.accent,mono,1)
-	var nameplate="Messer" if blade else w.name
-	ink(1248,644,nameplate,fit_size(nameplate,216,15,12,serif),tint if forged else t.text,serif,1)
+	instrument(1050,624,212,78,t,tint)
+	var face=serif if g.winter else dial
 	if blade:
-		var desc=c.label("fire")+" Hieb  ·  "+c.label("aim")+" Stich" if g.knife_out else "Schnellhieb"
-		ink(1248,671,desc,12,t.text,mono,1)
-		rect(1092,684,156,4,Color(0.04,0.06,0.08,0.78))
-		rect(1092,684,156*clampf(1.0-g.knife_time/g.knife_duration,0.0,1.0),4,t.accent)
+		txt(1063,649,"Messer",19,t.text,face)
+		txt(1249,648,"NAHKAMPF",12,tint,dial,1)
+		var desc=c.label("fire")+" Hieb   ·   "+c.label("aim")+" Stich" if g.knife_out else "Schnellhieb"
+		txt(1249,678,desc,fit_size(desc,185,16,10,dial),t.text,dial,1)
+		rect(1063,686,186,4,t.border_dim)
+		rect(1063,686,186*clampf(1.-g.knife_time/g.knife_duration,0.,1.),4,tint)
+		return
+	if forged:
+		txt(1063,648,w.name,fit_size(w.name,139,17,11,face),t.text,face)
+		txt(1249,647,"%02d/20"%w.level,14,tint,dial,1)
+		txt(1063,664,R.NAMES[w.id],fit_size(R.NAMES[w.id],59,12,10,dial),t.muted,dial)
+		txt(1063,678,R.ELEMENTS[w.infusion].to_upper(),12,tint,dial)
+		var ready=clampf(1.-g.flux_wait/preload("res://element_effects.gd").COOLDOWN[w.infusion],0.,1.)
+		rect(1063,681,52,2,t.border_dim)
+		rect(1063,681,52*ready,2,tint)
 	else:
-		var low=w.ammo<=maxi(2,int(g.mag(w)*0.18))
-		ink(1176,676,"%02d"%w.ammo,34,t.danger if low else t.text,heading,1)
-		draw_line(Vector2(1184,675),Vector2(1192,652),tint,1.5,true)
-		ink(1248,675,"%03d"%w.reserve,17,t.muted if w.reserve==0 else t.text,mono,1)
-		var total=mini(24,g.mag(w))
-		var filled=ceili(total*float(w.ammo)/g.mag(w))
-		for n in total:
-			var bx=1247-n*6.5
-			var col=(t.danger if low else tint) if n<filled else Color(t.border_dim.r,t.border_dim.g,t.border_dim.b,0.42)
-			draw_line(Vector2(bx-1.5,690),Vector2(bx,684),col,2.0,true)
-		if g.reload_time>0 or w.ammo==0:
-			var rhint="NACHLADEN …" if g.reload_time>0 else ("["+c.label("reload").to_upper()+"] NACHLADEN" if w.reserve else "["+c.label("swap").to_upper()+"] WECHSELN")
-			var rcol=t.danger if low else t.accent
-			ink(1108,672,rhint,11,Color(rcol.r,rcol.g,rcol.b,0.65+0.35*pulse),mono,1)
+		var prog=Arsenal.xp_progress(int(g.weapon_xp.get(w.id,0)))
+		var xp_col=t.accent if prog.maxed else t.accent2
+		var nameplate=w.name+(" · Akimbo" if w.akimbo else "")
+		txt(1063,649,nameplate,fit_size(nameplate,121,19,11,face),t.text,face)
+		txt(1249,643,"LVL %d"%prog.level,12,xp_col,dial,1)
+		rect(1191,647,58,3,t.border_dim)
+		var pr=1. if prog.maxed else clampf(float(prog.cur)/maxf(1.,float(prog.need)),0.,1.)
+		if pr>0: rect(1191,647,58*pr,3,xp_col)
+		for j in 3:
+			var x=1064+j*9
+			draw_colored_polygon(PackedVector2Array([Vector2(x,678),Vector2(x,664),Vector2(x+3,659),Vector2(x+6,664),Vector2(x+6,678)]),tint)
+			rect(x,679,6,2,tint)
+	var low=w.ammo<=maxi(2,int(g.mag(w)*.18))
+	var ammo_col=t.danger.lightened(.16) if low else t.text
+	var magazine="%02d"%w.ammo
+	txt(1176,682,magazine,fit_size(magazine,53,33,18,dial),ammo_col,dial,1)
+	draw_line(Vector2(1183,681),Vector2(1192,657),tint,2.,true)
+	var reserve=str(w.reserve)
+	txt(1249,680,reserve,fit_size(reserve,52,21,13,dial),t.muted,dial,1)
+	var total=mini(24,g.mag(w))
+	var filled=ceili(total*float(w.ammo)/g.mag(w))
+	var pitch=182./total
+	for i in total:
+		var x=1063+i*pitch
+		var col=(ammo_col if low else tint) if i<filled else t.border_dim
+		draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+3,686),Vector2(x+pitch+1,686),Vector2(x+pitch-2,691)]),col)
+	if g.reload_time>0 or w.ammo==0:
+		var hint="NACHLADEN …" if g.reload_time>0 else ("["+c.label("reload").to_upper()+"] NACHLADEN" if w.reserve else "["+c.label("swap").to_upper()+"] WECHSELN")
+		ink(1258,614,hint,15,ammo_col if low else tint,dial,1)
+
+func counters(g,w):
+	var t=theme(g)
+	wave_plate(g,t)
+	status_plate(g,t)
+	weapon_plate(g,w,t)
 
 func gameplay(g):
 	var t=theme(g)
@@ -921,8 +972,8 @@ func gameplay(g):
 		if g.hit_time>0:
 			dir=dir.rotated(PI/4)
 			draw_line(center+dir*8,center+dir*17,t.accent if g.hit_head else Color.WHITE,3)
-	if g.interact!=null and g.interact.kind in ["power","radio","tower"]:
-		var pr_txt=g.prompt(g.interact)
+	if g.interact!=null and g.interact.kind=="power" and not g.yard.power:
+		var pr_txt="Strom einschalten"
 		var ukey=g.controls.label("use").to_upper()
 		var prw=font.get_string_size(pr_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+58.0
 		var px=640.0-prw*0.5
@@ -1104,6 +1155,60 @@ func draw_draft(g,t):
 	styled_panel(412,626,456,36,t,false,t.border_dim,7.0)
 	txt(640,649,"1  2  3   ·   KARTE WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
 
+func draw_career(g,t):
+	var book=g.career
+	var tab=g.career_tab
+	var coins=book.balance
+	var tips=["Gilt für alle Waffen dieser Klasse, auch für Startwaffen und Waffen aus der Truhe.","Verstärkt das jeweilige Getränk, sobald du es im Spiel am Automaten kaufst.","Verstärkt die Wirkung an der Schmiede. Die Abklingzeit bleibt gleich."]
+	styled_panel(54,34,1172,652,t,false,t.border,14.)
+	txt(83,103,"DAUERHAFTE UPGRADES",50,t.text,heading)
+	txt(1191,96,"%d   MARKEN"%coins,28,t.accent,dial,1)
+	txt(85,131,"Verdienst pro Partie     +2 je überlebter Runde     ·     +1 je 10 Abschüsse",16,t.muted,dial)
+	for i in 3:
+		tab_btn(84+i*275,154,266,42,book.CATEGORIES[i].to_upper(),"category/"+str(i),tab==i,"",t)
+	tab_btn(999,154,195,42,"ZURÜCK","back",false,"",t)
+	txt(85,226,tips[tab],17,t.accent2,dial)
+	for pair in [[100,"BEREICH"],[334,"WIRKUNG"],[650,"RANG"],[790,"AKTIV    /    NÄCHSTER RANG"],[1041,"PREIS"]]:
+		txt(pair[0],262,pair[1],13,t.muted,mono)
+	for id in range(book.LIMITS[tab],book.LIMITS[tab+1]):
+		var i=id-book.LIMITS[tab]
+		var y=274+i*52
+		var rank=book.ranks[id]
+		var price=book.cost(id)
+		var enough=coins>=price and price>0
+		var b=Rect2(1020,y+5,162,36)
+		var focus=b.has_point(get_local_mouse_position()) if g.pad_index<0 else buttons.size()==g.pad_index
+		var col=t.accent2
+		var title=""
+		rect(84,y,1110,46,t.bg_hi if focus or i%2==0 else t.bg)
+		match tab:
+			0: title=R.CLASS_NAMES[i]
+			1:
+				title=R.PERKS[i]
+				col=Color(Dispenser.GLOW[i])
+				perk_badge(Vector2(111,y+23),i)
+			2:
+				title=R.ELEMENTS[i]
+				col=Color(R.TINT[i])
+				diamond(Vector2(111,y+23),9,col)
+				diamond(Vector2(111,y+23),5,t.bg)
+		rect(84,y+7,3,32,col)
+		txt(100 if tab==0 else 138,y+30,title,19,t.text,dial)
+		txt(334,y+29,book.description(id),17,t.text,font)
+		for j in book.COSTS.size():
+			rect(650+j*20,y+18,16,10,col if j<rank else t.border_dim)
+		txt(790,y+29,book.bonus(id,rank) if rank else "—",16,col if rank else t.muted,dial)
+		if price>0:
+			txt(873,y+29,"→   "+book.bonus(id,rank+1),16,t.text,dial)
+		var label="MAXIMUM" if price==0 else "%d MARKEN"%price
+		var lit=enough and focus
+		var rim=t.accent if enough else (col if price==0 else t.border_dim)
+		draw_rect(b,rim if lit else INK)
+		draw_rect(b,t.text if focus else rim,false,1.3)
+		txt(1101,y+28,label,15,INK if lit else (rim if enough or price==0 else t.muted),dial,.5)
+		buttons.append([b,"rank/"+str(id)])
+	txt(86,663,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",15,t.muted,font)
+
 func _draw():
 	var g=game
 	if not g or not g.yard: return
@@ -1113,6 +1218,7 @@ func _draw():
 	if g.state=="fight": gameplay(g); return
 	var t=theme(g)
 	rect(0,0,1280,720,t.overlay)
+	if g.state=="career": draw_career(g,t); return
 	if g.state=="controls":
 		bindings(g)
 		return
@@ -1130,8 +1236,8 @@ func _draw():
 				txt(86,201+i*31,rows[i][0],17,t.accent2,mono)
 				txt(430,201+i*31,rows[i][1],18,t.text)
 			txt(86,522,"Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",18,t.text)
-			txt(86,554,"Funkspur: Aktiviere die drei Empfänger in der angezeigten Reihenfolge, dann den Sendemast.",17,t.muted)
-			txt(86,583,"Waffen sammeln durch Abschüsse XP und schalten Aufsätze für den Waffen-Editor frei.",17,t.accent2)
+			txt(86,554,"Halte die Kartentaste, um offene Wege, Strom und Stationen zu finden.",17,t.muted)
+			txt(86,583,"Pistolen erhalten Akimbo ab Level 12. Nach der Partie kaufst du mit Marken dauerhafte Upgrades.",17,t.accent2)
 			btn(84,605,275,51,"Zurück","menu")
 		"pause":
 			styled_panel(56,110,452,548,t,false,t.border,14.0)
@@ -1144,16 +1250,16 @@ func _draw():
 			btn(80,392,400,46,"Grafik   "+("Hoch" if g.high_detail else "Leistung"),"detail")
 			btn(80,450,194,46,"Musik-Ordner","music_dir")
 			btn(286,450,194,46,"Neu laden","music_reload")
-			btn(80,508,400,46,"Partie beenden","menu")
+			btn(80,508,400,46,"Partie abrechnen","retire")
 			var pt="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Keine MP3 geladen")
 			txt(80,582,pt,fit_size(pt,400,13,11,mono),t.accent2 if g.audio.current_track!="" else t.muted,mono)
 			txt(80,616,"Esc    Weiterspielen",15,t.muted,mono)
-		"dead","win":
-			styled_panel(56,142,1168,382,t,true,t.accent2 if g.state=="win" else t.danger,14.0)
-			txt(80,224,"SIGNAL EMPFANGEN" if g.state=="win" else "SCHICHTENDE",70,t.text,heading)
+		"dead":
+			styled_panel(56,142,1168,382,t,true,t.danger,14.0)
+			txt(80,224,"SCHICHTENDE",70,t.text,heading)
 			txt(81,287,"RUNDEN   %d        ABSCHÜSSE   %d        REKORD   %d"%[g.cleared,g.kills,maxi(g.high,g.cleared)],22,t.accent2,mono)
-			var reply="„Signal aus dem Testgelände empfangen. Wir holen euch raus.“" if g.town else "„Hier Bergwacht. Wir haben euer Signal. Haltet die Stellung.“" if g.winter else "„Hier Küstenwache. Wir haben euch auf dem Schirm.“"
-			var loss="Zwischen den Häusern verstummt der Funk." if g.town else "Über der Festung erlischt das letzte Licht." if g.winter else "Die Anlage verstummt. Morgen liegen die Wege anders."
-			txt(81,345,reply if g.state=="win" else loss,21,t.text)
+			txt(81,348,"+%d MARKEN"%g.career.reward,32,t.accent,dial)
+			txt(81,381,"%d für Runden   ·   %d für Abschüsse     /     Guthaben   %d Marken"%[2*g.cleared,floori(g.kills/10.),g.career.balance],17,t.muted,dial)
 			btn(80,421,325,59,"Neue Partie","restart",true)
 			btn(424,421,286,59,"Hauptmenü","menu")
+			btn(730,421,334,59,"Dauerhafte Upgrades","career")

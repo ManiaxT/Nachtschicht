@@ -5,7 +5,7 @@ const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const FORGE_MAX = 20
 const REINFUSE_PRICE = 2500
 const TINT = ["61e6ff","ff642b","eb5cff","52ffc2","ffc456"]
-const ELEMENT_EFFECT = ["Kälteschock","Brandwunden","Kettenblitz","Druckwelle","Durchschlag"]
+const ELEMENT_EFFECT = ["Frostnova","Flächenbrand","Kettenblitz","Druckwelle","Durchschlag"]
 const PREFIX = ["Frost","Glut","Sturm","Schall","Stahl"]
 # Each weapon keeps its own call sign beneath the element and forge rank.
 const CALLSIGN = [
@@ -84,6 +84,7 @@ static func gun(id, loadout = {}):
 		g.mag=4; g.dmg=70; g.pellets=6; g.spread=0.06
 	g.atts = Arsenal.normalized_loadout(id, loadout)
 	g.mods = Arsenal.aggregate(id, g.atts)
+	g.akimbo = group==0 and g.atts.stock==4
 	g.style = Arsenal.spec(id).style
 	return g
 
@@ -120,13 +121,11 @@ static func damage(g,bonus):
 static func shot_delay(g,bonus):
 	return g.delay/(g.mods.rpm_mul*(1.+.04*g.level+.08*bonus))
 
-static func pierce_count(g):
-	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if g.infusion==4 else 0)
+static func pierce_count(g,charged=true):
+	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if charged and g.infusion==4 else 0)
 
-static func wave(n, difficulty, echo, deferred):
-	var boss = deferred if deferred != "" else (("Taucher" if n%20==10 else "Lotsin") if n%10==0 else "")
-	var next = boss if echo else ""
-	if echo: boss="Echogeber"
+static func wave(n, difficulty):
+	var boss = ("Taucher" if n%20==10 else "Lotsin") if n%10==0 else ""
 	var base = 9+6*(n-1) if n<=20 else mini(207,123+3*(n-20))
 	var count = roundi(base*[0.8,1.0,1.2][difficulty]*(1.0 if boss=="" else 2.0/3.0))
 	var specials = roundi(count*(0 if n<3 else clampi(n-10,10,25))/100.0)
@@ -140,7 +139,7 @@ static func wave(n, difficulty, echo, deferred):
 			queue.append(focus if focus!="" else kinds[(j+n)%mini(4,floori(n/3.0))])
 			j+=1
 		else: queue.append("Infizierter")
-	return {"queue":queue,"deferred":next,"boss":boss,"scale":1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)}
+	return {"queue":queue,"boss":boss,"scale":1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)}
 
 static func offer(levels):
 	var pool = []

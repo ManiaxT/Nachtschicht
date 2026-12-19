@@ -13,12 +13,13 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 ## Neue Features & Bedienung
 
 ### Kompaktes HUD & Fähigkeiten
-Das In-Game-HUD nutzt feine Verlaufs-Scrims mit karten-spezifischen 1-px-Akzenten (50er-Atom-Retro auf Nuketown, Messing & Aurora auf Frostwacht, Marine-Radar im Hafen). Die obere rechte Missionsbox wurde entfernt, um das Sichtfeld frei zu halten.
+Im [Hauptmenü](output/Nuketown-Menue.png) wählst du mit ↑ und ↓ oder Tab einen Eintrag und bestätigst mit Enter. Karte, Schwierigkeit, Startwaffe und Element kannst du mit ← und → oder dem Mausrad ändern. Linksklick schaltet vorwärts, Rechtsklick zurück.
 
-![Kompaktes HUD mit Fähigkeits-Ladebalken im Hafen](output/HUD-Faehigkeiten.png)
+![HUD mit Fähigkeiten auf Nuketown](output/HUD-Faehigkeiten.png)
 
 - **Bewegung:** Halte `Umschalt` für unbegrenzten Sprint. Tippe `C` oder `Strg` für einen **Slide** (1,15 s Cooldown). Mit der `Leertaste` springst du auch aus dem Rutschen ab; für **Bunny-Hops** bei der Landung erneut drücken (Bonus bis 7,5 %).
-- **Fähigkeiten als Ladebalken:** `Q` macht einen **Dash** (~5 m in Laufrichtung), `G` löst eine **Schockwelle** gegen nahe Zombies aus. Unten links sitzen **drei schlanke Ladebalken** (Dash, Schockwelle, Rutsch) ohne Tastenbeschriftung: Während der Aufladung füllen sie sich mit heller Führungskante; sobald sie voll sind, **leuchten sie mit Glow** und blitzen kurz auf. Der Getränkeautomat **„Taktgeber“** verkürzt die Cooldowns von Dash und Schockwelle um 30 %.
+- **Fähigkeiten** – Unter der Lebensleiste siehst du von links nach rechts den Ladebalken für den Dash (`Q`), die Schockwelle (`G`) und den Slide (`C` oder `Strg`). Ein voller Balken zeigt an, dass die Fähigkeit bereit ist. Der Taktgeber verkürzt die Abklingzeit von Dash und Schockwelle um 30 %.
+- **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung.
 - **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `Tab` öffnet die Übersichtskarte. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
 
@@ -30,9 +31,37 @@ Nach jeder abgeschlossenen Runde wählst du mit `1`, `2` oder `3` eine Verbesser
 | ![Level-Up Nuketown](output/Level-Up-Nuketown.png) | ![Level-Up Frostwacht](output/Level-Up-Frostwacht.png) | ![Level-Up Hafen](output/Level-Up-Hafen.png) |
 
 ### Waffen-Editor (Gunsmith) & Waffen-Levelsystem
-Über das Hauptmenü öffnest du den **Waffen-Editor** mit interaktiver 3D-Vorschau (Ziehen zum Drehen, Mausrad zum Zoomen) für alle 32 Waffen in 7 Klassen (Pistolen, SMGs, Schrotflinten, Sturmgewehre, Präzision, MGs, Spezial). Jede Waffe startet nackt auf Level 1 mit Kimme & Korn; durch Abschüsse sammelst du dauerhaft **Waffen-EP** (bis Level 10) und schaltest **Visiere, Mündungen, Unterläufe/Griffe, Magazine und Schäfte** frei. Live-Balken zeigen die Wertänderungen bereits beim Hovern.
+Im **Waffen-Editor** kannst du alle 32 Waffen drehen und zoomen. Abschüsse geben der verwendeten Waffe dauerhaft XP bis **Level 100**. Alte XP und Freischaltungen bleiben erhalten. Es gibt sechs Plätze für Visier, Mündung, Unterlauf, Magazin, Griff oder Schaft und Munition.
+
+**Akimbo** wird für jede der fünf Pistolen auf Level 12 unter **Griff / Schaft** frei. Halte die Feuer- oder Zieltaste für abwechselndes Hüftfeuer. Beide Pistolen laden gemeinsam nach. Angezeigt wird die Gesamtmunition. Die Feuerrate steigt um 70 %, die Hüftstreuung um 55 % und die Nachladezeit um 25 %. Andere Waffen erhalten auf Level 12 den Sturmgriff.
+
+Auf Level 35 wird der Wirbeldämpfer frei. Im neuen Munitionsplatz kannst du Hohlspitz (15), Hartkern (25), Hochgeschwindigkeit (45), Überdruck (70) oder Meisterladung (100) auswählen.
 
 ![Waffen-Editor mit 3D-Vorschau](output/Waffen-Editor.png)
+
+![Akimbo im Spiel](output/Akimbo.png)
+
+### Marken und dauerhafte Upgrades
+
+Eine Niederlage oder **Pause → Partie abrechnen** zahlt zwei Marken je überlebter Runde und eine je zehn Abschüsse aus. Im Hauptmenü und nach der Partie kannst du diese Marken für fünf Ränge pro Verbesserung ausgeben. Die Ränge kosten 6, 14, 28, 45 und 75 Marken.
+
+- **Waffenklassen** erhalten pro Rang 4 % mehr Schaden.
+- **Perks** erhalten individuelle Verbesserungen. Sie wirken, sobald du das jeweilige Getränk in einer Partie kaufst.
+- **Elemente** werden pro Rang 10 % stärker. Die Verbesserung wirkt mit der entsprechenden Schmiedeinfusion.
+
+Frost und Feuer breiten sich vom Einschlag aus, auch bei einem tödlichen Treffer. Wände blockieren die Ausbreitung. Die Zahlen in der Tabelle gelten für die Schmiedestufen 1, 10 und 20.
+
+| Element | Maximale Ziele | Wirkung |
+|---|---|---|
+| Frost | 4 / 5 / 6 | Verlangsamt die Gruppe. Folgetreffer verursachen während der Frostnova 15 % mehr Schaden. |
+| Feuer | 3 / 4 / 5 | Verursacht 1,8 Sekunden Brandschaden. Das Hauptziel bekommt den stärksten Brand. |
+| Blitz | 2 / 3 / 4 weitere | Springt sofort bis zu 4,5 m pro Sprung. Der Schaden sinkt pro Sprung um 18 %. |
+| Druck | Alle im Radius | Unterbricht reguläre Nahkampfangriffe und verursacht Flächenschaden an Nachbarn. |
+| Metall | 1 / 2 / 3 weitere | Durchschlägt Gegner in einer Linie. |
+
+Die Schmiedeeffekte teilen sich eine Abklingzeit. Nach einem Treffer beträgt sie für Frost und Metall 2 Sekunden, für Feuer 2,5, für Blitz 3 und für Druck 3,5 Sekunden. Der Balken unter dem Element zeigt die Bereitschaft an. Waffenwechsel setzen die Wartezeit nicht zurück. Die Elementkarten der laufenden Partie wirken unabhängig davon.
+
+![Dauerhafte Verbesserungen](output/Marken.png)
 
 ### Eigene Musik (MP3-Player)
 Du kannst im Hauptmenü und im Spiel deine **eigenen `.mp3`-Dateien** abspielen — einfach neben `Nachtschicht.exe` in `music/` ablegen (Ordner und `LIESMICH.txt` werden automatisch angelegt):
@@ -48,21 +77,23 @@ Mehrere Tracks pro Ordner werden zufällig gemischt und per Crossfade abgespielt
 
 ## Karten
 
-Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown** und **Hafen**. Alle drei unterstützen **Endlos** und **Funkspur**. Rekorde werden je Karte, Schwierigkeit und Modus geführt; Waffen-EP und Aufsätze gelten kartenübergreifend.
+Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown** und **Hafen**. Mit **Endlos starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
 
-In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sechs Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Funkempfänger stehen im Westturm, Ostturm und Ossuarium; der Sender steht in der Sternwarte. Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
+In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sechs Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
 
 Frostwacht und Hafen verbinden 16 Bereiche über 25 Wege. In Frostwacht führt ein langer Außenweg vom Westturm zum Zwinger; im Hafen führt der südliche Bogen von Sektor 11 direkt zu Sektor 16.
 
 ![Nuketown mit Blick auf den Wendeplatz](output/Nuketown.png)
 
-**Nuketown** ist eine inoffizielle 1950er-Adaption für die Zombierunden von Nachtschicht — mit überarbeiteten Häusern (Dachrinnen, Fallrohren, Schornstein-Aufsätzen, Außen-Fensterbänken, schmiedeeisernen Veranden, Jalousie-Fenstern), detaillierten Innenräumen (Einbauküche mit Backofen/Spüle/Toaster, Walnuss-Raumteiler, Messing-Sputnik-Kronleuchter, Atom-Wandbild, TV-Deko), klassischen 50er-Fahrzeugen mit Weißwandreifen, Chrom-Radkappen und Heckflossen, plastischen Schaufensterpuppen, rotem Kugelgrill, Hydrant und lebendiger Nevada-Außenkulisse (12 Pastell-Bungalows mit Einfahrten & Autos, südlicher Sicherheits-Checkpoint, Wasserturm „SITE B“, Beobachtungsturm, Bunker, Laubbäume, Joshua-Trees, Sandstein-Felsen und Tafelberge).
+**Nuketown** ist eine inoffizielle Adaption der 50er-Jahre-Vorstadt für die Zombierunden von Nachtschicht. Am Wendeplatz stehen der Schulbus, der rote Umzugswagen und ein flaches Cabrio mit geschwungenen Chromleisten und Weißwandreifen. Die Ladefläche erreichst du mit einem Sprung von hinten oder von einer der beiden Seiten.
+
+Das mintgrüne und das gelbe Haus erkennst du an den gestreiften Markisen, bepflanzten Fensterkästen und Briefkästen. Drinnen findest du eine Küche mit offenen Geschirrregalen und ein Wohnzimmer mit Röhrenfernseher. Über die Außentreppen und die offenen Fenster im Obergeschoss kannst du der Horde ausweichen. Hinter den Gärten erstreckt sich die Wüste mit dem Wasserturm „SITE B“, Beobachtungstürmen und gestaffelten Sandsteinplateaus.
 
 ![Nuketown Übersicht mit Wasserturm, Beobachtungsturm und Nachbarschaft](output/Nuketown-Uebersicht.png)
 
 [Draufsicht](output/Nuketown-Draufsicht.png) · [Garten & Außentreppe](output/Nuketown-Garten.png) · [Wohnzimmer (Sonne)](output/Nuketown-Wohnzimmer.png) · [Wohnzimmer (Mint)](output/Nuketown-Mint.png) · [Küche](output/Nuketown-Kueche.png) · [Obergeschoss & Wandkauf](output/Nuketown-Fenster.png) · [LKW & Bus](output/Nuketown-Laster.png) · [Umzugswagen](output/Nuketown-Umzugswagen.png) · [Lageplan](output/Windows/Nuketown.png)
 
-Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Beide Häuser haben Innen- und Außentreppen sowie je vier springbare Fenster. Der rote Laster hat hinten und beidseitig offene Ladekanten; der Schulbus ist durch die Heck- und Seitentür begehbar. Die Westgarage (Strom) kostet 600 Punkte, Ostgarage (Schmiede) und Feuerwache (Mystery Box) je 950 Punkte. Funkempfänger stehen in beiden Häusern und der Feuerwache; der Sender links vor der Feuerwache.
+Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Beide Häuser haben Innen- und Außentreppen sowie je vier springbare Fenster. Der rote Laster hat hinten und beidseitig offene Ladekanten; der Schulbus ist durch die Heck- und Seitentür begehbar. Die Westgarage (Strom) kostet 600 Punkte, Ostgarage (Schmiede) und Feuerwache (Mystery Box) je 950 Punkte.
 
 Pro Partie gibt es acht Wandkäufe (`Riff MP` im Startbereich 10, `Brandung` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sechs Getränkeautomaten stehen in eigenen Bereichen ohne Waffenwand.
 
@@ -70,7 +101,7 @@ Pro Partie gibt es acht Wandkäufe (`Riff MP` im Startbereich 10, `Brandung` in 
 
 Schalte den Strom ein und suche auf der Karte (`Tab`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. `E` kauft die angezeigte Stufe für deine aktive Waffe und übernimmt das Element — inklusive animierter **Dark-Matter-/Cosmic-Nebula-Tarnung** (ruhige, langsam strömende Galaxie-Adern mit tiefschwarzem Void, mattem Magazin, Griff, Mündung und Visier), neuem Namen, Mündungsfeuer und Treffereffekten.
 
-Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin und Reserve um 10 % (und füllt die Munition auf). Ab Stufe 20 kannst du für 2.500 Punkte das Element wechseln (Re-Infusion). Die erste Stufe kostet 2.500 Punkte, die letzte 57.600.
+Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin und Reserve um 10 % (und füllt die Munition auf). Ab Stufe 20 kannst du für 2.500 Punkte das Element wechseln (Re-Infusion). Die erste Stufe kostet 2.500 Punkte, die letzte 26.725.
 
 ![Resonanzschmiede in Frostwacht](output/Schmiede.png)
 
@@ -94,6 +125,7 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 
 | Datei | Aufgabe |
 |---|---|
+| career.gd | Marken, Upgraderänge, Abrechnung und Speicherung |
 | game.gd | Eingaben, Kampf, Rundenwechsel, Waffen-EP, Musik-Sync, Profil und Integrationstest |
 | controls.gd | Konfigurierbare Tastatur- und Maustasten, Empfindlichkeit und Zielfaktor |
 | rules.gd | Waffenwerte, Schmiedestufen, Karten, Elemente, Runden und Bosse |

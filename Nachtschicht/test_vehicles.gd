@@ -54,6 +54,13 @@ static func place(y,p,angle,model):
 			shapes=[[0,.64,0,2.24,1.03,5.93],[0,1.42,-.19,1.92,.59,2.79]]
 			if model=="ivory": shapes=[[0,.537,0,2.24,.89,5.93],[0,1.13,1.14,1.957,.39,.117]]
 			if not H.cache.has(key): sedan(m,{"aqua":"2c9d91","rose":"bd5749","ivory":"e2d5a5"}[model],model=="ivory")
+	if model in ["bus","truck"]:
+		var front=5.739 if model=="bus" else 7.456
+		labels.append([Vector3(0,.485,front+.254),Z,"NV  61-08" if model=="bus" else "NV  93-47",.46,BLACK])
+	else:
+		for s in [-1,1]:
+			labels.append([Vector3(1.151*s,.704 if model=="ivory" else .815,-1.03),X*s,"Comet" if model=="ivory" else "Regent",.43,WHITE])
+			labels.append([Vector3(0,.47 if model=="ivory" else .54,3.108*s),Z*s,"NV  57-21" if model=="ivory" else "NV  56-03",.36,BLACK])
 	var car=m.attach(y,key)
 	car.transform=Transform3D(b,p)
 	car.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -70,20 +77,33 @@ static func place(y,p,angle,model):
 			col.set_meta("nav_skip",true)
 			continue
 		y.mark(col.position,col.shape.size,b,"bd8348" if model=="bus" else "839498")
-	for a in labels: y.signboard(p+b*a[0],b*a[1],a[2],a[3],a[4])
+	for a in labels: y.signboard(p+b*a[0],b*a[1],a[2],a[3],a[4],"script" if a[2] in ["Comet","Regent"] else "display")
 
 static func wheels(m,half,r,axles,whitewall=false):
 	for z in axles:
 		m.cyl(Vector3(0,r,z),r*.32,half*2,BLACK,H.STEEL,H.SIDE)
 		for s in [-1,1]:
-			var p=Vector3(half*s,r,z)
+			var p=Vector3((1.164-r*.325 if whitewall else half)*s,r,z)
 			m.cyl(p,r,r*.65,BLACK,H.RUBBER,H.SIDE,28,r*.072)
 			# Inner recessed brake drum backing on the inboard face.
 			m.cyl(p-X*s*r*.28,r*.56,.06,"24282d",H.STEEL,H.SIDE,20)
 			p+=X*s*r*.326
 			if whitewall:
+				# A dark wheel well behind the tire, with a rolled chrome lip.
+				var well=Vector3(1.145*s,r,z)
+				m.cyl(well,r+.055,.014,"0e1114",H.RUBBER,H.SIDE,32)
+				var last=well+Z*(r+.062)
+				for k in range(1,19):
+					var angle=PI*k/18.
+					var point=well+(Z*cos(angle)+U*sin(angle))*(r+.062)
+					m.rod(last,point,.016,CHROME,H.CHROME,6)
+					last=point
+				m.ring(p+X*s*.003,r*.92,r*.89,.009,"36383a",H.RUBBER,H.SIDE,32)
+				for k in 12:
+					var v=U*cos(k*TAU/12)+Z*sin(k*TAU/12)
+					m.cyl(p+X*s*.03+v*r*.472,r*.031,.009,CHROME,H.CHROME,H.SIDE,8)
 				# Classic 1950s whitewall sidewall ring + dished chrome dog-dish hubcap.
-				m.ring(p+X*s*.004,r*.78,r*.58,.026,WHITE,H.ENAMEL,H.SIDE,30)
+				m.ring(p+X*s*.004,r*.746,r*.58,.026,WHITE,H.ENAMEL,H.SIDE,30)
 				m.ring(p+X*s*.014,r*.595,r*.515,.030,CHROME,H.CHROME,H.SIDE,28)
 				m.cyl(p+X*s*.012,r*.525,.034,"363b40",H.STEEL,H.SIDE,24)
 				m.turned(p,H.SIDE if s>0 else Basis(U,-PI*.5),[[.088,r*.085],[.078,r*.20,.82],[.054,r*.39,.80],[.020,r*.45,.72]],CHROME,H.CHROME,24)
@@ -98,15 +118,61 @@ static func wheels(m,half,r,axles,whitewall=false):
 					var a=j*TAU/8
 					m.cyl(p+X*s*.049+(U*cos(a)+Z*sin(a))*r*.37,.027,.044,CHROME,H.CHROME,H.SIDE,8)
 
+# Belt line follows the rear fin, dives across the door and tapers into the front wing.
+static func coachwork(m,s,convertible):
+	var dy=0. if convertible else .111
+	var accent="b12521" if convertible else "243f49"
+	var prev_top
+	var prev_base
+	for row in [[-2.85,.94,.87],[-2.23,.898,.73],[-1.60,.864,.61],[-.71,.812,.532],[.51,.79,.611],[1.33,.832,.777],[2.76,.86,.852]]:
+		var top=Vector3(1.124*s,row[1]+dy,row[0])
+		var base=Vector3(top.x,row[2]+dy,top.z)
+		if prev_top:
+			m.ink(accent,H.ENAMEL)
+			if s<0: m.quad(prev_top,top,base,prev_base)
+			else: m.quad(prev_base,base,top,prev_top)
+			m.rod(prev_top,top,.019,CHROME,H.CHROME,8)
+			m.rod(prev_base,base,.018,CHROME,H.CHROME,8)
+		prev_top=top
+		prev_base=base
+	m.box(Vector3(s*1.104,.338+dy*.43,0),Vector3(2.84,.056,.046),CHROME,H.CHROME,.021,H.SIDE,.009)
+	for dz in ([-.71,.83] if convertible else [-1.34,-.24,.91]):
+		m.rod(Vector3(s*1.13,.91+dy,dz),Vector3(s*1.13,.46+dy*.4,dz),.008,"463e35",H.RUBBER,6)
+		m.rod(Vector3(s*1.13,.46+dy*.4,dz),Vector3(s*1.11,.36+dy*.4,dz+.064),.008,"463e35",H.RUBBER,6)
+	for dz in ([-.48] if convertible else [-1.13,-.04]):
+		var handle=Vector3(1.141*s,.872+dy,dz)
+		m.box(handle,Vector3(.246,.066,.028),BLACK,H.RUBBER,.028,H.SIDE)
+		m.box(handle+X*s*.022,Vector3(.211,.038,.039),CHROME,H.CHROME,.017,H.SIDE,.008)
+	for j in 3:
+		var port=Vector3(1.128*s,.587+dy,1.02+j*.126)
+		m.ring(port,.05,.033,.026,CHROME,H.CHROME,H.SIDE,12)
+		m.cyl(port,.033,.012,BLACK,H.RUBBER,H.SIDE,12)
+	# Ribbed sill guards and the swept rear stainless trim.
+	for j in 5:
+		m.rod(Vector3(s*1.12,.41+dy*.4,-1.3+.067*j),Vector3(s*1.125,.51+dy*.55,-1.26+.067*j),.01,CHROME,H.CHROME,6)
+	m.rod(Vector3(s*1.103,.51,-2.86),Vector3(s*1.116,.62,-2.34),.018,CHROME,H.CHROME)
+
 static func nose(m,z,c):
 	m.box(Vector3(0,1.18,z-.82),Vector3(1.69,1.02,1.75),c,H.ENAMEL,.248,I,.086)
 	m.box(Vector3(0,1.09,z+.062),Vector3(1.32,.964,.125),CHROME,H.CHROME,.14,I,.026)
 	m.box(Vector3(0,1.09,z+.133),Vector3(1.21,.86,.036),BLACK,H.STEEL,.094)
-	for j in 10: m.box(Vector3(0,.728+.081*j,z+.164),Vector3(1.131,.031,.039),CHROME,H.CHROME,.014)
+	for j in 10: m.box(Vector3(0,.728+.081*j,z+.164),Vector3(1.131,.024,.039),CHROME,H.CHROME,.011)
+	for j in range(-4,5): m.box(Vector3(j*.121,1.09,z+.157),Vector3(.012,.791,.014),"849194",H.STEEL)
+	m.box(Vector3(0,1.09,z+.191),Vector3(.042,.86,.042),CHROME,H.CHROME,.016)
+	m.box(Vector3(0,1.318,z+.22),Vector3(.166,.166,.043),CHROME,H.CHROME,.022,Basis(Z,PI/4),.01)
+	m.box(Vector3(0,1.318,z+.244),Vector3(.124,.124,.016),RED,H.ENAMEL,.018,Basis(Z,PI/4))
+	m.rod(Vector3(0,1.69,z-.12),Vector3(0,1.69,z-1.42),.023,CHROME,H.CHROME)
+	for s in [-1,1]:
+		m.rod(Vector3(s*.088,1.325,z+.209),Vector3(s*.344,1.367,z+.188),.017,CHROME,H.CHROME)
+		m.box(Vector3(s*.981,.48,z+.24),Vector3(.743,.092,.032),CHROME,H.CHROME,.038,I,.011)
+		m.box(Vector3(s*.624,.502,z+.243),Vector3(.116,.392,.12),CHROME,H.CHROME,.041,I,.024)
+		m.ring(Vector3(s*1.056,1.128,z+.154),.174,.143,.032,"526573",H.STEEL,I,28)
+		for j in 6:
+			m.box(Vector3(s*.847,1.498,z-.45-.14*j),Vector3(.052,.126,.026),BLACK,H.STEEL,.016,H.SIDE*Basis(Z,.18))
 	m.box(Vector3(0,.478,z+.074),Vector3(2.82,.278,.303),BLACK,H.RUBBER,.061,I,.029)
 	m.box(Vector3(0,.484,z+.236),Vector3(.581,.201,.021),WHITE,H.ENAMEL,.03)
 	for s in [-1,1]:
-		m.box(Vector3(s*1.031,1.08,z-.84),Vector3(.718,.693,1.81),c,H.PAINT,.218,I,.097)
+		m.box(Vector3(s*1.031,1.08,z-.84),Vector3(.718,.693,1.81),c,H.ENAMEL,.218,I,.097)
 		m.cyl(Vector3(s*1.056,1.128,z+.083),.194,.126,CHROME,H.CHROME)
 		m.cyl(Vector3(s*1.056,1.128,z+.149),.143,.029,"ffe5ac",H.LIGHT)
 		m.box(Vector3(s*1.06,.801,z+.098),Vector3(.279,.096,.044),"ff6b0e",H.ENAMEL,.04)
@@ -337,6 +403,28 @@ static func truck(m):
 		for z in [-5.76,1.04]:
 			for h in [1.10,2.02]:
 				m.box(Vector3(s*1.37,h,z),Vector3(.032,.075,3.62),"8a9295",H.STEEL,.006)
+		# Cargo straps, ratchets and slotted tie-down rails, clear of the three loading doors.
+		for z in [-5.76,1.04]:
+			for j in 13:
+				for h in [1.1,2.02]:
+					m.box(Vector3(1.351*s,h,z-1.62+j*.27),Vector3(.038,.054,.009),BLACK,H.RUBBER,0.,H.SIDE)
+			for k in [-1,1]:
+				var foot=Vector3(s*1.33,1.1,z+.78*k)
+				var tip=Vector3(s*1.33,3.18,z+1.32*k)
+				m.box((foot+tip)*.5,Vector3(.019,foot.distance_to(tip),.082),"b47928",H.CLOTH,.006,Basis(X,k*.254))
+				var buckle=foot.lerp(tip,.33)
+				m.box(buckle,Vector3(.16,.21,.057),CHROME,H.STEEL,.021,H.SIDE,.01)
+				m.box(buckle-X*s*.035,Vector3(.091,.123,.022),BLACK,H.RUBBER,.013,H.SIDE)
+				for j in 9:
+					m.cyl(Vector3(1.63*s,1.28+j*.339,z+k*1.79),.024,.018,CHROME,H.CHROME,H.SIDE,8)
+			for k in [-1,1]:
+				var grip=Vector3(s*1.668,1.808,z+1.482*k)
+				m.box(grip,Vector3(.052,.37,.14),"475458",H.STEEL,.016,I,.009)
+				m.box(grip+X*s*.049,Vector3(.057,.107,.223),CHROME,H.CHROME,.017,I,.012)
+				m.rod(grip+X*s*.078,grip+X*s*.102-Z*k*.305,.024,"475458",H.STEEL)
+			m.box(Vector3(s*1.611,1.54,z),Vector3(3.49,.136,.04),RED,H.ENAMEL,.02,H.SIDE)
+			for j in range(-3,4):
+				m.box(Vector3(s*1.644,1.54,z+j*.42),Vector3(.192,.084,.013),WHITE,H.ENAMEL,.018,H.SIDE)
 		# Rear rubber mudflaps behind dual axles.
 		m.box(Vector3(s*1.38,.36,-7.12),Vector3(.62,.52,.045),BLACK,H.RUBBER,.012)
 	# Decorative non-blocking cardboard moving boxes & wooden crates tucked tightly against front bulkhead (z in [1.90, 2.65]).
@@ -351,7 +439,17 @@ static func truck(m):
 	]:
 		m.box(b_info[0],b_info[1],b_info[2],b_info[3],.014,I,.008)
 		m.box(b_info[0]+U*(b_info[1].y*.5+.004),Vector3(b_info[1].x*.96,.008,.07),"d8c6a0",H.ENAMEL)
-		m.box(b_info[0]-Z*(b_info[1].z*.5+.004),Vector3(.07,b_info[1].y*.55,.008),"d8c6a0",H.ENAMEL)
+		var face=b_info[0]-Z*(b_info[1].z*.5+.006)
+		m.box(face,Vector3(.07,b_info[1].y*.98,.009),"d8c6a0",H.ENAMEL)
+		if b_info[3]==H.WOOD:
+			for k in [-1,1]:
+				m.box(face+X*k*(b_info[1].x*.5-.045),Vector3(.083,b_info[1].y,.036),"724322",H.WOOD)
+				m.box(face+U*k*(b_info[1].y*.5-.039),Vector3(b_info[1].x,.075,.042),"825432",H.WOOD)
+			m.rod(face-b_info[1]*Vector3(.43,.43,0),face+b_info[1]*Vector3(.43,.43,0),.044,"825432",H.WOOD,4)
+		var tag=face+Vector3(.139,.061,-.045)
+		m.box(tag,Vector3(.178,.122,.009),WHITE,H.ENAMEL)
+		for j in 9:
+			m.box(tag+Vector3(.016*j-.064,.016,-.007),Vector3(.005+.003*(j%3),.06,.006),BLACK,H.RUBBER)
 	for s in [-1,0,1]:
 		m.box(Vector3(1.204*s,2.34,5.353),Vector3(.083,1.209,.068),RED,H.PAINT,.024)
 		if s!=0:
@@ -369,8 +467,8 @@ static func truck(m):
 static func sedan(m,c,open_top):
 	if open_top: return roadster(m,c)
 	# Sculpted 1957 hardtop sedan body with dark wheel-well recesses.
-	m.box(U*.718,Vector3(2.22,.82,5.94),c,H.PAINT,.24,I,.16)
-	m.box(Vector3(0,1.11,1.86),Vector3(1.20,.14,1.76),c,H.PAINT,.08,I,.045)
+	m.box(U*.718,Vector3(2.22,.82,5.94),c,H.ENAMEL,.24,I,.16)
+	m.box(Vector3(0,1.11,1.86),Vector3(1.20,.14,1.76),c,H.ENAMEL,.08,I,.045)
 	for az in [-1.88,1.89]:
 		for s in [-1,1]:
 			m.cyl(Vector3(s*.79,.44,az),.47,.24,"101417",H.RUBBER,H.SIDE,20)
@@ -392,16 +490,7 @@ static func sedan(m,c,open_top):
 		# Wraparound chrome bumpers + Dagmar bullet bumperettes.
 		m.box(Vector3(0,.54,2.94*s),Vector3(2.34,.21,.28),CHROME,H.CHROME,.09,I,.052)
 		m.turned(Vector3(s*.64,.56,s*3.09),H.FRONT if s>0 else Basis(U,PI),[[.15,.035],[.08,.075,.86],[-.06,.085]],CHROME,H.CHROME,16)
-		# Lower chrome rocker strip, sweeping two-tone side insert framed by chrome spears.
-		m.box(Vector3(1.105*s,.37,0),Vector3(.048,.052,2.92),CHROME,H.CHROME,.014)
-		m.box(Vector3(1.11*s,.80,-.35),Vector3(.042,.20,4.78),WHITE,H.ENAMEL,.024)
-		for dy in [-.115,.115]:
-			m.box(Vector3(1.124*s,.80+dy,0),Vector3(.036,.030,5.68),CHROME,H.CHROME,.010)
-		# Door seam lines + chrome handles.
-		for dz in [-.68,.55]:
-			m.box(Vector3(1.116*s,.76,dz),Vector3(.018,.68,.018),BLACK,H.RUBBER)
-		m.box(Vector3(1.135*s,.95,.22),Vector3(.045,.036,.16),CHROME,H.CHROME,.012)
-		m.box(Vector3(1.135*s,.95,-.98),Vector3(.045,.036,.16),CHROME,H.CHROME,.012)
+		coachwork(m,s,false)
 		# Chrome A/B/C pillars and windshield wipers.
 		m.box(Vector3(.96*s,1.40,1.16),Vector3(.055,.68,.07),CHROME,H.CHROME,.018,Basis(X,-.42))
 		m.box(Vector3(.96*s,1.41,-.18),Vector3(.058,.70,.082),CHROME,H.CHROME,.018)
@@ -410,7 +499,7 @@ static func sedan(m,c,open_top):
 		# Swept chrome-topped tailfins with twin ruby bullet taillights.
 		var sfin_a=.155
 		var sfin_b=Basis(X,sfin_a)
-		m.box(Vector3(.96*s,1.06,-2.08),Vector3(.18,.29,1.72),c,H.PAINT,.035,sfin_b,.02)
+		m.box(Vector3(.96*s,1.06,-2.08),Vector3(.18,.29,1.72),c,H.ENAMEL,.035,sfin_b,.02)
 		m.box(Vector3(.96*s,1.06,-2.08)+sfin_b*Vector3(0,.155,0),Vector3(.06,.038,1.70),CHROME,H.CHROME,.014,sfin_b)
 		m.ring(Vector3(.96*s,1.20,-2.93),.122,.090,.08,CHROME,H.CHROME,H.FRONT,20)
 		m.cyl(Vector3(.96*s,1.20,-2.945),.088,.06,"cc1f18",H.ENAMEL,H.FRONT,16,.018)
@@ -431,7 +520,7 @@ static func sedan(m,c,open_top):
 static func roadster(m,c):
 	# A sculpted 1957 two-tone convertible behind which a standing player can fire (max height <= 1.36m).
 	# Lower chassis pan, dark carpeted cockpit floor and center transmission tunnel.
-	m.box(U*.52,Vector3(2.20,.50,5.92),c,H.PAINT,.19,I,.10)
+	m.box(U*.52,Vector3(2.20,.50,5.92),c,H.ENAMEL,.19,I,.10)
 	m.box(Vector3(0,.66,-.20),Vector3(1.78,.14,2.40),"1f2226",H.CLOTH,.02)
 	m.box(Vector3(0,.74,.10),Vector3(.26,.16,1.85),"272b30",H.CLOTH,.04)
 	m.rod(Vector3(.0,.78,.48),Vector3(.02,1.01,.34),.014,CHROME)
@@ -442,8 +531,8 @@ static func roadster(m,c):
 			m.cyl(Vector3(s*.79,.40,az),.44,.24,"101417",H.RUBBER,H.SIDE,20)
 	# Hood & decklid volumes + subtle center power dome + chrome rocket hood ornament.
 	for s in [-1,1]:
-		m.box(Vector3(0,.79,s*2.09),Vector3(2.19,.32,1.76),c,H.PAINT,.12,I,.07)
-	m.box(Vector3(0,.95,1.86),Vector3(.96,.09,1.62),c,H.PAINT,.04,I,.03)
+		m.box(Vector3(0,.79,s*2.09),Vector3(2.19,.32,1.76),c,H.ENAMEL,.12,I,.07)
+	m.box(Vector3(0,.95,1.86),Vector3(.96,.09,1.62),c,H.ENAMEL,.04,I,.03)
 	m.turned(Vector3(0,1.02,2.14),H.FRONT,[[.38,.016],[.22,.042,.85],[.0,.020],[-.16,.012]],CHROME,H.CHROME,14)
 	m.box(Vector3(0,1.01,2.22),Vector3(.24,.018,.09),CHROME,H.CHROME,.008)
 	# Rear decklid chrome V-emblem & trunk handle.
@@ -461,19 +550,12 @@ static func roadster(m,c):
 		m.box(Vector3(0,.47,2.95*s),Vector3(2.34,.20,.28),CHROME,H.CHROME,.09,I,.052)
 		m.turned(Vector3(s*.64,.50,s*3.10),H.FRONT if s>0 else Basis(U,PI),[[.15,.034],[.08,.072,.86],[-.06,.082]],CHROME,H.CHROME,16)
 		# Fender crowns, lower chrome rocker molding, two-tone red side insert & chrome spears.
-		m.box(Vector3(1.02*s,.83,0),Vector3(.19,.24,5.70),c,H.PAINT,.077,I,.035)
-		m.box(Vector3(1.105*s,.33,0),Vector3(.048,.048,2.90),CHROME,H.CHROME,.014)
-		m.box(Vector3(1.116*s,.76,-.28),Vector3(.044,.15,4.82),RED,H.ENAMEL,.02)
-		for dy in [-.09,.09]:
-			m.box(Vector3(1.126*s,.76+dy,0),Vector3(.034,.026,5.66),CHROME,H.CHROME,.008)
-		# Door seams + chrome pull handles.
-		for dz in [-.68,.55]:
-			m.box(Vector3(1.116*s,.69,dz),Vector3(.018,.56,.018),BLACK,H.RUBBER)
-		m.box(Vector3(1.138*s,.86,.22),Vector3(.046,.034,.15),CHROME,H.CHROME,.012)
+		m.box(Vector3(1.02*s,.83,0),Vector3(.19,.24,5.70),c,H.ENAMEL,.077,I,.035)
+		coachwork(m,s,true)
 		# Chrome-topped swept tailfins with twin ruby bullet taillights.
 		var rfin_a=.135
 		var rfin_b=Basis(X,rfin_a)
-		m.box(Vector3(.96*s,.95,-2.10),Vector3(.17,.23,1.64),c,H.PAINT,.032,rfin_b,.018)
+		m.box(Vector3(.96*s,.95,-2.10),Vector3(.17,.23,1.64),c,H.ENAMEL,.032,rfin_b,.018)
 		m.box(Vector3(.96*s,.95,-2.10)+rfin_b*Vector3(0,.124,0),Vector3(.055,.036,1.62),CHROME,H.CHROME,.012,rfin_b)
 		m.ring(Vector3(.96*s,1.07,-2.93),.108,.078,.078,CHROME,H.CHROME,H.FRONT,20)
 		m.cyl(Vector3(.96*s,1.07,-2.945),.076,.058,"cc1f18",H.ENAMEL,H.FRONT,16,.016)

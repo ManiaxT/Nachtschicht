@@ -46,6 +46,8 @@ func install(y,s):
 		col.transform=Transform3D(node.basis,y.at(s,a[0],a[2],a[1]))
 		y.solid_body.add_child(col)
 	y.light(y.at(s,19.95,4.18,1.71),"ffb256",.75,2.6)
+	y.signboard(y.at(s,29.153,-.451,2.14),node.basis.z,"Glacier",.492,IVORY,"script")
+	y.signboard(y.at(s,29.567,-.427,1.297),node.basis.z,"TEST  06",.238,INK,"mono")
 	y.signboard(y.at(s,21.345,-.509,.841),node.basis.z,"PLEASE STAND BY" if mint else "NO SIGNAL",1.01,"ffe6be","mono")
 
 func seating():
@@ -243,7 +245,11 @@ func kitchen():
 		m.box(a,Vector3(1.35,1.48-j*.823,.21),enamel,H.ENAMEL,.106,I,.071)
 		m.rod(a+Vector3(.269,.11,.125),a+Vector3(.555,.11,.125),.042,STEEL,H.CHROME)
 	m.box(p+U*1.58+Z*.698,Vector3(1.26,.024,.025),INK,H.RUBBER)
-	m.box(p+Vector3(-.22,2.04,.704),Vector3(.42,.042,.024),STEEL,H.CHROME,.010)
+	m.box(p+Vector3(-.22,2.04,.704),Vector3(.42,.024,.024),STEEL,H.CHROME,.010)
+	var memo=p+Vector3(.167,1.226,.716)
+	m.box(memo,Vector3(.329,.421,.009),IVORY,H.CLOTH,.008)
+	for j in 5: m.box(memo+Vector3(-.024,.012-j*.033,.008),Vector3(.211-.013*(j%3),.007,.005),INK,H.CLOTH)
+	m.cyl(memo+U*.165+Z*.01,.039,.034,contrast,H.ENAMEL,I,16,.006)
 	for j in 4:
 		m.box(p+Vector3(-.351,1.22-.146*j,.709),Vector3(.219,.118,.023),[IVORY,contrast,GOLD,accent][j],H.PAINT,.017,I,0.,2)
 	for i in 5:
@@ -263,8 +269,28 @@ func kitchen():
 		var a=Vector3(31.23+j*1.088,2.461,-1.539)
 		m.box(a,Vector3(1.082,.962,.596),WOOD,H.WOOD,.021)
 		m.box(a+Z*.31,Vector3(1.057,.936,.072),enamel,H.ENAMEL,.043,I,.024)
-		var h=a+Vector3(.389*(-1 if j%2 else 1),-.28,.378)
-		m.rod(h,h+U*.213,.026,STEEL,H.CHROME)
+		if j not in [1,2]:
+			var h=a+Vector3(.432*(-1 if j%2 else 1),-.28,.378)
+			m.rod(h,h+U*.213,.026,STEEL,H.CHROME)
+			for dy in [0.,.213]: m.rod(h+U*dy,h+U*dy-Z*.044,.021,STEEL,H.CHROME,8)
+		if j in [1,2]:
+			# Display hutch with fluted backing and two open shelves.
+			var shelf=a+Z*.363
+			m.box(shelf,Vector3(.859,.757,.028),DARK,H.WOOD,.026)
+			for k in range(-4,5): m.box(shelf+X*.089*k+Z*.018,Vector3(.009,.738,.013),WOOD,H.WOOD)
+			for k in [-1,0,1]:
+				m.box(shelf+U*.351*k+Z*.124,Vector3(.89,.038,.257),IVORY,H.ENAMEL,.014)
+			for k in [-1,1]:
+				m.box(shelf+X*k*.436+Z*.122,Vector3(.029,.738,.253),IVORY,H.ENAMEL,.01)
+			for index in 3:
+				var pos=shelf+X*(index-1)*.243+Z*.134
+				for level in 3+index:
+					m.cyl(pos-U*.308+U*.033*level,.108,.028,IVORY if level%2 else contrast,H.ENAMEL,V,16,.005)
+				m.turned(pos,V,[[.228,.083],[.199,.079],[.054,.056],[.022,.059]],IVORY if index!=1 else accent,H.ENAMEL,14)
+				m.ring(pos+U*.143+X*.078,.044,.032,.018,STEEL,H.ENAMEL,I,12)
+		else:
+			m.box(a+Z*.351,Vector3(.769,.768,.031),accent,H.ENAMEL,.054,I,.012)
+			m.box(a+Z*.368,Vector3(.721,.716,.036),enamel,H.ENAMEL,.053,I,.013)
 	# Lower cabinet toe-kick, beveled enamel doors/drawers & built-in 1950s oven (j==4 at x=35.582).
 	m.box(Vector3(34.0,.06,-.69),Vector3(6.75,.12,.08),INK,H.RUBBER)
 	for j in 6:
@@ -289,9 +315,14 @@ func kitchen():
 			m.rod(Vector3(hx,.56,-.615),Vector3(hx,.72,-.615),.016,STEEL,H.CHROME,8)
 	# Recessed stainless-steel sink basin, curved gooseneck faucet & hot/cold cross handles.
 	var sk=Vector3(33.1,1.148,-1.26)
-	m.box(sk+U*.005,Vector3(1.02,.014,.74),STEEL,H.CHROME,.04)
-	m.box(sk+U*.002,Vector3(.88,.012,.60),"27323b",H.STEEL,.03)
-	m.ring(sk+U*.008,.055,.032,.012,STEEL,H.CHROME,V,14)
+	for side in [-1,1]:
+		m.box(sk+U*.005+X*.475*side,Vector3(.07,.014,.74),STEEL,H.CHROME,.005)
+		m.box(sk+U*.005+Z*.335*side,Vector3(.88,.014,.07),STEEL,H.CHROME,.005)
+		m.box(sk-U*.048+X*.433*side,Vector3(.019,.117,.61),"899b9a",H.STEEL,.005)
+		m.box(sk-U*.048+Z*.293*side,Vector3(.87,.117,.018),"899b9a",H.STEEL,.005)
+	m.box(sk-U*.099,Vector3(.87,.012,.59),"56676d",H.STEEL)
+	m.cyl(sk-U*.093,.051,.007,INK,H.RUBBER,V,14)
+	m.ring(sk-U*.087,.063,.041,.012,STEEL,H.CHROME,V,14)
 	var fp=Vector3(33.1,1.15,-1.56)
 	var prev=fp
 	for k in range(1,9):
@@ -328,6 +359,56 @@ func kitchen():
 	m.box(cb,Vector3(.52,.032,.36),WOOD,H.WOOD,.016,Basis(U,.12))
 	m.box(cb+Vector3(.08,.024,.04),Vector3(.16,.008,.038),STEEL,H.CHROME,.004,Basis(U,-.35))
 	m.box(cb+Vector3(-.08,.024,.08),Vector3(.12,.022,.028),DARK,H.WOOD,.006,Basis(U,-.35))
+
+	kitchen_accessories(enamel)
+
+func kitchen_accessories(enamel):
+	# Extractor, grilles and a brass rail carrying the cookware.
+	var hood=Vector3(35.582,1.925,-1.275)
+	m.box(hood,Vector3(1.36,.138,1.051),STEEL,H.CHROME,.042,I,.022)
+	m.box(hood+Z*.532,Vector3(1.348,.111,.025),INK,H.ENAMEL,.021)
+	for i in 12:
+		m.box(hood+Vector3(-.57+i*.058,0,.549),Vector3(.021,.071,.016),STEEL,H.STEEL,.006)
+	for i in 3:
+		m.cyl(hood+Vector3(.318+i*.104,0,.558),.028,.041,IVORY,H.ENAMEL,I,10)
+	var rail=Vector3(34.266,1.869,-1.677)
+	m.cyl(rail,.019,1.07,GOLD,H.BRASS,H.SIDE,12)
+	for k in [-1,1]: m.cyl(rail+X*k*.51-Z*.059,.022,.146,GOLD,H.BRASS,I,10)
+	for i in 4:
+		var hook=rail+X*(i-1.5)*.212
+		m.ring(hook-U*.031,.044,.034,.018,STEEL,H.CHROME,H.SIDE,12)
+		m.rod(hook-U*.067,hook-U*.318,.018,WOOD,H.WOOD,8)
+		if i<2:
+			m.box(hook-U*.368,Vector3(.117,.156,.016),STEEL,H.CHROME,.033)
+			for j in [-1,0,1]: m.box(hook-U*.368+X*j*.028+Z*.009,Vector3(.011,.09,.009),DARK,H.WOOD,.004)
+		else:
+			m.turned(hook-U*.362,I,[[.035,.034],[.018,.068],[-.016,.075],[-.055,.046]],GOLD,H.BRASS,14)
+	# Ribbed milkshake blender, graduated glass jar, Bakelite lid and switches.
+	var foot=Vector3(36.938,1.151,-1.29)
+	m.turned(foot,V,[[.206,.108],[.16,.124],[.124,.164],[.037,.18],[.0,.172]],contrast,H.ENAMEL,20)
+	m.cyl(foot+U*.213,.118,.043,STEEL,H.CHROME,V,20,.009)
+	m.turned(foot,V,[[.537,.142],[.51,.134],[.278,.095],[.244,.087]],"80aca6",H.GLASS,10)
+	for i in 8:
+		var dir=Basis(U,i*TAU/8.).z
+		m.rod(foot+U*.245+dir*.092,foot+U*.532+dir*.14,.007,STEEL,H.CHROME,5)
+	m.cyl(foot+U*.55,.157,.045,INK,H.ENAMEL,V,20,.015)
+	m.cyl(foot+U*.584,.055,.037,STEEL,H.CHROME,V,16,.009)
+	m.ring(foot+X*.153+U*.413,.09,.067,.039,INK,H.ENAMEL,I,14)
+	for k in range(-2,3): m.cyl(foot+Z*.164+U*.079+X*k*.034,.013,.043,IVORY if k!=2 else ORANGE,H.ENAMEL,I,8)
+	# Fruit bowl on the left end and a folded striped tea towel under the sink.
+	var bowl=Vector3(30.886,1.152,-1.037)
+	m.turned(bowl,V,[[.145,.24],[.107,.229],[.032,.128],[.0,.107]],contrast,H.ENAMEL,22)
+	m.ring(bowl+U*.146,.247,.225,.02,IVORY,H.ENAMEL,V,22)
+	for j in 6:
+		var fruit=bowl+Basis(U,j*TAU/5.).z*(.129 if j<5 else 0.)+U*(.179 if j<5 else .248)
+		m.turned(fruit,V,[[.079,.023],[.048,.071],[.0,.083],[-.064,.052],[-.081,.021]],[ORANGE,MOSS,"c4361d","eda633"][j%4],H.ENAMEL,12)
+		m.rod(fruit+U*.076,fruit+U*.108+X*.014,.007,DARK,H.WOOD,5)
+	var bar=Vector3(33.406,.835,-.571)
+	m.cyl(bar,.018,.794,STEEL,H.CHROME,H.SIDE,12)
+	for k in [-1,1]: m.cyl(bar+X*k*.376-Z*.043,.019,.099,STEEL,H.CHROME,I,10)
+	for j in 14:
+		var at_x=bar+X*(j-6.5)*.031
+		m.box(at_x-U*.191+Z*(.017+.009*sin(j*1.43)),Vector3(.034,.449,.023),IVORY if j not in [1,3,10,12] else contrast,H.CLOTH,.009)
 
 func upstairs():
 	# Sideboard on the landing. The west house has a record collection,

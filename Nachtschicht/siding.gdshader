@@ -40,9 +40,11 @@ void fragment(){
 			h-=grout*.008-.003*fract(uv.y);
 		}
 	} else if(kind==3){
-		float streak=texture(grain,p*vec2(.16,2.38)+wear*.033).r;
-		c*=.55+.81*streak-.32*line(p.y*4.,.012);
-		h+=streak*.008;
+		// Vertical grain on sawn fence planks and poles, with sun-worn fibres.
+		float streak=texture(grain,p*vec2(2.38,.16)+wear*.033).r;
+		float fibre=texture(grain,p*vec2(15.,.41)+streak*.093).r;
+		c*=.47+.68*streak+.36*fibre;
+		h+=streak*.006+fibre*.002;
 	} else if(kind==7){
 		vec2 board=p/vec2(2.1,.24);
 		board.x+=.39*floor(board.y);
@@ -67,7 +69,13 @@ void fragment(){
 	} else if(kind==6){
 		float course=p.y/.25;
 		float lap=line(course,.024);
-		c*=(.84+.24*fract(course)-.38*lap);
+		float plank=p.x*.252+.37*floor(course);
+		float seam=line(plank,.0013);
+		float fibre=texture(grain,p*vec2(.17,7.44)+wear*.047).r;
+		vec2 fastener=vec2((abs(fract(plank+.5)-.5)-.013)*3.97,(fract(course)-.28)*.25);
+		float nail=(1.-smoothstep(.006,.011,length(fastener)))*(1.-smoothstep(.006,.027,fwidth(p.y)));
+		c*=(.79+.24*fract(course)-.38*lap-.25*seam-.36*nail+.118*fibre);
+		h+=fibre*.0018-.003*seam;
 		shine=.50;
 		h-=.007*lap-.003*fract(course);
 	} else if(kind==8){

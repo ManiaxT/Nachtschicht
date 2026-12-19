@@ -23,7 +23,6 @@ var state="menu"
 var previous=""
 var difficulty=1
 var element=0
-var endless=true
 var wave=0
 var cleared=0
 var high=0
@@ -76,12 +75,7 @@ var aim_fraction=0.0
 var enemies=[]
 var spawn_list=[]
 var scale_hp=1.0
-var deferred=""
 var boss=""
-var radio_order=[0,1,2]
-var radio_step=0
-var echo=false
-var solved=false
 var picks=[]
 var interact=null
 var feedback=""
@@ -129,6 +123,15 @@ var foot_clock=0.0
 var last_threat=0.0
 var last_room=9
 var aimlight=OmniLight3D.new()
+var career=preload("res://career.gd").new()
+var career_tab=0
+var career_from="menu"
+var flux_wait=0.
+var left_rig
+var left_parts=[]
+var shot_left=false
+var next_left=false
+var other_age=1.
 var weapon_xp={}
 var weapon_loadouts={}
 var weapon_toast=""
@@ -148,6 +151,7 @@ var editor_preview=null
 func _ready():
 	testing=OS.get_cmdline_user_args().has("--verify") or OS.get_cmdline_user_args().has("--capture")
 	if not testing and profile.load("user://profil.cfg")==OK:
+		career.restore(profile)
 		records=profile.get_value("profil","rekorde",{})
 		controls.restore(profile)
 		loudness=profile.get_value("option","lautstaerke",0.6)
@@ -218,6 +222,7 @@ func save():
 	profile.set_value("option","stufe",difficulty)
 	profile.set_value("option","startwaffe",starter)
 	profile.set_value("option","karte",location)
+	career.write_to(profile)
 	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
 	profile.save("user://profil.cfg")
 
@@ -226,7 +231,7 @@ func map_music_key():
 
 func sync_music():
 	if not audio: return
-	if state in ["menu","editor","help","dead","win"] or (state=="controls" and controls_from=="menu"):
+	if state in ["menu","editor","help","dead","career"] or (state=="controls" and controls_from=="menu"):
 		audio.set_music_mode("menu",1.0)
 	elif state=="fight":
 		audio.set_music_mode(map_music_key(),1.0)
@@ -241,8 +246,17 @@ func change(next):
 	sync_music()
 	hud.queue_redraw()
 
+func clear_guns():
+	if held:
+		held.free()
+		held=null
+	if left_rig:
+		left_rig.free()
+		left_rig=null
+	left_parts.clear()
+
 func new_map(value):
-	if held: held.free()
+	clear_guns()
 	if yard: yard.free()
 	enemies=[]
 	interact=null
@@ -356,10 +370,14 @@ func rebuild_editor_preview():
 	editor_preview=Actor.Guns.model(editor_pivot,g,true)
 	var bz=Actor.Guns.bounds_z(g)
 	var span=maxf(0.32,bz.y-bz.x)
-	var s=clampf(0.76/span,0.58,1.45)
+	var s=clampf(0.76/span,0.58,1.17 if g.akimbo else 1.45)
 	editor_preview.rotation.y=PI*0.5
 	editor_preview.scale=Vector3.ONE*s
 	editor_preview.position=Vector3(-(bz.x+bz.y)*0.5*s,0.0,0.0)
+	if g.akimbo:
+		var second=Actor.Guns.model(editor_preview,g,true)
+		editor_preview.position.y=.16
+		second.position=Vector3(-.045,-.192,.076)
 
 func open_editor():
 	editor_weapon=clampi(editor_weapon if editor_weapon>=0 else starter,0,R.NAMES.size()-1)
@@ -386,16 +404,24 @@ func close_editor():
 	save()
 	change("menu")
 
-func key_id(mode=endless):
-	return ("town-" if town else ("frost-" if winter else ""))+str(int(mode))+"-"+str(difficulty)
+# Keep the original endless record keys for existing profiles.
+func key_id():
+	return ("town-" if town else ("frost-" if winter else ""))+"1-"+str(difficulty)
 
 func unlocked():
 	var best=0
 	for value in records.values(): best=maxi(best,value)
 	return mini(5,1+floori(best/5.0))
 
-func start(mode,seed_value=0):
-	endless=mode
+func end_run():
+	if state not in ["fight","pause"]: return
+	career.settle(cleared,kills)
+	save()
+	change("dead")
+
+func start(seed_value=0):
+	career.begin_run()
+	flux_wait=0.
 	editor_rig.visible=false
 	weapon_toast=""
 	weapon_toast_time=0.0
@@ -404,8 +430,6 @@ func start(mode,seed_value=0):
 	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
-	radio_order=yard.shuffled([0,1,2])
-	radio_step=0; solved=false; echo=false; deferred=""
 	fire_time=0; reload_time=0; hit_time=0; safe=0; hurt_time=0; kick=0; knife_time=0
 	starter=clampi(starter,0,unlocked()-1)
 	weapons=[loaded(starter)]; slot=0
@@ -415,11 +439,10 @@ func start(mode,seed_value=0):
 
 func next_wave():
 	wave+=1
-	var plan=R.wave(wave,difficulty,echo,deferred)
-	deferred=plan.deferred; boss=plan.boss; scale_hp=plan.scale
+	var plan=R.wave(wave,difficulty)
+	boss=plan.boss; scale_hp=plan.scale
 	spawn_list=plan.queue
 	yard.arrivals.next_warning=yard.arrivals.clock+(0.55 if wave==1 else 0.15)
-	echo=false
 	banner="RUNDE  %02d"%wave
 	if boss!="": banner+="    /    "+boss.to_upper()
 	elif wave>=15 and wave%10==5: banner+="    /    "+("ANSTURM" if wave%20==15 else "KLETTERER")
@@ -432,13 +455,9 @@ func finish_wave():
 		if h.alarm!=null: yard.arrivals.close(h)
 	cleared=wave
 	records[key_id()]=maxi(records.get(key_id(),0),cleared)
-	if boss=="Echogeber": solved=true
 	save()
-	if solved and not endless:
-		change("win")
-	else:
-		picks=R.offer(levels)
-		change("draft")
+	picks=R.offer(levels)
+	change("draft")
 	audio.play_sfx("reward")
 
 func choice(index):
@@ -456,6 +475,7 @@ func choice(index):
 
 func loaded(id):
 	var g=R.gun(id,weapon_loadout(id))
+	g.mods.dmg_mul*=career.damage_multiplier(g.group)
 	g.ammo=mag(g)
 	g.reserve=capacity(g)
 	return g
@@ -468,16 +488,28 @@ func equip():
 	bench_index=gun().infusion if gun().level>0 else element
 	aimlight.light_color=Color(R.TINT[bench_index] if gun().level>0 else "ffb455")
 	refresh_prices()
-	if held: held.free()
+	clear_guns()
 	knife_out=false
+	shot_left=false
+	next_left=false
+	other_age=1.
 	var parts=Actor.weapon(yard,view_model,gun())
 	held=parts[0]; flash=parts[1]
+	if gun().akimbo:
+		left_rig=Node3D.new()
+		view_model.add_child(left_rig)
+		left_rig.scale.x=-1.
+		left_parts=Actor.weapon(yard,left_rig,gun())
+		# Undo the reflection on slide lettering only.
+		for label in left_parts[2].get_children():
+			if label is Label3D: label.scale.x=-1.
+		zoom=false
 	bolt=parts[2]; pump=parts[3]; magazine=parts[4]; sight_height=parts[5]
 	aim_fraction=0
 	kick=0
 	shot_age=1.0
 	reload_time=0
-	fire_time=0.1 if 0 in perks else 0.28
+	fire_time=.10-.01*career.perk(0) if 0 in perks else .28
 	position_gun()
 
 func position_gun():
@@ -485,6 +517,7 @@ func position_gun():
 	var t=1.0-knife_time/knife_duration if melee else -1.0
 	blade.visible=knife_out or melee
 	held.visible=not blade.visible
+	if left_rig: left_rig.visible=held.visible
 	if blade.visible:
 		blade.pose(t,knife_side,knife_stab,bob,slide_blend)
 		if not knife_out:
@@ -494,6 +527,13 @@ func position_gun():
 		aimlight.light_energy=0
 		return
 	var g=gun()
+	if g.akimbo:
+		var right_age=other_age if shot_left else shot_age
+		var left_age=shot_age if shot_left else other_age
+		pose_pistol(g,1.,right_age,held,flash,bolt,magazine)
+		pose_pistol(g,-1.,left_age,left_parts[0],left_parts[1],left_parts[2],left_parts[4])
+		aimlight.light_energy=kick*1.5
+		return
 	var ads=smoothstep(0,1,aim_fraction)
 	var glass_node=held.get_node_or_null("Glass")
 	if glass_node and g.mods.has_scope:
@@ -513,7 +553,7 @@ func position_gun():
 	pump.position.z=(.075 if g.style=="ksg" else .095)*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
 	magazine.position=Vector3.ZERO
 	if reload_time>0:
-		var phase=reload_time/(g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0)))
+		var phase=reload_time/reload_duration(g)
 		var amount=smoothstep(0,0.27,phase)*(1.0-smoothstep(0.65,1.0,phase))
 		var mag_move=smoothstep(0.28,0.5,phase)*(1.0-smoothstep(0.59,0.77,phase))
 		if g.style=="p90": magazine.position.y=0.20*mag_move
@@ -532,6 +572,20 @@ func position_gun():
 	if flash.visible: flash.get_node("Plume").mesh.material.set_shader_parameter("age",shot_age)
 	aimlight.light_energy=kick*1.5
 
+func pose_pistol(g,side,age,model,flare,slide,clip):
+	# A mirrored parent handles handedness. Keep each slide and flash independent.
+	var recoil=maxf(0.,1.-age*10.)*g.mods.recoil_mul
+	var phase=clampf(reload_time/reload_duration(g),0.,1.)
+	var dip=smoothstep(0.,.28,phase)*(1.-smoothstep(.65,1.,phase))
+	var sway=sin(bob)*side*.005
+	var lower=slide_blend*.045+inspect_station*.08+landing_dip*.24
+	model.position=Vector3(.208+side*muzzle_sway*.35+.035*dip,-.137+sway-lower-.10*dip,-.39+.045*recoil+.04*dip)
+	model.rotation=Vector3(.046+.12*recoil+.42*dip,.28+side*muzzle_sway-.18*dip,-.12-.33*dip-.15*slide_blend)
+	slide.position.z=recoil*.045
+	clip.position=(Vector3.LEFT*.14 if g.style=="revolver" else Vector3.DOWN*.34)*smoothstep(.27,.49,phase)*(1.-smoothstep(.57,.77,phase))
+	flare.visible=age<.29
+	if flare.visible: flare.get_node("Plume").mesh.material.set_shader_parameter("age",age)
+
 func hint(msg,dur=2.4):
 	feedback=msg; info_time=dur
 
@@ -545,26 +599,6 @@ func cost(st):
 		for g in weapons:
 			if g.id==st.id: return 200
 	return st.price
-
-func prompt(st):
-	var k=st.kind
-	if k=="power": return "Strom einschalten" if not yard.power else "Netz aktiv"
-	if k=="tower": return "Echogeber rufen"
-	return "Funkempfänger  "+"ABC"[st.id]
-
-func objective():
-	if town and not yard.power: return "Strom in der Westgarage einschalten"
-	if not yard.power: return "Strom im Torhaus einschalten" if winter else "Finde den Stromschalter"
-	if solved: return "Funkspruch entschlüsselt"
-	if boss=="Echogeber": return "Besiege den Echogeber"
-	if echo: return "Signal gesendet"
-	if radio_step==3: return "Aktiviere den Sendemast"
-	return "Funkfolge    "+code_text()+"     /     "+str(radio_step)+" von 3"
-
-func code_text():
-	var s=""
-	for v in radio_order: s+="ABC"[v]+"  "
-	return s.strip_edges()
 
 # Prices are part of the machines and signs. A failed payment only clicks.
 func refresh_prices():
@@ -593,13 +627,12 @@ func use():
 	var k=st.kind
 	var price=cost(st)
 	info_time=0
-	if k in ["bench","perk","radio","tower"] and not yard.power:
+	if k in ["bench","perk"] and not yard.power:
 		audio.play_sfx("draw",.55)
 		return
 	if money<price:
 		audio.play_sfx("draw",.55)
 		return
-	var message=""
 	match k:
 		"door":
 			yard.unlock(st)
@@ -611,14 +644,6 @@ func use():
 			yard.refresh_machines(perks)
 			if winter: yard.lift_grilles(last_room)
 			st.label.text="NETZ AKTIV"
-		"radio":
-			if radio_step>=3: return
-			radio_step=radio_step+1 if radio_order[radio_step]==st.id else 0
-			message="Signal bestätigt" if radio_step else "Falsche Folge   /   "+code_text()
-		"tower":
-			if solved or echo or boss=="Echogeber": return
-			if radio_step<3: hint("Erst die Funkfolge eingeben"); return
-			echo=true; message="Der Echogeber kommt in der nächsten Runde"
 		"ammo":
 			if gun().reserve>=capacity(gun()): audio.play_sfx("draw",.55); return
 			gun().reserve=capacity(gun())
@@ -627,7 +652,7 @@ func use():
 			if perks.size()>=4: audio.play_sfx("draw",.55); return
 			perks.append(st.id)
 			st.machine.dispense()
-			if st.id==4: max_hp+=65; hp=max_hp
+			if st.id==4: max_hp+=65+8*career.perk(4); hp=max_hp
 		"bench":
 			var current=gun()
 			var was_full=current.level>=R.FORGE_MAX
@@ -655,7 +680,6 @@ func use():
 	refresh_prices()
 	if k=="bench": audio.play_sfx("forge",.9+.015*gun().level)
 	else: audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
-	if message!="": hint(message)
 
 func _notification(what):
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state=="fight" and not testing:
@@ -754,6 +778,30 @@ func _input(e):
 			return
 		return
 	if e is InputEventMouseMotion: pad_index=-1
+	if state in ["menu","career"] and not hud.buttons.is_empty():
+		if mouse and e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			hud.cycle(e.position,1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			return
+		if key:
+			var idx=clampi(pad_index,0,hud.buttons.size()-1)
+			match e.keycode:
+				KEY_UP,KEY_DOWN,KEY_TAB:
+					var backwards=e.keycode==KEY_UP or (e.keycode==KEY_TAB and e.shift_pressed)
+					if pad_index<0: idx=0 if backwards else -1
+					pad_index=posmod(idx+(-1 if backwards else 1),hud.buttons.size())
+					return
+				KEY_LEFT,KEY_RIGHT:
+					if state=="career":
+						career_tab=posmod(career_tab+(1 if e.keycode==KEY_RIGHT else -1),3)
+						pad_index=career_tab
+						hud.buttons.clear()
+						return
+					if pad_index<0: idx=1
+					if hud.cycle(hud.buttons[idx][0].get_center(),1 if e.keycode==KEY_RIGHT else -1): pad_index=idx
+					return
+				KEY_ENTER,KEY_KP_ENTER:
+					hud.click(hud.buttons[idx][0].get_center())
+					return
 	if e is InputEventJoypadButton and e.pressed:
 		var b=e.button_index
 		if not active and not hud.buttons.is_empty():
@@ -789,13 +837,14 @@ func _input(e):
 	if k==KEY_ESCAPE:
 		if active: previous=state; change("pause")
 		elif state=="pause": change(previous)
-		elif state in ["win","dead","help"]: menu()
+		elif state=="career": change(career_from)
+		elif state in ["dead","help"]: menu()
 		return
 	if state=="draft":
 		if k in [KEY_1,KEY_2,KEY_3]: choice(k-KEY_1)
 		return
-	if state=="menu" and k==KEY_ENTER: start(true); return
-	if state in ["dead","win"] and k==KEY_ENTER: start(endless); return
+	if state=="menu" and k==KEY_ENTER: start(); return
+	if state=="dead" and k==KEY_ENTER: start(); return
 	var action=controls.keys.find_key(k)
 	if action=="fullscreen":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -806,11 +855,15 @@ func swap():
 	if knife_out: toggle_blade(); return
 	if weapons.size()==2: slot=1-slot; equip()
 
+func reload_duration(g):
+	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
+	return g.reload*g.mods.reload_mul*(1. if g.ammo==0 else .8)*(1.-.04*floori(g.level/5.))/speed
+
 func reload_weapon():
 	if knife_out or knife_time>0: return
 	var g=gun()
 	if reload_time>0 or g.ammo>=mag(g) or g.reserve<=0: return
-	reload_time=g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0))*(1.0-0.04*floori(g.level/5.0))
+	reload_time=reload_duration(g)
 	audio.play_sfx("reload")
 
 func toggle_blade():
@@ -903,8 +956,12 @@ func shoot():
 	var g=gun()
 	if g.ammo<=0: reload_weapon(); return
 	g.ammo-=1
-	Actor.Guns.eject(held,g.group,g.id)
-	flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
+	other_age=shot_age
+	shot_left=g.akimbo and next_left
+	next_left=not shot_left
+	Actor.Guns.eject(left_parts[0] if shot_left else held,g.group,g.id)
+	var muzzle_flash=left_parts[1] if shot_left else flash
+	muzzle_flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
 	fire_time=R.shot_delay(g,levels[8])
 	var sfx="smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang")
 	var pitch=0.58 if g.mods.suppressed else (0.77 if g.group in [4,5] else 1.0)
@@ -938,17 +995,20 @@ func shoot():
 				index+=1
 			if part>=0: hits.append([depth,z,part])
 		hits.sort_custom(func(a,b): return a[0]<b[0])
-		var max_targets=R.pierce_count(g)+levels[17]+(levels[20] if element==4 else 0)
+		var charged=g.level>0 and flux_wait<=0.
+		var max_targets=R.pierce_count(g,charged)+levels[17]+(levels[20] if element==4 else 0)
 		for j in mini(max_targets,hits.size()):
 			var hit=hits[j]
 			var amount=R.damage(g,levels[0])
+			if charged and g.infusion==4 and j>0: amount*=career.power(4)
 			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false)
-		if hits.is_empty() and wall: puff(end,"!"+R.TINT[g.infusion] if g.level else "!feb774",2)
+		if hits.is_empty() and wall: puff(end,"!feb774",2)
 	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005)*g.mods.recoil_mul)
 
 func apply_hit(z,zone,damage,distance,dir,point,knife):
 	var head=zone==0
 	var active_gun=gun()
+	if z.rime>0.: damage*=Flux.FROST_BONUS
 	if head: damage*=(2+levels[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
 	if distance>10: damage*=(1+levels[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
 	if distance<5: damage*=1+levels[13]*0.15
@@ -973,7 +1033,9 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 						break
 			if element==4 and z.boss: damage*=1+0.35*levels[23]
 		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(levels[21] if head else 0))
-	if not knife and active_gun.level>0:
+	var effect=not knife and active_gun.level>0 and flux_wait<=0.
+	if effect:
+		flux_wait=Flux.COOLDOWN[active_gun.infusion]
 		Flux.inflict(self,active_gun,z,dir,point)
 	if not knife and gun().id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	z.hp-=damage
@@ -982,8 +1044,8 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 	hit_time=0.135; hit_head=head
 	if knife or active_gun.level==0 or head:
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
-	elif z.flux_delay>0:
-		puff(point-dir*.18,"!"+R.TINT[active_gun.infusion],2)
+	elif not effect:
+		puff(point,"8c2f26",3)
 	if knife:
 		var cut=Actor.pivot(yard,point)
 		cut.basis=cam.global_basis
@@ -1032,11 +1094,11 @@ func damage(amount):
 	audio.play_sfx("pain")
 	if hp<=0:
 		if 5 in perks:
-			perks.erase(5); hp=max_hp; safe=4
+			perks.erase(5); hp=max_hp; safe=4.+.5*career.perk(5)
 			yard.refresh_machines(perks)
-			hint("Selbstrettung   /   4 Sekunden Schutz")
+			hint("Selbstrettung   /   %.1f Sekunden Schutz"%safe)
 		else:
-			hp=0; save(); change("dead")
+			hp=0; end_run()
 
 func spawn_from(h):
 	var kind=spawn_list.pop_front()
@@ -1066,8 +1128,9 @@ func advance_enemy(z,dt):
 		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
-	z.fire-=dt; z.slow-=dt
+	z.slow-=dt
 	Flux.tick(z,dt)
+	if z.hp<=0: return
 	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
 	if z.recover>0:
@@ -1158,7 +1221,7 @@ func advance_enemy(z,dt):
 		z.lost=0
 
 func ability_delay(seconds):
-	return seconds*(0.7 if 2 in perks else 1.0)
+	return seconds*(.70-.03*career.perk(2) if 2 in perks else 1.)
 
 func cast_pulse():
 	if pulse_cooldown>0: return
@@ -1348,9 +1411,11 @@ func step(dt):
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
 	title_time-=dt; info_time-=dt; hit_time-=dt
 	shot_age+=dt
+	other_age+=dt
+	flux_wait=maxf(0.,flux_wait-dt)
 	kick=maxf(0,kick-dt*(17 if gun().group==1 else 10))
 	muzzle_sway=lerpf(muzzle_sway,0,dt*11)
-	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9 if 3 in perks else 0)+2.5*levels[15]))
+	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9+2*career.perk(3) if 3 in perks else 0)+2.5*levels[15]))
 	var g=gun()
 	if reload_time>0:
 		reload_time-=dt
@@ -1366,7 +1431,7 @@ func step(dt):
 		body.rotate_y(-look.x*amount)
 		cam.rotation.x=clampf(cam.rotation.x-look.y*amount,-1.42,1.42)
 	var secondary=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
-	zoom=secondary and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
+	zoom=secondary and not g.akimbo and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
 	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
 	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
 	move_player(input,sprint_key,dt)
@@ -1398,9 +1463,9 @@ func step(dt):
 		contact_time-=pause_time
 		knife_time=maxf(0,knife_time-dt+pause_time)
 		sweep_blade(old_t,1-knife_time/knife_duration)
-	trigger(primary and not knife_out and knife_time<=0 and old_knife<=0,dt)
+	trigger((primary or (secondary and g.akimbo)) and not knife_out and knife_time<=0 and old_knife<=0,dt)
 	find_station()
-	var inspecting=interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and shot_age>.45
+	var inspecting=interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and not (secondary and g.akimbo) and shot_age>.45
 	inspect_station=move_toward(inspect_station,1. if inspecting else 0.,dt*(5. if inspecting else 12.))
 	position_gun()
 	last_threat-=dt
@@ -1412,19 +1477,20 @@ func step(dt):
 		var z=enemies[i]
 		if z.hp<=0: eliminate(z)
 		else: advance_enemy(z,dt)
+		if state!="fight": return
 	if town and yard.pop_label:
 		yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+spawn_list.size())
 	if state=="fight" and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
 
 func studio():
 	winter=false
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	title_time=0
 	info_time=0
 	if OS.get_cmdline_user_args().has("--props"):
 		winter=true
-		start(true,654)
+		start(654)
 		await get_tree().physics_frame
 		title_time=0
 		info_time=0
@@ -1541,7 +1607,7 @@ func studio():
 		cam.fov=75
 		cam.position=Vector3.UP*1.63
 		location=1
-		start(true,654)
+		start(654)
 		await get_tree().physics_frame
 		title_time=0
 		info_time=0
@@ -1590,7 +1656,7 @@ func studio():
 	rebuild_editor_preview()
 	await screenshot("editor_full")
 	close_editor()
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	title_time=0
 	info_time=0
@@ -1631,7 +1697,7 @@ func verify():
 	if OS.get_cmdline_user_args().has("--movement"):
 		for cold in [true,false]:
 			winter=cold
-			start(true,752)
+			start(752)
 			await get_tree().physics_frame
 			if not check_movement(): return fail("movement")
 		get_tree().quit()
@@ -1676,13 +1742,13 @@ func verify():
 	if not await check_frost(take_pictures): return fail("Frostwacht")
 	winter=false
 	for n in range(1,1001):
-		var plan=R.wave(n,1,false,"")
+		var plan=R.wave(n,1)
 		if plan.queue.is_empty() or plan.queue.size()>207: return fail("wave count")
 		if n==1 and plan.queue.size()!=9: return fail("start count")
 		if n==10 and plan.queue.size()!=43: return fail("boss count")
 	var seen_day=false
 	for i in 8:
-		start(true,1000+i)
+		start(1000+i)
 		if take_pictures and not seen_day and not yard.night and not yard.storm:
 			seen_day=true
 			title_time=0
@@ -1690,7 +1756,7 @@ func verify():
 			cam.rotation.x=.18
 			await screenshot("hafen_tag")
 			cam.rotation.x=0.
-		if not check_layout(i==0): return fail("harbor layout")
+		if not check_stations() or not check_layout(i==0): return fail("harbor layout")
 		for st in yard.stations.duplicate():
 			if st.kind=="door": yard.unlock(st)
 		yard.repath(9)
@@ -1700,7 +1766,7 @@ func verify():
 			if check_passages()!=yard.layout.LINKS.size()*2: return fail("harbor crossings")
 			print("PASS: Harbor, 50 passage directions")
 			if not check_movement(): return fail("harbor jumps")
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	for i in 5: await get_tree().process_frame
 	spawn_list.clear()
@@ -1759,34 +1825,26 @@ func verify():
 				use()
 				break
 	if state!="fight" or gun().infusion!=(element+1)%R.ELEMENTS.size() or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
-	for v in radio_order:
-		for st in yard.stations:
-			if st.kind=="radio" and st.id==v: interact=st; use()
-	for st in yard.stations:
-		if st.kind=="tower": interact=st; use()
-	if not echo: return fail("radio")
 	wave=9; next_wave()
-	if boss!="Echogeber": return fail("echo")
+	if boss!="Taucher": return fail("wave 10")
 	finish_wave()
 	if state!="draft": return fail("endless stopped")
 	choice(1)
-	if boss!="Taucher": return fail("missing deferred boss")
+	if state!="fight" or wave!=11 or boss!="": return fail("wave after boss")
 	if 5 in perks:
 		damage(500)
 		if 5 in perks or hp!=max_hp: return fail("self revive")
 		safe=0
 	damage(500)
 	if state!="dead": return fail("death")
-	start(false,333); echo=true; next_wave(); finish_wave()
-	if state!="win": return fail("win")
 	# Check ordinary gameplay without injecting kills, including navigation.
-	start(true,654)
+	start(654)
 	await get_tree().physics_frame
 	for tick in 2400:
 		if state=="dead": break
 		step(1.0/60.0)
 	if state!="dead": return fail("unattended player survived")
-	start(true,654)
+	start(654)
 	for id in 32:
 		weapons[0]=loaded(id)
 		equip()
@@ -1807,11 +1865,12 @@ func verify():
 	if not await check_mystery(take_pictures): return fail("mystery box")
 	if not await check_arrivals(take_pictures): return fail("hatch entry")
 	if not await check_actions(take_pictures): return fail("slide or blade")
+	if not check_progression(): return fail("career and Akimbo")
 	if not await check_gunsmith(take_pictures): return fail("gunsmith")
 	if not await check_forge(take_pictures): return fail("forge")
 	if not await check_town(take_pictures): return fail("Nuketown")
 	await get_tree().process_frame
-	print("PASS NACHTSCHICHT: 1000 waves, 3 locations, hits, instant next wave, 6 dispensers, upgrades, radio, bosses, loss, victory")
+	print("PASS NACHTSCHICHT: 1000 waves, 3 locations, hits, instant next wave, 6 dispensers, upgrades, endless bosses, loss")
 	get_tree().quit()
 
 func check_controls(take_pictures):
@@ -1870,6 +1929,13 @@ func check_controls(take_pictures):
 	return true
 
 # Walk each individual connection, including the turns and each side of a fork.
+func check_stations():
+	for st in yard.stations:
+		if st.kind not in ["power","door","bench","mystery","ammo","gun","perk"]:
+			printerr("Unexpected station: ",st.kind)
+			return false
+	return true
+
 func check_layout(report):
 	var seen={}
 	var guns={}
@@ -2067,9 +2133,9 @@ func check_passages():
 
 func check_frost(take_pictures):
 	winter=true
-	start(true,654)
+	start(654)
 	await get_tree().physics_frame
-	if not check_layout(true): return false
+	if not check_stations() or not check_layout(true): return false
 	if not yard.winter or key_id()!="frost-1-1" or yard.opened.size()!=5 or not yard.opened.has(8) or not yard.opened.has(10) or not yard.opened.has(12) or not yard.opened.has(13): return false
 	previous=state
 	change("pause")
@@ -2226,28 +2292,19 @@ func check_frost(take_pictures):
 			return false
 		crawler.node.free()
 		enemies=[]
-	for channel in radio_order:
-		for st in yard.stations:
-			if st.kind=="radio" and st.id==channel:
-				interact=st
-				use()
-	for st in yard.stations:
-		if st.kind=="tower":
-			interact=st
-			use()
-	if not echo: return false
+	wave=19
 	next_wave()
-	if boss!="Echogeber": return false
+	if boss!="Lotsin": return false
 	finish_wave()
 	if state!="draft": return false
-	start(false,654)
+	start(654)
 	await get_tree().physics_frame
-	if key_id()!="frost-0-1" or not yard.winter: return false
+	if key_id()!="frost-1-1" or not yard.winter: return false
 	for tick in 2400:
 		if state=="dead": break
 		step(1.0/60)
 	if state!="dead": return false
-	print("PASS: Frostwacht, both modes, 16 rooms, ",crossed," passage directions, purchases, all hatch routes, radio")
+	print("PASS: Frostwacht, 16 rooms, ",crossed," passage directions, purchases, all hatch routes, boss wave")
 	return true
 
 func check_mystery(take_pictures):
@@ -2298,7 +2355,7 @@ func check_mystery(take_pictures):
 	return true
 
 func check_armory(take_pictures):
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	money=4000
 	title_time=0
@@ -2397,7 +2454,7 @@ func check_armory(take_pictures):
 	return true
 
 func check_arrivals(take_pictures):
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	var a=yard.arrivals
 	var dt=1.0/60.0
@@ -2432,7 +2489,7 @@ func check_arrivals(take_pictures):
 	body.position=first.p
 	for i in 78: a.tick(self,dt)
 	if first.reserved or not enemies.is_empty() or spawn_list.size()!=1: return false
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	a=yard.arrivals
 	spawn_list=["Läufer"]
@@ -2449,7 +2506,7 @@ func check_arrivals(take_pictures):
 			turned=true
 	for i in 78: a.tick(self,dt)
 	if not turned or not enemies.is_empty() or spawn_list.size()!=1: return false
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	a=yard.arrivals
 	spawn_list=["Infizierter"]
@@ -2503,7 +2560,7 @@ func check_arrivals(take_pictures):
 	return true
 
 func check_actions(take_pictures):
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	var dt=1.0/60.0
 	yard.arrivals.next_warning=999
@@ -2545,7 +2602,7 @@ func check_actions(take_pictures):
 	begin_knife()
 	sweep_blade(0.1,0.65)
 	if enemies[0].hp!=before: return false
-	start(true,752)
+	start(752)
 	await get_tree().physics_frame
 	title_time=0
 	info_time=0
@@ -2601,6 +2658,64 @@ func check_actions(take_pictures):
 	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, timed slides, wall stop")
 	return true
 
+func check_progression():
+	for lvl in range(1,Arsenal.MAX_LEVEL+1):
+		var xp=Arsenal.threshold(lvl)
+		if Arsenal.level_for_xp(xp)!=lvl: return false
+		if lvl>1 and Arsenal.level_for_xp(xp-1)!=lvl-1: return false
+	var record=preload("res://career.gd").new()
+	record.begin_run()
+	record.settle(8,241)
+	record.settle(8,241)
+	if record.balance!=40 or not record.buy(0) or not record.buy(7) or not record.buy(13): return false
+	if record.balance!=22 or not record.buy(0) or record.buy(0): return false
+	var cfg=ConfigFile.new()
+	record.write_to(cfg)
+	Arsenal.write_to(cfg,{0:Arsenal.threshold(100)},{0:{"stock":4,"ammo":5}})
+	var copy=ConfigFile.new()
+	if copy.parse(cfg.encode_to_text())!=OK: return false
+	var restored=preload("res://career.gd").new()
+	restored.restore(copy)
+	if restored.balance!=8 or restored.ranks!=record.ranks: return false
+	if restored.damage_multiplier(0)!=1.08 or restored.perk(0)!=1 or restored.power(0)!=1.1: return false
+	if Arsenal.restore_from(copy).loadouts[0].ammo!=5: return false
+	record.balance=10000
+	for id in record.COUNT:
+		while record.cost(id)>0:
+			if not record.buy(id): return false
+		if record.buy(id) or record.ranks[id]!=5: return false
+	start(654)
+	for id in R.NAMES.size():
+		var full=R.gun(id,{"muzzle":4,"stock":4,"ammo":5})
+		if full.akimbo!=(id<5) or not full.mods.suppressed or full.mods.pierce_add!=1: return false
+		var preview=Actor.Guns.model(yard,full,true)
+		preview.free()
+		if id>=5: continue
+		weapon_xp[id]=Arsenal.threshold(11)
+		if equip_attachment(id,"stock",4): return false
+		weapon_xp[id]=Arsenal.threshold(12)
+		if not equip_attachment(id,"stock",4): return false
+		var base=mag(R.gun(id))
+		weapons[0]=loaded(id)
+		equip()
+		if not left_rig or held.has_node("SupportHand") or left_parts[0].has_node("SupportHand") or gun().ammo!=base*2: return false
+		shoot()
+		position_gun()
+		if shot_left or not flash.visible or left_parts[1].visible: return false
+		shoot()
+		position_gun()
+		if not shot_left or not left_parts[1].visible or gun().ammo!=base*2-2: return false
+		reload_weapon()
+		if reload_time<=0: return false
+		knife_out=true
+		position_gun()
+		if left_rig.visible or held.visible: return false
+	weapons[0]=loaded(16)
+	equip()
+	if left_rig or not held.visible: return false
+	print("PASS: 100 weapon levels, 5 dual pistols, 32 muzzle models, 18 permanent tracks, payout and save round trip")
+	return true
+
 func check_gunsmith(take_pictures):
 	weapon_xp.clear()
 	weapon_loadouts.clear()
@@ -2645,7 +2760,7 @@ func check_gunsmith(take_pictures):
 	if not gun().mods.has_glass or held.get_node_or_null("Glass")==null: return false
 	award_weapon_xp(16,5000)
 	award_weapon_xp(22,5000)
-	if weapon_level(16)!=Arsenal.MAX_LEVEL or weapon_level(22)!=Arsenal.MAX_LEVEL: return false
+	if weapon_level(16)!=10 or weapon_level(22)!=10: return false
 	for pair in [["optic",4],["muzzle",2],["underbarrel",3],["magazine",3],["stock",3]]:
 		if not equip_attachment(16,pair[0],pair[1]): return false
 	weapons[0]=loaded(16)
@@ -2683,7 +2798,7 @@ func check_gunsmith(take_pictures):
 
 func check_forge(take_pictures):
 	winter=true
-	start(true,654)
+	start(654)
 	await get_tree().physics_frame
 	for id in R.NAMES.size():
 		var sample=loaded(id)
@@ -2778,24 +2893,31 @@ func check_forge(take_pictures):
 		gun().ammo=mag(gun())
 		gun().reserve=capacity(gun())
 		equip()
+		flux_wait=0.
 		var point=Flux.chest(z)
 		if which==4: near.node.position=z.node.position+Vector3.FORWARD*.95
 		cam.look_at(point+Vector3.UP*.1)
 		if take_pictures:
 			for i in 6: await get_tree().process_frame
 		shoot()
-		if z.hp>=z.max: return false
+		if z.hp>=z.max or flux_wait!=Flux.COOLDOWN[which]: return false
 		var before=z.hp
 		match which:
 			0:
-				if z.slow<=0 or not z.ice.visible: return false
+				for target in enemies:
+					if target.slow<=0 or not target.ice.visible: return false
+				var health=near.hp
+				apply_hit(near,1,100.,6.,Vector3.FORWARD,Flux.chest(near),false)
+				if not is_equal_approx(health-near.hp,115.): return false
 			1:
-				Flux.tick(z,.25)
-				if z.ember<=0 or z.hp>=before: return false
+				for target in enemies:
+					if target.ember<=0: return false
+					Flux.tick(target,.25)
+				if z.hp>=before or near.hp>=near.max or far.hp>=far.max: return false
 			2:
 				if near.hp>=near.max or far.hp>=far.max: return false
 			3:
-				if z.push.z>=0 or near.push.x<=0: return false
+				if z.push.z>=0 or near.push.x<=0 or near.delay<.55 or near.hp>=near.max: return false
 			4:
 				if R.pierce_count(gun())!=4: return false
 				if near.hp>=near.max: return false
@@ -2804,9 +2926,39 @@ func check_forge(take_pictures):
 			kick=.35
 			position_gun()
 			await screenshot("element"+str(which),3)
+		# A fresh target and a re-equip must not bypass the shared timer.
+		var waiting=flux_wait
+		equip()
+		if flux_wait!=waiting: return false
+		if which==0:
+			near.slow=0.
+			Flux.tick(near,5.)
+			apply_hit(near,1,1.,2.,Vector3.FORWARD,Flux.chest(near),false)
+			if near.rime>0 or near.ice.visible: return false
+			if Flux.blast_targets(self,z,.5,6).size()!=1: return false
+			if Flux.blast_targets(self,z,4.,2)!=[z,near]: return false
+		if which==1:
+			var initial=near.hp
+			Flux.ignite_card(near,3.,20.,-1)
+			Flux.tick(near,2.)
+			if not is_equal_approx(initial-near.hp,near.burn_dps*1.55+40.): return false
+			if near.ember>0 or near.fire<=0: return false
+			# Put a solid partition between the center and the closest neighbor.
+			var wall=StaticBody3D.new()
+			var collision=CollisionShape3D.new()
+			collision.shape=BoxShape3D.new()
+			collision.shape.size=Vector3(.1,3.,1.)
+			wall.add_child(collision)
+			yard.add_child(wall)
+			wall.global_position=(Flux.chest(z)+Flux.chest(near))*.5
+			await get_tree().physics_frame
+			var visible_targets=Flux.blast_targets(self,z,4.,6)
+			wall.free()
+			if near in visible_targets or far not in visible_targets: return false
+		if which==4 and R.pierce_count(gun(),false)!=1: return false
 		for target in enemies: target.node.free()
 		enemies.clear()
-	print("PASS: rime, burn ticks, chain arcs, shockwave, steel penetration")
+	print("PASS: group frost, vulnerability, area burn, card stacking, walls, range and target caps, chain arcs, interrupt, penetration")
 	return true
 
 func check_town_shortcuts():
@@ -2923,11 +3075,22 @@ func check_town(take_pictures):
 	if take_pictures:
 		menu()
 		await screenshot("townmenu")
-	start(true,654)
+		var nav=InputEventKey.new()
+		nav.pressed=true
+		var initial=difficulty
+		for action in [KEY_DOWN,KEY_TAB,KEY_DOWN,KEY_LEFT,KEY_RIGHT]:
+			nav.keycode=action
+			_input(nav)
+			if action==KEY_LEFT and difficulty!=posmod(initial-1,3): return false
+			await get_tree().process_frame
+			await get_tree().process_frame
+		if difficulty!=initial or pad_index!=2: return false
+		print("PASS: menu focus, tab, difficulty in both directions")
+	start(654)
 	await get_tree().physics_frame
 	title_time=0
 	info_time=0
-	if not town or not key_id().begins_with("town-1-") or yard.opened.size()!=13: return false
+	if not check_stations() or not town or not key_id().begins_with("town-1-") or yard.opened.size()!=13: return false
 	if take_pictures:
 		cam.rotation.x=.114
 		await screenshot("town")
@@ -3026,16 +3189,6 @@ func check_town(take_pictures):
 					valid=false
 					break
 	if not valid: return false
-	for channel in radio_order:
-		for st in yard.stations:
-			if st.kind=="radio" and st.id==channel:
-				interact=st
-				use()
-	for st in yard.stations:
-		if st.kind=="tower":
-			interact=st
-			use()
-	if not echo: return false
 	body.velocity=Vector3.ZERO
 	for h in yard.arrivals.hatches:
 		for other in yard.arrivals.hatches:
@@ -3058,18 +3211,20 @@ func check_town(take_pictures):
 		walker.node.free()
 		enemies=[]
 	if not valid: return false
-	next_wave()
-	if boss!="Echogeber": return false
-	start(false,655)
+	finish_wave()
+	if state!="draft": return false
+	choice(0)
+	if wave!=2 or state!="fight": return false
+	start(655)
 	await get_tree().physics_frame
-	if not key_id().begins_with("town-0-"): return false
+	if not key_id().begins_with("town-1-"): return false
 	for k in 1800:
 		step(1./60.)
 		if hp<=0: break
 	if hp>0:
 		printerr("No zombie pressure at spawn")
 		return false
-	print("Nuketown PASS: both modes, 16 sectors, ",yard.arrivals.hatches.size()," pursuits, gates, stations, stairs, radio and wave")
+	print("Nuketown PASS: 16 sectors, ",yard.arrivals.hatches.size()," pursuits, gates, stations, stairs and wave")
 	return true
 
 func fail(reason):

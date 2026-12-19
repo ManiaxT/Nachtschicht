@@ -16,7 +16,10 @@ void fragment(){
 	float lawn=smoothstep(.20,.78,.32*broad+.46*patch+.22*grit);
 	vec3 grass=mix(vec3(.048,.092,.022),vec3(.142,.252,.062),lawn);
 	float mow=smoothstep(.42,.58,abs(fract((p.x+p.y*.23)*.21)-.5)*2.);
-	grass*=.74+.24*grit+.18*speck+.085*mow;
+	float blades=texture(grain,p*vec2(23.,5.)+patch*.094).r;
+	float straw=smoothstep(.57,.74,.39*broad+.45*patch+.16*blades);
+	grass=mix(grass,vec3(.236,.209,.072),straw*.53);
+	grass*=.67+.21*grit+.18*speck+.112*mow+.156*blades;
 	// Soft noise-warped suburban yard envelope covering outer bungalow blocks before fading to Mojave desert.
 	float yard_n=broad*9.0+patch*3.5;
 	float edge=max(abs(p.x)-70.,max(-p.y-46.,p.y-62.));
@@ -47,10 +50,18 @@ void fragment(){
 	vec3 road=vec3(.105,.111,.118)*(.68+.28*patch+.30*broad+.16*grit+.10*speck-.22*tires);
 	road=mix(road,vec3(.84,.61,.23),band(lane,.036)*smoothstep(10.55,10.95,p.y)*smoothstep(.34,.64,grit));
 	road+=vec3(.047,.031,.02)*smoothstep(-1.45,.0,d+.31*patch);
+	// Aggregate, fine branching tar seams and worn skid marks from the turn.
+	vec2 fault=p+vec2(grit,patch)*.107+vec2(patch,broad)*.59;
+	float fissure=abs(texture(grain,fault*.165).r-.52);
+	float crack=(1.-smoothstep(.001,.003+fwidth(fissure),fissure))*smoothstep(.56,.73,patch);
+	float skid=abs(length(vec2(p.x-1.6,p.y-2.7))-5.68);
+	float rubber=band(skid-.853,.128)*smoothstep(-3.,3.,p.y)*smoothstep(.29,.64,patch);
+	road*=1.-.56*crack-.46*rubber-.19*smoothstep(.65,.8,speck);
+	road+=vec3(.044,.045,.045)*smoothstep(.69,.86,grit);
 	float on_road=1.-smoothstep(-.05,.0,d);
 	ground=mix(ground,road,on_road);
 	ground*=1.-.49*band(d,.093)-.18*band(d-2.125,.089);
-	float h=.007*patch+.0035*grit+.0022*speck-.0065*jointwalk;
+	float h=.007*patch+.0035*grit+.0022*speck-.0065*jointwalk*on_walk*(1.-on_road)-.007*on_road*crack;
 	vec3 dx=dFdx(VERTEX),dy=dFdy(VERTEX);
 	vec3 rx=cross(dy,NORMAL),ry=cross(NORMAL,dx);
 	float det=dot(dx,rx);

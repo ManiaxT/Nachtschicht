@@ -8,10 +8,8 @@ Nachtschicht.exe und Nachtschicht.pck müssen im selben Ordner bleiben.
 Nachtschicht.exe starten. Eine separate Godot-Installation ist zum Spielen nicht nötig.
 
 Im Hauptmenü wechselt „Karte“ zwischen Frostwacht, Nuketown und Hafen.
-Die Auswahl bleibt gespeichert. Rekorde zählen für jede Karte getrennt.
-Alle drei Karten unterstützen die zwei Spielmodi.
-„Endlos“ startet direkt bei Runde 1 und läuft ohne feste Rundengrenze.
-„Funkspur“ endet mit dem Sieg über den Echogeber und seine Begleithorde.
+Die Auswahl bleibt gespeichert. Rekorde zählen je Karte und Schwierigkeit.
+„Endlos starten“ beginnt bei Runde 1. Es gibt keine feste Rundengrenze.
 
 FROSTWACHT
 Du startest im Burghof. Die Rampe unter dem goldenen Stern führt zum Torhaus.
@@ -22,8 +20,7 @@ Seiten des Brunnens und die breiten Brücken, um Verfolger abzuschütteln.
 Bei Strom öffnen sich zwei Netztore zwischen Galerie und Ostturm sowie
 zwischen Gruft und Eiskeller. Der Plan zeigt Netztore in Orange und
 käufliche Tore in Grau. Der Pfeil zeigt deinen Standort und die Blickrichtung.
-Die Funkempfänger stehen im Westturm, im Ostturm und im Ossuarium.
-Der Sender steht oben in der Sternwarte. Tab zeigt Wege und Stationsnamen.
+Tab zeigt Wege und Stationsnamen.
 Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
 
 NUKETOWN
@@ -36,8 +33,6 @@ Oben kannst du aus den offenen Fenstern springen oder über die Außentreppe
 in den Garten laufen. Spring hinten oder seitlich auf die Ladefläche des
 roten Lasters. Auch Zombies können hinaufklettern. Tab zeigt den
 Lageplan mit den Treppen in Gelb. Du findest ihn auch in Nuketown.png.
-Die Funkgeräte A und B stehen in den Häusern, C in der Feuerwache.
-Der Sender steht links vor der Feuerwache.
 
 STEUERUNG ANPASSEN
 Öffne „Steuerung & Maus“ im Hauptmenü oder im Pausenmenü mit Esc.
@@ -109,8 +104,9 @@ G stößt sichtbare Zombies in bis zu 6,5 Metern Entfernung zurück und
 verlangsamt sie. Bosse widerstehen einem Teil der Wirkung. Die Schockwelle
 ist nach neun Sekunden wieder bereit.
 
-Beide Zeiten stehen unter der Lebensanzeige. Der Perk „Taktgeber“
-verkürzt die Abklingzeiten um 30 Prozent.
+Unter der Lebensanzeige siehst du von links nach rechts die Ladebalken
+für Dash, Schockwelle und Slide. Der Perk „Taktgeber“ verkürzt die
+Abklingzeiten von Dash und Schockwelle um 30 Prozent.
 
 GRAFIK
 „Hoch“ zeigt unter anderem dynamische Zombieschatten, Reflexionen,
@@ -143,12 +139,41 @@ DIE ERSTEN RUNDEN
    das Tor zur Westgarage.
    Betätige ihn mit E. Die sechs Getränkeautomaten leuchten dann auf.
    Am Automaten stehen Preis und Wirkung. E kauft ein Getränk. Bis zu vier
-   Perks können gleichzeitig aktiv sein. Die Farben findest du im HUD wieder.
+   Perks können gleichzeitig aktiv sein. Über der Lebensanzeige siehst du
+   die gleichen Symbole wie auf den Automaten. Der Doppelpfeil steht für
+   Schnellzug, der Kreispfeil für Ladehilfe und der Blitz für Taktgeber.
+   Die Pulslinie zeigt Regeneration, das Kreuz Vitalität und der Pfeil
+   nach oben Selbstrettung an.
 4. Nach dem Einschalten des Stroms kannst du an der Resonanzschmiede deine
    aktive Waffe aufwerten. Halte Tab gedrückt und suche nach „Schmiede“. In
    Frostwacht stehen die beiden Geräte in der Schmiede und in der Zisterne.
 5. Jede überlebte Runde bringt eine von drei Karten. Nach deiner Wahl
    startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.
+
+WAFFEN-EDITOR
+Abschüsse geben der Waffe XP bis Level 100. Wähle im Editor eine Waffe und
+dann einen der sechs Aufsatzplätze. Deine Auswahl bleibt gespeichert.
+
+Ab Level 12 kannst du bei jeder Pistole unter Griff / Schaft Akimbo wählen.
+Halte Feuer oder Zielen, um abwechselnd mit beiden Pistolen aus der Hüfte
+zu schießen. Die Anzeige zählt beide Magazine zusammen. R lädt beide nach.
+Die Feuerrate steigt um 70 %, die Streuung um 55 % und die Nachladezeit
+um 25 %. Andere Waffen erhalten stattdessen den Sturmgriff.
+
+Ab Level 35 ist der Wirbeldämpfer verfügbar. Unter Munition findest du
+Hohlspitz (15), Hartkern (25), Hochgeschwindigkeit (45), Überdruck (70)
+und Meisterladung (100).
+
+MARKEN UND UPGRADES
+Bei einer Niederlage oder über Pause → Partie abrechnen erhältst du
+2 Marken pro überlebter Runde und 1 Marke je 10 Abschüsse. Du kannst sie
+direkt nach der Partie oder im Hauptmenü unter Upgrades ausgeben.
+Jeder der 18 Bereiche hat fünf dauerhafte Ränge. Sie kosten nacheinander
+6, 14, 28, 45 und 75 Marken. Wähle den Preis, um einen Rang zu kaufen.
+
+Für Waffenklassen gibt es 4 % mehr Schaden pro Rang. Verbesserungen für
+Perks wirken, sobald du das Getränk in der Partie kaufst. Elementränge
+verstärken den jeweiligen Schmiedeeffekt um 10 % pro Rang.
 
 RESONANZSCHMIEDE
 T zeigt das nächste Element an. Mit E kaufst du die angezeigte Stufe und
@@ -162,19 +187,32 @@ Jede Stufe bringt gleichzeitig 20 % mehr Grundschaden, 4 % mehr Feuerrate
 und 10 % mehr Magazin und Reserve. Die Boni beziehen sich auf die Grundwerte.
 Kleine Magazine erhalten mindestens einen Schuss pro Stufe. Die Waffe wird
 direkt aufgefüllt. Der neue Name trägt die Stufe als römische Zahl. Der
-ursprüngliche Waffenname und das Element stehen über der Waffenlevel-Anzeige.
+ursprüngliche Waffenname und das Element stehen neben der Munitionsanzeige.
 
-Stufe 1 kostet 2.500 Punkte, Stufe 5 kostet 8.100, Stufe 10 kostet 19.600,
-Stufe 15 kostet 36.100 und Stufe 20 kostet 57.600. Alle 20 Stufen zusammen
-kosten 487.000 Punkte pro Waffe. Beim Wechsel zwischen den beiden Plätzen
+Stufe 1 kostet 2.500 Punkte, Stufe 5 kostet 6.100, Stufe 10 kostet 11.725,
+Stufe 15 kostet 18.600 und Stufe 20 kostet 26.725. Alle 20 Stufen zusammen
+kosten 263.750 Punkte pro Waffe. Beim Wechsel zwischen den beiden Plätzen
 bleiben die Stufen erhalten. Ersetzt du eine Waffe oder endet die Partie,
 gehen ihre Schmiedestufen verloren. Waffen-EP und Aufsätze bleiben erhalten.
 
-Frost    Eiskristalle bremsen das getroffene Ziel.
-Feuer    Flammen verursachen 1,8 Sekunden lang zusätzlichen Schaden.
-Blitz    Lichtbögen springen auf bis zu drei weitere sichtbare Ziele über.
-Druck    Eine Welle stößt das Ziel und Gegner in seiner Nähe zurück.
-Metall   Geschosse durchdringen bis zu drei zusätzliche Gegner.
+Frost    Bremst 4 bis 6 Gegner im Umkreis von 3 bis 4 m. Solange die
+         Eiskristalle sichtbar sind, richten Folgetreffer 15 % mehr Schaden an.
+Feuer    Zündet 3 bis 5 Gegner im Umkreis von 2,5 bis 3,5 m für 1,8 s an.
+         Das Hauptziel erleidet mehr Brandschaden als seine Nachbarn.
+Blitz    Springt sofort auf 2 bis 4 weitere Gegner über. Jeder Sprung
+         reicht bis zu 4,5 m und verliert 18 % Schaden.
+Druck    Stößt Gegner zurück, unterbricht normale Nahkampfangriffe und
+         verletzt weitere Gegner im Umkreis von 2 bis 3 m.
+Metall   Durchdringt bis zu drei zusätzliche Gegner in einer Linie.
+
+Alle Zielzahlen sind Obergrenzen. Auf Schmiedestufe 10 und 20 treffen
+Frost, Feuer und Blitz jeweils einen weiteren Gegner. Wände blockieren
+die Ausbreitung. Zusätzliche Flammen von Karten brennen unabhängig weiter.
+
+Die Schmiedeeffekte teilen sich eine Abklingzeit. Der kleine Balken unter
+dem Element füllt sich nach dem Auslösen wieder auf. Frost und Metall
+brauchen 2 Sekunden, Feuer 2,5, Blitz 3 und Druck 3,5 Sekunden. Auch ein
+Waffenwechsel überspringt die Wartezeit nicht.
 
 BODENLUKEN
 Nuketown hat 27 Einstiege. In Frostwacht und im Hafen sind es zwei je Gebiet.
@@ -185,13 +223,6 @@ Sind Wege offen, kommen viele Gegner aus den Nachbarräumen.
 Auf normaler Schwierigkeit beginnt Runde 1 mit neun Zombies.
 Bis zu 42 Gegner können gleichzeitig aktiv sein. Auf langen Wegen
 holen sie schneller auf und bremsen in deiner Nähe wieder ab.
-
-FUNKSIGNAL
-Die Anzeige zeigt nach dem Einschalten die Reihenfolge der Empfänger.
-Suche auf dem Plan Funk A, B und C und aktiviere sie in der vorgegebenen
-Reihenfolge. Am Sender rufst du den Echogeber für die nächste Runde.
-Halte Abstand zu seinem leuchtenden Ring. Im Endlosmodus ist diese Aufgabe
-freiwillig. Auch nach einem Sieg geht die Partie dort weiter.
 
 PROFIL
 Rekorde, Startwaffe und Optionen liegen in
