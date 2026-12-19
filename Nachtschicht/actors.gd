@@ -34,9 +34,9 @@ const METAL=Sculpt.METAL
 const GLOW=Sculpt.GLOW
 const GLASS=Sculpt.GLASS
 
-const SKIN_BASE="5b624f"
-const SKIN_PALE="5e6770"
-const SKIN_FERAL="63483e"
+const SKIN_BASE="84725a"
+const SKIN_PALE="988e7c"
+const SKIN_FERAL="7c6350"
 const BRUISE="3e2220"
 const GORE="3c0f0e"
 const GORE_BRIGHT="5d1614"
@@ -50,85 +50,104 @@ const BRONZE="8a5b2e"
 const BRONZE_DARK="52361c"
 const BRASS="b08242"
 
-static func _skull_base(f,skin,jaw_drop=0.0,width=1.0,tall=1.0,glow_eye="ff581c",eye_scale=1.0):
-	# Gaunt 16-sided cranium + sunken brow/cheekbone/jaw anatomy.
-	f.shape([
-		[-0.135*tall,0.062*width,0.072,-0.044],
-		[-0.088*tall,0.098*width,0.108,-0.022],
-		[-0.015*tall,0.126*width,0.132,-0.004],
-		[0.056*tall,0.138*width,0.146,0.002],
-		[0.126*tall,0.124*width,0.130,0.010],
-		[0.168*tall,0.084*width,0.092,0.016],
-		[0.184*tall,0.028*width,0.046,0.018]
-	],skin,Vector3.ZERO,Vector3.ZERO,16,FLESH)
-	# Neck tendons entering collar cleanly.
-	f.shape([[-0.20,0.066*width,0.074,0.010],[-0.11,0.074*width,0.080,0.004]],BRUISE,Vector3.ZERO,Vector3.ZERO,12,FLESH)
+static func _skull_base(f,skin,jaw_drop=0.0,width=1.0,tall=1.0,glow_eye="e99951",eye_scale=1.0):
+	# Frontal depth samples across the nose, orbit, cheekbone and temple.
+	# Each row continues around the occiput to form one closed head.
+	var drop=jaw_drop*.55-.016
+	var sections=[
+		[-.151-drop,.042,.111,.108,.101,.091,.077,.068,.025],
+		[-.131-drop,.073,.131,.13,.115,.084,.057,.036,.009],
+		[-.113-drop,.088,.128,.122,.106,.066,.046,.023,-.013],
+		[-.091-drop,.095,.082,.083,.086,.084,.064,.03,-.034],
+		[-.066,.099,.098,.098,.104,.091,.065,.028,-.057],
+		[-.052,.101,.14,.139,.126,.094,.069,.033,-.074],
+		[-.031,.109,.143,.139,.12,.099,.092,.044,-.086],
+		[-.013,.115,.17,.138,.119,.118,.098,.049,-.102],
+		[.004,.116,.169,.13,.107,.099,.09,.047,-.117],
+		[.024,.112,.156,.121,.092,.089,.092,.043,-.128],
+		[.045,.111,.142,.133,.125,.12,.094,.046,-.131],
+		[.062,.116,.143,.146,.142,.129,.101,.051,-.134],
+		[.103,.119,.129,.13,.126,.115,.094,.054,-.131],
+		[.139,.11,.105,.105,.102,.093,.074,.042,-.119],
+		[.17,.078,.066,.066,.062,.054,.042,.018,-.091],
+		[.184,.033,.021,.021,.018,.014,.006,-.002,-.053]]
+	var rings=[]
+	var profile=[0.,.17,.35,.59,.82,.966]
+	for row in sections:
+		var ring=[]
+		for j in range(-5,6):
+			var x=profile[absi(j)]*signi(j)*row[1]
+			var y=row[0]
+			if j<0 and y<.05: y+=.005*sin(j*1.35)
+			if row[0] in [.024,.045,.062]: y+=.004*(absi(j)-2)
+			ring.append(Vector3(x*width,y*tall,-row[2+absi(j)]))
+		for j in 9:
+			var a=j*PI/8.
+			ring.append(Vector3(cos(a)*row[1]*width,row[0]*tall,lerpf(-row[7]*.29,-row[8],sin(a))))
+		rings.append(ring)
+	var first=f.verts.size()
+	f._emit_loft(rings,Vector3.DOWN,Vector3.UP,Color(skin),FLESH,true,0.)
+	for i in sections.size():
+		for j in range(-5,6):
+			var k=first+i*20+j+5
+			if i in [8,9,10] and absi(j) in [2,3]:
+				f.colors[k]=Color("352522" if i!=9 else "160f10")
+			elif i in [2,3,4,5] and absi(j)<=(3 if j<0 else 2):
+				f.colors[k]=Color("581915")
+			elif i in [4,5,6] and absi(j) in [3,4]:
+				f.colors[k]=Color("6b4c39" if j>0 else "60271e")
+			elif i in [11,12,13] and j in [2,3] and i+j==15:
+				f.colors[k]=Color("692722")
 	for s in [-1,1]:
-		# Prominent cheekbones & sunken temple hollows.
-		f.oval(Vector3(s*0.090*width,-0.024,-0.098),Vector3(0.036,0.024,0.030),skin,Vector3(0,0,s*0.18),12,FLESH)
-		f.oval(Vector3(s*0.122*width,0.000,0.002),Vector3(0.020,0.038,0.026),BRUISE,Vector3(0,0,0),10,FLESH)
-		# Dark sunken eye sockets & heavy brow ridge.
-		f.oval(Vector3(s*0.056*width,0.022,-0.120),Vector3(0.044,0.032,0.024),INK,Vector3(0,-0.25*s,0.14*s),12,FLESH)
-		f.oval(Vector3(s*0.054*width,0.056,-0.130),Vector3(0.062,0.020,0.022),skin,Vector3(0.15,-0.22*s,0.22*s),12,FLESH)
-		# Recessed glowing infected eyes positioned strictly in FRONT of socket cavity!
-		f.oval(Vector3(s*0.054*width,0.021,-0.148),Vector3(0.020*eye_scale,0.013*eye_scale,0.012),glow_eye,Vector3(0,-0.22*s,0),10,GLOW)
-		# Dark nostrils.
-		f.oval(Vector3(s*0.012,-0.028,-0.160),Vector3(0.008,0.006,0.007),INK,Vector3.ZERO,8,FLESH)
-	# Bridge of decayed nose.
-	f.shape([[-0.034,0.023,0.024,-0.142],[0.028,0.013,0.016,-0.130]],BRUISE,Vector3.ZERO,Vector3.ZERO,10,FLESH)
-	# Open wet mouth cavity & hinged decayed lower jaw.
-	var joff=-jaw_drop
-	f.oval(Vector3(0,-0.078+joff*0.4,-0.122),Vector3(0.068*width,0.048+jaw_drop*0.65,0.030),GORE,Vector3(0.12,0,0),12,WOUND)
-	f.oval(Vector3(0,-0.076+joff*0.4,-0.140),Vector3(0.056*width,0.036+jaw_drop*0.58,0.018),INK,Vector3.ZERO,12,FLESH)
-	f.oval(Vector3(0,-0.132+joff,-0.104),Vector3(0.064*width,0.036,0.058),skin,Vector3(0.22*jaw_drop*10.0,0,0),12,FLESH)
-	# Asymmetrical ragged ivory upper & lower teeth.
-	for i in range(-3,4):
-		var tx=0.0145*i*width
-		var tz=-0.152+absf(tx)*0.22
-		if i!=2:
-			f.tube(Vector3(tx,-0.044,tz),Vector3(tx*0.97,-0.062-0.004*(absi(i)%2),tz-0.002),0.0065,0.0032,IVORY,6,BONE)
-		if i!=-1:
-			f.tube(Vector3(tx,-0.112+joff,tz),Vector3(tx*0.96,-0.095+joff+0.003*(absi(i)%2),tz-0.002),0.0060,0.0030,IVORY_AGED,6,BONE)
+		var x=.053*s*width
+		f.oval(Vector3(x,.022,-.107),Vector3(.027,.011,.012),"1b1010",Vector3(0,-s*.2,s*.16),10,FLESH)
+		f.oval(Vector3(x,.022,-.119),Vector3(.007,.0039,.003)*eye_scale,glow_eye,Vector3(0,-s*.2,0),8,GLOW)
+		f.shape([[-.026,.011,.009],[-.016,.016,.017],[.007,.009,.009]],"665040",Vector3(.013*s,0,-.142),Vector3(.19,0,-s*.3),8,FLESH)
+		f.oval(Vector3(.012*s,-.022,-.159),Vector3(.007,.005,.004),INK,Vector3(.43,0,s*.26),8,FLESH)
+		f.shape([[-.041,.008,.009],[-.015,.018,.019],[.016,.016,.024],[.028,.01,.014]],skin,Vector3(.112*s,0,.001),Vector3(.19,0,-.18*s),8,FLESH)
 
-static func _build_head(head,kind,cloth):
-	var key="zhead_v2_"+kind
+	# Recessed mouth with two broken, discoloured dental arches.
+	f.shape([[-.116-drop,.024,.009,-.117],[-.103-drop,.041,.013,-.106],[-.074,.048,.016,-.108],[-.052,.036,.01,-.124]],"160c0c",Vector3.ZERO,Vector3.ZERO,10,FLESH)
+	for i in range(-4,5):
+		var x=.0097*i*width
+		var z=-.139+.019*pow(i/4.,2.)
+		var enamel="867456" if absi(i)<2 else "6e563e"
+		var len=.009+.003*cos(i*3.1)
+		f.shape([[-len,.0032,.0027],[0.,.005,.004],[.006,.0044,.003]],enamel,Vector3(x,-.055+.001*i,z),Vector3(-.25,-x*9,i*.054),7,BONE)
+		if i!=-2:
+			f.shape([[-.006,.004,.004],[.004,.004,.003],[len,.002,.002]],enamel,Vector3(x*.92,-.111-drop+.002*cos(i*4.),z+.009),Vector3(-.15,-x*9,.11*i),7,BONE)
+	f.tube(Vector3(-.038,-.112-drop,-.112),Vector3(-.029,-.141-drop,-.115),.007,.003,GORE,6,WOUND)
+	f.tube(Vector3(.063,.115,-.103),Vector3(.023,.055,-.145),.004,.002,"633629",6,WOUND)
+
+static func _field_helmet(f):
+	var tilt=Vector3(.065,.08,-.068)
+	f.shape([[.026,.156,.173],[.038,.158,.176],[.055,.15,.166],[.126,.14,.149],[.181,.103,.119],[.199,.055,.064]],"4d503b",Vector3.ZERO,tilt,16,METAL)
+	f.shape([[.019,.156,.176],[.028,.165,.183],[.035,.162,.18]],"292a21",Vector3.ZERO,tilt,16,METAL)
+	f.shape([[.063,.15,.166],[.088,.148,.161]],"3a3827",Vector3.ZERO,tilt,16,CLOTH)
+	for s in [-1,1]:
+		f.tube(Vector3(s*.14,.028,0),Vector3(s*.099,-.117,-.038),.008,.007,DARK_LEATHER,6,LEATHER)
+		f.plate(Vector3(.104*s,-.086,-.035),Vector3(.016,.017,.024),"786349",Vector3.ZERO,METAL,.002)
+
+static func _build_head(head,kind,cloth,variant):
+	var key="head/"+kind+str(variant)
 	var f=Sculpt.new()
 	if not Sculpt.cache.has(key):
 		match kind:
 			"Infizierter":
-				_skull_base(f,SKIN_BASE,0.0,1.0,1.0,"ff581c",1.0)
-				# Flush bruised jaw laceration (not a protruding cherry bump!).
-				f.tube(Vector3(0.062,-0.072,-0.128),Vector3(0.118,-0.044,-0.062),0.011,0.008,BRUISE,8,WOUND,true,Vector3(0.012,-0.006,-0.008))
-				f.tube(Vector3(0.068,-0.070,-0.128),Vector3(0.106,-0.050,-0.080),0.0055,0.004,IVORY_AGED,6,BONE)
-				# Matted dark harbor hair cap + stray strands.
-				f.shape([[0.058,0.142,0.152,0.008],[0.116,0.145,0.158,0.012],[0.168,0.106,0.124,0.016],[0.190,0.042,0.062,0.018]],"23211e",Vector3(0,0.006,0.012),Vector3(-0.18,0,0.16),16,CLOTH)
-				for i in 4:
-					f.tube(Vector3(-0.075+i*0.024,0.130,-0.098),Vector3(-0.060+i*0.026,0.064,-0.138),0.011,0.004,"25221f",6,CLOTH,true,Vector3(0.006,0.01,-0.012))
-				# Bruised gash across forehead.
-				f.tube(Vector3(-0.080,0.105,-0.112),Vector3(0.010,0.072,-0.138),0.008,0.005,GORE,6,WOUND,true,Vector3(0,0.01,-0.008))
+				_skull_base(f,SKIN_BASE,.012 if variant else .032)
+				if variant==1: _field_helmet(f)
+				elif variant==2:
+					# Remnants of cropped hair leave the temples exposed.
+					f.shape([[.086,.12,.086,.049],[.135,.117,.127,.014],[.174,.081,.087,.014],[.189,.034,.044,.014]],"37312a",Vector3.ZERO,Vector3(-.094,0,.051),14,CLOTH)
 			"Läufer":
-				_skull_base(f,SKIN_FERAL,0.048,0.92,1.06,"ff3212",1.18)
-				# Exposed sinewy neck tendons pulled taut for feral sprint scream.
+				_skull_base(f,SKIN_FERAL,.056,.95,1.01,"f58031",.93)
 				for s in [-1,1]:
-					f.tube(Vector3(s*0.066,-0.21,-0.010),Vector3(s*0.048,-0.096,-0.072),0.013,0.009,GORE_BRIGHT,8,WOUND,true,Vector3(s*0.012,0,-0.018))
-					f.tube(Vector3(s*0.092,0.090,-0.062),Vector3(s*0.042,0.148,-0.034),0.006,0.003,GORE,6,WOUND)
-				# Bloody jaw smears & fang elongation.
-				f.oval(Vector3(0,-0.138,-0.128),Vector3(0.054,0.026,0.024),GORE_BRIGHT,Vector3.ZERO,10,WOUND)
-				for s in [-1,1]:
-					f.tube(Vector3(s*0.034,-0.046,-0.145),Vector3(s*0.036,-0.078,-0.148),0.007,0.0025,IVORY,6,BONE)
-				# Fresh scalp laceration.
-				f.oval(Vector3(-0.032,0.146,-0.048),Vector3(0.052,0.024,0.068),GORE,Vector3(0.18,0,0.35),10,WOUND)
+					f.tube(Vector3(s*.091,-.04,-.083),Vector3(s*.046,-.127,-.11),.008,.004,GORE,8,WOUND)
+				f.tube(Vector3(-.075,.142,-.068),Vector3(.007,.106,-.129),.009,.004,GORE,8,WOUND)
 			"Rufer":
-				_skull_base(f,SKIN_PALE,0.068,0.96,1.04,"c845ef",1.10)
-				# Distended shrieking throat cavity glowing violet-magenta!
-				f.oval(Vector3(0,-0.096,-0.126),Vector3(0.038,0.044,0.018),"b23ce0",Vector3.ZERO,12,GLOW)
-				f.oval(Vector3(0,-0.172,-0.048),Vector3(0.060,0.046,0.046),"422452",Vector3.ZERO,12,WOUND)
+				_skull_base(f,SKIN_PALE,.067,.95,1.02,"c983ba")
 				for s in [-1,1]:
-					f.tube(Vector3(s*0.088,-0.19,-0.040),Vector3(s*0.052,-0.065,-0.105),0.0085,0.004,"9c35d4",8,GLOW,true,Vector3(s*0.014,0,-0.018))
-				# Wild ragged hair tufts sticking from sides & crown.
-				for i in 5:
-					var a=-1.0+i*0.5
-					f.tube(Vector3(sin(a)*0.115,0.115,cos(a)*0.025+0.035),Vector3(sin(a)*0.158,0.180,cos(a)*0.055+0.065),0.018,0.005,"2b2632",6,CLOTH,true,Vector3(0,0.02,0.02))
+					f.tube(Vector3(s*.062,-.164,-.044),Vector3(s*.065,-.079,-.083),.009,.004,"723054",7,WOUND)
 			"Kletterer":
 				_skull_base(f,SKIN_BASE,0.0,0.96,1.0,"4dff94",1.0)
 				# Tight rigging hood & rubber respirator mask.
@@ -243,7 +262,54 @@ static func _build_head(head,kind,cloth):
 					f.tube(Vector3(s*0.142,-0.008,0.006),Vector3(s*0.066,-0.114,-0.104),0.009,0.007,BRASS,8,METAL,true,Vector3(s*0.012,-0.020,-0.015))
 				# Small crown signal fin.
 				f.plate(Vector3(0,0.214,0.016),Vector3(0.018,0.074,0.112),"7d4a6f",Vector3(-0.22,0,0),METAL,0.003)
-	f.attach(head,key)
+	var mesh=f.attach(head,key)
+	mesh.scale=Vector3(.74,.795,.76) if kind!="Taucher" else Vector3(.84,.9,.84)
+
+static func _fatigues(f,cloth,runner):
+	var flap="684233" if runner else "626047"
+	var seam="362c22"
+	# Separate collar, placket and bellow pockets follow the chest taper.
+	f.shape([[.522,.154,.133,-.031],[.574,.145,.119,-.031],[.641,.113,.098,-.035]],seam,Vector3.ZERO,Vector3.ZERO,12,CLOTH)
+	for s in [-1,1]:
+		f.plate(Vector3(s*.078,.546,-.173),Vector3(.087,.139,.028),flap,Vector3(-.29,s*-.34,s*-.52),CLOTH,.006)
+		f.plate(Vector3(s*.177,.577,-.063),Vector3(.122,.025,.089),flap,Vector3(.15,0,-s*.31),CLOTH,.005)
+		var rot=Vector3(-.15,-s*.28,s*.062)
+		var chest=Vector3(.116*s,.384,-.165)
+		f.plate(chest,Vector3(.123,.122,.034),flap,rot,CLOTH,.009)
+		f.plate(chest+Vector3(0,.044,-.021),Vector3(.128,.047,.015),cloth,rot,CLOTH,.004)
+		f.plate(chest+Vector3(0,.037,-.031),Vector3(.014,.014,.006),seam,rot,METAL,.002)
+		var pouch=Vector3(.126*s,.053,-.119)
+		f.plate(pouch,Vector3(.095,.112,.075),"43372b",rot,LEATHER,.009)
+		f.plate(pouch+Vector3(0,.031,-.04),Vector3(.103,.057,.018),"66523a",rot,CLOTH,.005)
+		for j in 5:
+			var a=Vector3(s*(.021+j*.031),.012,-.13+.012*j)
+			f.tube(a,a+Vector3(s*.017,-.089+.042*sin(j*4.+s),-.017),.029,.006,cloth,5,CLOTH,false)
+	for i in 6:
+		var y=.117+i*.063
+		var z=-.144-.054*smoothstep(.15,.43,y)
+		f.plate(Vector3(.001,y,z),Vector3(.029,.074,.014),flap,Vector3(-.135,0,.065),CLOTH,.003)
+		f.plate(Vector3(0,y,z-.009),Vector3(.011,.013,.005),seam,Vector3.ZERO,METAL,.002)
+	# Webbing from the left shoulder down to the belt, with two keepers.
+	var strap=[Vector3(.164,.586,-.094),Vector3(.151,.523,-.197),Vector3(.121,.379,-.212),Vector3(.089,.236,-.141),Vector3(.069,.085,-.143)]
+	for j in range(1,strap.size()):
+		var p=strap[j-1]
+		var q=strap[j]
+		var dir=(p-q).normalized()
+		var angle=Vector3(asin(dir.z),0.,-atan2(dir.x,dir.y))
+		f.plate((p+q)*.5,Vector3(.051,p.distance_to(q)+.012,.013),seam,angle,CLOTH,.003)
+		if j in [2,4]: f.plate((p+q)*.5-Vector3.BACK*.009,Vector3(.059,.027,.014),"77603f",angle,METAL,.003)
+	# Torn jacket on one side, with uneven strips and dark lining.
+	var wound=Vector3(-.053,.28,-.163)
+	f.shape([[-.112,.022,.009,.026],[-.062,.07,.017,.007],[.004,.064,.021,-.004],[.062,.083,.012,-.02],[.125,.024,.016,-.039]],GORE,wound,Vector3(0,0,.296),9,WOUND,false)
+	for i in 5:
+		var a=wound+Vector3(-.07+i*.023,.017+.023*sin(i*10.),-.024)
+		f.tube(a,a+Vector3(.014,-.079-.038*cos(i*5.),.013),.014,.004,"762c22" if i%2 else BRUISE,6,WOUND)
+	for i in 3:
+		var a=wound+Vector3(-.066,.045+i*.02,-.036)
+		f.tube(a,a+Vector3(.064-i*.011,.016,-.008),.006,.003,"998068",6,BONE)
+	for side in [-1,1]:
+		f.plate(Vector3(side*.131,.353,.145),Vector3(.046,.45,.023),seam,Vector3(0,0,.191*side),LEATHER,.005)
+	f.plate(Vector3(.082,.27,.15),Vector3(.208,.235,.061),flap,Vector3(.05,.13,-.11),CLOTH,.015)
 
 static func _build_torso(body,kind,cloth,heavy):
 	var key="zbody_v2_"+kind
@@ -266,6 +332,7 @@ static func _build_torso(body,kind,cloth,heavy):
 		f.oval(Vector3(0,-0.020,0.000),Vector3(0.184*w,0.108,0.128*d),"262c30" if not heavy else cloth,Vector3.ZERO,16,CLOTH)
 		f.shape([[0.004,0.194*w,0.138*d],[0.076,0.192*w,0.136*d]],DARK_LEATHER,Vector3.ZERO,Vector3.ZERO,18,LEATHER)
 		f.plate(Vector3(0,0.042,-0.140*d),Vector3(0.084,0.062,0.022),BRASS,Vector3.ZERO,METAL,0.005)
+		if kind in ["Infizierter","Läufer"]: _fatigues(f,cloth,kind=="Läufer")
 		# Hunched spine ridge bumps along back.
 		if not heavy:
 			for i in 5:
@@ -274,34 +341,6 @@ static func _build_torso(body,kind,cloth,heavy):
 		for s in [-1,1]:
 			f.plate(Vector3(s*0.185*w,0.046,-0.056),Vector3(0.068,0.086,0.086),"352e27",Vector3(0,s*0.2,0),LEATHER,0.008)
 		match kind:
-			"Infizierter":
-				# Upturned dockworker oilskin collar.
-				f.ring(Vector3(0,0.618,-0.032),0.128,0.098,0.072,cloth,Vector3(0.18,0,0),18,CLOTH)
-				# Recessed dark torn chest cavity with ragged cloth flaps & crisp curved ribs in front!
-				f.oval(Vector3(0,0.365,-0.148),Vector3(0.112,0.158,0.018),GORE,Vector3(0.08,0,0.18),14,WOUND)
-				for i in 4:
-					var yy=0.285+i*0.044
-					var hw=0.078+0.012*sin(i*0.8)
-					f.tube(Vector3(-hw,yy,-0.150),Vector3(hw*0.92,yy+0.008,-0.148),0.011,0.010,IVORY,8,BONE,true,Vector3(0,-0.006,-0.052))
-				# Dark tattered cloth tear edges framing the ribs.
-				for s in [-1,1]:
-					f.plate(Vector3(s*0.122,0.365,-0.144),Vector3(0.044,0.235,0.022),"1c363a",Vector3(-0.08,s*0.28,0.18),CLOTH,0.006)
-				# Cross-chest leather harness strap + brass shoulder ring.
-				f.tube(Vector3(-0.155,0.560,-0.095),Vector3(0.145,0.070,-0.130),0.024,0.022,DARK_LEATHER,8,LEATHER,true,Vector3(0,0,-0.038))
-				f.tube(Vector3(-0.148,0.560,0.092),Vector3(0.145,0.070,0.120),0.022,0.022,DARK_LEATHER,8,LEATHER,true,Vector3(0,0,0.040))
-				f.plate(Vector3(-0.088,0.440,-0.168),Vector3(0.058,0.046,0.016),BRASS,Vector3(0,0,-0.62),METAL,0.004)
-				# High-vis aged dock stripe patch on left chest.
-				f.plate(Vector3(0.138,0.478,-0.140),Vector3(0.068,0.054,0.016),"a47a36",Vector3(-0.14,-0.25,0),CLOTH,0.004)
-			"Läufer":
-				# Shredded crimson life-vest ripped wide across ribs & belly (ribs clearly in FRONT of dark gore!).
-				f.oval(Vector3(0,0.340,-0.136),Vector3(0.128,0.195,0.018),GORE,Vector3(0.08,0,0),14,WOUND)
-				for i in 5:
-					var yy=0.220+i*0.048
-					f.tube(Vector3(-0.088,yy,-0.144),Vector3(0.088,yy+0.006,-0.144),0.011,0.011,IVORY,8,BONE,true,Vector3(0,-0.006,-0.056))
-				# Ragged shredded side fabric strips clinging to ribs.
-				for s in [-1,1]:
-					f.plate(Vector3(s*0.162,0.440,-0.118),Vector3(0.082,0.195,0.044),"8c3424",Vector3(-0.14,s*0.24,s*0.08),CLOTH,0.008)
-					f.plate(Vector3(s*0.158,0.502,-0.144),Vector3(0.072,0.026,0.016),"be9456",Vector3(-0.12,s*0.24,0),CLOTH,0.003)
 			"Rufer":
 				# Tattered purple technician coat + swollen mutagenic glowing vocal sacs & cables!
 				f.ring(Vector3(0,0.614,-0.032),0.134,0.100,0.082,cloth,Vector3(0.14,0,0),18,CLOTH)
@@ -412,18 +451,28 @@ static func _build_torso(body,kind,cloth,heavy):
 						f.ring(cp,0.042-ci*0.006,0.018,0.022,"ff52b8",Vector3(-0.05,0,-s*0.08),14,GLOW)
 					# Arcing copper signal cable from pack into shoulders.
 					f.tube(Vector3(mx,0.500,0.268),Vector3(s*0.262,0.560,0.020),0.015,0.013,BRASS,8,METAL,true,Vector3(s*0.060,0.125,0.055))
-	f.attach(body,key)
+		var neck=Vector3(0,.565,-.046)
+		f.tube(neck,Vector3(0,.75,-.126),.092,.072,SKIN_BASE,11,FLESH)
+		for s in [-1,1]:
+			f.tube(neck+Vector3(s*.056,.015,-.064),Vector3(s*.082,.741,-.112),.012,.008,BRUISE,7,FLESH)
+	var mesh=f.attach(body,key)
+	mesh.scale=Vector3(.91,1,.85) if heavy else Vector3(.834,1,.788)
 
 static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 	var key="zlimb_v2_%s_%d_%s"%[section,s,kind]
 	var f=Sculpt.new()
 	if not Sculpt.cache.has(key):
-		var pant="2b3438" if kind in ["Infizierter","Kletterer"] else ("2c282a" if kind=="Läufer" else ("2e2938" if kind=="Rufer" else ("3d3428" if kind=="Taucher" else ("1f2c3c" if kind=="Lotsin" else "2b262f"))))
+		var pant="474636" if kind in ["Infizierter","Kletterer"] else ("2c282a" if kind=="Läufer" else ("2e2938" if kind=="Rufer" else ("3d3428" if kind=="Taucher" else ("1f2c3c" if kind=="Lotsin" else "2b262f"))))
 		var bw=1.18 if heavy else (0.90 if kind=="Läufer" else 1.0)
 		match section:
 			"thigh":
 				f.shape([
 					[-0.445,0.078*bw,0.086*bw],
+					[-.398,.082*bw,.093*bw],
+					[-.37,.099*bw,.109*bw,.002],
+					[-.35,.087*bw,.094*bw],
+					[-.309,.096*bw,.11*bw,-.006],
+					[-.29,.092*bw,.098*bw],
 					[-0.260,0.098*bw,0.106*bw],
 					[-0.120,0.118*bw,0.124*bw],
 					[0.000,0.112*bw,0.122*bw],
@@ -434,13 +483,17 @@ static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 				elif kind=="Brecher":
 					f.plate(Vector3(s*0.055,-0.22,-0.088),Vector3(0.118,0.165,0.036),DARK_STEEL,Vector3(0,s*0.35,0),METAL,0.008)
 				elif kind=="Infizierter":
-					f.oval(Vector3(s*0.084*bw,-0.200,0.000),Vector3(0.036,0.074,0.068),"404648",Vector3.ZERO,10,CLOTH)
+					f.plate(Vector3(s*.094,-.207,0),Vector3(.051,.152,.159),"55543e",Vector3(.08,0,.06*s),CLOTH,.008)
+					f.plate(Vector3(s*.115,-.155,0),Vector3(.023,.055,.17),"69654f",Vector3(.08,0,0),CLOTH,.006)
 			"shin":
 				# Rounded knee joint sphere bridging thigh & shin smoothly at ANY bend angle!
 				f.oval(Vector3(0,0.002,0.000),Vector3(0.082*bw,0.080*bw,0.088*bw),pant,Vector3.ZERO,14,CLOTH)
 				f.shape([
 					[-0.365,0.066*bw,0.068*bw],
-					[-0.220,0.070*bw,0.084*bw],
+					[-.27,.086*bw,.098*bw],
+					[-.237,.094*bw,.107*bw,.009],
+					[-.216,.081*bw,.094*bw],
+					[-.197,.088*bw,.098*bw,.017],
 					[-0.120,0.082*bw,0.098*bw,0.010],
 					[0.000,0.084*bw,0.096*bw]
 				],pant,Vector3.ZERO,Vector3.ZERO,14,CLOTH)
@@ -464,6 +517,10 @@ static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 					[-0.326,0.080*bw,0.096*bw],
 					[-0.268,0.078*bw,0.084*bw]
 				],boot_col,Vector3.ZERO,Vector3.ZERO,14,boot_mat)
+				for j in 4:
+					var v=Vector3(0,-.294-.021*j,-.084-.011*j)
+					for k in [-1,1]:
+						f.tube(v+Vector3(.041*k,0,.004),v+Vector3(-.041*k,-.019,-.009),.004,.004,"695c46",5,CLOTH)
 				# Sole tread rim.
 				f.shape([[-0.464,0.092*bw,0.156*bw,-0.054],[-0.440,0.092*bw,0.156*bw,-0.054]],"121518",Vector3.ZERO,Vector3.ZERO,14,LEATHER)
 				if heavy:
@@ -471,14 +528,22 @@ static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 			"sleeve":
 				f.shape([
 					[-0.320,0.062*bw,0.060*bw],
-					[-0.235,0.072*bw,0.084*bw],
+					[-.245,.085*bw,.086*bw],
+					[-.217,.073*bw,.079*bw,.005],
+					[-.194,.086*bw,.094*bw],
+					[-.167,.077*bw,.084*bw,-.005],
 					[-0.100,0.088*bw,0.100*bw],
 					[0.000,0.092*bw,0.102*bw],
 					[0.082,0.056*bw,0.068*bw],
 					[0.094,0.020*bw,0.040*bw]
 				],cloth,Vector3.ZERO,Vector3.ZERO,14,CLOTH)
+				if kind in ["Infizierter","Läufer"]:
+					for j in 7:
+						var a=TAU*j/7.
+						var rag=Vector3(sin(a)*.065,-.25,cos(a)*.071)
+						f.tube(rag,rag+Vector3(sin(a)*.013,-.092+.048*sin(j*9.+s),cos(a)*.012),.021,.003,cloth,6,CLOTH)
 				if kind=="Infizierter":
-					f.shape([[-0.215,0.078,0.092],[-0.174,0.084,0.098]],"b88f4c",Vector3.ZERO,Vector3.ZERO,14,CLOTH)
+					f.shape([[-0.215,0.078,0.092],[-0.174,0.084,0.098]],"4a4937",Vector3.ZERO,Vector3.ZERO,14,CLOTH)
 				elif kind=="Lotsin":
 					for ci in 2:
 						f.ring(Vector3(0,-0.270+ci*0.030,0),0.084,0.066,0.012,BRASS,Vector3.ZERO,14,METAL)
@@ -486,8 +551,8 @@ static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 					f.ring(Vector3(0,-0.296,0),0.092,0.064,0.036,BRASS,Vector3.ZERO,16,METAL)
 				f.oval(Vector3(s*0.012,-0.296,0),Vector3(0.054*bw,0.072,0.056*bw),BRUISE,Vector3.ZERO,10,FLESH)
 			"hand":
-				var arm_skin=cloth if kind in ["Taucher","Lotsin","Echogeber"] else (GORE if kind=="Läufer" else skin)
-				var arm_mat=CLOTH if kind in ["Taucher","Lotsin","Echogeber"] else (WOUND if kind=="Läufer" else FLESH)
+				var arm_skin=cloth if kind in ["Taucher","Lotsin","Echogeber"] else ("784c38" if kind=="Läufer" else skin)
+				var arm_mat=CLOTH if kind in ["Taucher","Lotsin","Echogeber"] else FLESH
 				f.shape([
 					[-0.278,0.038*bw,0.040*bw],
 					[-0.155,0.052*bw,0.056*bw],
@@ -506,30 +571,63 @@ static func _build_limb(node,section,s,kind,skin,cloth,heavy):
 					# Heavy bronze cuff + vulcanized diver mitt.
 					f.ring(Vector3(0,-0.268,0),0.064,0.044,0.032,BRASS,Vector3.ZERO,14,METAL)
 				# Palm + 4 curved claws/fingers + thumb!
-				var palm_col=BRONZE_DARK if kind=="Taucher" else (DARK_LEATHER if kind=="Brecher" else BRUISE)
+				var palm_col=BRONZE_DARK if kind=="Taucher" else (DARK_LEATHER if kind=="Brecher" else skin)
 				var palm_mat=METAL if kind=="Taucher" else (LEATHER if kind=="Brecher" else FLESH)
-				f.oval(Vector3(0,-0.312,0),Vector3(0.052*bw,0.066,0.034*bw),palm_col,Vector3.ZERO,12,palm_mat)
-				var claw_len=0.098 if kind in ["Kletterer","Läufer"] else 0.068
+				f.shape([[-.362,.053*bw,.026],[-.328,.059*bw,.033],[-.291,.048*bw,.033],[-.247,.037*bw,.039]],palm_col,Vector3.ZERO,Vector3.ZERO,9,palm_mat)
+				if not heavy:
+					for k in range(-1,2):
+						f.tube(Vector3(.012*k,-.288,-.029),Vector3(.018*k,-.348,-.025),.004,.002,"775441",6,FLESH)
+					f.shape([[-.147,.052,.059],[-.121,.056,.064]],"574b3a",Vector3.ZERO,Vector3(.06,0,s*.131),10,CLOTH)
+				var claw_len=.105 if kind in ["Kletterer","Läufer"] else .086
 				var claw_col=DARK_STEEL if kind=="Kletterer" else (GORE_BRIGHT if kind=="Läufer" else palm_col)
 				var claw_mat=METAL if kind=="Kletterer" else (WOUND if kind=="Läufer" else palm_mat)
 				for k in 4:
 					var fx=(k-1.5)*0.024*bw
-					f.tube(Vector3(fx,-0.344,-0.008),Vector3(fx*1.08,-0.344-claw_len,-0.036),0.011*bw,0.005,claw_col,6,claw_mat,true,Vector3(0,-claw_len*0.18,-0.018))
+					var a=Vector3(fx,-.346,-.008)
+					var b=a+Vector3(fx*.28,-claw_len*(.68-.094*absf(k-1.42)),.014)
+					var c=b+Vector3(-fx*.15,-.021+.005*sin(s*4.+k),.028+.009*sin(k*2.7))
+					f.tube(a,b,.012*bw,.009,claw_col,7,claw_mat)
+					f.tube(b+Vector3.UP*.004,c,.01,.006,claw_col,7,claw_mat)
 				f.tube(Vector3(-s*0.048*bw,-0.310,-0.014),Vector3(-s*0.068*bw,-0.362,-0.042),0.012*bw,0.006,claw_col,6,claw_mat,true,Vector3(-s*0.01,0,-0.012))
-	f.attach(node,key)
+	var mesh=f.attach(node,key)
+	var thickness=.91 if heavy else (.81 if section=="thigh" else .784)
+	mesh.scale=Vector3(thickness,1.,.876 if section=="shin" else thickness)
+
+# A short decal catches diffuse contact in the covered halls, where the sun
+# cannot cast a silhouette. Projection follows sloped bridges and stairs.
+static var contact_mask: GradientTexture2D
+static func contact_shadow(root):
+	if not contact_mask:
+		contact_mask=GradientTexture2D.new()
+		contact_mask.width=64
+		contact_mask.height=64
+		contact_mask.fill=GradientTexture2D.FILL_RADIAL
+		contact_mask.fill_from=Vector2(.5,.5)
+		contact_mask.fill_to=Vector2(.5,0.)
+		contact_mask.gradient=Gradient.new()
+		contact_mask.gradient.offsets=PackedFloat32Array([0.,.32,.72,1.])
+		contact_mask.gradient.colors=PackedColorArray([Color("080914db"),Color("08091499"),Color("08091429"),Color("08091400")])
+	var shadow=Decal.new()
+	shadow.size=Vector3(1.19,.47,1.52)
+	shadow.texture_albedo=contact_mask
+	shadow.normal_fade=.65
+	shadow.distance_fade_enabled=true
+	shadow.distance_fade_begin=14.
+	shadow.distance_fade_length=6.
+	root.add_child(shadow)
 
 static func zombie(y,kind,at,scale_hp):
 	var boss=kind in ["Taucher","Lotsin","Echogeber"]
 	var root=pivot(y,at)
 	var cloth={
-		"Läufer":"6e2b22",
-		"Rufer":"4a375f",
-		"Kletterer":"516e6e",
+		"Läufer":"744333",
+		"Rufer":"493d46",
+		"Kletterer":"535d53",
 		"Brecher":"524334",
 		"Taucher":"5a4632",
 		"Lotsin":"243e59",
 		"Echogeber":"4a2946"
-	}.get(kind,"27494e")
+	}.get(kind,"585840")
 	var skin=SKIN_PALE if kind in ["Rufer","Lotsin","Echogeber"] else (SKIN_FERAL if kind in ["Läufer","Brecher"] else SKIN_BASE)
 	var scale=1.55 if boss else (1.24 if kind=="Brecher" else 1.0)
 	root.scale=Vector3.ONE*scale
@@ -537,13 +635,14 @@ static func zombie(y,kind,at,scale_hp):
 	var heavy=boss or kind=="Brecher"
 	_build_torso(body,kind,cloth,heavy)
 	var head=pivot(body,Vector3(0,0.740 if kind=="Taucher" else (0.755 if heavy else 0.752),-0.100 if heavy else -0.135))
-	_build_head(head,kind,cloth)
+	var variant=posmod(roundi(at.x*7.31+at.z*3.47)+root.get_index(),3) if kind=="Infizierter" else 0
+	_build_head(head,kind,cloth,variant)
 	var legs=[]
 	var arms=[]
 	var knees=[]
 	var elbows=[]
-	var leg_x=0.135 if heavy else 0.111
-	var arm_x=0.310 if heavy else 0.242
+	var leg_x=.108 if heavy else .088
+	var arm_x=.274 if heavy else .193
 	for s in [-1,1]:
 		var leg=pivot(root,Vector3(s*leg_x,0.89,0))
 		var shin=pivot(leg,Vector3(0,-0.43,0))
@@ -557,33 +656,46 @@ static func zombie(y,kind,at,scale_hp):
 		knees.append(shin)
 		arms.append(arm)
 		elbows.append(hand)
+	var wear=fposmod(at.x*7.31+at.z*3.47+(root.get_instance_id()%59)*.113,1.)
+	for joint in [head,body]+arms+legs+elbows+knees:
+		for item in joint.get_children():
+			if item is MeshInstance3D:
+				item.set_instance_shader_parameter("weathering",wear)
+				item.add_to_group("infected_geometry")
+				if y.environment.glow_enabled: item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	if RenderingServer.get_current_rendering_method()=="forward_plus": contact_shadow(root)
 	var hp=86.0*scale_hp*(10 if boss else (2.7 if kind=="Brecher" else (0.8 if kind=="Läufer" else 1.0)))
-	return {"node":root,"kind":kind,"body":body,"head":head,"knees":knees,"elbows":elbows,"legs":legs,"arms":arms,"hp":hp,"max":hp,"scale":scale,"boss":boss,"t":randf()*6,"wind":0.0,"delay":0.3,"speed":randf_range(1.38,1.92),"crawl":false,"fire":0.0,"slow":0.0,"push":Vector3.ZERO,"hurt":0.0,"special":randf_range(3,6),"charge":Vector3.ZERO,"rush":0.0,"lost":0.0,"rising":0.0,"exit_point":null,"recover":0.0,"mark":at,"arm":false}
+	return {"node":root,"kind":kind,"body":body,"lean":(wear-.5)*.24,"head":head,"knees":knees,"elbows":elbows,"legs":legs,"arms":arms,"hp":hp,"max":hp,"scale":scale,"boss":boss,"t":randf()*6,"wind":0.0,"delay":0.3,"speed":randf_range(1.38,1.92),"crawl":false,"fire":0.0,"slow":0.0,"flux_delay":0.0,"ember":0.0,"burn_dps":0.0,"burn_source":-1,"push":Vector3.ZERO,"hurt":0.0,"special":randf_range(3,6),"charge":Vector3.ZERO,"rush":0.0,"lost":0.0,"rising":0.0,"exit_point":null,"recover":0.0,"mark":at,"arm":false}
 
-static func animate(z,dt):
+static func animate(z,dt,pace=-1.0):
 	var n=z.node
 	var run=z.kind=="Läufer" or z.rush>0
-	z.t+=dt*(12 if run else 6)
+	var cadence=12.0 if run else 6.0
+	if pace>=0: cadence=clampf(3.0+pace*(1.9 if run else 1.65),3.0,16.0)
+	z.t+=dt*cadence
 	var t=z.t
 	z.body.position.y=(0.32 if z.crawl else 0.885)+sin(2*t)*0.024
-	z.body.rotation.x=(-0.97 if z.crawl else (-0.24 if run else -0.135))+minf(z.hurt*2,0.42)
-	z.body.rotation.z=cos(t)*0.07
+	z.body.rotation.x=(-0.97 if z.crawl else (-0.32 if run else -0.21))+minf(z.hurt*2,0.42)
+	z.body.rotation.z=cos(t)*.051+z.lean
 	z.body.rotation.y=sin(t)*0.16
 	if z.head:
 		var damp=0.45 if z.scale>1.1 else 1.0
-		z.head.rotation.z=(0.105*sin(t*0.5)+0.05*cos(t*2.0))*damp
-		z.head.rotation.x=(0.08+sin(t)*0.076)*damp-z.hurt*0.65
+		z.head.rotation.z=(z.lean*1.44+.081*sin(t*.5)+.043*cos(t*2.))*damp
+		z.head.rotation.x=(.153+sin(t)*.072)*damp-z.hurt*0.65
 		z.head.rotation.y=-z.body.rotation.y*0.55*damp
 	for i in 2:
 		var s=1 if i else -1
 		var forward=sin(t)*s
 		var knee=clampf(cos(t)*s,0,1)
-		z.legs[i].rotation.x=forward*(0.79 if run else 0.47)+knee*0.43
-		z.knees[i].rotation.x=-0.08-knee*(1.15 if run else 0.72)
+		z.legs[i].rotation.x=.082+forward*(.678 if run else .374)+knee*.357
+		z.knees[i].rotation.x=-.142-knee*(1.07 if run else .63)
 		z.legs[i].visible=not z.crawl
-		z.arms[i].rotation.x=(2.4 if z.wind>0 else (0.72 if i else 0.44))-0.38*forward
-		z.arms[i].rotation.z=(0.19+sin(t)*0.065)*s
-		z.elbows[i].rotation.x=0.14+0.16*knee
+		var reach=1.38 if z.crawl else (.716 if i else .241)
+		if z.wind>0: reach=1.58
+		z.arms[i].rotation.x=reach-(.69 if run else .37)*forward+.13*cos(t*.43+s)+z.lean*s
+		z.arms[i].rotation.z=(.225+.095*sin(t+s))*s
+		z.elbows[i].rotation.x=(.71 if run else .238)+.225*knee+.09*sin(t*.71+s)
+		z.elbows[i].rotation.y=s*.48
 	z.arms[1].visible=not z.arm
 	if z.kind=="Kletterer":
 		n.position.y=move_toward(n.position.y,0.0,dt*3.8)

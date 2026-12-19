@@ -502,7 +502,7 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 	match style:
 		"mp5":
 			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.030,rear_span*.84,.032),B,H.STEEL,.004,I,.0015,3)
-			m.cyl(Vector3(0,sight_h-.004,rear_z+.002),.012,.018,D,H.STEEL,V,16,.0015)
+			m.cyl(Vector3(0,sight_h-.011,rear_z+.002),.012,.011,D,H.STEEL,V,16,.0015)
 			m.ring(Vector3(0,sight_h+.001,rear_z+.002),.009,.0055,.006,G,H.STEEL,I,16)
 			# Solid HK drum hood anchored squarely onto barrel top front_y.
 			m.box(Vector3(0,front_base+front_span*.5,front_z),Vector3(.014,front_span,.016),B,H.STEEL,.002,I,.0012,2)
@@ -539,11 +539,12 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 			m.cyl(Vector3(0,sight_h-.002,front_z),.0020,.010,glow,H.LIGHT)
 		"double_barrel","pump":
 			# Low classic shotgun bead sight anchored cleanly onto receiver & barrel rib.
-			m.box(Vector3(0,rear_base+rear_span*.5,rear_z),Vector3(.026,rear_span,.022),B,H.STEEL,.002,I,.001,2)
+			m.box(Vector3(0,rear_base+rear_span*.34,rear_z),Vector3(.026,rear_span*.68,.022),B,H.SATIN,.002,I,.001,2)
 			for s in [-1,1]:
-				m.cyl(Vector3(s*.0075,sight_h-.002,rear_z+.008),.0024,.003,"a3f5d0",H.LIGHT)
+				m.box(Vector3(s*.008,sight_h-.003,rear_z),Vector3(.008,.010,.018),B,H.SATIN,.001)
+				m.cyl(Vector3(s*.008,sight_h-.001,rear_z+.010),.0020,.003,"a3f5d0",H.LIGHT)
 			m.box(Vector3(0,front_base+front_span*.42,front_z),Vector3(.009,front_span*.84,.012),B,H.STEEL,.0015)
-			m.cyl(Vector3(0,sight_h-.002,front_z),.0036,.007,trim,H.BRASS,V,12,.0008)
+			m.cyl(Vector3(0,sight_h-.001,front_z),.0031,.006,glow,H.LIGHT,V,12,.0008)
 		"glock","m1911","beretta","revolver","deagle":
 			# Crisp slim dovetail pistol iron sights.
 			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.028,rear_span*.84,.016),B,H.STEEL,.002,I,.001,2)

@@ -3,19 +3,19 @@ extends RefCounted
 # Mouse buttons use negative values so keyboard codes remain unambiguous.
 const DEFAULTS={
 	"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,
-	"sprint":KEY_SHIFT,"slide":KEY_C,"slide2":KEY_CTRL,"use":KEY_E,
-	"map":KEY_TAB,
+	"sprint":KEY_SHIFT,"jump":KEY_SPACE,"slide":KEY_C,"slide2":KEY_CTRL,"use":KEY_E,
+	"map":KEY_TAB,"dash":KEY_Q,"pulse":KEY_G,
 	"fire":-MOUSE_BUTTON_LEFT,"aim":-MOUSE_BUTTON_RIGHT,"reload":KEY_R,
-	"strike":KEY_F,"blade":KEY_3,"swap":KEY_Q,"first":KEY_1,"second":KEY_2,
+	"strike":KEY_F,"blade":KEY_3,"swap":KEY_X,"first":KEY_1,"second":KEY_2,
 	"mod":KEY_T,"fullscreen":KEY_F11
 }
 const NAMES={
 	"forward":"Vorwärts","back":"Rückwärts","left":"Links","right":"Rechts",
-	"sprint":"Sprinten","slide":"Rutschen","slide2":"Rutschen · alternativ",
-	"use":"Benutzen / Kaufen","map":"Karte halten",
+	"sprint":"Sprinten","jump":"Springen / Bunny-Hop","slide":"Rutschen","slide2":"Rutschen · alternativ",
+	"use":"Benutzen / Kaufen","map":"Karte halten","dash":"Dash","pulse":"Schockwelle",
 	"fire":"Feuern / Hieb","aim":"Zielen / Stich","reload":"Nachladen",
 	"strike":"Schneller Hieb","blade":"Messer ziehen","swap":"Waffe wechseln",
-	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Umbau wechseln","fullscreen":"Vollbild"
+	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Schmiedeelement","fullscreen":"Vollbild"
 }
 const SPECIAL={-1:"Maus links",-2:"Maus rechts",-3:"Maus Mitte",-8:"Maus 4",-9:"Maus 5",
 	KEY_SHIFT:"Umschalt",KEY_CTRL:"Strg",KEY_SPACE:"Leertaste",KEY_ENTER:"Enter",
@@ -34,6 +34,8 @@ func restore(config):
 	if not saved is Dictionary: return
 	for action in keys:
 		var code=saved.get(action,0)
+		# Migrate the former default Q binding, preserving custom keys.
+		if action=="swap" and code==KEY_Q and not saved.has("dash"): continue
 		if code is int and valid(code): bind(action,code)
 	note=""
 

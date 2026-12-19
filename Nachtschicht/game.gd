@@ -2,7 +2,14 @@ extends Node3D
 const R=preload("res://rules.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
-var winter=true
+const Town=preload("res://town.gd")
+const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN"]
+var location=0
+var winter: bool:
+	get: return location==0
+	set(value): location=0 if value else 2
+var town: bool:
+	get: return location==1
 const Yard=preload("res://yard.gd")
 const Actor=preload("res://actors.gd")
 const Hud=preload("res://hud.gd")
@@ -24,13 +31,33 @@ var kills=0
 var money=500
 var hp=100.0
 var max_hp=100
-var stamina=100.0
+const WALK_SPEED=5.9
+const DASH_DURATION=.18
+const DASH_SPEED=28.
+const PULSE_RADIUS=6.5
+const SPRINT_FACTOR=1.57
+const JUMP_SPEED=6.05
+const GRAVITY=23.0
+const HOP_WINDOW=0.09
+const HOP_LIMIT=1.075
+const SLIDE_JUMP_LIMIT=1.17
+var dash_request=false
+var pulse_request=false
+var dash_dir=Vector3.ZERO
+var dash_time=0.
+var dash_cooldown=0.
+var pulse_cooldown=0.
+var jump_request=0.0
+var hop_window=0.0
+var landing_speed=0.0
+var air_time=0.0
+var landing_dip=0.0
 var zoom=false
 var records={}
 var controls=preload("res://controls.gd").new()
 var controls_from="menu"
 var bench_index=0
-const MODS=["Magazin +30 %","Präzision","Durchschlag +1"]
+const Flux=preload("res://element_effects.gd")
 var loudness=0.6
 var high_detail=true
 var perks=[]
@@ -74,10 +101,10 @@ var knife_hits=[]
 var view_model=Node3D.new()
 var blade=preload("res://blade.gd").new()
 var shape=CollisionShape3D.new()
-const SLIDE_DURATION=0.72
-const SLIDE_COST=24
-var slide_time=0.0
+const SLIDE_DURATION=0.54
+const SLIDE_INTERVAL=1.15
 var slide_cooldown=0.0
+var slide_time=0.0
 var slide_dir=Vector3.ZERO
 var slide_blend=0.0
 var slide_request=0.0
@@ -126,7 +153,7 @@ func _ready():
 		high_detail=profile.get_value("option","grafik",true)
 		element=profile.get_value("option","element",0)
 		difficulty=profile.get_value("option","stufe",1)
-		winter=profile.get_value("option","frostwacht",true)
+		location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
 		starter=profile.get_value("option","startwaffe",0)
 		var restored=Arsenal.restore_from(profile)
 		weapon_xp=restored.xp
@@ -140,6 +167,8 @@ func _ready():
 	shape.shape.height=1.84
 	body.add_child(shape)
 	body.collision_layer=2
+	body.set_collision_mask_value(3,true)
+	body.floor_snap_length=0.24
 	add_child(body)
 	body.add_child(cam)
 	cam.fov=75
@@ -183,7 +212,7 @@ func save():
 	profile.set_value("option","element",element)
 	profile.set_value("option","stufe",difficulty)
 	profile.set_value("option","startwaffe",starter)
-	profile.set_value("option","frostwacht",winter)
+	profile.set_value("option","karte",location)
 	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
 	profile.save("user://profil.cfg")
 
@@ -201,9 +230,8 @@ func new_map(value):
 	interact=null
 	inspect_station=0.
 	info_time=0
-	bench_index=0
 	game_seed=value
-	yard=Frost.new() if winter else Yard.new()
+	yard=Town.new() if town else (Frost.new() if winter else Yard.new())
 	add_child(yard)
 	yard.build(value)
 	yard.set_detail(high_detail)
@@ -215,9 +243,20 @@ func new_map(value):
 	knife_hits.clear()
 	last_swing=-10.0
 	slide_time=0
-	slide_blend=0
 	slide_cooldown=0
+	slide_blend=0
+	dash_request=false
+	pulse_request=false
+	dash_cooldown=0.
+	pulse_cooldown=0.
+	dash_time=0.
 	slide_request=0
+	jump_request=0
+	hop_window=0
+	landing_speed=0
+	air_time=0
+	landing_dip=0
+	foot_clock=0
 	sprinting=false
 	shape.shape.height=1.84
 	shape.position.y=0.92
@@ -237,14 +276,16 @@ func menu():
 		st.label.visible=false
 		if st.kind=="door": st.back.visible=false
 	body.position=yard.center(9)+Vector3(-1,0.3,4)
-	cam.rotation_degrees=Vector3(10 if winter else 1,-23,0)
-	var diver=Actor.zombie(yard,"Taucher",yard.center(9)+Vector3(3.2,0,0.64),1)
-	var runner=Actor.zombie(yard,"Läufer",yard.center(9)+Vector3(2,0,-2),1)
-	diver.node.rotation.y=2.28
+	cam.rotation_degrees=Vector3(-6,-23,0)
+	cam.position.y=1.21
+	var front=Actor.zombie(yard,"Infizierter",yard.center(9)+Vector3(1.35,0,1.88),1)
+	var runner=Actor.zombie(yard,"Läufer",yard.center(9)+Vector3(2,0,-5 if town else -2),1)
+	front.node.rotation.y=2.36
 	runner.node.rotation.y=2.6
 	yard.light(yard.center(9)+Vector3(4,2.1,2.4),"ff7733",4.8,5.8)
 	yard.light(yard.center(9)+Vector3(1,2,-0.5),"4ef8e0",4,5.8)
-	enemies=[diver,runner]
+	enemies=[front,runner]
+	for z in enemies: Actor.animate(z,0.)
 	change("menu")
 
 func weapon_level(id):
@@ -327,7 +368,7 @@ func close_editor():
 	change("menu")
 
 func key_id(mode=endless):
-	return ("frost-" if winter else "")+str(int(mode))+"-"+str(difficulty)
+	return ("town-" if town else ("frost-" if winter else ""))+str(int(mode))+"-"+str(difficulty)
 
 func unlocked():
 	var best=0
@@ -341,7 +382,7 @@ func start(mode,seed_value=0):
 	weapon_toast_time=0.0
 	new_map(seed_value if seed_value else randi_range(1,999999))
 	yard.mystery.loadouts=weapon_loadouts
-	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100; stamina=100
+	wave=0; cleared=0; kills=0; money=500; hp=100; max_hp=100
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
 	radio_order=yard.shuffled([0,1,2])
@@ -400,11 +441,13 @@ func loaded(id):
 	g.reserve=capacity(g)
 	return g
 
-func mag(g): return maxi(1,roundi(g.mag*g.mods.mag_mul*(1+0.15*levels[5]+0.3*g.ext)))
-func capacity(g): return maxi(1,roundi(g.mag*g.mods.mag_mul*g.mods.reserve_mul*(6 if g.group!=5 else 3)*(1+0.25*levels[10])))
+func mag(g): return R.magazine_size(g,levels[5])
+func capacity(g): return R.reserve_size(g,levels[10])
 func gun(): return weapons[slot]
 
 func equip():
+	bench_index=gun().infusion if gun().level>0 else element
+	aimlight.light_color=Color(R.TINT[bench_index] if gun().level>0 else "ffb455")
 	refresh_prices()
 	if held: held.free()
 	knife_out=false
@@ -436,17 +479,19 @@ func position_gun():
 	var glass_node=held.get_node_or_null("Glass")
 	if glass_node and g.mods.has_scope:
 		glass_node.mesh.material.set_shader_parameter("aiming",smoothstep(.88,1.,ads))
-	var hip=Vector3(.191,-.137,-.325) if g.group==0 else Vector3(.223,-.19,-.37)
-	var ads_z=-0.249 if g.mods.has_scope else (-0.275 if g.atts.optic==3 else (-0.289 if g.atts.optic>0 else (-0.275 if g.group==0 else -0.305)))
+	var hip=Actor.Guns.hip_position(g)
+	var ads_z=-0.249 if g.mods.has_scope else (-0.275 if g.atts.optic==3 else (-0.289 if g.atts.optic>0 else (-0.345 if g.group==0 else -0.305)))
 	held.position=hip.lerp(Vector3(0,-sight_height,ads_z),ads)
 	held.position+=Vector3(cos(bob*0.5),sin(bob),0)*(1.0-ads)*0.005
+	var lift=0.0 if body.is_on_floor() else clampf(body.velocity.y/JUMP_SPEED,-1.,1.)
+	held.position.y-=(lift*.012+landing_dip*.24)*(1.-ads)
 	var recoil=kick*(0.5 if g.group==1 else (1.25 if g.group==2 else 0.85))*g.mods.recoil_mul
 	held.position.z+=recoil*0.042
 	var lean=muzzle_sway*(1-ads)
-	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*.225,lean*.4-(1-ads)*.084)
+	held.rotation=Vector3(recoil*lerpf(0.105,0.023,ads)+(1-ads)*0.048,lean+(1-ads)*(.254 if g.group==0 else .222),lean*.4-(1-ads)*.084)
 	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
-	var cycle=shot_age/minf(0.42,(g.delay/g.mods.rpm_mul)/(1+levels[8]*0.08))
-	pump.position.z=0.109*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
+	var cycle=shot_age/minf(0.42,R.shot_delay(g,levels[8]))
+	pump.position.z=(.075 if g.style=="ksg" else .095)*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle))
 	magazine.position=Vector3.ZERO
 	if reload_time>0:
 		var phase=reload_time/(g.reload*g.mods.reload_mul*(1 if g.ammo==0 else 0.8)/(1+levels[2]*0.1+(0.42 if 1 in perks else 0.0)))
@@ -473,7 +518,7 @@ func hint(msg,dur=2.4):
 
 func cost(st):
 	if st.kind=="mystery" and st.box.phase==st.box.READY: return 0
-	if st.kind=="bench": return 2500+1500*gun().level
+	if st.kind=="bench": return R.forge_price(gun().level)
 	if st.kind=="ammo": return 200 if gun().group==0 else 400
 	if st.kind=="gun":
 		for g in weapons:
@@ -487,6 +532,7 @@ func prompt(st):
 	return "Funkempfänger  "+"ABC"[st.id]
 
 func objective():
+	if town and not yard.power: return "Strom in der Westgarage einschalten"
 	if not yard.power: return "Strom im Torhaus einschalten" if winter else "Finde den Stromschalter"
 	if solved: return "Funkspruch entschlüsselt"
 	if boss=="Echogeber": return "Besiege den Echogeber"
@@ -504,8 +550,7 @@ func refresh_prices():
 	for st in yard.stations:
 		match st.kind:
 			"bench":
-				st.label.pixel_size=.0047
-				st.label.text="WERKBANK   /   "+str(cost(st))+" P\n"+controls.label("mod")+"   "+MODS[bench_index]
+				st.machine.refresh(yard.power,gun(),bench_index,controls)
 			"gun":
 				var tag="MUNITION" if cost(st)==200 else R.NAMES[st.id].to_upper()
 				st.label.text=tag+"   /   "+str(cost(st))+" P"
@@ -564,11 +609,8 @@ func use():
 			if st.id==4: max_hp+=65; hp=max_hp
 		"bench":
 			var current=gun()
-			current.level+=1
-			match bench_index:
-				0: current.ext+=1
-				1: current.tune+=1
-				2: current.pierce+=1
+			if not R.forge(current,bench_index): return
+			st.machine.strike()
 			current.ammo=mag(current)
 			current.reserve=capacity(current)
 			equip()
@@ -588,7 +630,8 @@ func use():
 
 	money-=price
 	refresh_prices()
-	audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
+	if k=="bench": audio.play_sfx("forge",.9+.015*gun().level)
+	else: audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
 	if message!="": hint(message)
 
 func _notification(what):
@@ -617,6 +660,9 @@ func action_pressed(action):
 		"strike": begin_knife()
 		"blade": toggle_blade()
 		"slide","slide2": slide_request=0.16
+		"jump": jump_request=0.14
+		"dash": dash_request=dash_cooldown<=0
+		"pulse": pulse_request=pulse_cooldown<=0
 		"first","second":
 			if knife_time<=0:
 				var chosen=0 if action=="first" else mini(1,weapons.size()-1)
@@ -625,8 +671,8 @@ func action_pressed(action):
 					equip()
 		"swap": swap()
 		"mod":
-			if interact!=null and interact.kind=="bench":
-				bench_index=(bench_index+1)%3
+			if interact!=null and interact.kind=="bench" and gun().level<R.FORGE_MAX:
+				bench_index=(bench_index+1)%R.ELEMENTS.size()
 				refresh_prices()
 				info_time=0
 
@@ -695,7 +741,7 @@ func _input(e):
 				hud.click(hud.buttons[clampi(pad_index,0,hud.buttons.size()-1)][0].get_center())
 				return
 		if active and b!=JOY_BUTTON_START:
-			var pad={JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_RIGHT:"mod"}
+			var pad={JOY_BUTTON_RIGHT_STICK:"dash",JOY_BUTTON_DPAD_UP:"pulse",JOY_BUTTON_LEFT_STICK:"jump",JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_RIGHT:"mod"}
 			if pad.has(b): action_pressed(pad[b])
 		elif b in [JOY_BUTTON_START,JOY_BUTTON_B]:
 			var ev=InputEventKey.new()
@@ -819,9 +865,16 @@ func sweep_blade(previous_t,t):
 func trigger(pressed,dt):
 	var remaining=fire_time
 	fire_time=maxf(0.0,remaining-dt)
-	if not pressed or reload_time>0 or remaining>dt: return
-	shoot()
-	if remaining>0: fire_time=maxf(0.0,fire_time-(dt-remaining))
+	if not pressed or reload_time>0 or remaining>=dt-.000001: return
+	var carry=dt-remaining
+	# Top-tier SMGs can fire more than once per tick with cards and attachments.
+	while true:
+		shoot()
+		if reload_time>0 or fire_time<=0: return
+		if fire_time>=carry-.000001:
+			fire_time=maxf(0.,fire_time-carry)
+			return
+		carry-=fire_time
 
 func shoot():
 	var g=gun()
@@ -829,7 +882,7 @@ func shoot():
 	g.ammo-=1
 	Actor.Guns.eject(held,g.group,g.id)
 	flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
-	fire_time=(g.delay/g.mods.rpm_mul)/(1+levels[8]*0.08)
+	fire_time=R.shot_delay(g,levels[8])
 	var sfx="smg" if g.group==1 else ("shotgun" if g.pellets>1 else "bang")
 	var pitch=0.58 if g.mods.suppressed else (0.77 if g.group in [4,5] else 1.0)
 	audio.play_sfx(sfx,pitch)
@@ -837,7 +890,7 @@ func shoot():
 	shot_age=0.0
 	var origin=cam.global_position
 	for pellet in range(g.pellets):
-		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul/(1+levels[1]*0.1+g.tune*0.36)
+		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul/(1+levels[1]*0.1)
 		var dir=cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1).normalized()
 		var end=origin+dir*75.0
 		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,1))
@@ -862,12 +915,12 @@ func shoot():
 				index+=1
 			if part>=0: hits.append([depth,z,part])
 		hits.sort_custom(func(a,b): return a[0]<b[0])
-		var max_targets=1+g.pierce+g.mods.pierce_add+levels[17]+(levels[20] if element==4 else 0)
+		var max_targets=R.pierce_count(g)+levels[17]+(levels[20] if element==4 else 0)
 		for j in mini(max_targets,hits.size()):
 			var hit=hits[j]
-			var amount=g.dmg*g.mods.dmg_mul*(1+0.20*g.level+0.12*levels[0])
+			var amount=R.damage(g,levels[0])
 			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false)
-		if hits.is_empty() and wall: puff(end,"!feb774",2)
+		if hits.is_empty() and wall: puff(end,"!"+R.TINT[g.infusion] if g.level else "!feb774",2)
 	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005)*g.mods.recoil_mul)
 
 func apply_hit(z,zone,damage,distance,dir,point,knife):
@@ -884,10 +937,10 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 	match element:
 		0:
 			if z.slow>0: damage*=1+0.25*levels[21]
-			if n>0: z.slow=1.1*n
+			if n>0: z.slow=maxf(z.slow,1.1*n)
 		1:
 			if z.fire>0: damage*=1+0.25*levels[21]
-			if n>0: z.fire=1.2*n
+			if n>0: z.fire=maxf(z.fire,1.2*n)
 		2,4:
 			var multi=(n if element==2 else 0)+(levels[21] if head else 0)
 			if multi>0:
@@ -897,12 +950,15 @@ func apply_hit(z,zone,damage,distance,dir,point,knife):
 						break
 			if element==4 and z.boss: damage*=1+0.35*levels[23]
 		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(levels[21] if head else 0))
+	if not knife and active_gun.level>0:
+		Flux.inflict(self,active_gun,z,dir,point)
 	if not knife and gun().id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	z.hp-=damage
 	z.hurt=0.18
 	if head and z.hp<=0: money+=25+levels[6]*20
 	hit_time=0.135; hit_head=head
-	puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
+	if knife or active_gun.level==0:
+		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
 	if knife:
 		var cut=Actor.pivot(yard,point)
 		cut.basis=cam.global_basis
@@ -936,8 +992,8 @@ func eliminate(z):
 			var offset=other.node.position-z.node.position
 			if offset.length()<4:
 				match element:
-					0: other.slow=levels[22]*2
-					1: other.fire=levels[22]*1.3
+					0: other.slow=maxf(other.slow,levels[22]*2)
+					1: other.fire=maxf(other.fire,levels[22]*1.3)
 					2,4: other.hp-=levels[22]*34
 					3: other.push=offset.normalized()*levels[22]*8
 
@@ -984,6 +1040,7 @@ func advance_enemy(z,dt):
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.fire-=dt; z.slow-=dt
+	Flux.tick(z,dt)
 	if z.fire>0: z.hp-=dt*36
 	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
@@ -993,7 +1050,7 @@ func advance_enemy(z,dt):
 	elif z.exit_point!=null: dest=z.exit_point
 	elif z.kind=="Läufer" and dist>3 and yard.room(loc)==last_room:
 		# Intercept a moving player without cutting across locked gates.
-		var lead=Vector3(body.velocity.x,0,body.velocity.z).limit_length(5.0)*0.46
+		var lead=Vector3(body.velocity.x,0,body.velocity.z).limit_length(8.0)*0.40
 		if yard.room(goal+lead)==last_room: dest+=lead
 	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==last_room:
 		var flank=goal+body.basis.x*2.7
@@ -1002,7 +1059,8 @@ func advance_enemy(z,dt):
 	var dir=dest-loc
 	dir.y=0
 	dir=dir.normalized()
-	var speed=(z.speed+minf(1.2,0.065*wave))
+	# Close long gaps briskly, then ease down to pursuit pace near the player.
+	var speed=(z.speed+minf(1.2,0.065*wave))*(1.45+0.36*smoothstep(9.,24.,dist))
 	if z.kind=="Läufer": speed*=1.62
 	if z.slow>0: speed*=0.48
 	if z.crawl: speed*=0.46
@@ -1040,7 +1098,7 @@ func advance_enemy(z,dt):
 				if z.kind=="Echogeber" and dist<5.6: damage(38)
 				if z.kind=="Lotsin" and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: damage(42)
 		else:
-			speed=0 if z.rush>0.67 else 8.3
+			speed=0 if z.rush>0.67 else 11.6
 			if dist<1.6 and z.rush<=0.67 and exposed: damage(30); z.rush=0
 			elif z.rush<=0 and z.kind=="Taucher": z.slow=1.55
 	elif z.wind>0:
@@ -1051,7 +1109,7 @@ func advance_enemy(z,dt):
 				damage((28 if z.boss else 18)*(0.68 if z.arm else 1))
 			z.delay=0.88
 	elif dist<1.4*z.scale and z.delay<=0 and exposed:
-		z.wind=0.39
+		z.wind=0.32
 	var sep=Vector3.ZERO
 	for o in enemies:
 		if o==z or o.rising>0: continue
@@ -1064,7 +1122,7 @@ func advance_enemy(z,dt):
 	var next=yard.walk_surface(loc,loc+change_pos)
 	n.position=next
 	if dir.length_squared()>0.01: n.rotation.y=atan2(-dir.x,-dir.z)
-	Actor.animate(z,dt)
+	Actor.animate(z,dt,speed)
 	n.position.y=next.y
 	if n.position.distance_to(z.mark)<0.15: z.lost+=dt
 	else: z.mark=n.position; z.lost=0
@@ -1073,38 +1131,130 @@ func advance_enemy(z,dt):
 		z.recover=1.3
 		z.lost=0
 
+func ability_delay(seconds):
+	return seconds*(0.7 if 2 in perks else 1.0)
+
+func cast_pulse():
+	if pulse_cooldown>0: return
+	pulse_cooldown=ability_delay(9.0)
+	audio.play_sfx("pulse")
+	var origin=body.position+Vector3.UP*.85
+	for z in enemies:
+		if z.rising>0 or z.hp<=0: continue
+		var point=z.node.position+Vector3.UP*.85
+		var delta=point-origin
+		if delta.length_squared()>PULSE_RADIUS*PULSE_RADIUS: continue
+		var trace=PhysicsRayQueryParameters3D.create(origin,point,1)
+		if not get_world_3d().direct_space_state.intersect_ray(trace).is_empty(): continue
+		delta.y=0
+		var strength=1.-.4*delta.length()/PULSE_RADIUS
+		z.push=delta.normalized()*strength*(6. if z.boss else 19.)
+		z.slow=maxf(z.slow,.65 if z.boss else 1.8)
+		if not z.boss:
+			z.wind=0.
+			z.rush=0.
+			z.delay=maxf(z.delay,.85)
+	# Expanding ripples stay at the point of activation.
+	for i in 2:
+		var ring=MeshInstance3D.new()
+		var mesh=TorusMesh.new()
+		mesh.inner_radius=.965
+		mesh.outer_radius=1.
+		mesh.rings=64
+		mesh.ring_segments=6
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color=Color(.32,.89,1.,.82)
+		mesh.material=mat
+		ring.mesh=mesh
+		ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		yard.add_child(ring)
+		ring.position=body.position
+		ring.position.y=yard.ground(body.position)+.15+i*.23
+		ring.scale=Vector3(.1,1.,.1)
+		var tween=ring.create_tween()
+		tween.tween_interval(i*.07)
+		tween.tween_property(ring,"scale",Vector3(PULSE_RADIUS,1.,PULSE_RADIUS),.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(mat,"albedo_color:a",0.,.36)
+		tween.tween_callback(ring.queue_free)
+
 func move_player(input,sprint_key,dt):
-	var direction=body.basis*input
-	var speed=4.5*(1+0.05*levels[3])
-	var run_speed=speed*(1.57+0.1*levels[19])
-	slide_cooldown=maxf(0,slide_cooldown-dt)
-	sprinting=not zoom and sprint_key and stamina>0 and input.length()>0.2 and slide_time<=0
-	if slide_request>0 and sprinting and body.is_on_floor():
+	var direction=body.basis*input.limit_length(1.0)
+	# A floor recovery contact on the launch tick must not cancel the jump.
+	var grounded=body.is_on_floor() and not is_equal_approx(body.velocity.y,JUMP_SPEED)
+	var speed=WALK_SPEED*(1+0.05*levels[3])
+	var run_speed=speed*(SPRINT_FACTOR+0.1*levels[19])
+	var walk_speed=speed*(minf(0.95,0.6*gun().mods.ads_move_mul) if zoom else 1.0)
+	dash_cooldown=maxf(0.,dash_cooldown-dt)
+	pulse_cooldown=maxf(0.,pulse_cooldown-dt)
+	if pulse_request:
+		cast_pulse()
+		pulse_request=false
+	if dash_request and dash_cooldown<=0:
+		dash_dir=direction.normalized() if direction.length()>.2 else -body.basis.z
+		dash_time=DASH_DURATION
+		dash_cooldown=ability_delay(2.4)
+		slide_time=0
 		slide_request=0
-		if slide_cooldown<=0 and stamina>=SLIDE_COST:
-			slide_time=SLIDE_DURATION
-			slide_cooldown=1.12
-			slide_dir=direction.normalized()
-			slide_speed=minf(14.5,run_speed*1.52)
-			stamina-=SLIDE_COST
-			sprinting=false
-			audio.play_sfx("slide")
+		hop_window=0
+		audio.play_sfx("dash")
+	dash_request=false
+	sprinting=not zoom and sprint_key and direction.length()>0.2 and slide_time<=0 and dash_time<=0
+	slide_cooldown=maxf(0.,slide_cooldown-dt)
+	if slide_request>0 and slide_cooldown<=0 and sprinting and grounded:
+		slide_cooldown=SLIDE_INTERVAL
+		slide_request=0
+		slide_time=SLIDE_DURATION
+		slide_dir=direction.normalized()
+		slide_speed=minf(17.0,run_speed*1.34)
+		hop_window=0
+		sprinting=false
+		audio.play_sfx("slide")
 	slide_request=maxf(0,slide_request-dt)
-	if slide_time>0:
-		if input.length()>0.2:
-			slide_dir=slide_dir.slerp(direction.normalized(),dt*0.94) if slide_dir.dot(direction.normalized())>0 else slide_dir
+	var sliding=slide_time>0
+	var target=direction*(run_speed if sprinting else walk_speed)
+	if sliding:
+		if slide_dir.dot(direction)>0:
+			slide_dir=slide_dir.slerp(direction.normalized(),minf(1.0,dt*0.94))
 		var ratio=slide_time/SLIDE_DURATION
-		body.velocity=slide_dir*lerpf(3.0,slide_speed,ratio*ratio)
+		target=slide_dir*lerpf(speed*0.8,slide_speed,ratio*ratio)
 		slide_time=maxf(0,slide_time-dt)
-	elif sprinting:
-		stamina=maxf(0,stamina-dt*(11 if 2 in perks else 21))
-		body.velocity=direction*run_speed
+	# Only fresh presses enter the short input buffer before landing.
+	if grounded and jump_request>0:
+		if sliding:
+			var launch=clampf(target.length()+run_speed*0.15,run_speed*1.025,run_speed*SLIDE_JUMP_LIMIT)
+			target=slide_dir*launch
+			slide_time=0
+		elif hop_window>0 and not zoom and target.length()>0.2:
+			var cap=(run_speed if sprinting else speed)*HOP_LIMIT
+			var carry=minf(landing_speed,target.length()*HOP_LIMIT)
+			target=target.normalized()*minf(cap,maxf(carry,target.length())+speed*0.06)
+		body.velocity=target+Vector3.UP*JUMP_SPEED
+		hop_window=0
+		jump_request=0
+		audio.play_sfx("step",1.24)
+	elif grounded:
+		body.velocity=target+Vector3.DOWN*2
 	else:
-		stamina=minf(100,stamina+dt*13)
-		body.velocity=direction*speed*(minf(0.95,0.6*gun().mods.ads_move_mul) if zoom else 1.0)
-	body.velocity.y=-2
+		# Steer the actual post-collision velocity. A wall cannot store a speed boost.
+		var flat=Vector3(body.velocity.x,0,body.velocity.z)
+		if direction.length_squared()>0.01:
+			var desired=direction.normalized()*maxf(flat.length(),target.length())
+			flat=flat.move_toward(desired,dt*22.0)
+		if zoom: flat=flat.move_toward(flat.limit_length(walk_speed),dt*16.0)
+		body.velocity=flat.limit_length(run_speed*SLIDE_JUMP_LIMIT)+Vector3.UP*maxf(-28.0,body.velocity.y-GRAVITY*dt)
+	jump_request=maxf(0,jump_request-dt)
+	hop_window=maxf(0,hop_window-dt)
+	# Sweep through the regular player collision path, preserving jump and fall speed.
+	if dash_time>0:
+		var burst=DASH_SPEED*minf(1.,dash_time/dt)
+		body.velocity=dash_dir*burst+Vector3.UP*body.velocity.y
+		dash_time=maxf(0.,dash_time-dt)
 
 func update_slide_camera(dt):
+	if dash_time>0 and body.is_on_wall() and body.get_wall_normal().dot(dash_dir)<-.55:
+		dash_time=0
 	if slide_time>0 and body.is_on_wall() and body.get_wall_normal().dot(slide_dir)<-0.64:
 		slide_time=0
 	var low=slide_time>0
@@ -1114,13 +1264,24 @@ func update_slide_camera(dt):
 	if not is_equal_approx(shape.shape.height,height):
 		shape.shape.height=height
 		shape.position.y=height*0.5
-	var walk=Vector2(body.velocity.x,body.velocity.z).length() if not low else 0.0
+	if body.is_on_floor():
+		if air_time>0.12:
+			hop_window=HOP_WINDOW
+			landing_speed=Vector2(body.velocity.x,body.velocity.z).length()
+			landing_dip=0.055
+			foot_clock=0.18
+			audio.play_sfx("step",0.73)
+		air_time=0
+	else:
+		air_time+=dt
+	landing_dip=move_toward(landing_dip,0.0,dt*0.42)
+	var walk=Vector2(body.velocity.x,body.velocity.z).length() if body.is_on_floor() and not low else 0.0
 	bob+=dt*walk*2.7
 	foot_clock-=dt
 	if walk>0.35 and foot_clock<=0:
 		audio.play_sfx("step")
-		foot_clock=0.28 if sprinting else 0.41
-	cam.position.y=1.63-0.79*blend+sin(bob)*0.024*(1.0-blend)
+		foot_clock=0.23 if sprinting else 0.34
+	cam.position.y=1.63-0.79*blend-landing_dip+sin(bob)*0.024*(1.0-blend)
 	cam.rotation.z=-0.047*blend
 
 func _physics_process(dt):
@@ -1131,12 +1292,17 @@ func find_station():
 	var closest=2.85
 	interact=null
 	for st in yard.stations:
-		if st.kind=="door" and last_room not in st.pair: continue
-		if st.kind!="door" and yard.room(st.p)!=last_room: continue
-		if st.kind in ["gun","mystery"] and (body.position-st.p).dot(st.normal)<0: continue
+		if not town:
+			if st.kind=="door" and last_room not in st.pair: continue
+			if st.kind!="door" and yard.room(st.p)!=last_room: continue
+		if st.kind in ["gun","mystery","bench"] and (body.position-st.p).dot(st.normal)<0: continue
 		var vector=st.p+Vector3.UP*(1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35))-cam.global_position
 		var d=vector.length()
 		if d<closest and (-cam.global_basis.z).dot(vector.normalized())>0.45:
+			if town:
+				var end=cam.global_position+vector.normalized()*maxf(.01,d-.86)
+				var trace=PhysicsRayQueryParameters3D.create(cam.global_position,end,1)
+				if not get_world_3d().direct_space_state.intersect_ray(trace).is_empty(): continue
 			closest=d; interact=st
 
 func step(dt):
@@ -1178,15 +1344,22 @@ func step(dt):
 	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
 	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
 	move_player(input,sprint_key,dt)
-	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0)
+	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0+7.*dash_time/DASH_DURATION)
 	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
 	for z in enemies:
 		if z.rising>0: continue
 		var offset=body.position-z.node.position
+		if town and absf(offset.y)>1.65: continue
 		offset.y=0
 		if offset.length()<0.82: body.velocity+=offset.normalized()*(0.82-offset.length())*13
 	body.move_and_slide()
-	if body.position.y< (-5.0 if winter else -1.0): body.position=yard.center(last_room)+Vector3.UP
+	if body.position.y< (-5.0 if winter else -1.0):
+		body.position=yard.center(last_room)+Vector3.UP
+		body.velocity=Vector3.ZERO
+		dash_time=0
+		slide_time=0
+		jump_request=0
+		air_time=0
 	var now=yard.room(body.position)
 	if now!=last_room: last_room=now; yard.repath(now)
 	update_slide_camera(dt)
@@ -1325,8 +1498,41 @@ func studio():
 			Actor.animate(z,0.016)
 			await screenshot("all_zombies/"+fname)
 			z.node.queue_free()
+		cam.fov=39.
+		body.position=spot+Vector3.BACK*1.19
+		cam.position=Vector3.UP*1.62
+		cam.look_at(spot+Vector3.UP*1.53)
+		for j in 3:
+			var model=Actor.zombie(yard,"Infizierter",spot+Vector3.RIGHT*j*.137,1.)
+			model.node.position=spot
+			model.t=1.35
+			model.node.rotation.y=PI+.16
+			Actor.animate(model,0.)
+			await screenshot("all_zombies/portrait"+str(j))
+			model.node.queue_free()
 		cam.fov=75
 		cam.position=Vector3.UP*1.63
+		location=1
+		start(true,654)
+		await get_tree().physics_frame
+		title_time=0
+		info_time=0
+		body.position=Vector3(0,.01,8.85)
+		yard.light(body.position+Vector3(-1.4,2.,-.3),"ffddb9",1.33,6.)
+		for i in 4:
+			var pos=Vector3(-1.29+i*.78,0,6.11-absf(i-1.42)*1.09)
+			var enemy=Actor.zombie(yard,"Läufer" if i==2 else "Infizierter",pos,1.)
+			enemy.node.look_at(Vector3(0,0,8.85))
+			enemy.t=i*2.7+.35
+			Actor.animate(enemy,0.)
+			enemies.append(enemy)
+		for id in [16,0,11,7]:
+			weapons[slot]=loaded(id)
+			equip()
+			await screenshot("all_zombies/grip"+str(id))
+		knife_out=true
+		position_gun()
+		await screenshot("all_zombies/knife")
 		hud.visible=true
 		return
 	menu()
@@ -1360,11 +1566,11 @@ func studio():
 	await get_tree().physics_frame
 	title_time=0
 	info_time=0
-	for id in [0,3,5,6,11,16,17,18,22,29]:
+	for id in R.NAMES.size():
 		weapons[slot]=loaded(id)
 		equip()
 		await screenshot("study"+str(id))
-		if id in [5,16,17]:
+		if id in [0,5,7,11,16,17,22]:
 			aim_fraction=1
 			cam.fov=60
 			position_gun()
@@ -1373,6 +1579,7 @@ func studio():
 			aim_fraction=0
 	award_weapon_xp(22,5000)
 	equip_attachment(22,"optic",4)
+	weapon_toast_time=0.
 	weapons[slot]=loaded(22)
 	equip()
 	aim_fraction=1
@@ -1393,7 +1600,23 @@ func studio():
 	weapon_loadouts.clear()
 
 func verify():
+	if OS.get_cmdline_user_args().has("--movement"):
+		for cold in [true,false]:
+			winter=cold
+			start(true,752)
+			await get_tree().physics_frame
+			if not check_movement(): return fail("movement")
+		get_tree().quit()
+		return
 	var take_pictures=OS.get_cmdline_user_args().has("--capture")
+	if OS.get_cmdline_user_args().has("--town"):
+		if not await check_town(take_pictures): return fail("Nuketown")
+		get_tree().quit()
+		return
+	if OS.get_cmdline_user_args().has("--forge"):
+		if not await check_forge(take_pictures): return fail("forge")
+		get_tree().quit()
+		return
 	if take_pictures and OS.get_cmdline_user_args().has("--studio"):
 		await studio()
 		get_tree().quit()
@@ -1413,14 +1636,22 @@ func verify():
 		license_file.close()
 	await get_tree().process_frame
 	for i in 12: await get_tree().process_frame
+	var infected_mesh=get_tree().get_first_node_in_group("infected_geometry")
+	if infected_mesh==null: return fail("missing infected mesh")
+	yard.set_detail(false)
+	if infected_mesh.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return fail("detail off")
+	yard.set_detail(true)
+	if infected_mesh.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON: return fail("detail on")
+	for z in enemies: Actor.animate(z,.016)
 	if take_pictures: await screenshot("menu")
 	if not await check_controls(take_pictures): return fail("controls")
 	if not await check_frost(take_pictures): return fail("Frostwacht")
 	winter=false
 	for n in range(1,1001):
 		var plan=R.wave(n,1,false,"")
-		if plan.queue.is_empty() or plan.queue.size()>141: return fail("wave count")
-		if n==10 and plan.queue.size()!=28: return fail("boss count")
+		if plan.queue.is_empty() or plan.queue.size()>207: return fail("wave count")
+		if n==1 and plan.queue.size()!=9: return fail("start count")
+		if n==10 and plan.queue.size()!=43: return fail("boss count")
 	var seen_day=false
 	for i in 8:
 		start(true,1000+i)
@@ -1440,6 +1671,7 @@ func verify():
 		if i==0:
 			if check_passages()!=yard.layout.LINKS.size()*2: return fail("harbor crossings")
 			print("PASS: Harbor, 50 passage directions")
+			if not check_movement(): return fail("harbor jumps")
 	start(true,752)
 	await get_tree().physics_frame
 	for i in 5: await get_tree().process_frame
@@ -1498,7 +1730,7 @@ func verify():
 				if k=="bench": action_pressed("mod")
 				use()
 				break
-	if state!="fight" or gun().tune!=1 or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
+	if state!="fight" or gun().infusion!=(element+1)%R.ELEMENTS.size() or not yard.power or gun().level!=1 or perks.size()!=1 or weapons.size()!=2: return fail("shop")
 	for v in radio_order:
 		for st in yard.stations:
 			if st.kind=="radio" and st.id==v: interact=st; use()
@@ -1548,8 +1780,10 @@ func verify():
 	if not await check_arrivals(take_pictures): return fail("hatch entry")
 	if not await check_actions(take_pictures): return fail("slide or blade")
 	if not await check_gunsmith(take_pictures): return fail("gunsmith")
+	if not await check_forge(take_pictures): return fail("forge")
+	if not await check_town(take_pictures): return fail("Nuketown")
 	await get_tree().process_frame
-	print("PASS NACHTSCHICHT: 1000 waves, 8 maps, hits, instant next wave, 6 dispensers, upgrades, radio, bosses, loss, victory")
+	print("PASS NACHTSCHICHT: 1000 waves, 3 locations, hits, instant next wave, 6 dispensers, upgrades, radio, bosses, loss, victory")
 	get_tree().quit()
 
 func check_controls(take_pictures):
@@ -1599,6 +1833,11 @@ func check_controls(take_pictures):
 	controls.reset()
 	_input(e)
 	if state!="menu": return false
+	var legacy=ConfigFile.new()
+	legacy.set_value("option","tasten",{"swap":KEY_Q,"jump":KEY_V})
+	controls.restore(legacy)
+	if controls.keys.dash!=KEY_Q or controls.keys.swap!=KEY_X or controls.keys.jump!=KEY_V: return false
+	controls.reset()
 	print("PASS: key swap, mouse binding, cancel, slider, profile round trip")
 	return true
 
@@ -1641,6 +1880,129 @@ func check_layout(report):
 		stops.append(st.p)
 	if report: print("PASS layout: ",roundi(min_area),"–",roundi(max_area)," m2, nearest weapon/perk pair ",snappedf(spacing,.1)," m")
 	return spacing>18. and seen.size()==14 and supplies==[8,7] and guns.size()==8 and guns.get(5)==9 and guns.get(11)==12
+
+func movement_tick(direction,run):
+	var dt=1.0/Engine.physics_ticks_per_second
+	move_player(direction,run,dt)
+	body.move_and_slide()
+	update_slide_camera(dt)
+
+func check_movement():
+	var origin=yard.center(9)+Vector3.BACK*9
+	body.rotation=Vector3.ZERO
+	body.position=origin+Vector3.UP*.02
+	body.velocity=Vector3.ZERO
+	for i in 5: movement_tick(Vector3.ZERO,false)
+	if not body.is_on_floor(): return false
+	var key=InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_SPACE
+	_input(key)
+	var peak=0.0
+	for tick in 42:
+		if tick==10: _input(key) # A second tap in mid-air must not restart the jump.
+		movement_tick(Vector3.FORWARD,true)
+		peak=maxf(peak,body.position.y-origin.y)
+		if tick==13 and body.velocity.y>1.5: return false
+	if not body.is_on_floor() or peak<.74 or peak>.93: return false
+	key.keycode=KEY_C
+	_input(key)
+	for i in 8: movement_tick(Vector3.FORWARD,true)
+	if slide_time<=0: return false
+	key.keycode=KEY_SPACE
+	_input(key)
+	movement_tick(Vector3.FORWARD,true)
+	var launch=-body.velocity.z
+	if body.is_on_floor() or slide_time>0 or launch<WALK_SPEED*SPRINT_FACTOR*1.04 or launch>WALK_SPEED*SPRINT_FACTOR*SLIDE_JUMP_LIMIT+.01: return false
+	for i in 42: movement_tick(Vector3.ZERO,false)
+	if not body.is_on_floor() or absf(shape.shape.height-1.84)>.01: return false
+	body.position=origin+Vector3.UP*.01
+	body.velocity=Vector3.ZERO
+	for i in 4: movement_tick(Vector3.ZERO,false)
+	var speeds=[]
+	for i in 117:
+		var grounded=body.is_on_floor()
+		if i==0 or (i<90 and grounded and hop_window>0): action_pressed("jump")
+		movement_tick(Vector3.FORWARD,true)
+		if grounded and body.velocity.y>4.0: speeds.append(-body.velocity.z)
+	if speeds.size()!=3 or speeds[0]>=speeds[1] or speeds[1]>=speeds[2]: return false
+	if not body.is_on_floor() or speeds[-1]>WALK_SPEED*SPRINT_FACTOR*HOP_LIMIT+.01: return false
+	# Cross the sloping deck toward its outside edge. Repeated jumps stay on the bridge.
+	var span=yard.layout.spans[Vector2i(9,13)]
+	var mid=span.points.size()/2
+	var p=span.points[mid]
+	body.position=Vector3(p.x,0,p.y)
+	body.position.y=yard.ground(body.position)+.015
+	body.velocity=Vector3.ZERO
+	for i in 4: movement_tick(Vector3.ZERO,false)
+	if not body.is_on_floor(): return false
+	var along=span.points[mid+1]-span.points[mid-1]
+	var across=Vector3(along.y,0,-along.x).normalized()
+	var hit_edge=false
+	for i in 85:
+		if body.is_on_floor(): action_pressed("jump")
+		movement_tick(across,true)
+		if body.is_on_wall(): hit_edge=true
+	for i in 40: movement_tick(Vector3.ZERO,false)
+	var end=yard.layout.on_span(body.position)
+	if not body.is_on_floor() or not hit_edge or end.x!=9 or end.y!=13: return false
+	if absf(body.position.y-yard.ground(body.position))>.1: return false
+	# A long sprint and repeated slides never depend on an energy reserve.
+	for i in 1800:
+		move_player(Vector3.FORWARD,true,1./60)
+		if not sprinting: return false
+	for i in 10:
+		action_pressed("slide")
+		move_player(Vector3.FORWARD,true,1./60)
+		if slide_time<=0: return false
+		for j in 40: move_player(Vector3.FORWARD,true,1./60)
+		action_pressed("slide")
+		for j in 35:
+			move_player(Vector3.FORWARD,true,1./60)
+			if slide_time>0: return false
+	if not check_abilities(): return false
+	print("PASS: ", "Frostwacht" if winter else "Hafen", " jump peak ",snappedf(peak,.01)," m, slide-jump ",snappedf(launch,.01)," m/s, hops ",speeds,", release and bridge edge")
+	return true
+
+func check_abilities():
+	var dt=1./60
+	body.position=yard.center(9)+Vector3.UP*.01
+	body.velocity=Vector3.ZERO
+	for i in 4: movement_tick(Vector3.ZERO,false)
+	var origin=body.position
+	var key=InputEventKey.new()
+	key.pressed=true
+	key.keycode=KEY_Q
+	_input(key)
+	for i in 11: movement_tick(Vector3.RIGHT,false)
+	var distance=body.position.x-origin.x
+	if absf(distance-DASH_DURATION*DASH_SPEED)>.08 or dash_cooldown<=0: return false
+	_input(key)
+	movement_tick(Vector3.ZERO,false)
+	if dash_time>0: return false
+	var foe=Actor.zombie(yard,"Infizierter",body.position+Vector3.LEFT*2,1.0)
+	var far=Actor.zombie(yard,"Infizierter",body.position+Vector3.LEFT*9,1.0)
+	foe.wind=.1
+	enemies.append_array([foe,far])
+	key.keycode=KEY_G
+	_input(key)
+	movement_tick(Vector3.ZERO,false)
+	if foe.push.x>=0 or foe.slow<=0 or foe.wind>0 or far.slow>0 or pulse_cooldown<=0: return false
+	foe.push=Vector3.ZERO
+	_input(key)
+	movement_tick(Vector3.ZERO,false)
+	if foe.push!=Vector3.ZERO: return false
+	for z in [foe,far]:
+		enemies.erase(z)
+		z.node.free()
+	for i in 550: move_player(Vector3.ZERO,false,dt)
+	if dash_cooldown>0 or pulse_cooldown>0: return false
+	if not 2 in perks:
+		perks.append(2)
+		if not is_equal_approx(ability_delay(9.),6.3): return false
+		perks.erase(2)
+	print("PASS: unlimited sprint, slide cooldown, dash ",snappedf(distance,.01)," m, pulse range and cooldowns")
+	return true
 
 func check_passages():
 	var crossed=0
@@ -1794,6 +2156,7 @@ func check_frost(take_pictures):
 				return false
 	var crossed=check_passages()
 	if crossed!=yard.layout.LINKS.size()*2: return false
+	if not check_movement(): return false
 	last_room=9
 	body.position=yard.center(9)
 	body.velocity=Vector3.ZERO
@@ -1974,9 +2337,9 @@ func check_armory(take_pictures):
 			money=2500
 			action_pressed("mod")
 			action_pressed("mod")
-			var before=gun().pierce
+			var before=gun().level
 			action_pressed("use")
-			if gun().pierce!=before+1 or money!=0 or state!="fight" or info_time>0: return false
+			if gun().level!=before+1 or gun().infusion!=(element+2)%R.ELEMENTS.size() or money!=0 or state!="fight" or info_time>0: return false
 			break
 	print("PASS: direct wall purchase, insufficient funds, weapon replacement, bench without pause")
 	body.position=yard.center(9)
@@ -2095,13 +2458,13 @@ func check_arrivals(take_pictures):
 	if other==null or yard.depth[other.room]!=1: return false
 	wave=40
 	spawn_list=[]
-	for i in 42: spawn_list.append("Infizierter")
+	for i in a.MAX_ACTIVE+6: spawn_list.append("Infizierter")
 	for i in 1200:
 		a.tick(self,dt)
 		for enemy in enemies: advance_enemy(enemy,dt)
-		if a.waiting+enemies.size()>a.MAX_ACTIVE or enemies.size()+spawn_list.size()!=43: return false
-	if enemies.size()!=30 or a.waiting!=0: return false
-	print("PASS: 5408 spawn positions and angles, approach and turn cancellation, warning, rise, recovery, adjacent rooms, wave 40 cap")
+		if a.waiting+enemies.size()>a.MAX_ACTIVE or enemies.size()+spawn_list.size()!=a.MAX_ACTIVE+7: return false
+	if enemies.size()!=a.MAX_ACTIVE or a.waiting!=0: return false
+	print("PASS: 5408 spawn positions and angles, approach and turn cancellation, warning, rise, recovery, adjacent rooms, wave 40 cap ",a.MAX_ACTIVE)
 	return true
 
 func check_actions(take_pictures):
@@ -2167,13 +2530,9 @@ func check_actions(take_pictures):
 				await screenshot("slide")
 				# move_and_slide() uses the frame delta of its caller. Return to the fixed clock.
 				await get_tree().physics_frame
-	if slide_time>0 or start_pos.distance_to(body.position)<3.2 or stamina>=100: return false
-	slide_request=0.1
-	move_player(Vector3.FORWARD,true,dt)
-	if slide_time>0: return false
-	for i in 20: update_slide_camera(dt)
+	if slide_time>0 or start_pos.distance_to(body.position)<3.2: return false
+	for i in 22: movement_tick(Vector3.ZERO,false)
 	if not is_equal_approx(shape.shape.height,1.84): return false
-	slide_cooldown=0
 	body.position=yard.gates[Vector2i(5,9)].p+Vector3.BACK*.72
 	slide_request=0.15
 	for i in 8:
@@ -2181,6 +2540,10 @@ func check_actions(take_pictures):
 		body.move_and_slide()
 		update_slide_camera(dt)
 	if slide_time>0 or yard.room(body.position)!=9: return false
+	action_pressed("dash")
+	for i in 12: movement_tick(Vector3.FORWARD,false)
+	if dash_time>0 or yard.room(body.position)!=9 or not body.is_on_floor(): return false
+	for i in 55: movement_tick(Vector3.ZERO,false)
 	# Check the actual shortcuts as well as slide/knife overlap.
 	var key_event=InputEventKey.new()
 	key_event.pressed=true
@@ -2189,22 +2552,18 @@ func check_actions(take_pictures):
 	if not knife_out: return false
 	_input(key_event)
 	key_event.keycode=KEY_CTRL
-	slide_cooldown=0
-	stamina=100
 	_input(key_event)
 	move_player(Vector3.BACK,true,dt)
 	key_event.keycode=KEY_F
 	_input(key_event)
 	if knife_time<=0 or slide_time<=0: return false
-	for tick in 50: step(dt)
+	for tick in 74: step(dt)
 	if knife_time>0 or slide_time>0 or not held.visible: return false
 	key_event.keycode=KEY_C
 	_input(key_event)
-	slide_cooldown=0
-	stamina=SLIDE_COST-1
 	move_player(Vector3.BACK,true,dt)
-	if slide_time>0: return false
-	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, stamina, cooldown, wall stop")
+	if slide_time<=0: return false
+	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, timed slides, wall stop")
 	return true
 
 func check_gunsmith(take_pictures):
@@ -2231,6 +2590,14 @@ func check_gunsmith(take_pictures):
 		slot=0
 		equip()
 		if held.get_node_or_null("Glass")!=null: return false
+		if not held.has_node("TriggerHand"): return false
+		var anchor=pump if bare.style in ["pump","ksg"] else held
+		var support=anchor.get_node_or_null("SupportHand")
+		if not support: return false
+		if bare.group>0:
+			var mount=Actor.Guns.mounts[id]
+			if not is_equal_approx(support.position.z,mount.z) or not is_equal_approx(support.position.y,mount.y): return false
+			if absf(mount.z)>=bare.length: return false
 	if seen_styles.size()!=R.NAMES.size(): return false
 	if equip_attachment(16,"optic",1): return false
 	var base_m4=loaded(16)
@@ -2279,11 +2646,349 @@ func check_gunsmith(take_pictures):
 	print("PASS: gunsmith, 32 distinct models & wallplates, weapon XP/levels, attachment unlocks, profile round trip")
 	return true
 
+func check_forge(take_pictures):
+	winter=true
+	start(true,654)
+	await get_tree().physics_frame
+	for id in R.NAMES.size():
+		var sample=loaded(id)
+		for index in R.FORGE_MAX:
+			var prior=sample.duplicate()
+			if not R.forge(sample,index%5) or sample.name==prior.name: return false
+			if mag(sample)<=mag(prior) or capacity(sample)<=capacity(prior): return false
+			if R.shot_delay(sample,0)>=R.shot_delay(prior,0) or R.damage(sample,0)<=R.damage(prior,0): return false
+		if R.forge(sample,0): return false
+	print("PASS: 32 weapons, 640 forge steps, name, magazine, reserve, damage, shot delay")
+	title_time=0
+	var station=null
+	for st in yard.stations:
+		if st.kind=="bench": station=st; break
+	if station==null: return false
+	acquire_weapon(16)
+	last_room=yard.room(station.p)
+	body.position=station.p+station.normal*2.52
+	cam.look_at(station.p+Vector3.UP*1.41)
+	find_station()
+	if interact!=station: return false
+	money=2500
+	use()
+	if gun().level!=0 or money!=2500: return false
+	yard.power=true
+	yard.refresh_machines(perks)
+	money=2499
+	use()
+	if gun().level!=0 or money!=2499: return false
+	var spent=0
+	var last_price=0
+	for i in R.FORGE_MAX:
+		var price=cost(station)
+		if price<=last_price: return false
+		last_price=price
+		money=price
+		spent+=price
+		action_pressed("mod")
+		if i==7 and take_pictures:
+			inspect_station=1.
+			position_gun()
+			await screenshot("schmiede")
+		gun().ammo=0
+		gun().reserve=0
+		action_pressed("use")
+		if money!=0 or gun().level!=i+1 or gun().infusion!=(element+i+1)%5 or info_time>0: return false
+		if gun().ammo!=mag(gun()) or gun().reserve!=capacity(gun()): return false
+	money=65000
+	gun().ammo-=1
+	action_pressed("mod")
+	use()
+	if money!=65000 or gun().level!=20 or gun().ammo!=mag(gun())-1: return false
+	swap()
+	if gun().level!=0 or gun().infusion!=-1: return false
+	swap()
+	if gun().level!=20 or gun().infusion!=element: return false
+	print("PASS: power, payment, refill, independent slots, cap, total cost ",spent)
+	inspect_station=0.
+	last_room=9
+	body.position=yard.center(9)+Vector3.BACK*3.0
+	cam.rotation=Vector3.ZERO
+	interact=null
+	weapons[slot]=loaded(6)
+	for i in 20: R.forge(gun(),0)
+	equip()
+	levels[8]=5
+	for rate in [30,60,120]:
+		cam.rotation=Vector3.ZERO
+		fire_time=0.
+		gun().ammo=100
+		for i in rate*2: trigger(true,1./rate)
+		if absf(100-gun().ammo-2./R.shot_delay(gun(),5))>=1.:
+			printerr("Upgraded SMG shots at ",rate," Hz: ",100-gun().ammo)
+			return false
+	levels[8]=0
+	cam.rotation=Vector3.ZERO
+	print("PASS: maxed SMG cadence with five cards at 30/60/120 Hz")
+	for which in 5:
+		var z=Actor.zombie(yard,"Infizierter",yard.center(9)+Vector3(0,0,-1.7),25.)
+		var near=Actor.zombie(yard,"Läufer",z.node.position+Vector3(1.68,0,-.64),25.)
+		var far=Actor.zombie(yard,"Infizierter",z.node.position+Vector3(-1.9,0,-1.1),25.)
+		enemies=[z,near,far]
+		for target in enemies:
+			target.node.look_at(body.position)
+			Actor.animate(target,.05)
+		weapons[slot]=loaded(16)
+		for i in R.FORGE_MAX: R.forge(gun(),which)
+		gun().ammo=mag(gun())
+		gun().reserve=capacity(gun())
+		equip()
+		var point=Flux.chest(z)
+		if which==4: near.node.position=z.node.position+Vector3.FORWARD*.95
+		cam.look_at(point+Vector3.UP*.1)
+		if take_pictures:
+			for i in 6: await get_tree().process_frame
+		shoot()
+		if z.hp>=z.max: return false
+		var before=z.hp
+		match which:
+			0:
+				if z.slow<=0 or not z.ice.visible: return false
+			1:
+				Flux.tick(z,.25)
+				if z.fire<=0 or z.hp>=before: return false
+			2:
+				if near.hp>=near.max or far.hp>=far.max: return false
+			3:
+				if z.push.z>=0 or near.push.x<=0: return false
+			4:
+				if R.pierce_count(gun())!=4: return false
+				if near.hp>=near.max: return false
+		if take_pictures:
+			shot_age=.055
+			kick=.35
+			position_gun()
+			await screenshot("element"+str(which),3)
+		for target in enemies: target.node.free()
+		enemies.clear()
+	print("PASS: rime, burn ticks, chain arcs, shockwave, steel penetration")
+	return true
+
+func check_town_shortcuts():
+	var valid=true
+	body.rotation=Vector3.ZERO
+	var truck=yard.truck_frame
+	var hub=truck*Vector3(0,0,yard.Vehicles.DOOR_Z)
+	var entrances=[truck*Vector3(0,0,-9.25),truck*Vector3(-3.21,0,-2.36),truck*Vector3(3.21,0,-2.36)]
+	for p in entrances:
+		body.position=hub+Vector3.UP*yard.Vehicles.BED
+		last_room=yard.room(body.position)
+		var walker=Actor.zombie(yard,"Infizierter",p,1.0)
+		walker.speed=3.
+		enemies=[walker]
+		for tick in 160:
+			advance_enemy(walker,1./60.)
+			if walker.node.position.distance_to(body.position)<1.17: break
+		if walker.node.position.distance_to(body.position)>=1.17 or walker.node.position.y<.59:
+			printerr("Cargo pursuit failed from ",p," at ",walker.node.position)
+			valid=false
+		walker.node.free()
+		enemies=[]
+		for reverse in [false,true]:
+			var a=hub if reverse else p
+			var b=p if reverse else hub
+			body.position=a+Vector3.UP*(yard.ground(a)+.03)
+			body.velocity=Vector3.ZERO
+			for i in 4: movement_tick(Vector3.ZERO,false)
+			if not reverse:
+				for i in 24: movement_tick(a.direction_to(b),false)
+				if body.position.distance_to(a)>1.55 or body.position.y>.1:
+					printerr("Cargo lip can be walked through")
+					valid=false
+				body.position=a+Vector3.UP*.02
+				for i in 4: movement_tick(Vector3.ZERO,false)
+				jump_request=.12
+			for i in 140:
+				movement_tick(a.direction_to(b),false)
+				var d=body.position-b
+				if Vector2(d.x,d.z).length()<.12: break
+			for i in 18: movement_tick(Vector3.ZERO,false)
+			if body.position.distance_to(b+Vector3.UP*yard.ground(b))>.19 or not yard.lanes.clear_path(a,b):
+				printerr("Trailer blocked ",a," -> ",b," at ",truck.affine_inverse()*body.position)
+				valid=false
+	for s in [-1,1]:
+		for w in [[18,8.5,Vector3.LEFT],[22,12,Vector3.BACK],[28,12,Vector3.BACK],[34,12,Vector3.BACK]]:
+			var out=yard.frame(s)*w[2]
+			var sill=yard.at(s,w[0],w[1],yard.LEVEL)
+			for run in [false,true]:
+				body.position=sill-out*1.72+Vector3.UP*.025
+				body.velocity=Vector3.ZERO
+				for i in 4: movement_tick(Vector3.ZERO,false)
+				jump_request=.12
+				for i in 66:
+					movement_tick(out if (body.position-sill).dot(out)<1.9 else Vector3.ZERO,run)
+					if body.position.y<.09: break
+				if (body.position-sill).dot(out)<.75 or body.position.y>.1:
+					printerr("Window failed ",s," ",w," sprint=",run," at ",body.position*yard.frame(s))
+					valid=false
+	var car=yard.Vehicles.CAR_POS
+	for h in [1.49,.72]:
+		var origin=car+Vector3(0,h,3)
+		var ray=PhysicsRayQueryParameters3D.create(origin,origin+Vector3.FORWARD*6.,1)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty()!=(h>1.):
+			printerr("Car cover failed at ",h)
+			valid=false
+	if valid: print("PASS: all three cargo jumps, pursuits and exits, eight jump exits at walk and sprint speed, low car cover")
+	return valid
+
+func check_town(take_pictures):
+	location=1
+	if take_pictures:
+		menu()
+		await screenshot("townmenu")
+	start(true,654)
+	await get_tree().physics_frame
+	title_time=0
+	info_time=0
+	if not town or not key_id().begins_with("town-1-") or yard.opened.size()!=13: return false
+	if take_pictures:
+		cam.rotation.x=.114
+		await screenshot("town")
+		test_map=true
+		await screenshot("townmap")
+		test_map=false
+		held.visible=false
+		hud.visible=false
+		body.position=Vector3(0,59,0)
+		cam.look_at(Vector3(0,0,-.01))
+		await screenshot("overhead")
+		body.position=Vector3(-8,10,24)
+		cam.look_at(Vector3(1.,1.4,-1))
+		await screenshot("nevada")
+		body.position=yard.at(-1,51,3,1)
+		cam.look_at(yard.at(-1,38,5,3))
+		await screenshot("garden")
+		body.position=yard.at(1,19,1,.05)
+		cam.look_at(yard.at(1,31,2,1.67))
+		await screenshot("lounge")
+		body.position=yard.at(-1,25.9,1.3,.04)
+		cam.look_at(yard.at(-1,21,2.4,1.35))
+		await screenshot("mint")
+		body.position=yard.at(1,32,3.9,.04)
+		cam.look_at(yard.at(1,33,-1.,1.4))
+		await screenshot("kitchen")
+		body.position=yard.at(1,35.,10.,yard.LEVEL+.035)
+		cam.look_at(yard.at(1,23.,9.,5.03))
+		await screenshot("gallery")
+		body.position=yard.truck_frame*Vector3(-2.2,.27,-11.)
+		cam.look_at(yard.truck_frame*Vector3(0,2.33,-4.))
+		await screenshot("trailer")
+		body.position=yard.truck_frame*Vector3(-6.,.25,-3.9)
+		cam.look_at(yard.truck_frame*Vector3(0,2.,-2.36))
+		await screenshot("loading")
+		hud.visible=true
+		held.visible=true
+	var lanes=yard.lanes
+	var spawn=lanes.cell(yard.center(9))
+	var valid=check_town_shortcuts()
+	for i in 16:
+		var path=lanes.grid.get_id_path(spawn,lanes.cell(yard.center(i)))
+		if path.is_empty()==yard.opened.has(i):
+			printerr("Incorrect sector access ",i)
+			valid=false
+	for h in yard.arrivals.hatches:
+		if not lanes.clear_path(h.p,h.exit) or lanes.grid.is_point_solid(lanes.cell(h.p)):
+			printerr("Blocked hatch ",h.p," -> ",h.exit)
+			valid=false
+	money=10000
+	for st in yard.stations.duplicate():
+		var seen=false
+		for j in 16:
+			var dir=st.normal if st.has("normal") else Basis(Vector3.UP,j*TAU/16)*Vector3.BACK
+			body.position=st.p+dir*2.12+Vector3.UP*.04
+			if lanes.grid.is_point_solid(lanes.cell(body.position)): continue
+			if absf(yard.ground(body.position)-st.p.y)>.2: continue
+			cam.look_at(st.p+Vector3.UP*1.35)
+			find_station()
+			if interact==st:
+				seen=true
+				break
+		if not seen:
+			printerr("Station unreachable ",st.kind," ",st.id," ",st.p)
+			valid=false
+		elif st.kind in ["door","power"]: use()
+	await get_tree().physics_frame
+	if not yard.power or yard.opened.size()!=16:
+		printerr("Gates or power failed")
+		valid=false
+	for h in yard.arrivals.hatches:
+		if lanes.grid.get_id_path(spawn,lanes.cell(h.p)).is_empty():
+			printerr("Disconnected hatch ",h.p)
+			valid=false
+	for s in [-1,1]:
+		for route in [[[14,1],[42,1]],[[33,6.5],[23,6.5],[23,10],[49,10]],[[49,10],[23,10],[23,6.5],[33,6.5]]]:
+			body.position=yard.at(s,route[0][0],route[0][1],.035)
+			for i in range(1,route.size()):
+				var a=route[i]
+				var goal=yard.at(s,a[0],a[1])
+				for k in 355:
+					var d=goal-body.position
+					d.y=0
+					if d.length()<.127: break
+					body.velocity=d.normalized()*6.2+Vector3.DOWN*2.
+					body.move_and_slide()
+				if body.position.distance_to(goal+Vector3.UP*yard.ground(goal))>.33:
+					printerr("Blocked passage ",s," at ",body.position*yard.frame(s)," toward ",a)
+					valid=false
+					break
+	if not valid: return false
+	for channel in radio_order:
+		for st in yard.stations:
+			if st.kind=="radio" and st.id==channel:
+				interact=st
+				use()
+	for st in yard.stations:
+		if st.kind=="tower":
+			interact=st
+			use()
+	if not echo: return false
+	body.velocity=Vector3.ZERO
+	for h in yard.arrivals.hatches:
+		for other in yard.arrivals.hatches:
+			if h!=other and h.p.distance_to(other.p)<7.:
+				printerr("Hatches too close ",h.p," ",other.p)
+				return false
+		last_room=9 if h.p.y>0 else (3 if h.p.x<0 else 12)
+		body.position=yard.center(last_room)
+		yard.repath(last_room)
+		spawn_list=["Infizierter"]
+		spawn_from(h)
+		var walker=enemies[0]
+		walker.speed=4.
+		for tick in 2200:
+			advance_enemy(walker,1./60.)
+			if walker.node.position.distance_to(body.position)<1.9: break
+		if walker.node.position.distance_to(body.position)>=1.9:
+			printerr("Pursuit failed ",h.p," to ",last_room," stuck at ",walker.node.position)
+			valid=false
+		walker.node.free()
+		enemies=[]
+	if not valid: return false
+	next_wave()
+	if boss!="Echogeber": return false
+	start(false,655)
+	await get_tree().physics_frame
+	if not key_id().begins_with("town-0-"): return false
+	for k in 1800:
+		step(1./60.)
+		if hp<=0: break
+	if hp>0:
+		printerr("No zombie pressure at spawn")
+		return false
+	print("Nuketown PASS: both modes, 16 sectors, ",yard.arrivals.hatches.size()," pursuits, gates, stations, stairs, radio and wave")
+	return true
+
 func fail(reason):
 	printerr("TEST FAILED: ",reason)
 	get_tree().quit(1)
 
-func screenshot(tag):
-	for i in 10: await get_tree().process_frame
+func screenshot(tag,frames=10):
+	for i in frames: await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(ProjectSettings.globalize_path("res://../tmp/"+tag+".png"))

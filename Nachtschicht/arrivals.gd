@@ -4,7 +4,7 @@ extends RefCounted
 const WARNING = 1.25
 const RISE = 1.10
 const RELEASE = RISE + 0.37
-const MAX_ACTIVE = 30
+const MAX_ACTIVE = 42
 var hatches=[]
 var clock=0.0
 var next_warning=0.0
@@ -71,8 +71,9 @@ func select_hatch(g,forward):
 		var alignment=forward.dot(delta.normalized())
 		# Prefer approaches through already opened doors and short routes.
 		var hops=g.yard.depth[h.room]
-		var score=-absf(distance-13.0)-6.0*maxi(0,hops-1)+alignment*3.5+randf()*2.2
-		if hops==0: score-=19.0
+		var score=-absf(distance-13.0)-14.0*maxi(0,hops-1)+alignment*3.5+randf()*2.2
+		# Keep local hatches in rotation as the courts and bridges get larger.
+		if hops==0: score-=4.0
 		# Spread successive warnings around the player, even in later waves.
 		for point in recent:
 			if point.distance_squared_to(h.p)<100.: score-=12.
@@ -102,7 +103,7 @@ func warn(h,g):
 func close(h):
 	h.alarm.queue_free()
 	h.alarm=null
-	h.ready=clock+1.15
+	h.ready=clock+0.65
 	for leaf in h.plates: leaf.scale.x=1.0
 
 func tick(g,dt):
@@ -131,7 +132,7 @@ func tick(g,dt):
 		next_warning=clock+0.15
 		return
 	warn(hatch,g)
-	next_warning=clock+maxf(0.27,1.04-0.045*g.wave)
+	next_warning=clock+maxf(0.23,0.64-0.032*g.wave)
 
 func emerge(z,dt):
 	z.rising=maxf(0,z.rising-dt)

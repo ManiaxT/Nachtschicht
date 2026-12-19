@@ -131,6 +131,7 @@ func wall(y,i,a,b,quadrant,feature,outlook):
 	var length=a.distance_to(b)
 	var indoor=y.covered(i)
 	var h=y.ceiling(i) if indoor else (1.21 if outlook else (4.25 if feature else 3.17))
+	if outlook and not indoor: y.guard_edge(mid,frame,length+.29,.62)
 	var stone=y.STONE if winter else y.CONCRETE
 	var rim=y.TRIM if winter else y.STEEL
 	var cap=y.ICE if winter else y.RUST
@@ -141,16 +142,37 @@ func wall(y,i,a,b,quadrant,feature,outlook):
 	y.angled(mid+UP*(h-.13),Vector3(length+.22,.235,.79),rim,frame)
 	y.angled(mid+UP*h,Vector3(length+.2,.116,.758),cap,frame)
 	if winter:
+		if not indoor and length>1.3:
+			var count=mini(11,ceili(length*2.2))
+			for j in count:
+				var phase=mid.x*5.7+mid.z*11.3+j*63.3
+				if sin(phase)<-.38: continue
+				var tip=face+UP*(h-.012)+normal*.078+side*length*((j+.5)/count-.5)
+				y.cone(tip,.024+.017*absf(sin(phase)),-.12-.29*pow(absf(cos(phase)),5.),"8dc9e1")
 		if not indoor and not outlook:
 			for j in maxi(1,roundi(length/2.1)):
 				var p=a.lerp(b,(j+.5)/maxi(1,roundi(length/2.1)))
 				y.angled(p+UP*(h+.39),Vector3(.88,.76,.65),stone,frame)
 				y.angled(p+UP*(h+.8),Vector3(.99,.16,.76),cap,frame)
 		if feature:
+			y.angled(face+UP*(h-.54),Vector3(4.49,.21,.206),y.SHALE,frame)
+			for j in range(-6,7):
+				var root=face+UP*(h-.465)+side*j*.304
+				y.angled(root,Vector3(.158,.24,.271),rim,frame)
+				y.angled(root-UP*.136,Vector3(.111,.092,.225),y.BRASS,frame)
 			for signum in [-1,1]:
 				var p=face+side*1.95*signum
 				y.pipe(p,p+UP*h,.19,rim)
 				y.pipe(p+UP*(h-.62),p+UP*(h-.35),.238,y.BRASS)
+				for v in [.58,.71,h-.91,h-.76]:
+					y.pipe(p+UP*v,p+UP*(v+.08),.224,y.SHALE if v<.7 else y.BRASS)
+				if not indoor or quadrant%2:
+					var lamp=p+UP*2.62+normal*.34
+					y.pipe(p+UP*2.36,lamp,.054,y.IRON)
+					y.pipe(lamp-normal*.26,lamp,.043,y.BRASS)
+					y.beacon(lamp)
+			if not indoor or quadrant%2:
+				y.light(face+normal*1.16+UP*2.98,"ffb36b",1.77,4.6)
 			if quadrant%2:
 				y.lancet(face+UP*.97,normal,1.49,i%3==1)
 			elif indoor:
@@ -166,6 +188,23 @@ func wall(y,i,a,b,quadrant,feature,outlook):
 		if feature:
 			for signum in [-1,1]:
 				var p=face+side*1.92*signum
+				for k in 6:
+					var yoke=p+UP*(.67+.343*k)
+					y.angled(yoke,Vector3(.296,.083,.28),y.RUST,frame)
+					y.pipe(yoke+normal*.14,yoke+normal*.165,.035,"697675")
+				for k in 4:
+					var bracket=face+side*signum*(.72+.342*k)+normal*.075
+					y.angled(bracket+UP*(h-.71),Vector3(.052,.51,.28),y.RUST,frame)
 				y.angled(p+UP*h*.5,Vector3(.22,h,.22),rim,frame)
 				y.angled(p+UP*2.85,Vector3(.115,.62,.241),y.LAMP,frame)
+			var lamp=face+UP*2.94+normal*.36
+			y.angled(lamp,Vector3(1.34,.139,.264),y.DARK,frame)
+			y.angled(lamp-UP*.052+normal*.07,Vector3(1.178,.075,.174),"!ffe1ac",frame)
+			for side_sign in [-1,1]:
+				var anchor=lamp+side*side_sign*.559
+				y.pipe(anchor-normal*.41+UP*.17,anchor,.029,y.STEEL)
+				y.angled(anchor,Vector3(.046,.18,.317),y.STEEL,frame)
+			var fill=y.light(lamp+normal*.46-UP*.1,"ffd596",.91,3.54)
+			fill.light_specular=.18
+			fill.omni_attenuation=1.48
 			if quadrant%2: y.Dockworks.power_box(y,face+UP*1.85,normal,side)

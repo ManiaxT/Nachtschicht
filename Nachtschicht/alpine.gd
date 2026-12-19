@@ -3,8 +3,9 @@ extends RefCounted
 const UP=Vector3.UP
 const RIDGE=preload("res://ridge.gdshader")
 const FIR=preload("res://fir.gdshader")
-const SEGMENTS=640
-const STEPS=16
+const SEGMENTS=960
+const STEPS=20
+static var panorama: ArrayMesh
 var forest=[[],[],[],[],[],[]]
 static var branches=[]
 
@@ -90,42 +91,53 @@ func draw_group(yard,mat,index,instances):
 	yard.add_child(draw)
 
 # Rings extend below the parapets so the valley is closed from every balcony.
-func mountains(yard):
+func build_range():
 	var ridges=SurfaceTool.new()
 	ridges.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var noise=FastNoiseLite.new()
 	noise.seed=7052
-	noise.frequency=0.081
+	noise.frequency=0.026
 	noise.fractal_octaves=5
 	noise.fractal_gain=0.54
 	var center=Vector3(14,0,21)
-	for tier in 2:
+	for tier in 3:
 		var stride=STEPS+1
 		var start=tier*SEGMENTS*stride
 		for n in SEGMENTS:
 			var a=n*TAU/SEGMENTS
 			var dir=Vector3(cos(a),0,sin(a))
-			var point=dir*(82+tier*40)
-			var h=55+tier*38+sin(a*9+tier)*11+cos(a*22)*3
-			h+=noise.get_noise_2d(point.x,point.z)*14+noise.get_noise_2d(point.z*3,point.x*3)*3
+			# Asymmetric summits, separated by saddles. Keep the foothills below the peaks.
+			var point=dir*(188.+tier*106.)
+			var summit=0.
+			for j in 17:
+				var angle=(j+.26*sin(j*13.9+tier))*TAU/17.+tier*.21
+				var offset=wrapf(a-angle,-PI,PI)
+				var slope=(3.4 if offset<0 else 6.1)+sin(j*3.3+tier)
+				summit=maxf(summit,(1.-absf(offset)*slope)*(.71+.29*sin(j*41.7+tier*5.)))
+			var profile=noise.get_noise_2d(point.x,point.z)
+			var h=[21.,39.,75.][tier]+[20.,60.,87.][tier]*summit+profile*(12.+tier*10.)
 			for i in stride:
 				var f=i/float(STEPS)
-				var shear=noise.get_noise_3d(point.x,point.z,f*9.5)
-				var fold=noise.get_noise_3d(point.z*2.8,point.x*2.8,f*21.0)
-				var dist=(157+44*tier)+(42+14*tier)*f+shear*12.0+fold*3.1+sin(a*25.0+f*6.3)*2.1
-				var alt=lerpf(-14.0,h,f)+fold*1.87+noise.get_noise_2d(point.x*5,point.z*5)*f*2.7
-				ridges.set_uv(Vector2(f,tier))
+				var shear=noise.get_noise_3d(point.x,point.z,f*47.)
+				var fold=noise.get_noise_3d(point.z*3.6,point.x*3.6,f*66.)
+				var dist=174.+87.*tier+(46.+tier*19.)*f+shear*30.+fold*9.
+				var alt=lerpf(-20.,h,f)+fold*6.+shear*5.+profile*7.
+				ridges.set_uv(Vector2(f,tier*.5))
 				ridges.add_vertex(center+dir*dist+UP*alt)
 				if i==STEPS: continue
 				var b=start+n*stride+i
 				var c=start+(n+1)%SEGMENTS*stride+i
 				for v in [b,c,b+1,c,c+1,b+1]: ridges.add_index(v)
 	ridges.generate_normals()
+	return ridges.commit()
+
+func mountains(yard):
+	if not panorama: panorama=build_range()
 	var rock=ShaderMaterial.new()
 	rock.shader=RIDGE
 	rock.set_shader_parameter("strata",yard.paint)
 	var far_range=MeshInstance3D.new()
-	far_range.mesh=ridges.commit()
+	far_range.mesh=panorama
 	far_range.material_override=rock
 	far_range.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	yard.add_child(far_range)

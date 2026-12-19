@@ -1,9 +1,8 @@
 extends Node3D
 # First person arm, glove and cutlery are built once and animated in camera space.
 const A=preload("res://actors.gd")
-const FABRIC="263335"
+const H=preload("res://workshop.gd")
 const RUBBER="121b21"
-const SEAM="525955"
 const BRASS="db8436"
 const REST=Vector3(0.321,-0.197,-0.52)
 const REST_ROT=Vector3(-0.46,0.19,0.59)
@@ -58,19 +57,22 @@ func build(y):
 	A.cylinder(y,grip,Vector3(0,-0.032,0),0.032,0.029,0.219,RUBBER)
 	A.cylinder(y,grip,Vector3(0,-0.145,0),0.035,0.035,0.021,"697675")
 	A.cylinder(y,grip,Vector3(0,-0.126,0),0.034,0.034,0.009,BRASS)
-	# Bent fingers wrap the grip. Wrist aims back toward the elbow.
-	A.cylinder(y,grip,Vector3(0.038,-0.018,0.032),0.068,0.064,0.156,FABRIC).scale.z=0.84
-	for i in 4:
-		var h=0.038-i*0.039
-		var finger=A.cylinder(y,grip,Vector3(-0.032,h,0.003),0.022,0.024,0.088,RUBBER,PI/2)
-		finger.rotation.y=0.18
-		A.cylinder(y,grip,Vector3(0.002,h,0.05),0.022,0.026,0.065,FABRIC).rotation.z=PI/2
-		A.part(y,grip,Vector3(0.03,h,0.083),Vector3(0.054,0.029,0.017),RUBBER,0.09)
-	A.cylinder(y,grip,Vector3(0.004,0.025,0.075),0.025,0.032,0.134,"455150").rotation.z=0.87
-	A.cylinder(y,grip,Vector3(-0.045,0.064,0.073),0.019,0.026,0.036,RUBBER).rotation.z=0.87
-	A.cylinder(y,wrist,Vector3(0,0.19,0),0.092,0.06,0.41,"2b4046")
-	for r in [[0.033,0.061,RUBBER],[0.076,0.009,BRASS],[0.102,0.041,SEAM],[0.158,0.035,FABRIC]]:
-		A.cylinder(y,wrist,Vector3(0,r[0],0),0.077,0.077,r[1],r[2])
+	var hand=H.new()
+	var guns=A.Guns
+	if not H.cache.has("knife glove"):
+		hand.box(Vector3(.043,-.021,.021),Vector3(.069,.129,.114),guns.SHELL,H.GLOVE,.03,Basis(Vector3.RIGHT,.16),.021)
+		hand.box(Vector3(.055,-.04,.054),Vector3(.096,.097,.083),guns.SHELL,H.GLOVE,.046,Basis(Vector3.RIGHT,.29),.032)
+		guns.knuckle_panel(hand,Vector3(.068,-.017,.09),Basis(Vector3.RIGHT,.29)*Basis(Vector3.FORWARD,PI*.5),.095)
+		for i in 4:
+			var h=.037-i*.031
+			guns.digit(hand,[Vector3(.036,h,-.019),Vector3(.008,h,-.045),Vector3(-.031,h,-.034),Vector3(-.046,h,.003),Vector3(-.022,h,.039),Vector3(.009,h,.045)],.0172)
+		guns.digit(hand,[Vector3(.053,-.035,.059),Vector3(.027,.008,.069),Vector3(-.014,.042,.058),Vector3(-.045,.044,.022)],.021)
+	hand.attach(grip,"knife glove")
+	var arm=H.new()
+	if not H.cache.has("knife sleeve"):
+		guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false)
+	arm.attach(wrist,"knife sleeve")
+	wrist.scale=Vector3.ONE*1.22
 	visible=false
 
 func pose(t,side,stab,bob,slide):
@@ -98,7 +100,7 @@ func pose(t,side,stab,bob,slide):
 		rot=rot.lerp(REST_ROT,recover)
 	grip.position=pos
 	grip.rotation=rot
-	wrist.position=pos+grip.basis*Vector3(0.06,-0.038,0.045)
+	wrist.position=pos+grip.basis*Vector3(.062,-.045,.065)
 	var toward=Vector3(0.38,-0.43,0.1)-wrist.position
 	wrist.quaternion=Quaternion(Vector3.UP,toward.normalized())
-	wrist.scale.y=toward.length()/0.39
+	wrist.scale.y=toward.length()/.316

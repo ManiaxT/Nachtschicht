@@ -3,6 +3,7 @@ render_mode specular_schlick_ggx;
 
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap_anisotropic;
 
+instance uniform float weathering = 0.0;
 varying vec3 local;
 varying vec3 axis;
 
@@ -38,11 +39,23 @@ void fragment() {
 	if (k == 0.0) {
 		// FLESH: mottled decaying necrotic skin with subtle vein noise & warm scatter rim.
 		float blotch = smoothstep(0.32, 0.78, macro * 0.62 + med * 0.38);
-		float vein = smoothstep(0.72, 0.90, abs(sin((p.x + p.y * 1.4 + macro * 1.6) * 26.0)) * med);
+		float vein = smoothstep(0.58, 0.86, abs(sin((p.x + p.y * 1.4 + macro * 1.6) * 26.0)) * med);
 		base = dye * (0.76 + 0.42 * med + 0.22 * grain);
 		base = mix(base, base * vec3(0.62, 0.50, 0.52), blotch * 0.55);
 		base = mix(base, vec3(0.18, 0.12, 0.15), vein * 0.32);
-		rough = clamp(0.60 + 0.18 * macro + 0.14 * grain, 0.58, 0.80);
+		float bruising=smoothstep(.5,.71,med*.41+macro*.33+micro*.26);
+		base=mix(base,vec3(.081,.018,.017),bruising*.68);
+		// Irregular bruising concentrated around the lips and exposed hands.
+		vec2 uv=local.xy+local.zz*vec2(.53,.19)+weathering*.31;
+		float detail=texture(wear,uv*7.2).r;
+		float scab=texture(wear,uv*18.6+detail*.055).r;
+		float mouth=(1.-smoothstep(.043,.092,length((local.xy-vec2(.0,-.091))*vec2(.94,1.05))))*step(local.z,-.061);
+		float dried=smoothstep(.488,.669,detail*.42+scab*.23+macro*.35+mouth*.214);
+		base*=.75+.18*scab;
+		base=mix(base,vec3(.073,.009,.006)*(.24+.67*micro),dried*.76*smoothstep(.011,.09,dye.r));
+		base*=1.-.26*smoothstep(.511,.62,med*.41+detail*.59);
+		spec=.23;
+		rough = clamp(0.56 + 0.18 * macro + 0.14 * grain, 0.52, 0.78);
 		metal = 0.02;
 		rim_extra = vec3(0.32, 0.14, 0.10) * rim * 0.22;
 	} else if (k == 1.0) {
@@ -51,11 +64,11 @@ void fragment() {
 		float stria = sin((p.y * 65.0 + med * 6.0)) * 0.08;
 		base = mix(dye * vec3(0.55, 0.32, 0.30), dye * (1.12 + stria), crease);
 		base *= (0.90 + 0.20 * micro);
-		rough = clamp(0.16 + 0.12 * macro + 0.06 * grain, 0.15, 0.30);
+		rough = clamp(0.37 + 0.14 * macro + 0.09 * grain, 0.29, 0.57);
 		metal = 0.04;
-		coat = 0.85;
+		coat = 0.34;
 		coat_rough = 0.18;
-		spec = 0.68;
+		spec = 0.39;
 		rim_extra = vec3(0.45, 0.12, 0.10) * rim * 0.20;
 	} else if (k == 2.0) {
 		// BONE: dry weathered ivory teeth, ribs, and exposed skull.
@@ -72,7 +85,15 @@ void fragment() {
 		float salt = smoothstep(0.66, 0.88, macro * 0.55 + med * 0.45);
 		base = dye * (0.72 + 0.44 * macro + 0.20 * grain + warp * cut * 0.14);
 		base = mix(base, base * vec3(0.58, 0.56, 0.52) + vec3(0.03, 0.035, 0.032), salt * 0.42);
-		rough = clamp(0.78 + 0.14 * macro + 0.08 * grain, 0.76, 0.94);
+		vec2 patch=p+vec2(weathering,weathering*.24);
+		float grime=texture(wear,patch*vec2(5.1,2.4)).r;
+		float streak=texture(wear,patch*vec2(14.,1.4)).r;
+		float stain=smoothstep(.475,.643,.33*grime+.35*streak+.19*macro+.13*micro);
+		float pleat=abs(sin(local.y*81.+local.x*15.+med*7.+macro*6.));
+		base*=.52+.64*grime+.33*pleat;
+		base=mix(base,vec3(.053,.006,.003)*(.5+micro),stain*.73);
+		base*=mix(vec3(.74,.83,1.),vec3(1.36,1.09,.75),weathering);
+		rough=clamp(.65+.16*macro+.08*grain-.24*stain,.38,.9);
 		metal = 0.03;
 		spec = 0.26;
 	} else if (k == 4.0) {
@@ -80,9 +101,9 @@ void fragment() {
 		float crack = smoothstep(0.68, 0.86, abs(sin((p.x * 32.0 + p.y * 19.0 + med * 4.5))));
 		base = dye * (0.80 + 0.34 * med + 0.22 * grain);
 		base = mix(base, base * 0.52, crack * 0.28);
-		rough = clamp(0.34 + 0.16 * macro + 0.10 * grain, 0.32, 0.52);
+		rough = .61 + .22 * macro + .13 * grain;
 		metal = 0.06;
-		coat = 0.25;
+		coat = 0.08;
 		coat_rough = 0.34;
 		spec = 0.52;
 	} else if (k == 5.0) {
@@ -94,13 +115,14 @@ void fragment() {
 		base = mix(base, patina, pit * 0.48);
 		base = mix(base, vec3(0.58, 0.56, 0.52), edge * 0.38);
 		rough = clamp(0.26 + 0.22 * pit + 0.12 * grain - 0.10 * edge, 0.18, 0.54);
-		metal = mix(0.85, 0.36, pit * 0.65);
+		metal = mix(0.66, 0.32, pit * 0.65);
+		rough=max(rough,.54-.22*edge);
 		spec = 0.65;
 	} else if (k == 6.0) {
 		// GLOW: pulsing bioluminescent eyes, visors, echo capacitor cores.
-		glow = 1.15 + 0.20 * sin(TIME * 3.4 + local.y * 6.0);
+		glow = 1.48 + 0.26 * sin(TIME * 3.4 + local.y * 6.0);
 		base = dye * (0.95 + 0.12 * micro);
-		rough = 0.24;
+		rough = 0.46;
 		metal = 0.04;
 	} else if (k == 7.0) {
 		// GLASS: dark scratched diving-helmet / gasmask lens.
@@ -116,13 +138,22 @@ void fragment() {
 	float softbox = pow(max(0.0, dot(ref, normalize(vec3(-0.68, 0.65, 0.42)))), 18.0) * 0.22;
 	float glint = pow(max(0.0, dot(ref, normalize(vec3(0.72, 0.38, 0.68)))), 26.0) * 0.16;
 	vec3 spec_env = (softbox * vec3(0.68, 0.82, 1.0) + glint * vec3(1.0, 0.72, 0.42)) * (0.10 + metal * 0.42 + coat * 0.24) * (1.0 - rough);
-	vec3 harbor_rim = vec3(0.36, 0.56, 0.74) * rim * (0.08 + metal * 0.12);
+	vec3 harbor_rim = vec3(0.36, 0.56, 0.74) * rim * (0.14 + metal * 0.12);
 
+	// Keep silhouettes readable in shade without lifting the whole scene.
+	float fill=.03;
+	if (k==0. || k==3.) {
+		base*=k==0. ? 1.16 : 1.31;
+		fill=k==0. ? .129 : .169;
+	} else if (k==4. || k==5.) {
+		base*=1.13;
+		fill=.09;
+	}
 	ALBEDO = base;
 	METALLIC = metal;
 	SPECULAR = spec;
 	ROUGHNESS = rough;
 	CLEARCOAT = coat;
 	CLEARCOAT_ROUGHNESS = coat_rough;
-	EMISSION = base * (glow + 0.03) + spec_env + harbor_rim + rim_extra;
+	EMISSION = base * (glow + fill) + spec_env + harbor_rim + rim_extra;
 }

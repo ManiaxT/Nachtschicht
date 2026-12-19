@@ -2,7 +2,21 @@ extends RefCounted
 
 const Arsenal = preload("res://arsenal.gd")
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
-const PERKS = ["Schnellzug","Ladehilfe","Ausdauer","Regeneration","Vitalität","Selbstrettung"]
+const FORGE_MAX = 20
+const TINT = ["61e6ff","ff642b","b996ff","52ffc2","ffc456"]
+const ELEMENT_EFFECT = ["Kälteschock","Brandwunden","Kettenblitz","Druckwelle","Durchschlag"]
+const PREFIX = ["Frost","Glut","Sturm","Schall","Stahl"]
+# Each weapon keeps its own call sign beneath the element and forge rank.
+const CALLSIGN = [
+	"feder","zahn","dorn","falke","kralle",
+	"biss","stachel","natter","reißer","wirbel","speer",
+	"brecher","hammer","hagel","geist","walze",
+	"anker","jäger","wind","wacht","splitter","wolf",
+	"blick","lanze","stern","rabe",
+	"faust","kette","titan","kern","schwarm","schlag"]
+const MARK = ["","I","II","III","IV","V","VI","VII","VIII","IX","X",
+	"XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]
+const PERKS = ["Schnellzug","Ladehilfe","Taktgeber","Regeneration","Vitalität","Selbstrettung"]
 const PRICES = [1500,1500,2000,2000,3000,3000]
 const NAMES = [
 	"Möwe 9","Flut 45","Eisen 7","Lotse 38","Orkan 50",
@@ -19,15 +33,23 @@ const RPM = [
 	720,695,660,640,605,580,
 	114,108,102,96,
 	750,705,645,210,840,75]
-# Damage, magazine, reload, scatter, pellets, length
+# Model-space distance from the receiver origin to the muzzle, in metres.
+const REACH=[
+	.194,.211,.216,.271,.259,
+	.427,.406,.345,.361,.438,.388,
+	.725,.66,.64,.785,.618,
+	.613,.649,.685,.602,.495,.586,
+	.925,.814,.894,.718,
+	.796,.846,.657,.620,.632,.644]
+# Damage, magazine, reload, scatter, pellets
 const STATS = [
-	[44,12,1.35,0.010,1,0.27],
-	[29,32,1.7,0.022,1,0.46],
-	[22,7,2.1,0.078,9,0.72],
-	[54,27,1.95,0.014,1,0.64],
-	[191,8,2.45,0.004,1,0.78],
-	[51,78,3.8,0.025,1,0.69],
-	[132,10,2.15,0.012,1,0.62]]
+	[44,12,1.35,0.010,1],
+	[29,32,1.7,0.022,1],
+	[22,7,2.1,0.078,9],
+	[54,27,1.95,0.014,1],
+	[191,8,2.45,0.004,1],
+	[51,78,3.8,0.025,1],
+	[132,10,2.15,0.012,1]]
 const COLORS = ["597789","21776d","af502d","526653","495474","786142","912f4a"]
 const CARDS = [
 	["Hartkern","+12 % Grundschaden"],["Ruhige Hand","10 % weniger Streuung"],
@@ -54,7 +76,7 @@ static func gun(id, loadout = {}):
 		if id >= k: group += 1
 	var s = STATS[group]
 	var variant = id - [0,5,11,16,22,26,29][group]
-	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":s[2],"spread":s[3],"pellets":s[4],"length":s[5]+0.012*(variant%3),"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"tune":0,"ext":0}
+	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":s[2],"spread":s[3],"pellets":s[4],"length":REACH[id],"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1}
 	if id == 30:
 		g.mag=25; g.dmg=63
 	if id == 31:
@@ -64,11 +86,42 @@ static func gun(id, loadout = {}):
 	g.style = Arsenal.spec(id).style
 	return g
 
+static func forge_price(level):
+	if level>=FORGE_MAX: return 0
+	return 2500+1000*level+100*level*level
+
+static func forge_name(id,infusion,level):
+	return PREFIX[infusion]+CALLSIGN[id]+" "+MARK[level]
+
+static func forge(g,infusion):
+	if g.level>=FORGE_MAX or infusion<0 or infusion>=ELEMENTS.size(): return false
+	g.level+=1
+	g.infusion=infusion
+	g.name=forge_name(g.id,infusion,g.level)
+	return true
+
+static func magazine_size(g,bonus):
+	var base=g.mag*g.mods.mag_mul
+	return maxi(1,roundi(base*(1.+.15*bonus)+maxf(1.,base*.10)*g.level))
+
+static func reserve_size(g,bonus):
+	var base=g.mag*g.mods.mag_mul*g.mods.reserve_mul*(6 if g.group!=5 else 3)
+	return maxi(1,roundi(base*(1.+.25*bonus+.10*g.level)))
+
+static func damage(g,bonus):
+	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.12*bonus)
+
+static func shot_delay(g,bonus):
+	return g.delay/(g.mods.rpm_mul*(1.+.04*g.level+.08*bonus))
+
+static func pierce_count(g):
+	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if g.infusion==4 else 0)
+
 static func wave(n, difficulty, echo, deferred):
 	var boss = deferred if deferred != "" else (("Taucher" if n%20==10 else "Lotsin") if n%10==0 else "")
 	var next = boss if echo else ""
 	if echo: boss="Echogeber"
-	var base = 5+4*(n-1) if n<=20 else mini(141,81+2*(n-20))
+	var base = 9+6*(n-1) if n<=20 else mini(207,123+3*(n-20))
 	var count = roundi(base*[0.8,1.0,1.2][difficulty]*(1.0 if boss=="" else 2.0/3.0))
 	var specials = roundi(count*(0 if n<3 else clampi(n-10,10,25))/100.0)
 	var kinds = ["Läufer","Rufer","Kletterer","Brecher"]

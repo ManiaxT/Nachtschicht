@@ -150,7 +150,9 @@ func make_span(y,link):
 	var data={"key":key,"points":[],"normals":[],"width":[],"bounds":Rect2(Vector2(start.x,start.z),Vector2.ZERO)}
 	var floor_mesh=SurfaceTool.new()
 	floor_mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
-	floor_mesh.set_material(y.material(y.PAVE if winter else "455259"))
+	var deck_surface=y.material(y.PAVE if winter else "455259").duplicate()
+	deck_surface.set_shader_parameter("bridge",true)
+	floor_mesh.set_material(deck_surface)
 	var prev=[]
 	for step in count+1:
 		var t=float(step)/count
@@ -175,7 +177,7 @@ func make_span(y,link):
 		data.width.append(width)
 		for edge in ends: data.bounds=data.bounds.expand(Vector2(edge.x,edge.z))
 		if step>0:
-			deck(y,floor_mesh,prev,ends)
+			deck(y,floor_mesh,prev,ends,step,count,delta.length())
 			for side in 2: parapet(y,prev[side],ends[side],step)
 		if step==count/2 and key in FORKS:
 			if winter:
@@ -200,11 +202,17 @@ func make_span(y,link):
 	mesh.mesh=floor_mesh.commit()
 	y.add_child(mesh)
 
-func deck(y,surface,lo,hi):
+func deck(y,surface,lo,hi,step,count,distance):
 	var points=PackedVector3Array([lo[0],lo[1],hi[1],hi[0]])
 	for i in 4: points.append(points[i]-UP*.46)
 	for face in [[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]]:
-		for idx in [0,2,1,0,3,2]: surface.add_vertex(points[face[idx]])
+		for idx in [0,2,1,0,3,2]:
+			var corner=face[idx]%4
+			var pair=lo if corner<2 else hi
+			var lateral=pair[0].distance_to(pair[1])*(.5 if corner in [1,2] else -.5)
+			var progress=(step-1 if corner<2 else step)/float(count)
+			surface.set_uv(Vector2(lateral,progress*distance))
+			surface.add_vertex(points[face[idx]])
 	var floor_col=CollisionShape3D.new()
 	floor_col.position=(lo[0]+hi[1])*.5
 	for i in points.size(): points[i]-=floor_col.position
@@ -221,6 +229,7 @@ func parapet(y,a,b,step):
 	var frame=Basis(axis,UP,axis.cross(UP))
 	var p=(a+b)*.5
 	var length=along.length()+.085
+	y.guard_edge(p,frame,length,.38)
 	y.angled(p+UP*.41,Vector3(length,1.21,.38),y.STONE if winter else y.STEEL,frame,true)
 	y.angled(p+UP*1.04,Vector3(length+.015,.13,.48),y.TRIM if winter else y.RUST,frame)
 	y.angled(p+UP*1.122,Vector3(length,.054,.462),y.ICE if winter else "bf933e",frame)

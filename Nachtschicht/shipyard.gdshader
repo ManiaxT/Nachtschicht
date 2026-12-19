@@ -6,6 +6,7 @@ uniform vec2 court_center = vec2(0.0);
 uniform vec3 tint : source_color;
 uniform bool floor_slab = false;
 uniform bool metal = false;
+uniform bool bridge = false;
 uniform bool rain = false;
 
 float hash(vec2 p){
@@ -44,7 +45,7 @@ void fragment(){
 	float h=0.009*grain+0.0015*fine;
 	if(floor_slab) {
 		// Inset seams on cast concrete and weathered painted lane markings.
-		vec2 local=uv-court_center;
+		vec2 local=bridge ? UV : uv-court_center;
 		vec2 grid=abs(fract((uv+7.)/3.5+0.5)-0.5)*3.5;
 		float line=min(grid.x,grid.y)+.015*(fine-.5);
 		vec2 id=floor((uv+7.)/3.5);
@@ -64,7 +65,7 @@ void fragment(){
 		h+=.0009*rubber;
 		float seam=1.0-smoothstep(0.004,0.013+fwidth(line),line);
 		float edge=1.0-smoothstep(0.0,0.06,line);
-		float border=16.0-length(local);
+		float border=bridge ? 2.65-abs(local.x) : 16.0-length(local);
 		float paint=1.0-smoothstep(0.035,0.042,abs(abs(local.x)-2.69));
 		paint+=step(5.78,abs(local.y))*step(abs(local.y),6.1)*step(abs(local.x),2.22)*step(0.46,fract((uv.x+uv.y)*2.1));
 		float dashed=step(.24,fract((local.y+.23)*.86))*(1.-smoothstep(.02,.031+aa,abs(abs(local.x)-2.51)));
@@ -72,13 +73,21 @@ void fragment(){
 		paint+=dashed+stops;
 		paint*=smoothstep(.347,.528,.42*grain+.39*fine+.19*grit);
 		base=mix(base,vec3(0.76,0.41,0.085),clamp(paint,0.,1.));
-		float water=1.0-smoothstep(water_level-0.05,water_level+0.03,stain*0.75+noise_at(uv*0.18)*0.2+grain*0.05);
+		float pool=stain*.61+noise_at(uv*.18)*.265+grain*.105+fine*.02;
+		float water=1.0-smoothstep(water_level-.027,water_level+.024,pool);
+		float damp=1.-smoothstep(water_level,water_level+.095,pool);
+		base*=1.-.24*damp;
+		base+=vec3(.052,.042,.032)*smoothstep(.635,.716,.67*fine+.33*grit)*(1.-water);
 		base*=mix(1.,0.46,water)*(1.-seam*0.75-edge*0.12);
 		base*=0.43+0.57*smoothstep(0.,1.4,border);
 		ROUGHNESS=mix(0.76+0.12*dust,0.135+0.06*grain,water);
-		SPECULAR=0.55+water*0.22;
+		SPECULAR=0.53+water*.17;
+		CLEARCOAT=.44*water;
+		CLEARCOAT_ROUGHNESS=.18;
+		AO=1.-seam*.51;
 		METALLIC=0.03;
-		h=h*mix(1.,.049,water)-seam*.007;
+		h=h*mix(1.,.039,water)-seam*.007;
+		h+=water*.00076*noise_at(uv*vec2(.31,1.8)+vec2(.0,TIME*.049));
 		if(rain){
 			float rings=ripple(uv*1.07)+ripple(uv*1.66+.231);
 			h+=water*rings*.00174*(1.-smoothstep(.006,.02,aa));

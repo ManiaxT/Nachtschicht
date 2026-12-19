@@ -7,9 +7,9 @@ Bei einer ZIP-Datei zuerst den gesamten Inhalt entpacken.
 Nachtschicht.exe und Nachtschicht.pck müssen im selben Ordner bleiben.
 Nachtschicht.exe starten. Eine separate Godot-Installation ist zum Spielen nicht nötig.
 
-Im Hauptmenü wechselt „Karte“ zwischen Frostwacht und Hafen.
+Im Hauptmenü wechselt „Karte“ zwischen Frostwacht, Nuketown und Hafen.
 Die Auswahl bleibt gespeichert. Rekorde zählen für jede Karte getrennt.
-Beide Karten unterstützen die zwei Spielmodi.
+Alle drei Karten unterstützen die zwei Spielmodi.
 „Endlos“ startet direkt bei Runde 1 und läuft ohne feste Rundengrenze.
 „Funkspur“ endet mit dem Sieg über den Echogeber und seine Begleithorde.
 
@@ -26,6 +26,19 @@ Die Funkempfänger stehen im Westturm, im Ostturm und im Ossuarium.
 Der Sender steht oben in der Sternwarte. Tab zeigt Wege und Stationsnamen.
 Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
 
+NUKETOWN
+Am Südtor steht rechts die Riff MP. Laufe am Schulbus vorbei zur Westgarage
+des mintgrünen Hauses. Das Tor kostet 600 Punkte. Schalte dort den Strom ein.
+In der Ostgarage beim gelben Haus steht die Schmiede, in der roten Feuerwache
+die Mystery Box. Für jedes dieser beiden Tore brauchst du 950 Punkte.
+Beide Häuser haben eine Innentreppe im hinteren Teil des Erdgeschosses.
+Oben kannst du aus den offenen Fenstern springen oder über die Außentreppe
+in den Garten laufen. Spring hinten oder seitlich auf die Ladefläche des
+roten Lasters. Auch Zombies können hinaufklettern. Tab zeigt den
+Lageplan mit den Treppen in Gelb. Du findest ihn auch in Nuketown.png.
+Die Funkgeräte A und B stehen in den Häusern, C in der Feuerwache.
+Der Sender steht links vor der Feuerwache.
+
 STEUERUNG ANPASSEN
 Öffne „Steuerung & Maus“ im Hauptmenü oder im Pausenmenü mit Esc.
 Klicke eine Aktion an und drücke die gewünschte Taste oder Maustaste.
@@ -37,6 +50,7 @@ Die Änderungen werden im Profil gespeichert.
 STANDARDBELEGUNG
 WASD               Gehen
 Umschalt           Sprinten
+Leertaste          Springen, für Bunny-Hops bei der Landung erneut drücken
 C oder Strg        Während des Sprints rutschen
 Maus               Umsehen
 Linke Maustaste    Schießen oder Messerhieb
@@ -44,11 +58,13 @@ Rechte Maustaste   Zielen oder Messerstich
 R                  Nachladen
 F                  Schneller Messerhieb, anschließend zurück zur Waffe
 3                  Messer ziehen oder wegstecken
-Q oder Mausrad     Waffe wechseln
+Q                  Dash in Bewegungsrichtung
+G                  Schockwelle
+X oder Mausrad     Waffe wechseln
 1 und 2            Waffenplatz wählen
 E                  Schott öffnen, kaufen oder Gerät benutzen
 Tab halten         Plan der Anlage, das Spiel läuft weiter
-T                  Nächsten Umbau an der Werkbank anzeigen
+T                  Element an der Resonanzschmiede wählen
 1, 2 und 3         Karte nach einer Runde wählen
 Esc                Pause, Grafik-, Maus- und Tonoptionen oder Auswahl abbrechen
 F11                Vollbild umschalten
@@ -56,65 +72,119 @@ F11                Vollbild umschalten
 CONTROLLER
 Linker und rechter Stick für Bewegung und Blickrichtung. RT feuert, LT zielt.
 LB sprintet, B im Sprint löst den Rutscher aus. RB löst einen schnellen Hieb aus.
+Drücke den linken Stick für jeden Sprung einmal.
+Drücke den rechten Stick für den Dash, Steuerkreuz oben für die Schockwelle.
 Steuerkreuz unten zieht das Messer. RT schlägt zu, LT sticht zu.
 X lädt nach, Y wechselt die Waffe. A benutzt Geräte und kauft direkt.
-An der Werkbank wechselt Steuerkreuz rechts den Umbau.
+An der Schmiede wählst du mit Steuerkreuz rechts das Element. A kauft die Stufe.
 In Menüs bricht B ab. Mit dem Steuerkreuz durch Menüs
 navigieren und die gewünschte Verbesserung mit A wählen.
 Die Ansichtstaste zeigt den Plan, die Menütaste pausiert.
 
-RUTSCHEN UND MESSER
-Sprinte und tippe C oder Strg an. Der Rutscher kostet 24 Ausdauerpunkte.
+BEWEGUNG UND MESSER
+Du kannst unbegrenzt sprinten. Tippe im Sprint C oder Strg an, am Controller B.
+Ein neuer Slide ist nach 1,15 Sekunden mit einem neuen Tastendruck möglich.
 Du kannst leicht nachsteuern, schießen oder mit F zuschlagen. Ein frontaler
-Aufprall beendet den Rutscher. Warte kurz, bevor du erneut rutschst.
+Aufprall beendet den Rutscher.
+
+Für einen Slide-Jump drücke während des Rutschens die Leertaste.
+Je früher du abspringst, desto mehr Schwung nimmst du mit. Mit WASD
+kannst du die Richtung in der Luft korrigieren.
+
+Für Bunny-Hops drückst du kurz vor oder bei jeder Landung erneut die
+Leertaste. Der Bonus ist auf 7,5 % begrenzt. Gedrückthalten löst keinen
+weiteren Sprung aus.
 
 F unterbricht das Nachladen für einen schnellen Hieb. Mit 3 bleibt das
 Messer gezogen. Ein seitlicher Hieb erreicht bis zu zwei Gegner. Der zweite
 Treffer ist schwächer. Der Stich reicht weiter und trifft ein einzelnes Ziel
-stärker. Mit 3 oder Q wechselst du zurück zur Schusswaffe.
+stärker. Mit 3 oder X wechselst du zurück zur Schusswaffe.
+
+FÄHIGKEITEN
+Q löst einen Dash über rund fünf Meter aus, auch in der Luft. Ohne
+Richtungstaste bewegst du dich nach vorn. Wände und geschlossene Tore
+stoppen den Dash. Nach 2,4 Sekunden ist er wieder bereit.
+
+G stößt sichtbare Zombies in bis zu 6,5 Metern Entfernung zurück und
+verlangsamt sie. Bosse widerstehen einem Teil der Wirkung. Die Schockwelle
+ist nach neun Sekunden wieder bereit.
+
+Beide Zeiten stehen unter der Lebensanzeige. Der Perk „Taktgeber“
+verkürzt die Abklingzeiten um 30 Prozent.
 
 GRAFIK
-Die hohe Einstellung aktiviert unter anderem Reflexionen und Licht im Nebel.
-Falls das Spiel ruckelt, unter Esc die Grafik auf „Leistung“ stellen.
+„Hoch“ zeigt unter anderem dynamische Zombieschatten, Reflexionen,
+Licht im Nebel, Schneefall in Frostwacht und Rauch im Hafen.
+Falls das Spiel ruckelt, drücke Esc und stelle die Grafik auf „Leistung“.
+Der Wechsel wirkt auch auf Gegner, die schon auf der Karte sind.
 
 DIE ERSTEN RUNDEN
 1. Halte Abstand und ziele auf die Köpfe. Ein Abschuss bringt 100 Punkte,
    ein tödlicher Kopftreffer 25 weitere. Bei leerem Magazin hilft das Messer.
 2. Schau aus der Nähe auf die Waffenzeichnung. Der Preis steht oben am Rahmen.
    E kauft sofort. Sind beide Plätze belegt, ersetzt du die aktive Waffe.
-   Die Riff MP kostet im Startraum 10 genau 750 Punkte. In Raum 13 gibt es
-   die Schrotflinte Brandung für 1.000 Punkte. Sechs weitere Waffen wechseln
+   Die Riff MP kostet im Startraum 10 genau 750 Punkte. Die Brandung für 1.000 Punkte
+   hängt in Nuketown in Gebiet 07, sonst in Raum 13. Sechs weitere Waffen wechseln
    je Partie. Jeder Wandkauf liegt in einem anderen Raum. Die sechs Automaten
    findest du in Räumen ohne Waffenwand. Tab zeigt dir die Verteilung.
    Halte die linke Maustaste für Dauerfeuer gedrückt.
    Die passende Waffenwand füllt die Reserve für 200 Punkte auf. Die beiden
-   Munitionskisten in Raum 08 und 09 versorgen die aktive Waffe für 400 Punkte,
-   Pistolen für 200. Mit Tab findest du Waffen und Kisten auf dem Plan.
-   Die Mystery Box steht in Raum 14, in Frostwacht ist das die Gruft.
+   Munitionskisten stehen in Nuketown im West- und Ostgarten, sonst in Raum
+   08 und 09. Pistolenmunition kostet 200 Punkte, andere Munition 400.
+   Mit Tab findest du Waffen und Kisten auf dem Plan.
+   Die Mystery Box steht in Nuketown in der Feuerwache (08), sonst in Raum 14.
    Öffne sie für 950 Punkte mit E. Sie funktioniert auch ohne Strom und
    zieht eine Langwaffe, die du noch nicht hast und die in dieser Partie
    an keiner Wand hängt. Drücke nach der Ziehung erneut E, um sie zu nehmen.
    Die Uhr an der Truhe zählt zwölf Sekunden herunter. Wenn du die Waffe
    liegen lässt, behältst du deine Ausrüstung. Die 950 Punkte sind verbraucht.
 3. Der Weg zum Strom kostet 600 Punkte. Im Hafen führt das Schott „Strom“
-   zum Hauptschalter, in Frostwacht das Tor zum Torhaus.
+   zum Hauptschalter, in Frostwacht das Tor zum Torhaus und in Nuketown
+   das Tor zur Westgarage.
    Betätige ihn mit E. Die sechs Getränkeautomaten leuchten dann auf.
    Am Automaten stehen Preis und Wirkung. E kauft ein Getränk. Bis zu vier
    Perks können gleichzeitig aktiv sein. Die Farben findest du im HUD wieder.
-4. An der Werkbank wählst du mit T zwischen größerem Magazin, höherer
-   Präzision und Durchschlag. E kauft den angezeigten Umbau direkt.
-   Jeder Umbau bringt zusätzlich 20 % Grundschaden. Beim Wechsel zwischen beiden
-   Plätzen bleiben die Umbauten erhalten. Ein Neukauf ersetzt die aktive Waffe,
-   wenn beide Plätze belegt sind. Dann gehen deren Umbauten verloren.
+4. Nach dem Einschalten des Stroms kannst du an der Resonanzschmiede deine
+   aktive Waffe aufwerten. Halte Tab gedrückt und suche nach „Schmiede“. In
+   Frostwacht stehen die beiden Geräte in der Schmiede und in der Zisterne.
 5. Jede überlebte Runde bringt eine von drei Karten. Nach deiner Wahl
    startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.
 
+RESONANZSCHMIEDE
+T zeigt das nächste Element an. Mit E kaufst du die angezeigte Stufe und
+das Element zusammen. Name, Preis und Wirkung stehen direkt auf dem Gerät.
+Die Vorauswahl entspricht zuerst deinem Element aus dem Hauptmenü. An der
+Schmiede kannst du für jede Waffe ein eigenes Element wählen. Es ersetzt bei
+der nächsten Aufwertung das bisherige. Die Elementkarten der Partie wirken
+weiterhin. Wähle vor dem letzten Kauf das gewünschte Element für Stufe 20.
+
+Jede Stufe bringt gleichzeitig 20 % mehr Grundschaden, 4 % mehr Feuerrate
+und 10 % mehr Magazin und Reserve. Die Boni beziehen sich auf die Grundwerte.
+Kleine Magazine erhalten mindestens einen Schuss pro Stufe. Die Waffe wird
+direkt aufgefüllt. Der neue Name trägt die Stufe als römische Zahl. Der
+ursprüngliche Waffenname und das Element stehen über der Waffenlevel-Anzeige.
+
+Stufe 1 kostet 2.500 Punkte, Stufe 5 kostet 8.100, Stufe 10 kostet 19.600,
+Stufe 15 kostet 36.100 und Stufe 20 kostet 57.600. Alle 20 Stufen zusammen
+kosten 487.000 Punkte pro Waffe. Beim Wechsel zwischen den beiden Plätzen
+bleiben die Stufen erhalten. Ersetzt du eine Waffe oder endet die Partie,
+gehen ihre Schmiedestufen verloren. Waffen-EP und Aufsätze bleiben erhalten.
+
+Frost    Eiskristalle bremsen das getroffene Ziel.
+Feuer    Flammen verursachen 1,8 Sekunden lang zusätzlichen Schaden.
+Blitz    Lichtbögen springen auf bis zu drei weitere sichtbare Ziele über.
+Druck    Eine Welle stößt das Ziel und Gegner in seiner Nähe zurück.
+Metall   Geschosse durchdringen bis zu drei zusätzliche Gegner.
+
 BODENLUKEN
-Jedes Gebiet hat zwei Einstiege. Sie liegen mindestens sieben Meter auseinander.
+Nuketown hat 27 Einstiege. In Frostwacht und im Hafen sind es zwei je Gebiet.
 Ein metallisches Klacken und orangefarbenes Licht kündigen eine Luke an.
 Im eigenen Raum weist ein Doppelpfeil in ihre Richtung. Nach 1,25 Sekunden
 beginnt der Zombie herauszuklettern. Währenddessen greift er noch nicht an.
 Sind Wege offen, kommen viele Gegner aus den Nachbarräumen.
+Auf normaler Schwierigkeit beginnt Runde 1 mit neun Zombies.
+Bis zu 42 Gegner können gleichzeitig aktiv sein. Auf langen Wegen
+holen sie schneller auf und bremsen in deiner Nähe wieder ab.
 
 FUNKSIGNAL
 Die Anzeige zeigt nach dem Einschalten die Reihenfolge der Empfänger.

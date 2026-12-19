@@ -104,7 +104,7 @@ func click(p):
 			return true
 		match act:
 			"location":
-				g.winter=not g.winter
+				g.location=(g.location+1)%g.LOCATIONS.size()
 				g.save()
 				g.menu()
 			"endless": g.start(true)
@@ -160,32 +160,32 @@ func bindings(g):
 	slider(663,"aim","Faktor beim Zielen",ctrl.aim,1.5)
 	for i in ctrl.DEFAULTS.size():
 		var action=ctrl.DEFAULTS.keys()[i]
-		var x=80+583*int(i>=10)
-		var y=201+(i%10)*37
-		var r=Rect2(x,y,501,34)
+		var x=80+583*int(i>=12)
+		var y=192+(i%12)*32
+		var r=Rect2(x,y,501,31)
 		var focus=buttons.size()==g.pad_index if g.pad_index>=0 else r.has_point(get_local_mouse_position())
 		var capture=ctrl.capture==action
-		if capture or focus: rect(x,y,501,34,Color("36444a"))
-		rect(x,y+34,501,1,Color("48525b"))
+		if capture or focus: rect(x,y,501,31,Color("36444a"))
+		rect(x,y+31,501,1,Color("48525b"))
 		txt(x+10,y+23,ctrl.NAMES[action],17,LIGHT)
 		var label="Taste drücken …" if capture else ctrl.label(action)
 		txt(x+485,y+23,label,16,MINT if capture else ORANGE,mono,1)
 		buttons.append([r,"bind/"+action])
-	txt(80,599,"Esc bricht die Eingabe ab" if ctrl.capture!="" else (ctrl.note if ctrl.note!="" else "Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht."),17,MUTED)
+	txt(80,605,"Esc bricht die Eingabe ab" if ctrl.capture!="" else (ctrl.note if ctrl.note!="" else "Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht."),17,MUTED)
 	btn(80,622,237,48,"Zurück","return",true)
 	btn(832,622,332,48,"Standard wiederherstellen","reset")
 
 func header(x,y):
 	for i in 4:
 		draw_line(Vector2(x+i*10,y),Vector2(x+i*10+8,y-18),ORANGE,5)
-	txt(x+62,y-2,"BERGWACHT    /    SEKTOR 12" if game.winter else "KÜSTENSCHUTZ    /    SEKTOR 07",16,MINT,mono)
+	txt(x+62,y-2,"TESTGELÄNDE    /    NEVADA" if game.town else "BERGWACHT    /    SEKTOR 12" if game.winter else "KÜSTENSCHUTZ    /    SEKTOR 07",16,MINT,mono)
 
 func menu(g):
 	for i in range(80):
 		rect(i*12,0,12,720,Color(0.018,0.053,0.071,clampf(1.14-i/78.0,0,0.98)))
 	header(71,82)
 	txt(65,191,"NACHTSCHICHT",92,LIGHT,heading)
-	btn(73,207,394,42,"Karte   /   "+("FROSTWACHT" if g.winter else "HAFEN"),"location")
+	btn(73,207,394,42,"Karte   /   "+g.LOCATIONS[g.location],"location")
 	btn(73,258,394,48,"ENDLOS","endless",true)
 	txt(74,325,"Überlebe so viele Runden wie möglich.",16,LIGHT)
 	btn(73,336,394,44,"FUNKSPUR","story")
@@ -356,46 +356,49 @@ func draw_map(g):
 	var floor_open=Color("2a575e")
 	var floor_closed=Color("243442")
 	rect(65,30,1150,660,Color("07141bf7"))
-	txt(98,82,"FROSTWACHT" if g.winter else "HAFEN",36,LIGHT,heading)
+	txt(98,82,g.LOCATIONS[g.location],36,LIGHT,heading)
 	txt(624,78,"FUNK   "+(g.code_text() if yard.power else "KEIN STROM"),15,ORANGE,mono,1)
 	rect(96,96,1091,1,Color("405760"))
 	rect(646,114,1,524,Color("324853"))
-	for key in plan.spans:
-		var data=plan.spans[key]
-		var open=key.y in yard.opened
-		var edge=PackedVector2Array()
-		var route=PackedVector2Array()
-		for n in data.points.size():
-			var side=data.normals[n].orthogonal()*data.width[n]
-			edge.append(projected(data.points[n]+side))
-			route.append(projected(data.points[n]))
-		for n in range(data.points.size()-1,-1,-1):
-			edge.append(projected(data.points[n]-data.normals[n].orthogonal()*data.width[n]))
-		draw_colored_polygon(edge,floor_open if open else floor_closed)
-		draw_polyline(route,Color("83c2bf") if open else Color("50616b"),2,true)
-		if key in plan.FORKS:
-			draw_circle(route[route.size()/2],6,DARK)
-	for i in 16:
-		var p=projected(plan.POS[i])
-		var col=floor_open if i in yard.opened else floor_closed
-		var polygon=PackedVector2Array()
-		for q in plan.courts.outlines[i]: polygon.append(projected(q))
-		draw_colored_polygon(polygon,col)
-		polygon.append(polygon[0])
-		draw_polyline(polygon,MINT if i==here else Color("567381"),2 if i==here else 1,true)
-		var actor_delta=projected(Vector2(g.body.position.x,g.body.position.z))-p
-		var shift=Vector2.ZERO
-		if actor_delta.length()<20:
-			shift=Vector2(0,14 if actor_delta.y<0 else -14)
-		txt(p.x,p.y+shift.y+5,"%02d"%(i+1),15,LIGHT if i in yard.opened else MUTED,mono,.5)
-	for link in plan.LINKS:
-		var a=link[0]
-		var b=link[1]
-		var key=Vector2i(a,b)
-		var p=projected(plan.spans[key].points[0])
-		if yard.gates.has(key):
-			draw_circle(p,7,DARK)
-			draw_circle(p,4.7,ORANGE if g.winter and key in yard.LIFTS else MUTED)
+	if g.town:
+		yard.draw_plan(self,here)
+	else:
+		for key in plan.spans:
+			var data=plan.spans[key]
+			var open=key.y in yard.opened
+			var edge=PackedVector2Array()
+			var route=PackedVector2Array()
+			for n in data.points.size():
+				var side=data.normals[n].orthogonal()*data.width[n]
+				edge.append(projected(data.points[n]+side))
+				route.append(projected(data.points[n]))
+			for n in range(data.points.size()-1,-1,-1):
+				edge.append(projected(data.points[n]-data.normals[n].orthogonal()*data.width[n]))
+			draw_colored_polygon(edge,floor_open if open else floor_closed)
+			draw_polyline(route,Color("83c2bf") if open else Color("50616b"),2,true)
+			if key in plan.FORKS:
+				draw_circle(route[route.size()/2],6,DARK)
+		for i in 16:
+			var p=projected(plan.POS[i])
+			var col=floor_open if i in yard.opened else floor_closed
+			var polygon=PackedVector2Array()
+			for q in plan.courts.outlines[i]: polygon.append(projected(q))
+			draw_colored_polygon(polygon,col)
+			polygon.append(polygon[0])
+			draw_polyline(polygon,MINT if i==here else Color("567381"),2 if i==here else 1,true)
+			var actor_delta=projected(Vector2(g.body.position.x,g.body.position.z))-p
+			var shift=Vector2.ZERO
+			if actor_delta.length()<20:
+				shift=Vector2(0,14 if actor_delta.y<0 else -14)
+			txt(p.x,p.y+shift.y+5,"%02d"%(i+1),15,LIGHT if i in yard.opened else MUTED,mono,.5)
+		for link in plan.LINKS:
+			var a=link[0]
+			var b=link[1]
+			var key=Vector2i(a,b)
+			var p=projected(plan.spans[key].points[0])
+			if yard.gates.has(key):
+				draw_circle(p,7,DARK)
+				draw_circle(p,4.7,ORANGE if g.winter and key in yard.LIFTS else MUTED)
 	var actor=projected(Vector2(g.body.position.x,g.body.position.z))
 	var forward=Vector2(-sin(g.body.rotation.y),-cos(g.body.rotation.y))
 	draw_circle(actor,9,DARK)
@@ -411,7 +414,7 @@ func draw_map(g):
 		if st.kind=="gun": gear[i].append(R.NAMES[st.id])
 		elif st.kind=="perk": services[i].append(R.PERKS[st.id])
 		elif st.kind=="radio": services[i].append("Funk "+"ABC"[st.id])
-		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","tower":"Sender","bench":"Werkbank"}[st.kind])
+		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","tower":"Sender","bench":"Schmiede"}[st.kind])
 	txt(670,78,"GEBIET",15,MUTED,mono)
 	txt(832,78,"WANDKAUF",15,MINT,mono)
 	txt(1045,78,"STATIONEN",15,ORANGE,mono)
@@ -420,11 +423,11 @@ func draw_map(g):
 		if i==here: rect(660,y-21,529,29,Color("244651"))
 		elif i%2==0: rect(660,y-21,529,29,Color("10232e"))
 		txt(670,y,"%02d"%(i+1),15,MINT if i in yard.opened else MUTED,mono)
-		txt(700,y,yard.NAMES[i] if g.winter else "Sektor %02d"%(i+1),15,LIGHT if i in yard.opened else MUTED)
+		txt(700,y,yard.NAMES[i] if g.winter or g.town else "Sektor %02d"%(i+1),15,LIGHT if i in yard.opened else MUTED)
 		txt(832,y,"—" if gear[i].is_empty() else gear[i][0],14,MUTED if gear[i].is_empty() else MINT)
 		txt(1045,y," · ".join(services[i]),13,ORANGE)
 	rect(96,640,1091,1,Color("405760"))
-	txt(100,668,"▲ Du    •    Helle Wege sind offen",15,MINT)
+	txt(100,668,"▲ Du    •    Gelb markiert Treppen" if g.town else "▲ Du    •    Helle Wege sind offen",15,MINT)
 	txt(390,668,"● Kauftor",15,MUTED)
 	if g.winter: txt(500,668,"● Netztor",15,ORANGE)
 	txt(1186,668,g.controls.label("map").to_upper()+"   /   ZURÜCK      •      DIE ZEIT LÄUFT WEITER",15,MUTED,mono,1)
@@ -483,6 +486,21 @@ func gauge(x,y,w,h,amount,col):
 		draw_colored_polygon(PackedVector2Array([Vector2(x+1,y+1),Vector2(x+step+3,y+1),Vector2(x+step-1,y+h-1),Vector2(x-3,y+h-1)]),col)
 		draw_line(Vector2(x+1,y+1),Vector2(x+step+2,y+1),Color(1,1,1,0.32),1,true)
 
+func ability_badge(x,key,label,delay,is_dash):
+	var p=Vector2(x,687)
+	var col=ICE if delay<=0 else MUTED
+	diamond(p,15,Color("14232bea"))
+	var edge=PackedVector2Array([p+Vector2(-15,0),p+Vector2(0,-15),p+Vector2(15,0),p+Vector2(0,15),p+Vector2(-15,0)])
+	draw_polyline(edge,GOLD if delay<=0 else Color("697883"),1.4,true)
+	if is_dash:
+		for dx in [-5.,1.]:
+			draw_polyline(PackedVector2Array([p+Vector2(dx,-5),p+Vector2(dx+5,0),p+Vector2(dx,5)]),col,2.,true)
+	else:
+		draw_circle(p,2.4,col)
+		draw_arc(p,6.6,0,TAU,24,col,1.3,true)
+	ink(x+20,692,key+"  "+(label if delay<=0 else "%.1f s"%maxf(.1,delay)),14,col)
+	return x+56+mono.get_string_size(key+"  "+label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+
 func counters(g,w):
 	var c=g.controls
 	var accent=GOLD if g.winter else Color("f5a061")
@@ -494,7 +512,7 @@ func counters(g,w):
 	var p=Vector2(72,69)
 	emblem(p,35,accent,g.winter)
 	ink(72,80,str(g.wave),32 if g.wave<100 else (23 if g.wave<1000 else 17),LIGHT,serif,0.5)
-	var place=g.yard.NAMES[g.last_room] if g.winter else "Hafen"
+	var place=g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen"
 	ink(124,48,"RUNDE",15,accent)
 	ink(123,80,place,25,LIGHT,serif)
 	var count=g.enemies.size()+g.spawn_list.size()
@@ -525,22 +543,26 @@ func counters(g,w):
 	ink(103,639,str(ceili(g.hp)),28,LIGHT,serif)
 	ink(163,638,"/ "+str(g.max_hp),16,MUTED)
 	gauge(105,649,207,12,g.hp/g.max_hp,BLOOD)
-	gauge(105,669,177,6,g.stamina/100,ICE if g.slide_cooldown<=0 else MUTED)
+	var next_x=ability_badge(112,c.label("dash"),"Dash",g.dash_cooldown,true)
+	ability_badge(next_x,c.label("pulse"),"Schockwelle",g.pulse_cooldown,false)
 	for n in range(1,5):
 		var x=105+207*n/5.0
 		draw_line(Vector2(x+4,650),Vector2(x,660),Color("39161e9c"),2)
-	if g.sprinting or g.slide_time>0:
-		ink(315,637,"Rutschen" if g.slide_time>0 else c.label("slide")+" · Rutschen",14,ICE if g.stamina>=g.SLIDE_COST else MUTED,mono,1)
 	var blade=g.knife_out or g.knife_time>0
 	if not blade:
 		var prog=Arsenal.xp_progress(int(g.weapon_xp.get(w.id,0)))
-		var wlvl_txt="LVL %d"%prog.level
+		var wlvl_txt="WAFFEN-LVL %d"%prog.level
 		ink(1108,579,wlvl_txt,12,GOLD if prog.maxed else MINT,mono,1)
 		rect(1118,572,122,4,Color("1a2a33cc"))
 		var pr=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
 		rect(1118,572,122*pr,4,GOLD if prog.maxed else accent)
-	var nameplate="Messer" if blade else w.name+("  +"+str(w.level) if w.level else "")
-	ink(1241,605,nameplate,24,accent,serif,1)
+	var nameplate="Messer" if blade else w.name
+	var forged=not blade and w.level>0
+	var tint=Color(R.TINT[w.infusion]) if forged else accent
+	if forged:
+		shade(1120,550,308,46)
+		ink(1240,551,"%s   /   %s   %02d/20"%[R.NAMES[w.id].to_upper(),R.ELEMENTS[w.infusion].to_upper(),w.level],14,tint,mono,1)
+	ink(1241,605,nameplate,24,tint,serif,1)
 	if blade:
 		var desc=c.label("fire")+"  Hieb    "+c.label("aim")+"  Stich" if g.knife_out else "Schnellhieb"
 		ink(1241,650,desc,17,LIGHT,mono,1)
@@ -554,12 +576,12 @@ func counters(g,w):
 		var filled=ceili(total*float(w.ammo)/g.mag(w))
 		for n in total:
 			var x=1239-n*8
-			var col=(BLOOD if low else accent) if n<filled else Color("616573")
+			var col=(BLOOD if low else tint) if n<filled else Color("616573")
 			draw_line(Vector2(x-3,680),Vector2(x,668),INK,6,true)
 			draw_line(Vector2(x-3,680),Vector2(x,668),col,3,true)
 		if g.reload_time>0 or w.ammo==0:
 			var reload_hint="Nachladen …" if g.reload_time>0 else (c.label("reload")+" · Nachladen" if w.reserve else c.label("swap")+" · Wechseln")
-			ink(1070,645,reload_hint,16,accent,mono,1)
+			ink(1045 if g.mag(w)>99 else 1070,645,reload_hint,16,accent,mono,1)
 
 func gameplay(g):
 	if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map:
@@ -603,9 +625,11 @@ func gameplay(g):
 		rect(tx,108,tw,3,Color(0.95,0.78,0.50,alpha))
 		txt(640,130,g.weapon_toast,15,Color(0.95,0.93,0.86,alpha),mono,0.5)
 	var optic_id=int(w.get("atts",{}).get("optic",0))
+	var reading=g.inspect_station>.55 and g.interact!=null and g.interact.kind=="bench" and not g.zoom
 	for i in 4:
 		var dir=Vector2.RIGHT.rotated(i*PI/2)
 		var center=Vector2(640,360)
+		if reading: continue
 		if g.aim_fraction<0.92 or g.knife_out or g.knife_time>0:
 			var gap=6+(9 if w.pellets>1 else 0)+g.kick*6
 			draw_line(center+dir*gap,center+dir*(gap+7),Color.BLACK,4)
@@ -648,11 +672,11 @@ func _draw():
 		"help":
 			txt(80,161,"DIE NACHT ÜBERLEBEN",55,LIGHT,heading)
 			var c=g.controls
-			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint rutschen"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Umbau wechseln, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc   /   "+c.label("fullscreen"),"Pause und Optionen, Vollbild umschalten"]]
+			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint einmal drücken, 1,15 s bis zum nächsten Slide"],[c.label("dash")+"  /  "+c.label("pulse"),"Dash in Laufrichtung, Schockwelle gegen nahe Gegner"],[c.label("jump"),"Slide-Jump im Rutschen, für Hops bei Landung neu drücken"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Element an der Schmiede wählen, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc   /   "+c.label("fullscreen"),"Pause und Optionen, Vollbild umschalten"]]
 			for i in rows.size():
-				txt(84,209+i*38,rows[i][0],18,MINT,mono)
-				txt(426,209+i*38,rows[i][1],19,LIGHT)
-			txt(84,522,"Öffne Wege, schalte den Strom ein und verbessere Waffen an der Werkbank.",20,LIGHT)
+				txt(84,201+i*31,rows[i][0],18,MINT,mono)
+				txt(426,201+i*31,rows[i][1],19,LIGHT)
+			txt(84,522,"Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",20,LIGHT)
 			txt(84,554,"Funkspur: Aktiviere die drei Empfänger in der angezeigten Reihenfolge, dann den Sendemast.",18,LIGHT)
 			txt(84,583,"Waffen sammeln durch Abschüsse XP und schalten Aufsätze für den Waffen-Editor frei.",18,MINT)
 			btn(84,605,275,51,"Zurück","menu")
@@ -682,8 +706,8 @@ func _draw():
 		"dead","win":
 			txt(80,224,"SIGNAL EMPFANGEN" if g.state=="win" else "SCHICHTENDE",73,LIGHT,heading)
 			txt(81,287,"RUNDEN   %d        ABSCHÜSSE   %d        REKORD   %d"%[g.cleared,g.kills,maxi(g.high,g.cleared)],22,MINT,mono)
-			var reply="„Hier Bergwacht. Wir haben euer Signal. Haltet die Stellung.“" if g.winter else "„Hier Küstenwache. Wir haben euch auf dem Schirm.“"
-			var loss="Über der Festung erlischt das letzte Licht." if g.winter else "Die Anlage verstummt. Morgen liegen die Wege anders."
+			var reply="„Signal aus dem Testgelände empfangen. Wir holen euch raus.“" if g.town else "„Hier Bergwacht. Wir haben euer Signal. Haltet die Stellung.“" if g.winter else "„Hier Küstenwache. Wir haben euch auf dem Schirm.“"
+			var loss="Zwischen den Häusern verstummt der Funk." if g.town else "Über der Festung erlischt das letzte Licht." if g.winter else "Die Anlage verstummt. Morgen liegen die Wege anders."
 			txt(81,345,reply if g.state=="win" else loss,22,LIGHT)
 			btn(80,421,325,59,"Neue Partie","restart",true)
 			btn(424,421,286,59,"Hauptmenü","menu")

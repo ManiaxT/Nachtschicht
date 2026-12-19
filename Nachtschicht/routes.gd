@@ -40,7 +40,7 @@ func build(yard):
 		paint(frame,size,col.shape is CylinderShape3D)
 	for gate in yard.gates.values():
 		var col=gate.node.get_child(1)
-		blockers[gate.pair[0]*16+gate.pair[1]]=paint(gate.node.transform,col.shape.size,false,true)
+		blockers[gate.pair[0]*16+gate.pair[1]]=paint(gate.node.transform*col.transform,col.shape.size,false,true)
 
 func paint(frame,size,round_shape,temporary=false):
 	var half=size*0.5

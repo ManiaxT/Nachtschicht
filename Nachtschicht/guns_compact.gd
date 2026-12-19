@@ -225,7 +225,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 				var mlen=.125*(1.38 if mag_id==2 else 1.0)
 				mag.box(Vector3(0,-.118-mlen*.42,-.194),Vector3(.024,mlen,.036),D,H.STEEL,.003,Basis(X,-.26),.0015,3)
 				mag.box(Vector3(0,-.120-mlen*.92,-.212-mlen*.12),Vector3(.028,.010,.042),B,H.RUBBER,.0025,Basis(X,-.26),.0015,2)
-			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.128; ub_z=-.225; side_x=.023
+			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.318; side_x=.023
 		"p90":
 			# NO AR pistol grip! True monolithic sculpted P90 thumbhole bullpup chassis!
 			m.extrude_side([
@@ -262,7 +262,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			mag.box(Vector3(0,.044+mh*.5,-.152),Vector3(.038 if mag_id==3 else .034,mh,.204),"9c6e2c",H.GLASS,.004,I,.002,3)
 			for j in 13: mag.cyl(Vector3(0,.048,-.066-j*.0140),.0034,.028,A,H.BRASS,S,8)
 			mag.cyl(Vector3(0,.050,-.068),.014,.015,D,H.RUBBER,V,16,.0015)
-			rear_z=-.068; front_z=-.258; front_y=.068; ub_z=-.262; ub_y=-.056; side_x=.022
+			rear_z=-.068; front_z=-.258; front_y=.068; ub_z=-.255; ub_y=-.058; side_x=.022
 		"mp7":
 			m.loft_oct([
 				[.004,.040,.036,-.026,.040,.003,.005],
@@ -325,3 +325,4 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 	P.underbarrel_attachment(m,g,ub_id,ub_y,ub_z,side_x)
 	if opt_id==0:
 		P.iron_sights(m,rear_z,ry,front_z,front_y,h,style,trim)
+	return Vector3(side_x,ub_y,ub_z)

@@ -15,6 +15,7 @@ const FIRE=preload("res://fire.gdshader")
 const STANDARD=preload("res://standard.gdshader")
 var flames=[]
 var flags=[]
+var pennons=[]
 const MASON=preload("res://masonry.gdshader")
 const POLAR=preload("res://polar.gdshader")
 const OPEN=[Vector2i(2,3),Vector2i(5,6),Vector2i(8,9),Vector2i(12,13),Vector2i(14,15),Vector2i(0,1),Vector2i(9,10),Vector2i(7,11),Vector2i(8,12),Vector2i(9,13)]
@@ -26,8 +27,18 @@ var decor_rng=RandomNumberGenerator.new()
 var cones={}
 var alpine=preload("res://alpine.gd").new()
 var orbit=[]
+var firelights=[]
+var flame_time=0.
 
 func _process(dt):
+	flame_time+=dt
+	var camera=get_viewport().get_camera_3d()
+	if camera and environment.glow_enabled:
+		for lamp in firelights:
+			var p=lamp.position
+			if camera.global_position.distance_squared_to(p)>625.: continue
+			var phase=flame_time+p.x*1.7+p.z*.61
+			lamp.light_energy=2.46+.28*sin(phase*13.)+.19*sin(phase*21.)+.14*cos(phase*5.)
 	if power:
 		for n in orbit.size():
 			orbit[n].rotate_y(dt*(0.11+0.07*n))
@@ -71,16 +82,18 @@ func build(value):
 	polar.set_shader_parameter("wisps",paint)
 	environment.sky.sky_material=polar
 	environment.ambient_light_color=Color("acc8f8")
-	environment.ambient_light_energy=0.43
-	environment.tonemap_exposure=0.83
-	environment.glow_intensity=0.43
+	environment.ambient_light_energy=0.345
+	environment.tonemap_exposure=0.895
+	environment.glow_intensity=0.52
 	environment.glow_bloom=0.028
-	environment.fog_density=0.009
-	environment.fog_light_color=Color("7188ae")
+	environment.fog_density=0.0058
+	environment.volumetric_fog_density=.0042
+	environment.volumetric_fog_anisotropy=.53
+	environment.fog_light_color=Color("637ea2")
 	for node in get_children():
 		if node is DirectionalLight3D:
-			node.rotation_degrees=Vector3(-39,-42,0)
-			node.light_energy=1.04
+			node.basis=Basis.looking_at(Vector3(.72,-.67,1.).normalized(),U)
+			node.light_energy=1.35
 			node.light_color=Color("a3c8ff")
 	# Place relays, upgrade benches and perks in consistent locations.
 	rooms=[4,8,2,11,14,6,0,7,12,3,10,15,13,1,5]
@@ -108,6 +121,7 @@ func build(value):
 	cones.clear()
 	alpine.finish(self)
 	cloth_and_fire(flags,STANDARD,"silk",true)
+	cloth_and_fire(pennons,preload("res://pennon.gdshader"),"silk",true)
 	cloth_and_fire(flames,FIRE,"smoke",false)
 	complete_map()
 
@@ -256,6 +270,14 @@ func wall(i,j,axis,exit_only=false):
 		for t in [-1,1]:
 			var face=mid+side*s*2.36+axis*t*0.59+U*2.27
 			torch(face,axis*t)
+	for s in [-1,1]:
+		var post=mid+side*s*2.39
+		for h in [.56,.69,3.04,3.26]:
+			box(self,post+U*h,w*.734+U*.082+d*1.164,BRASS if h in [.69,3.04] else SHALE)
+		for f in [-1,1]:
+			var plate=post+axis*f*.546+U*1.19
+			pipe(plate-U*.45,plate+U*.45,.072,SHALE)
+			pipe(plate+axis*f*.052-U*.3,plate+axis*f*.052+U*.3,.032,BRASS)
 	if i==5 and j==9:
 		dial(top+Z*0.37+U*0.87,0.93)
 	if exit_only: return
@@ -325,6 +347,12 @@ func arch(origin,axis,side,r,b,span):
 		var up=U*sin(a)+side*cos(a)
 		var pos=origin+up*r
 		var frame=Basis(up.cross(axis),up,axis)
+		for depth in [-1,1]:
+			var jewel=pos+axis*depth*(span*.5+.016)
+			angled(jewel-up*b*.36,Vector3((r-.02)*.183,.045,.04),BRASS,frame)
+			if n%2==0:
+				angled(jewel,Vector3(.108,.108,.051),BRASS,frame*Basis(Z,PI*.25))
+				angled(jewel+axis*depth*.035,Vector3(.057,.057,.032),IRON,frame*Basis(Z,PI*.25))
 		angled(pos,Vector3((r+0.15)*0.187,b if n!=8 else b*1.5,span),TRIM if n%2==0 else STONE,frame)
 		angled(pos+up*(b*0.55+0.04),Vector3((r+b)*0.188,0.105,span*1.03),ICE if n>2 and n<14 else SHALE,frame)
 
@@ -350,7 +378,7 @@ func torch(at,normal):
 		var ray=side.rotated(U,j*TAU/6)
 		pipe(p+ray*.112,p+ray*.158+U*.21,.014,IRON)
 	fire(p+U*.084,.74,.934)
-	light(p+normal*0.29+U*0.27,"ff8c39",2.32,4.35)
+	firelights.append(light(p+normal*0.37+U*0.37,"ff8c39",2.46,5.25))
 
 func pennant(p,normal):
 	var side=Vector3(normal.z,0,-normal.x)
@@ -431,8 +459,16 @@ func turret(p,r,h):
 	var tip=p+U*(h+4*r)
 	pipe(tip,tip+U*2.7,0.055,BRASS)
 	cone(tip+U*2.7,0.133,0.36,BRASS)
-	box(self,tip+U*2.04+X*0.91,Vector3(1.84,0.76,0.056),RED)
-	box(self,tip+U*1.8+X*0.92,Vector3(1.84,0.06,0.068),BRASS)
+	pennons.append(Transform3D(Basis.IDENTITY,tip+U*2.04))
+	for j in 10:
+		var frame=Basis(U,j*TAU/10.)
+		var eave=p+U*(h+.52)+frame.z*r*1.273
+		pipe(eave,tip+U*.42,.042,IRON)
+		angled(p+U*(h-.26)+frame.z*r*1.026,Vector3(r*.26,.65,.37),SHALE,frame)
+		angled(p+U*(h-.092)+frame.z*r*1.077,Vector3(r*.324,.14,.42),BRASS,frame)
+	for y in [.29,.66]:
+		var at=p+U*(h+.56+y*r*3.98)
+		pipe(at,at+U*.122,r*1.29*(1.-y),SHALE)
 
 func vaulted(i,p):
 	var height=ceiling(i)
@@ -463,7 +499,7 @@ func vaulted(i,p):
 			pipe(q+U*0.89,pt,0.023,IRON)
 			pipe(pt,pt+U*0.24,0.055,"ffe6ba")
 			fire(pt+U*0.237,.235,.293)
-	light(q-U*0.3,"ffa448",5.2,8.0)
+	light(q-U*0.37,"ffac58",8.8,9.3)
 	if i>=12:
 		for k in [-1,1]:
 			var alcove=p+layout.courts.cover(i,k)
@@ -610,6 +646,22 @@ func room_details(i):
 
 func skyline():
 	var origin=Vector3(14,0,21)
+	# Watchtowers above the valley, outside the playable footprint.
+	for n in 5:
+		var face=X.rotated(U,n*TAU/5.+.37)
+		var base=origin+face*155.-U*11.
+		var tangent=face.cross(U)
+		var frame=Basis(tangent,U,-face)
+		angled(base+U*16.,Vector3(26.,32.,12.),STONE,frame)
+		angled(base+U*32.,Vector3(26.4,.48,12.5),ICE,frame)
+		for j in range(-4,5):
+			for row in 2:
+				var at=base+tangent*j*2.62+U*(22.+row*5.)-face*6.06
+				angled(at,Vector3(.88,2.1,.2),IRON,frame)
+				angled(at-face*.11,Vector3(.47,1.76,.11),"!ffac57" if (n+j+row)%3 else SHALE,frame)
+		for s in [-1,1]:
+			turret(base+tangent*s*13.,2.72,35.+s*2.1)
+		turret(base+face*2.,3.18,42.+4.*sin(n*3.7))
 	for i in 85:
 		var a=TAU*i/85
 		var p=origin+Vector3(cos(a),0,sin(a))*decor_rng.randf_range(157,181)-U*6

@@ -139,7 +139,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			P.barrel_with_crown(m,-.31,-l,.016,.015,spec.upper,"pump",muz_id,trim)
 			m.box(Vector3(0,-.004,-l*.82),Vector3(.052,.054,.014),B,H.STEEL,.004,I,.002,3) # Dual-tube front clamp yoke
 			for s in [-1,1]:
-				m.cyl(Vector3(s*.016,-.022,-l*.58),.013,l*.56,B,H.STEEL,I,20,.0015)
+				m.cyl(Vector3(s*.016,-.022,-l*.61),.013,l*.62,B,H.STEEL,I,20,.0015)
 				m.cyl(Vector3(s*.016,-.022,-l*.92),.014,.018,L,H.STEEL,I,16,.0015)
 			pump.loft_oct([
 				[-.340,.056,.050,-.048,-.008,.009,.007],
@@ -417,6 +417,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 		P.rail_picatinny(m,-.060,-.294,ry,.028)
 	elif style not in ["double_barrel","kar98"]:
 		P.rail_picatinny(m,-.036,-minf(l-.16,.38),ry,.030)
-	P.underbarrel_attachment(m,g,ub_id,ub_y,ub_z,side_x)
+	P.underbarrel_attachment(pump if style in ["pump","ksg"] else m,g,ub_id,ub_y,ub_z,side_x)
 	if opt_id==0:
 		P.iron_sights(m,rear_z,ry,front_z,front_y,h,style,trim)
+	return Vector3(side_x,ub_y,ub_z)

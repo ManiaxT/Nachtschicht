@@ -36,6 +36,20 @@ var night=false
 var storm=false
 var map_seed
 var solid_body=StaticBody3D.new()
+var edge_guard=StaticBody3D.new()
+
+# Only the player collides with this extension above a low outside wall.
+# Keep bullet rays, sight lines and the floor navigation grid unchanged.
+func guard_edge(mid,frame,length,width):
+	if not edge_guard.is_inside_tree():
+		edge_guard.collision_layer=4
+		edge_guard.collision_mask=0
+		add_child(edge_guard)
+	var col=CollisionShape3D.new()
+	col.shape=BoxShape3D.new()
+	col.shape.size=Vector3(length,2.4,width)
+	col.transform=Transform3D(frame,mid+Vector3.UP*1.7)
+	edge_guard.add_child(col)
 
 func ground(p): return layout.ground(p)
 func center(i): return layout.center(i)
@@ -172,6 +186,7 @@ func light(pos,code,energy,reach):
 	l.distance_fade_begin=18
 	l.distance_fade_length=6
 	add_child(l)
+	return l
 
 func atmosphere():
 	var e=Environment.new()
@@ -188,8 +203,8 @@ func atmosphere():
 	var sk=ShaderMaterial.new()
 	sk.shader=SKY_SHADER
 	sk.set_shader_parameter("wisps",paint)
-	sk.set_shader_parameter("zenith",Color("061525" if night else "17415b"))
-	sk.set_shader_parameter("horizon",Color("476789" if night else "ffb977"))
+	sk.set_shader_parameter("zenith",Color("040d20" if night else "0e3457"))
+	sk.set_shader_parameter("horizon",Color("354966" if night else "ffa169"))
 	sk.set_shader_parameter("clouds",Color("182a43" if night else "485466"))
 	sk.set_shader_parameter("cover",0.56 if storm else 0.455)
 	sk.set_shader_parameter("is_night",night)
@@ -198,22 +213,27 @@ func atmosphere():
 	e.background_mode=Environment.BG_SKY
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color=Color("88b6d9" if night else "c3d7ee")
-	e.ambient_light_energy=0.48 if night else 0.62
+	e.ambient_light_energy=0.375 if night else 0.51
 	e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	e.fog_enabled=true
 	e.fog_light_color=Color("425c73" if night else ("7e99aa" if storm else "a9988c"))
-	e.fog_density=.024 if storm else (.013 if night else .008)
+	e.fog_density=.018 if storm else (.009 if night else .0058)
 	e.fog_sky_affect=0.16
 	e.tonemap_mode=Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure=1.18 if night else (1.01 if storm else .857)
+	e.tonemap_exposure=1.12 if night else (1.01 if storm else .824)
+	e.adjustment_enabled=true
+	e.adjustment_contrast=1.065
+	e.adjustment_saturation=1.065
 	e.glow_enabled=true
 	e.glow_intensity=.62 if night else .37
 	e.glow_bloom=.06 if night else .021
 	e.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	if RenderingServer.get_current_rendering_method()=="forward_plus":
-		e.ssao_radius=1.2
-		e.ssao_intensity=2.3
-		e.ssr_max_steps=32
+		e.ssao_radius=1.02
+		e.ssao_intensity=3.45
+		e.ssao_power=1.74
+		e.ssao_light_affect=.26
+		e.ssr_max_steps=48
 		e.volumetric_fog_density=.014 if storm else (.006 if night else .004)
 		e.volumetric_fog_length=41.0
 		e.volumetric_fog_albedo=Color("839bb5")
@@ -221,11 +241,13 @@ func atmosphere():
 	we.environment=e
 	add_child(we)
 	var sun=DirectionalLight3D.new()
-	sun.rotation_degrees=Vector3(-21,28,0)
+	sun.basis=Basis.looking_at(Vector3(.45,-.32,.83).normalized(),Vector3.UP)
 	sun.light_color=Color("89beff" if night else "ffca91")
-	sun.light_energy=.86 if night else 1.94
+	sun.light_energy=1.03 if night else (1.21 if storm else 2.26)
 	sun.shadow_enabled=true
-	sun.directional_shadow_max_distance=50
+	sun.directional_shadow_max_distance=65
+	sun.shadow_normal_bias=.92
+	sun.shadow_bias=.046
 	sun.shadow_blur=1.6
 	add_child(sun)
 
@@ -235,6 +257,8 @@ func set_detail(high):
 		environment.ssr_enabled=high
 		environment.volumetric_fog_enabled=high
 	environment.glow_enabled=high
+	var shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if high else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_tree().set_group("infected_geometry","cast_shadow",shadow)
 	for emitter in rain_emitters: emitter.visible=high
 
 func rain_above(p):
@@ -342,7 +366,7 @@ func supplies(power_room):
 		if i==power_room: station(a,"power",0,0)
 		elif f>=6 and f<9: station(a,"radio",f-6,0)
 		elif f==9: station(a,"tower",0,0)
-		elif f in [10,11]: station(a,"bench",0,2500)
+		elif f in [10,11]: station(a,"bench",0,R.forge_price(0),other.normal)
 	add_child(mystery)
 	mystery.build(self,layout.courts.mounts[13][0])
 	for i in [8,7]:
@@ -356,6 +380,26 @@ func supplies(power_room):
 			st.label.modulate=Color("71ffe2")
 			st.back.modulate=Color("71ffe2")
 			light(st.p+(center(START)-st.p).normalized()+Vector3.UP*2.7,"51ffc3",2.5,5)
+
+var vapor_mesh: QuadMesh
+
+func steam(p,width,height):
+	if not vapor_mesh:
+		vapor_mesh=QuadMesh.new()
+		vapor_mesh.subdivide_depth=14
+		var shader=ShaderMaterial.new()
+		shader.shader=preload("res://vapor.gdshader")
+		shader.set_shader_parameter("vapor",paint)
+		shader.set_shader_parameter("smoke_tint",Color("668ab4" if night else "675862"))
+		vapor_mesh.material=shader
+	var emitter=MeshInstance3D.new()
+	emitter.mesh=vapor_mesh
+	emitter.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emitter.position=p
+	emitter.scale=Vector3(width,height,1.)
+	emitter.custom_aabb=AABB(Vector3(-1.,-.12,-width),Vector3(3.,1.3,width*2.))
+	add_child(emitter)
+	rain_emitters.append(emitter)
 
 func skyline():
 	Dockworks.horizon(self)
@@ -413,6 +457,7 @@ func decor(i,p,area):
 			pipe(start,start+Vector3.UP*2.5,.7-k*.041,RUST if k%2==0 else "b9ac92")
 			pipe(start,start+Vector3.UP*.14,.74-k*.041,DARK)
 		var cap=q+Vector3.UP*15.0
+		steam(cap+Vector3.UP,11.,17.)
 		pipe(cap,cap+Vector3.UP*.24,.92,STEEL)
 		for k in 8:
 			var d=Vector3.RIGHT.rotated(Vector3.UP,k*PI/4.)
@@ -434,7 +479,30 @@ func wall(i,j,axis,exit_only=false):
 		box(self,post+Vector3.UP*.7,wide*.57+deep*.93+Vector3.UP*1.4,STEEL)
 		for v in [.5,.84,1.18]:
 			box(self,post+Vector3.UP*v,wide*.58+deep*.94+Vector3.UP*.15,"d99634")
+		for depth in [-1,1]:
+			var rail=post+axis*depth*.394
+			for s in [-1,1]:
+				box(self,rail+side*s*.175+Vector3.UP*2.45,wide*.042+deep*.072+Vector3.UP*2.16,STEEL)
+			for bar in 4:
+				box(self,rail+Vector3.UP*(2.18+.19*bar),wide*.25+deep*.062+Vector3.UP*.026,DARK)
+			for y in [1.54,3.12]:
+				box(self,rail+Vector3.UP*y,wide*.51+deep*.104+Vector3.UP*.087,RUST)
 	var top=ceiling(i) if covered(i) else 4.07
+	for s in [-1,1]:
+		var up=Vector3.UP
+		var corner=mid+side*s*1.78+up*3.69
+		for k in range(-2,3):
+			var rib=corner+side*k*.23
+			box(self,rib,wide*.086+deep*.812+up*.62,DARK)
+		box(self,corner+up*.32,wide*1.27+deep*.85+up*.052,"c8894b")
+		box(self,corner-up*.32,wide*1.27+deep*.85+up*.052,"c8894b")
+		if not covered(i):
+			var lamp=mid+side*s*2.37+up*4.07
+			pipe(lamp,lamp+up*.13,.147,DARK)
+			pipe(lamp+up*.13,lamp+up*.29,.108,"!ff4c29")
+			pipe(lamp+up*.29,lamp+up*.35,.129,DARK)
+	if i==START:
+		light(mid-axis*.65+Vector3.UP*3.08,"ffac67",1.69,4.52)
 	box(self,mid+Vector3.UP*(top+3.32)*.5,wide*5.22+deep*.74+Vector3.UP*(top-3.32),STEEL,true)
 	box(self,mid+Vector3.UP*3.68,wide*1.84+deep*.81+Vector3.UP*.61,DARK)
 	var lbl_id=text3(self,mid+Vector3.UP*3.68-axis*.42,"%02d"%(i+1),"ffbc78",.011)
@@ -478,6 +546,12 @@ func wall(i,j,axis,exit_only=false):
 	gates[Vector2i(i,j)]=st
 
 func station(p,kind,id,cost,normal=Vector3.BACK):
+	if kind=="bench":
+		var press=preload("res://forge.gd").new()
+		add_child(press)
+		var sign=press.build(self,p,normal)
+		stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":sign,"machine":press,"normal":normal})
+		return
 	if kind=="perk":
 		var machine=preload("res://dispenser.gd").new()
 		add_child(machine)
@@ -490,7 +564,6 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 		"power": txt="STROM"; color="!ff6843"
 		"radio": txt="FUNK   /   "+["A","B","C"][id]; color="!8fbcff"
 		"tower": txt="SENDEMAST"; color="!8fbcff"
-		"bench": txt="WERKBANK"; color="!7fb6ff"
 	box(self,p+Vector3.UP*0.65,Vector3(1.43,1.3,0.65),DARK,true)
 	box(self,p+Vector3.UP*0.21,Vector3(1.56,0.42,0.74),STEEL)
 	box(self,p+Vector3.UP*1.21,Vector3(1.49,0.075,0.71),color)
@@ -504,7 +577,7 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 	box(self,p+Vector3.UP*1.51,Vector3(0.42,0.16,0.55),color)
 	var lbl=text3(self,p+Vector3.UP*2.04,txt,color.substr(1),0.0061)
 	stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":lbl})
-	if kind in ["power","bench"]: light(p+Vector3.UP*2.2,color.substr(1),2.1,5.5)
+	if kind=="power": light(p+Vector3.UP*2.2,color.substr(1),2.1,5.5)
 
 func unlock(st):
 	lanes.open_gate(st.pair)

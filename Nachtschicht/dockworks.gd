@@ -29,6 +29,7 @@ static func horizon(y):
 				y.pipe(collar-UP*1.28,collar,1.35,OXIDE)
 			y.pipe(top-UP*.46,top,1.61,BLACK)
 			y.pipe(top,top+UP*.34,1.42,RED)
+			if j==1: y.steam(top+UP*.23,18.,28.)
 
 static func crane(y,foot,axis,height,scale):
 	var side=axis.cross(UP)
