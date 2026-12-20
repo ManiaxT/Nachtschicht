@@ -291,7 +291,7 @@ static func options_for(id: int, slot: String) -> Array:
 				else:
 					out.append(_opt(2, "Leichter Schlitten", 5, "+8 % Feuerrate · +18 % ADS\n+12 % Zieltempo", {"rpm_mul": 1.08, "ads_mul": 1.18, "ads_move_mul": 1.12}))
 				out.append(_opt(3, "Match-Abzug", 8, "+10 % Kopf · -18 % Rückstoß\n-12 % Streuung", {"head_mul": 1.10, "recoil_mul": 0.82, "spread_mul": 0.88}))
-				out.append(_opt(4, "Akimbo", 12, "Zwei Pistolen · +70 % Feuerrate\nDoppelmagazin · nur Hüftfeuer\n+55 % Hüftstreuung", {"mag_mul": 2., "rpm_mul": 1.7, "hip_spread_mul": 1.55, "reload_mul": 1.25}))
+				out.append(_opt(4, "Akimbo", 12, "Zwei Pistolen · LMB Links / RMB Rechts\nGetrenntes Schießen & Nachladen\n+55 % Hüftstreuung", {"mag_mul": 2., "rpm_mul": 1.7, "hip_spread_mul": 1.55, "reload_mul": 1.25}))
 			elif bullpup or style == "aa12":
 				out.append(_opt(0, "Standard", 1, "Werks-Gehäuse & Polster"))
 				out.append(_opt(1, "Grip-Tape" if style == "p90" else "Gummigriff", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))

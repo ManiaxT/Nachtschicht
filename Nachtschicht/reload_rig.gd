@@ -274,26 +274,30 @@ func exchange(t,empty):
 	grip_at(palm,grasp,Vector3(spin*.56,.21*lift,-.21+roll*.41))
 
 static func dual(model,t,second,revolver,locked,recoil,remote=false):
+	var phase=Plan.dual_phase(t,second) if t>0. and t<1. else 0.
+	var other=Plan.dual_phase(t,not second) if t>0. and t<1. else 0.
+	dual_hand(model,phase,other,revolver,locked,recoil,remote)
+
+static func dual_hand(model,phase,other,revolver,locked,recoil,remote=false):
 	var clip=model.get_node("Magazine")
 	var slide=model.get_node("Slide")
 	var right=model.get_node_or_null("TriggerHand/Joints")
 	var rail=Vector3(0,-1.,.245)
-	if t<=0. or t>=1.:
+	if phase<=0. or phase>=1.:
 		clip.transform=Transform3D.IDENTITY
-		if not revolver: clip.exchange(0.,locked,.43/.61,remote)
+		if not revolver: clip.exchange(0.,locked,.705,remote)
 		slide.position.z=.043 if (locked and not revolver) else recoil*.045
+		# Subtle guard shift only while the other hand dips and this hand is not firing.
+		if other>0. and other<1.:
+			var guard=window(other,.14,.34,.72,.94)*(1.-clampf(recoil*4.,0.,1.))
+			model.position+=Vector3(-.018,-.014,.010)*guard
+			model.rotation+=Vector3(-.05,.10,-.13)*guard
 		if right:
 			for j in 3:
 				right.set_bone_pose_rotation(1+j,Quaternion(Vector3.UP,[.018,.035,.045][j]*recoil))
 			right.set_bone_pose_rotation(4,Quaternion.IDENTITY)
 			right.set_bone_pose_rotation(5,Quaternion.IDENTITY)
 		return
-	var phase=Plan.dual_phase(t,second)
-	var other=Plan.dual_phase(t,not second)
-	# Keep the waiting pistol in a subtle protective guard cant while the other hand dips.
-	var guard=window(other,.14,.34,.72,.94)*(1.-window(phase,.02,.14,.84,.98))
-	model.position+=Vector3(-.024,-.018,.014)*guard
-	model.rotation+=Vector3(-.07,.14,-.18)*guard
 	var dip_y=-.21 if remote else -.31
 	var dip_x=-.038 if remote else -.064
 	var dip_z=.035 if remote else .052
@@ -326,7 +330,7 @@ static func dual(model,t,second,revolver,locked,recoil,remote=false):
 		var insert_dist=1.-smoothstep(.45,.705,phase)
 		var travel=(.22 if locked else .16)*drop if phase<.435 else .16*insert_dist
 		clip.transform=Transform3D(Basis.IDENTITY,rail*travel)
-		clip.exchange(phase,locked,.43/.61,remote)
+		clip.exchange(phase,locked,.705,remote)
 		var slide_open=1.-smoothstep(.83,.90,phase)
 		slide.position.z=.043*slide_open if locked else recoil*.045
 		thumb_act=window(phase,.03,.10,.17,.25)+(window(phase,.76,.83,.89,.96) if locked else 0.)

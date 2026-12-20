@@ -899,21 +899,55 @@ func weapon_plate(g,w,t):
 			rect(x,679,6,2,tint)
 	var low=w.ammo<=maxi(2,int(g.mag(w)*.18))
 	var ammo_col=t.danger.lightened(.16) if low else t.text
-	var magazine="%02d"%w.ammo
-	txt(1176,682,magazine,fit_size(magazine,53,33,18,dial),ammo_col,dial,1)
+	if w.akimbo:
+		g.sync_akimbo_ammo(w)
+		var cap_l=g.side_mag(w,true)
+		var cap_r=g.side_mag(w,false)
+		var low_l=w.ammo_l<=maxi(1,int(cap_l*.2))
+		var low_r=w.ammo_r<=maxi(1,int(cap_r*.2))
+		var col_l=t.danger.lightened(.16) if low_l else t.text
+		var col_r=t.danger.lightened(.16) if low_r else t.text
+		var txt_l="%02d"%w.ammo_l
+		var txt_r="%02d"%w.ammo_r
+		txt(1131,681,txt_l,fit_size(txt_l,36,24,14,dial),col_l,dial,1)
+		draw_line(Vector2(1136,681),Vector2(1136,660),t.border_dim,1.5,true)
+		txt(1176,681,txt_r,fit_size(txt_r,36,24,14,dial),col_r,dial,1)
+	else:
+		var magazine="%02d"%w.ammo
+		txt(1176,682,magazine,fit_size(magazine,53,33,18,dial),ammo_col,dial,1)
 	draw_line(Vector2(1183,681),Vector2(1192,657),tint,2.,true)
 	var reserve=str(w.reserve)
 	txt(1249,680,reserve,fit_size(reserve,52,21,13,dial),t.muted,dial,1)
-	var total=mini(24,g.mag(w))
-	var filled=ceili(total*float(w.ammo)/g.mag(w))
-	var pitch=182./total
-	for i in total:
-		var x=1063+i*pitch
-		var col=(ammo_col if low else tint) if i<filled else t.border_dim
-		draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+3,686),Vector2(x+pitch+1,686),Vector2(x+pitch-2,691)]),col)
-	if g.reload_time>0 or w.ammo==0 or w.needs_cycle:
+	if w.akimbo:
+		for s in 2:
+			var scap=g.side_mag(w,s==0)
+			var half=mini(12,scap)
+			var hpitch=88./half
+			var cur_a=w.ammo_l if s==0 else w.ammo_r
+			var is_low=cur_a<=maxi(1,int(scap*.2))
+			var filled_h=ceili(half*float(cur_a)/scap)
+			var base_x=1063. if s==0 else 1157.
+			for i in half:
+				var x=base_x+i*hpitch
+				var col=(t.danger.lightened(.16) if is_low else tint) if i<filled_h else t.border_dim
+				draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+2.5,686),Vector2(x+hpitch+.5,686),Vector2(x+hpitch-2.,691)]),col)
+	else:
+		var total=mini(24,g.mag(w))
+		var filled=ceili(total*float(w.ammo)/g.mag(w))
+		var pitch=182./total
+		for i in total:
+			var x=1063+i*pitch
+			var col=(ammo_col if low else tint) if i<filled else t.border_dim
+			draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+3,686),Vector2(x+pitch+1,686),Vector2(x+pitch-2,691)]),col)
+	var any_empty=w.ammo==0 or (w.akimbo and (w.ammo_l==0 or w.ammo_r==0))
+	if g.reload_time>0 or any_empty or w.needs_cycle:
 		var hint="NACHLADEN …" if g.reload_time>0 else ("["+c.label("reload").to_upper()+"] NACHLADEN" if w.reserve else "["+c.label("swap").to_upper()+"] WECHSELN")
-		if w.needs_cycle and (g.reload_time<=0 or g.reload_step>=g.reload_count):
+		if w.akimbo and g.reload_time>0:
+			var rl=g.hand_reloading(1)
+			var rr=g.hand_reloading(0)
+			if rl and not rr: hint="LINKS NACHLADEN …"
+			elif rr and not rl: hint="RECHTS NACHLADEN …"
+		elif w.needs_cycle and (g.reload_time<=0 or g.reload_step>=g.reload_count):
 			hint="DURCHLADEN …" if g.reload_time>0 else "["+c.label("reload").to_upper()+"] DURCHLADEN"
 		ink(1258,614,hint,15,ammo_col if low else tint,dial,1)
 

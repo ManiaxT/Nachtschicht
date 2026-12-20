@@ -147,6 +147,15 @@ var left_parts=[]
 var shot_left=false
 var next_left=false
 var other_age=1.
+var right_age=1.
+var left_age=1.
+var dual_fire=[0.,0.]
+var dual_rel_delay=[0.,0.]
+var dual_rel_time=[0.,0.]
+var dual_rel_total=[0.,0.]
+var dual_rel_from=[0.,0.]
+var dual_rel_empty=[false,false]
+var dual_rel_done=[false,false]
 var weapon_xp={}
 var weapon_loadouts={}
 var weapon_toast=""
@@ -566,13 +575,50 @@ func choice(index):
 func loaded(id):
 	var g=R.gun(id,weapon_loadout(id))
 	g.mods.dmg_mul*=career.damage_multiplier(g.group)
-	g.ammo=mag(g)
+	fill_gun(g)
 	g.reserve=capacity(g)
 	return g
 
 func mag(g): return R.magazine_size(g,levels[5])
+func side_mag(g,left=false):
+	var total=mag(g)
+	if not g.akimbo: return total
+	var r=total>>1
+	return (total-r) if left else r
 func capacity(g): return R.reserve_size(g,levels[10])
 func gun(): return weapons[slot]
+
+func fill_gun(g):
+	var total=mag(g)
+	g.ammo=total
+	if g.akimbo:
+		g.ammo_r=total>>1
+		g.ammo_l=total-g.ammo_r
+		g.cycle_r=false
+		g.cycle_l=false
+
+func sync_akimbo_ammo(g):
+	if not g.akimbo: return
+	if g.ammo_r+g.ammo_l==g.ammo: return
+	g.ammo_r=mini(side_mag(g,false),ceili(g.ammo*.5))
+	g.ammo_l=clampi(g.ammo-g.ammo_r,0,side_mag(g,true))
+	g.ammo=g.ammo_r+g.ammo_l
+
+func clear_dual_reload():
+	for h in 2:
+		dual_rel_delay[h]=0.
+		dual_rel_time[h]=0.
+		dual_rel_total[h]=0.
+		dual_rel_from[h]=0.
+		dual_rel_empty[h]=false
+		dual_rel_done[h]=false
+
+func hand_reloading(h):
+	return dual_rel_time[h]>0. or dual_rel_delay[h]>0.
+
+func hand_progress(h):
+	if dual_rel_delay[h]>0. or dual_rel_time[h]<=0.: return 0.
+	return clampf(1.-(1.-dual_rel_from[h])*dual_rel_time[h]/maxf(dual_rel_total[h],.001),0.,1.)
 
 func equip():
 	weapon_motion.inspect_time=0.
@@ -585,6 +631,10 @@ func equip():
 	shot_left=false
 	next_left=false
 	other_age=1.
+	right_age=1.
+	left_age=1.
+	clear_dual_reload()
+	sync_akimbo_ammo(gun())
 	reload_rig=null
 	var parts=Actor.weapon(yard,view_model,gun())
 	held=parts[0]; flash=parts[1]
@@ -605,6 +655,7 @@ func equip():
 	shot_age=1.0
 	reload_time=0
 	fire_time=.10-.01*career.perk(0) if 0 in perks else .28
+	dual_fire=[fire_time,fire_time]
 	position_gun()
 
 func position_gun():
@@ -622,15 +673,15 @@ func position_gun():
 		aimlight.light_energy=0
 		return
 	var g=gun()
-	magazine.set_feed(g.mag_set&1,g.ammo>0)
 	if g.akimbo:
-		left_parts[4].set_feed((g.mag_set>>1)&1,g.ammo>0)
-		var right_age=other_age if shot_left else shot_age
-		var left_age=shot_age if shot_left else other_age
+		sync_akimbo_ammo(g)
+		magazine.set_feed(g.mag_set&1,g.ammo_r>0)
+		left_parts[4].set_feed((g.mag_set>>1)&1,g.ammo_l>0)
 		pose_pistol(g,1.,right_age,held,flash)
 		pose_pistol(g,-1.,left_age,left_parts[0],left_parts[1])
 		aimlight.light_energy=kick*1.5
 		return
+	magazine.set_feed(g.mag_set&1,g.ammo>0)
 	var ads=smoothstep(0,1,aim_fraction)
 	var glass_node=held.get_node_or_null("Action/Glass" if g.style in ["m249","pkm"] else "Glass")
 	if glass_node and g.mods.has_scope:
@@ -675,14 +726,20 @@ func position_gun():
 	aimlight.light_energy=kick*1.5
 
 func pose_pistol(g,side,age,model,flare):
-	# A mirrored parent handles handedness. Keep each slide and flash independent.
+	# A mirrored parent handles handedness. Keep each slide, reload and flash independent.
+	var h=1 if side<0 else 0
 	var recoil=maxf(0.,1.-age*10.)*g.mods.recoil_mul
 	var lower=inspect_station*.08+landing_dip*.24
 	model.position=Vector3(.208+side*muzzle_sway*.35,-.137-lower,-.39)
 	model.rotation=Vector3(.046,.28+side*muzzle_sway,-.12)
-	var locked=reload_empty if reload_time>0 else (g.ammo==0 or g.needs_cycle)
-	ReloadRig.dual(model,reload_progress(),side<0,g.style=="revolver",locked,recoil)
-	weapon_motion.pose(model,g,0.,age,bob,side,reload_time>0)
+	var ammo_h=g.ammo_l if h==1 else g.ammo_r
+	var cycle_h=g.cycle_l if h==1 else g.cycle_r
+	var phase=hand_progress(h)
+	var other=hand_progress(1-h)
+	var active_rel=dual_rel_time[h]>0. and dual_rel_delay[h]<=0.
+	var locked=dual_rel_empty[h] if active_rel else (ammo_h==0 or cycle_h)
+	ReloadRig.dual_hand(model,phase,other,g.style=="revolver",locked,recoil)
+	weapon_motion.pose(model,g,0.,age,bob,side,active_rel)
 	Pistol.align_wrist(model,true)
 	flare.visible=age<.29
 	if flare.visible: flare.get_node("Plume").mesh.material.set_shader_parameter("age",age)
@@ -767,7 +824,7 @@ func use():
 			if not R.forge(current,bench_index): return
 			st.machine.strike()
 			if not was_full:
-				current.ammo=mag(current)
+				fill_gun(current)
 				current.reserve=capacity(current)
 			equip()
 		"gun":
@@ -998,10 +1055,62 @@ func reload_duration(g):
 	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
 	return R.ReloadPlan.duration(g,mini(g.reserve,mag(g)-g.ammo),speed)
 
-func reload_weapon():
+func start_dual_hand(g,h,delay=0.):
+	if hand_reloading(h): return false
+	var ammo_h=g.ammo_l if h==1 else g.ammo_r
+	var cycle_h=g.cycle_l if h==1 else g.cycle_r
+	var cap=side_mag(g,h==1)
+	if cycle_h and ammo_h>0:
+		dual_rel_from[h]=.705
+		dual_rel_total[h]=maxf(.36,g.reload*.61*(1.-.705))
+		dual_rel_time[h]=dual_rel_total[h]
+		dual_rel_delay[h]=delay
+		dual_rel_empty[h]=true
+		dual_rel_done[h]=true
+		return true
+	if ammo_h>=cap or g.reserve<=0: return false
+	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
+	var bonus=maxf(.60,(1.-.04*floori(g.level/5.))/speed)
+	var base_s=g.reload
+	if ammo_h>0:
+		base_s-=R.ReloadPlan.rack_allowance(g)
+		base_s*=.94 if g.style=="revolver" else .84
+	var single_s=base_s*g.mods.reload_mul*bonus*.61
+	dual_rel_from[h]=0.
+	dual_rel_total[h]=single_s
+	dual_rel_time[h]=single_s
+	dual_rel_delay[h]=delay
+	dual_rel_empty[h]=ammo_h==0
+	dual_rel_done[h]=false
+	return true
+
+func reload_weapon(hand=-1):
 	weapon_motion.inspect_time=0.
 	if knife_out or knife_time>0: return
 	var g=gun()
+	if g.akimbo:
+		sync_akimbo_ammo(g)
+		var was_idle=reload_time<=0.
+		var started=false
+		if hand in [0,1]:
+			started=start_dual_hand(g,hand,0.)
+		else:
+			var need_r=(not hand_reloading(0)) and ((g.cycle_r and g.ammo_r>0) or (g.ammo_r<side_mag(g,false) and g.reserve>0))
+			var need_l=(not hand_reloading(1)) and ((g.cycle_l and g.ammo_l>0) or (g.ammo_l<side_mag(g,true) and g.reserve>0))
+			if need_r and need_l:
+				var ok0=start_dual_hand(g,0,0.)
+				var stagger=(dual_rel_total[0]/.61)*.39 if (ok0 and not dual_rel_done[0]) else 0.
+				var ok1=start_dual_hand(g,1,stagger)
+				started=ok0 or ok1
+			elif need_r: started=start_dual_hand(g,0,0.)
+			elif need_l: started=start_dual_hand(g,1,0.)
+		if not started: return
+		var span=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
+		reload_from=0.
+		if was_idle or span>reload_total: reload_total=span
+		reload_time=span
+		reload_empty=dual_rel_empty[0] or dual_rel_empty[1]
+		return
 	if reload_time>0: return
 	if g.needs_cycle and g.ammo>0:
 		# Resume just the interrupted chambering stroke, even without reserve.
@@ -1026,8 +1135,49 @@ func reload_progress():
 	return clampf(1.-(1.-reload_from)*reload_time/maxf(reload_total,.001),0.,1.) if reload_time>0 else 0.
 
 func advance_reload(dt):
-	if reload_time<=0: return
 	var g=gun()
+	if g.akimbo:
+		if not hand_reloading(0) and not hand_reloading(1):
+			reload_time=0.
+			return
+		var pitch=clampf(1.18-.073*g.group,.75,1.2)
+		for h in 2:
+			if not hand_reloading(h): continue
+			var step_dt=dt
+			if dual_rel_delay[h]>0.:
+				var used=minf(dual_rel_delay[h],step_dt)
+				dual_rel_delay[h]-=used
+				step_dt-=used
+				if dual_rel_delay[h]>0.: continue
+			var prev=hand_progress(h)
+			dual_rel_time[h]=maxf(0.,dual_rel_time[h]-step_dt)
+			var prog=hand_progress(h) if dual_rel_time[h]>0. else 1.
+			if prev<.16 and prog>=.16: audio.play_sfx("mag_out",pitch)
+			if not dual_rel_done[h] and prog>=.705:
+				dual_rel_done[h]=true
+				var cap=side_mag(g,h==1)
+				var cur=g.ammo_l if h==1 else g.ammo_r
+				var moved=mini(cap-cur,g.reserve)
+				if h==1: g.ammo_l+=moved
+				else: g.ammo_r+=moved
+				g.reserve-=moved
+				g.ammo=g.ammo_r+g.ammo_l
+				if g.style!="revolver": g.mag_set^=1<<h
+				if dual_rel_empty[h] and R.ReloadPlan.cycles(g) and (g.ammo_l if h==1 else g.ammo_r)>0:
+					if h==1: g.cycle_l=true
+					else: g.cycle_r=true
+				audio.play_sfx("mag_in",pitch)
+			if prog>=.90:
+				if h==1: g.cycle_l=false
+				else: g.cycle_r=false
+			if prev<.84 and prog>=.84 and (dual_rel_empty[h] or g.style=="revolver"):
+				audio.play_sfx("rack",pitch)
+			if dual_rel_time[h]<=0.:
+				dual_rel_empty[h]=false
+		g.needs_cycle=g.cycle_r or g.cycle_l
+		reload_time=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
+		return
+	if reload_time<=0: return
 	var previous=reload_progress()
 	reload_time=maxf(0.,reload_time-dt)
 	var progress=reload_progress() if reload_time>0 else 1.
@@ -1059,6 +1209,7 @@ func toggle_blade():
 	if knife_time>0: return
 	knife_out=not knife_out
 	reload_time=0
+	clear_dual_reload()
 	zoom=false
 	fire_time=0.16
 	audio.play_sfx("draw",1.0 if knife_out else 0.8)
@@ -1074,6 +1225,7 @@ func begin_knife(stab=false):
 	last_swing=time
 	knife_hits.clear()
 	reload_time=0
+	clear_dual_reload()
 	zoom=false
 	kick=0
 	fire_time=knife_duration
@@ -1142,6 +1294,29 @@ func trigger(pressed,dt):
 			return
 		carry-=fire_time
 
+func trigger_hand(pressed,left,dt):
+	var h=1 if left else 0
+	var remaining=dual_fire[h]
+	dual_fire[h]=maxf(0.0,remaining-dt)
+	if not pressed or remaining>=dt-.000001: return
+	var g=gun()
+	sync_akimbo_ammo(g)
+	var ammo_h=g.ammo_l if left else g.ammo_r
+	var cycle_h=g.cycle_l if left else g.cycle_r
+	if dual_rel_delay[h]>0. and ammo_h>0 and not cycle_h:
+		dual_rel_delay[h]=0.
+		dual_rel_time[h]=0.
+		reload_time=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
+	if hand_reloading(h): return
+	var carry=dt-remaining
+	while true:
+		shoot(left)
+		if hand_reloading(h) or dual_fire[h]<=0.: return
+		if dual_fire[h]>=carry-.000001:
+			dual_fire[h]=maxf(0.,dual_fire[h]-carry)
+			return
+		carry-=dual_fire[h]
+
 func weapon_sfx(g):
 	var sup=bool(g.mods.suppressed)
 	var pap=g.level>0
@@ -1171,20 +1346,36 @@ func weapon_sfx(g):
 			return "needler" if g.style=="needler" else ("flak" if g.style=="flak" else "railgun")
 	return "ar_sup" if sup else "ar"
 
-func shoot():
+func shoot(left=false):
 	weapon_motion.inspect_time=0.
 	var g=gun()
-	if reload_time>0: return
-	if g.ammo<=0 or g.needs_cycle: reload_weapon(); return
-	if coop.playing: coop.local_action+=1
-	g.ammo-=1
-	other_age=shot_age
-	shot_left=g.akimbo and next_left
-	next_left=not shot_left
+	if g.akimbo:
+		sync_akimbo_ammo(g)
+		var h=1 if left else 0
+		if hand_reloading(h): return
+		var ammo_h=g.ammo_l if left else g.ammo_r
+		var cycle_h=g.cycle_l if left else g.cycle_r
+		if ammo_h<=0 or cycle_h: reload_weapon(h); return
+		if coop.playing: coop.local_action+=1
+		if left: g.ammo_l-=1
+		else: g.ammo_r-=1
+		g.ammo=g.ammo_r+g.ammo_l
+		other_age=shot_age
+		shot_left=left
+		if left: left_age=0.0
+		else: right_age=0.0
+		dual_fire[h]=R.shot_delay(g,levels[8])*1.7
+	else:
+		if reload_time>0: return
+		if g.ammo<=0 or g.needs_cycle: reload_weapon(); return
+		if coop.playing: coop.local_action+=1
+		g.ammo-=1
+		other_age=shot_age
+		shot_left=false
+		fire_time=R.shot_delay(g,levels[8])
 	Actor.Guns.eject(left_parts[0] if shot_left else held,g.group,g.id)
 	var muzzle_flash=left_parts[1] if shot_left else flash
 	muzzle_flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
-	fire_time=R.shot_delay(g,levels[8])
 	var sfx=weapon_sfx(g)
 	var pap_pitch=[1.04,0.96,1.07,0.91,1.00][clampi(g.infusion,0,4)] if g.level>0 else 1.0
 	audio.play_sfx(sfx,pap_pitch,0.88 if g.mods.suppressed else 1.0)
@@ -1705,6 +1896,8 @@ func step(dt):
 	title_time-=dt; info_time-=dt; hit_time-=dt
 	shot_age+=dt
 	other_age+=dt
+	right_age+=dt
+	left_age+=dt
 	flux_wait=maxf(0.,flux_wait-dt)
 	kick=maxf(0,kick-dt*(17 if gun().group==1 else 10))
 	weapon_motion.recover(cam,dt)
@@ -1762,7 +1955,14 @@ func step(dt):
 		contact_time-=pause_time
 		knife_time=maxf(0,knife_time-dt+pause_time)
 		sweep_blade(old_t,1-knife_time/knife_duration)
-	trigger((primary or (secondary and g.akimbo)) and not knife_out and knife_time<=0 and old_knife<=0,dt)
+	var can_shoot=not knife_out and knife_time<=0 and old_knife<=0
+	if g.akimbo:
+		var fire_left=controls.held("fire") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
+		var fire_right=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_RIGHT)>0.4
+		trigger_hand(fire_left and can_shoot,true,dt)
+		trigger_hand(fire_right and can_shoot,false,dt)
+	else:
+		trigger(primary and can_shoot,dt)
 	find_station()
 	var inspecting=weapon_motion.inspect_time<=0 and interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and not (secondary and g.akimbo) and shot_age>.45
 	inspect_station=move_toward(inspect_station,1. if inspecting else 0.,dt*(5. if inspecting else 12.))
@@ -3173,8 +3373,9 @@ func check_magazine_exchange():
 		swap()
 		swap()
 		if not w.needs_cycle or reload_time>0: return false
-		shoot()
-		if w.ammo!=mag(w) or reload_count!=0 or reload_time<=0: return false
+		shoot(w.akimbo)
+		if w.ammo!=mag(w) or reload_time<=0: return false
+		if not w.akimbo and reload_count!=0: return false
 		advance_reload(reload_total*.5)
 		position_gun()
 		if detachable and not magazine.bodies[1].visible: return false
@@ -3191,7 +3392,9 @@ func check_magazine_exchange():
 		if w.style!="kar98" and bolt.position.z>.001: return false
 		advance_reload(reload_total)
 		position_gun()
-		if detachable and not magazine.bodies[0].visible: return false
+		if w.akimbo:
+			if not left_parts[4].bodies[0].visible or not magazine.bodies[1].visible: return false
+		elif detachable and not magazine.bodies[0].visible: return false
 	print("PASS: distinct replacement, tactical return, interrupted chambering with zero reserve, no skipped rack")
 	return true
 
@@ -3237,14 +3440,25 @@ func check_progression():
 		weapons[0]=loaded(id)
 		equip()
 		if not left_rig or held.has_node("SupportHand") or left_parts[0].has_node("SupportHand") or gun().ammo!=base*2: return false
-		shoot()
+		# Left click fires ONLY left pistol, right click fires ONLY right pistol.
+		shoot(true)
 		position_gun()
-		if shot_left or not flash.visible or left_parts[1].visible: return false
-		shoot()
+		if not shot_left or not left_parts[1].visible or flash.visible or gun().ammo_l!=base-1 or gun().ammo_r!=base: return false
+		shoot(false)
 		position_gun()
-		if not shot_left or not left_parts[1].visible or gun().ammo!=base*2-2: return false
+		if shot_left or not flash.visible or gun().ammo_r!=base-1 or gun().ammo!=base*2-2: return false
+		# Empty ONLY left pistol -> clicking left reloads ONLY left while right can still shoot!
+		gun().ammo_l=0
+		gun().ammo=gun().ammo_r
+		shoot(true)
+		if not hand_reloading(1) or hand_reloading(0): return false
+		shoot(false)
+		if gun().ammo_r!=base-2 or not hand_reloading(1): return false
+		advance_reload(reload_total*1.5)
+		if hand_reloading(1) or gun().ammo_l!=base or gun().ammo_r!=base-2: return false
+		# Now only right is missing rounds -> pressing R reloads ONLY right!
 		reload_weapon()
-		if reload_time<=0: return false
+		if not hand_reloading(0) or hand_reloading(1) or reload_time<=0: return false
 		knife_out=true
 		position_gun()
 		if left_rig.visible or held.visible: return false

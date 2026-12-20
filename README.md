@@ -61,7 +61,7 @@ Nach jeder abgeschlossenen Runde wählst du mit `1`, `2` oder `3` eine Verbesser
 ### Waffen-Editor (Gunsmith) & Waffen-Levelsystem
 Im **Waffen-Editor** kannst du alle 32 Waffen drehen und zoomen. Abschüsse geben der verwendeten Waffe dauerhaft XP bis **Level 100**. Alte XP und Freischaltungen bleiben erhalten. Es gibt sechs Plätze für Visier, Mündung, Unterlauf, Magazin, Griff oder Schaft und Munition.
 
-**Akimbo** wird für jede der fünf Pistolen auf Level 12 unter **Griff / Schaft** frei. Halte die Feuer- oder Zieltaste für abwechselndes Hüftfeuer. Beide Pistolen laden gemeinsam nach. Angezeigt wird die Gesamtmunition. Die Feuerrate steigt um 70 %, die Hüftstreuung um 55 % und die Nachladezeit um 25 %. Andere Waffen erhalten auf Level 12 den Sturmgriff.
+**Akimbo** wird für jede der fünf Pistolen auf Level 12 unter **Griff / Schaft** frei. Mit der linken Maustaste (bzw. linkem Trigger) feuerst du die linke Pistole, mit der rechten Maustaste (bzw. rechtem Trigger) die rechte. Beide Pistolen haben getrennte Magazine und laden unabhängig nach – während eine Waffe nachlädt, kannst du mit der anderen weiterfeuern. Die Hüftstreuung steigt um 55 % und die Nachladezeit um 25 %. Andere Waffen erhalten auf Level 12 den Sturmgriff.
 
 Auf Level 35 wird der Wirbeldämpfer frei. Im neuen Munitionsplatz kannst du Hohlspitz (15), Hartkern (25), Hochgeschwindigkeit (45), Überdruck (70) oder Meisterladung (100) auswählen.
 

@@ -93,6 +93,10 @@ static func gun(id, loadout = {}):
 	g.style = Arsenal.spec(id).style
 	g.mag_set=0
 	g.needs_cycle=false
+	g.ammo_r=0
+	g.ammo_l=0
+	g.cycle_r=false
+	g.cycle_l=false
 	g.reload+=ReloadPlan.rack_allowance(g)
 	return g
 
