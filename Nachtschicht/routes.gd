@@ -77,16 +77,40 @@ func free_cell(p):
 	return origin
 
 func clear_path(a,b):
-	var d=Vector2(b.x-a.x,b.z-a.z)
-	var count=ceili(d.length()/0.115)
+	var dx=b.x-a.x
+	var dz=b.z-a.z
+	var dist=sqrt(dx*dx+dz*dz)
+	var count=ceili(dist/0.16)
+	if count<=0: return true
+	var sx=dx/float(count)
+	var sz=dz/float(count)
+	var x=a.x
+	var z=a.z
+	var last_cx=-99999
+	var last_cz=-99999
 	for k in range(1,count+1):
-		if grid.is_point_solid(cell(a.lerp(b,k/float(count)))): return false
+		x+=sx
+		z+=sz
+		var cx=roundi(x/CELL)
+		var cz=roundi(z/CELL)
+		if cx==last_cx and cz==last_cz: continue
+		last_cx=cx
+		last_cz=cz
+		if grid.is_point_solid(Vector2i(cx,cz)): return false
 	return true
 
 func target(z,loc,dest,dt):
 	var goal=free_cell(dest)
 	var start=free_cell(loc)
-	if start.distance_squared_to(goal)<900 and clear_path(loc,dest): return dest
+	if start.distance_squared_to(goal)<900:
+		var block_t=z.get("direct_block",0.0)-dt
+		if block_t<=0.0:
+			if clear_path(loc,dest):
+				z.direct_block=0.0
+				return dest
+			z.direct_block=0.12
+		else:
+			z.direct_block=block_t
 	z.path_time=z.get("path_time",0.0)-dt
 	if z.path_time<=0 or z.get("revision",-1)!=version or z.get("waypoint",loc).distance_squared_to(loc)<0.14:
 		# Follow the saved corridor until a turn, a gate change or a moving

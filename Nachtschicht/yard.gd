@@ -233,7 +233,8 @@ func atmosphere():
 		e.ssao_intensity=3.45
 		e.ssao_power=1.74
 		e.ssao_light_affect=.26
-		e.ssr_max_steps=20
+		e.ssr_max_steps=12
+		e.ssr_depth_tolerance=.25
 		e.volumetric_fog_density=.014 if storm else (.006 if night else .004)
 		e.volumetric_fog_length=41.0
 		e.volumetric_fog_albedo=Color("839bb5")
@@ -245,7 +246,9 @@ func atmosphere():
 	sun.light_color=Color("89beff" if night else "ffca91")
 	sun.light_energy=1.03 if night else (1.21 if storm else 2.26)
 	sun.shadow_enabled=true
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance=65
+	sun.directional_shadow_fade_start=.78
 	sun.shadow_normal_bias=.92
 	sun.shadow_bias=.046
 	sun.shadow_blur=1.6

@@ -156,6 +156,11 @@ var dual_rel_total=[0.,0.]
 var dual_rel_from=[0.,0.]
 var dual_rel_empty=[false,false]
 var dual_rel_done=[false,false]
+var cam_eye_y=1.63
+var visual_time=0.0
+var puffs=[]
+var los_ray=PhysicsRayQueryParameters3D.new()
+var last_pop_count=-1
 var weapon_xp={}
 var weapon_loadouts={}
 var weapon_toast=""
@@ -217,6 +222,8 @@ func _ready():
 	body.add_child(cam)
 	cam.fov=75
 	cam.near=0.007
+	if not testing: cam.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
+	los_ray.collision_mask=1
 	cam.add_child(view_model)
 	# Compress the view model toward the camera to avoid clipping through walls.
 	view_model.scale=Vector3.ONE*0.145
@@ -226,6 +233,7 @@ func _ready():
 	aimlight.omni_range=4.5
 	aimlight.light_color=Color("ffb455")
 	aimlight.light_energy=0
+	aimlight.visible=false
 	editor_rig.visible=false
 	editor_rig.scale=Vector3.ONE*0.32
 	editor_rig.position=Vector3(-0.017,0.044,-0.275)
@@ -302,10 +310,17 @@ func clear_guns():
 		left_rig=null
 	left_parts.clear()
 
+func clear_puffs():
+	for p in puffs:
+		if is_instance_valid(p.node): p.node.queue_free()
+	puffs.clear()
+
 func new_map(value):
 	weapon_motion.reset(cam)
 	bob=0.
 	clear_guns()
+	clear_puffs()
+	last_pop_count=-1
 	if yard: yard.free()
 	enemies=[]
 	interact=null
@@ -345,10 +360,12 @@ func new_map(value):
 	body.velocity=Vector3.ZERO
 	zoom=false
 	aimlight.light_energy=0
+	aimlight.visible=false
 	body.position=yard.center(9)+Vector3(0,0.06,2)
 	body.rotation=Vector3.ZERO
 	cam.rotation=Vector3.ZERO
-	cam.position=Vector3.UP*1.63
+	cam_eye_y=1.63
+	cam.position=Vector3.UP*cam_eye_y
 	cam.fov=75
 	body.reset_physics_interpolation()
 	cam.reset_physics_interpolation()
@@ -364,7 +381,8 @@ func menu():
 		elif st.kind=="bench": st.machine.hide_readout()
 	body.position=yard.center(9)+Vector3(-1,0.3,4)
 	cam.rotation_degrees=Vector3(-6,-23,0)
-	cam.position.y=1.21
+	cam_eye_y=1.21
+	cam.position=Vector3.UP*cam_eye_y
 	body.reset_physics_interpolation()
 	cam.reset_physics_interpolation()
 	var front=Actor.zombie(yard,"Infizierter",yard.center(9)+Vector3(1.35,0,1.88),1)
@@ -671,6 +689,7 @@ func position_gun():
 		else: blade.position.y=0
 		blade.position.z=contact_time*0.66
 		aimlight.light_energy=0
+		aimlight.visible=false
 		return
 	var g=gun()
 	if g.akimbo:
@@ -680,6 +699,7 @@ func position_gun():
 		pose_pistol(g,1.,right_age,held,flash)
 		pose_pistol(g,-1.,left_age,left_parts[0],left_parts[1])
 		aimlight.light_energy=kick*1.5
+		aimlight.visible=aimlight.light_energy>0.005
 		return
 	magazine.set_feed(g.mag_set&1,g.ammo>0)
 	var ads=smoothstep(0,1,aim_fraction)
@@ -724,6 +744,7 @@ func position_gun():
 	flash.visible=shot_age<.29
 	if flash.visible: flash.get_node("Plume").mesh.material.set_shader_parameter("age",shot_age)
 	aimlight.light_energy=kick*1.5
+	aimlight.visible=aimlight.light_energy>0.005
 
 func pose_pistol(g,side,age,model,flare):
 	# A mirrored parent handles handedness. Keep each slide, reload and flash independent.
@@ -1494,11 +1515,23 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
 		trail.tween_callback(cut.queue_free)
 
 func puff(pos,color,num):
-	for i in num:
-		var b=Actor.part(yard,body.get_parent(),pos,Vector3.ONE*randf_range(0.026,0.075),color)
-		var tween=create_tween()
-		tween.tween_property(b,"position",pos+Vector3(randf_range(-0.3,0.3),randf_range(-0.45,0.3),randf_range(-0.3,0.3)),0.16)
-		tween.tween_callback(b.queue_free)
+	var cap=mini(num,48-puffs.size())
+	if cap<=0: return
+	var parent=body.get_parent()
+	for i in cap:
+		var b=Actor.part(yard,parent,pos,Vector3.ONE*randf_range(0.026,0.075),color)
+		var vel=Vector3(randf_range(-0.3,0.3),randf_range(-0.45,0.3),randf_range(-0.3,0.3))/0.16
+		puffs.append({"node":b,"vel":vel,"life":0.16})
+
+func tick_puffs(dt):
+	for i in range(puffs.size()-1,-1,-1):
+		var p=puffs[i]
+		p.life-=dt
+		if p.life<=0. or not is_instance_valid(p.node):
+			if is_instance_valid(p.node): p.node.queue_free()
+			puffs.remove_at(i)
+		else:
+			p.node.position+=p.vel*dt
 
 func kill_reward(id,head,kind,boss_kill):
 	kills+=1
@@ -1566,7 +1599,7 @@ func spawn_from(h):
 	if infected.boss: audio.play_sfx("roar",0.76)
 	enemies.append(infected)
 
-func advance_enemy(z,dt):
+func advance_enemy(z,dt,sep=Vector3.ZERO):
 	if z.rising>0:
 		yard.arrivals.emerge(z,dt)
 		return
@@ -1581,10 +1614,18 @@ func advance_enemy(z,dt):
 	var goal=target_pos
 	goal.y=yard.ground(goal)
 	var dist=loc.distance_to(goal)
-	var exposed=yard.room(loc)==target_room
+	var loc_room=yard.room(loc)
+	var exposed=loc_room==target_room
 	if dist<9:
-		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,target_pos+Vector3.UP*0.68,1)
-		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+		var los_t=z.get("los_t",0.0)-dt
+		if dist<2.6 or los_t<=0.0 or not z.has("los_ok"):
+			los_ray.from=loc+Vector3.UP*0.68
+			los_ray.to=target_pos+Vector3.UP*0.68
+			z.los_ok=get_world_3d().direct_space_state.intersect_ray(los_ray).is_empty()
+			z.los_t=0.12
+		else:
+			z.los_t=los_t
+		exposed=z.los_ok
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.slow-=dt
@@ -1594,13 +1635,13 @@ func advance_enemy(z,dt):
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
 	if z.recover>0:
 		z.recover-=dt
-		dest=yard.center(yard.room(loc))
+		dest=yard.center(loc_room)
 	elif z.exit_point!=null: dest=z.exit_point
-	elif z.kind=="Läufer" and dist>3 and yard.room(loc)==target_room:
+	elif z.kind=="Läufer" and dist>3 and loc_room==target_room:
 		# Intercept a moving player without cutting across locked gates.
 		var lead=Vector3(target_vel.x,0,target_vel.z).limit_length(8.0)*0.40
 		if yard.room(goal+lead)==target_room: dest+=lead
-	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==target_room:
+	elif z.kind=="Brecher" and dist>4.5 and loc_room==target_room:
 		var flank=goal+right_axis*2.7
 		if yard.room(flank)==target_room: dest=flank
 	dest=yard.lanes.target(z,loc,dest,dt)
@@ -1648,11 +1689,6 @@ func advance_enemy(z,dt):
 			z.delay=0.88
 	elif dist<1.4*z.scale and z.delay<=0 and exposed:
 		z.wind=0.32
-	var sep=Vector3.ZERO
-	for o in enemies:
-		if o==z or o.rising>0: continue
-		var diff=loc-o.node.position
-		if diff.length_squared()<0.56: sep+=diff.normalized()*1.04
 	if dist<1.02 and z.rush<=0 and exposed: speed=0
 	var change_pos=(dir*speed+sep+z.push)*dt
 	change_pos.y=0
@@ -1850,8 +1886,32 @@ func update_slide_camera(dt):
 		audio.play_sfx("step",1.0,0.42)
 		foot_clock=step_length
 	var strength=weapon_motion.walk*(1.-blend)*(1.-.78*aim_fraction)
-	cam.position.y=1.63-.79*blend-landing_dip+sin(bob)*(.010+.007*weapon_motion.run)*strength
+	cam_eye_y=1.63-.79*blend-landing_dip+sin(bob)*(.010+.007*weapon_motion.run)*strength
+	cam.position.y=cam_eye_y
 	cam.rotation.z=(-.038+.016*weapon_motion.slide_side)*blend+.005*sin(bob*.5)*strength
+
+func _process(dt):
+	if testing: return
+	visual_time+=dt
+	tick_puffs(dt)
+	if state=="menu":
+		cam.rotation.y=-0.38+0.045*sin(visual_time*0.25)
+		return
+	if state=="editor":
+		if not editor_drag: editor_yaw+=dt*0.28
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		editor_pivot.scale=Vector3.ONE*editor_zoom
+		return
+	if state!="fight" or weapons.is_empty() or not held or (coop.playing and not coop.alive(coop.me)): return
+	var g=gun()
+	var interp=body.get_global_transform_interpolated().origin
+	cam.position=body.basis.inverse()*(interp-body.position)+Vector3(0,cam_eye_y,0)
+	weapon_motion.recover(cam,dt)
+	muzzle_sway*=exp(-11.*dt)
+	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if g.group in [0,1] else 7)*g.mods.ads_mul)
+	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0+7.*dash_time/DASH_DURATION)
+	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
+	position_gun()
 
 func _physics_process(dt):
 	if testing: return
@@ -1879,20 +1939,23 @@ func step(dt):
 	time+=dt
 	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
 	if state=="menu":
-		cam.rotation.y=-0.38+0.045*sin(time*0.25)
+		if testing: cam.rotation.y=-0.38+0.045*sin(time*0.25)
 		for z in enemies: Actor.animate(z,dt*0.27)
 		return
 	if state=="editor":
-		if not editor_drag: editor_yaw+=dt*0.28
-		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
-		editor_pivot.scale=Vector3.ONE*editor_zoom
+		if testing:
+			if not editor_drag: editor_yaw+=dt*0.28
+			editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+			editor_pivot.scale=Vector3.ONE*editor_zoom
 		return
 	if state!="fight" and not (coop.playing and coop.phase=="fight"): return
+	if testing: tick_puffs(dt)
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
 	if coop.playing and (state!="fight" or not coop.alive(coop.me)):
 		world_step(dt)
 		return
+	cam.position=Vector3(0,cam_eye_y,0)
 	title_time-=dt; info_time-=dt; hit_time-=dt
 	shot_age+=dt
 	other_age+=dt
@@ -1900,8 +1963,9 @@ func step(dt):
 	left_age+=dt
 	flux_wait=maxf(0.,flux_wait-dt)
 	kick=maxf(0,kick-dt*(17 if gun().group==1 else 10))
-	weapon_motion.recover(cam,dt)
-	muzzle_sway*=exp(-11.*dt)
+	if testing:
+		weapon_motion.recover(cam,dt)
+		muzzle_sway*=exp(-11.*dt)
 	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9+2*career.perk(3) if 3 in perks else 0)+2.5*levels[15]))
 	var g=gun()
 	advance_reload(dt)
@@ -1916,11 +1980,12 @@ func step(dt):
 		cam.rotation.x=clampf(cam.rotation.x-look.y*amount,-1.42,1.42)
 	var secondary=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
 	zoom=secondary and not g.akimbo and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
-	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
+	if testing: aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
 	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
 	move_player(input,sprint_key,dt)
-	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0+7.*dash_time/DASH_DURATION)
-	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
+	if testing:
+		var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0+7.*dash_time/DASH_DURATION)
+		cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
 	for z in enemies:
 		if z.rising>0: continue
 		var offset=body.position-z.node.position
@@ -1976,19 +2041,44 @@ func world_step(dt):
 		last_threat=randf_range(3.0,6.0)
 	if coop.playing and not coop.host:
 		yard.arrivals.tick(self,dt)
-		if town and yard.pop_label: yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+coop.remaining)
+		if town and yard.pop_label:
+			var pop=enemies.size()+coop.remaining
+			if pop!=last_pop_count:
+				last_pop_count=pop
+				yard.pop_label.text="NEVADA  •  POP %02d"%pop
 		return
 	if sandbox_mode and not testing:
 		money=999999
 	else:
 		yard.arrivals.tick(self,dt)
-	for i in range(enemies.size()-1,-1,-1):
+	var n_en=enemies.size()
+	var pos_arr=PackedVector3Array()
+	var sep_arr=PackedVector3Array()
+	pos_arr.resize(n_en)
+	sep_arr.resize(n_en)
+	for i in n_en: pos_arr[i]=enemies[i].node.position
+	for i in n_en:
+		if enemies[i].rising>0: continue
+		var pi=pos_arr[i]
+		for j in range(i+1,n_en):
+			if enemies[j].rising>0: continue
+			var diff=pi-pos_arr[j]
+			if absf(diff.x)>0.75 or absf(diff.z)>0.75: continue
+			var d2=diff.length_squared()
+			if d2<0.56 and d2>0.00001:
+				var push_v=diff*(1.04/sqrt(d2))
+				sep_arr[i]+=push_v
+				sep_arr[j]-=push_v
+	for i in range(n_en-1,-1,-1):
 		var z=enemies[i]
 		if z.hp<=0: eliminate(z)
-		else: advance_enemy(z,dt)
+		else: advance_enemy(z,dt,sep_arr[i])
 		if state!="fight" and not coop.playing: return
 	if town and yard.pop_label:
-		yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+spawn_list.size())
+		var pop=enemies.size()+spawn_list.size()
+		if pop!=last_pop_count:
+			last_pop_count=pop
+			yard.pop_label.text="NEVADA  •  POP %02d"%pop
 	if (state=="fight" or coop.playing) and not (sandbox_mode and not testing) and enemies.is_empty() and spawn_list.is_empty():
 		if coop.playing: coop.finish_wave()
 		else: finish_wave()

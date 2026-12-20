@@ -130,8 +130,12 @@ static func laser_beam(parent,origin,length):
 	beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 
+static var active_casings=0
+const MAX_CASINGS=16
+
 static func eject(parent,group,id=-1):
-	if group==6 or id==3: return
+	if group==6 or id==3 or active_casings>=MAX_CASINGS: return
+	active_casings+=1
 	var case=pivot(parent)
 	var key="eject"+str(group)
 	var m=H.new()
@@ -152,6 +156,7 @@ static func eject(parent,group,id=-1):
 		case.rotation=Vector3(1.3+15*t,8*t,19*t)
 	,0.,.39,.39)
 	tween.tween_callback(case.queue_free)
+	case.tree_exiting.connect(func(): active_casings=maxi(0,active_casings-1))
 
 static func timepiece(m,wrist,b):
 	var normal=Vector3(-.26,.94,.46).slide(b.z).normalized()

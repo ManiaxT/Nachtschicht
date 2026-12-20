@@ -27,6 +27,7 @@ var dial=SystemFont.new()
 var ability_was_ready=[true,true,true]
 var ability_flash=[0.0,0.0,0.0]
 var fps_ms=16.6
+var theme_cache={}
 
 func _ready():
 	serif.font_names=PackedStringArray(["Cambria","Georgia","Times New Roman"])
@@ -39,6 +40,56 @@ func _ready():
 	mono.font_weight=700
 	size=Vector2(1280,720)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	theme_cache={
+		"town":{
+			"style":"town",
+			"accent":Color("ffb946"),
+			"accent2":Color("52e5d4"),
+			"bg":Color("0d2327eb"),
+			"bg_hi":Color("183d44f2"),
+			"border":Color("e8dbb8"),
+			"border_dim":Color("3f6e72"),
+			"overlay":Color("07171be0"),
+			"text":Color("faf3e0"),
+			"muted":Color("a5c5c7"),
+			"danger":Color("ef4d3e"),
+			"bar_bg":Color("26181ae8"),
+			"menu_tint":Color(0.030,0.088,0.096,1.0),
+			"tag":"TESTGELÄNDE   ·   NEVADA 1957"
+		},
+		"winter":{
+			"style":"winter",
+			"accent":Color("f2cb7c"),
+			"accent2":Color("82ebf5"),
+			"bg":Color("0b1525eb"),
+			"bg_hi":Color("172844f2"),
+			"border":Color("c9a663"),
+			"border_dim":Color("3e5270"),
+			"overlay":Color("050c19e2"),
+			"text":Color("f3f6fb"),
+			"muted":Color("9cb3cc"),
+			"danger":Color("de4648"),
+			"bar_bg":Color("211524e8"),
+			"menu_tint":Color(0.024,0.048,0.095,1.0),
+			"tag":"BERGWACHT   ·   FESTUNG SEKTOR 12"
+		},
+		"harbor":{
+			"style":"harbor",
+			"accent":Color("f79640"),
+			"accent2":Color("57ded2"),
+			"bg":Color("0a171feb"),
+			"bg_hi":Color("142b38f2"),
+			"border":Color("6c8e9c"),
+			"border_dim":Color("324d59"),
+			"overlay":Color("041016e2"),
+			"text":Color("ebf2f2"),
+			"muted":Color("8faeb8"),
+			"danger":Color("e84c3d"),
+			"bar_bg":Color("24181ce8"),
+			"menu_tint":Color(0.018,0.053,0.071,1.0),
+			"tag":"KÜSTENSCHUTZ   ·   HAFEN SEKTOR 07"
+		}
+	}
 
 func _process(dt):
 	fps_ms=lerpf(fps_ms,clampf(dt*1000.0,0.1,250.0),clampf(dt*6.0,0.05,0.35))
@@ -54,56 +105,9 @@ func _process(dt):
 
 func theme(g=null):
 	if g==null: g=game
-	if g and g.town:
-		return {
-			"style":"town",
-			"accent":Color("ffb946"),
-			"accent2":Color("52e5d4"),
-			"bg":Color("0d2327eb"),
-			"bg_hi":Color("183d44f2"),
-			"border":Color("e8dbb8"),
-			"border_dim":Color("3f6e72"),
-			"overlay":Color("07171be0"),
-			"text":Color("faf3e0"),
-			"muted":Color("a5c5c7"),
-			"danger":Color("ef4d3e"),
-			"bar_bg":Color("26181ae8"),
-			"menu_tint":Color(0.030,0.088,0.096,1.0),
-			"tag":"TESTGELÄNDE   ·   NEVADA 1957"
-		}
-	if g and g.winter:
-		return {
-			"style":"winter",
-			"accent":Color("f2cb7c"),
-			"accent2":Color("82ebf5"),
-			"bg":Color("0b1525eb"),
-			"bg_hi":Color("172844f2"),
-			"border":Color("c9a663"),
-			"border_dim":Color("3e5270"),
-			"overlay":Color("050c19e2"),
-			"text":Color("f3f6fb"),
-			"muted":Color("9cb3cc"),
-			"danger":Color("de4648"),
-			"bar_bg":Color("211524e8"),
-			"menu_tint":Color(0.024,0.048,0.095,1.0),
-			"tag":"BERGWACHT   ·   FESTUNG SEKTOR 12"
-		}
-	return {
-		"style":"harbor",
-		"accent":Color("f79640"),
-		"accent2":Color("57ded2"),
-		"bg":Color("0a171feb"),
-		"bg_hi":Color("142b38f2"),
-		"border":Color("6c8e9c"),
-		"border_dim":Color("324d59"),
-		"overlay":Color("041016e2"),
-		"text":Color("ebf2f2"),
-		"muted":Color("8faeb8"),
-		"danger":Color("e84c3d"),
-		"bar_bg":Color("24181ce8"),
-		"menu_tint":Color(0.018,0.053,0.071,1.0),
-		"tag":"KÜSTENSCHUTZ   ·   HAFEN SEKTOR 07"
-	}
+	if g and g.town: return theme_cache["town"]
+	if g and g.winter: return theme_cache["winter"]
+	return theme_cache["harbor"]
 
 func rect(x,y,w,h,col):
 	draw_rect(Rect2(x,y,w,h),col)

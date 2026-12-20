@@ -179,6 +179,9 @@ func warn(h,g):
 	h.alarm=OmniLight3D.new()
 	h.alarm.position=Vector3.UP*0.42
 	h.alarm.omni_range=3.0
+	h.alarm.distance_fade_enabled=true
+	h.alarm.distance_fade_begin=14.0
+	h.alarm.distance_fade_length=6.0
 	var st=h.get("style","")
 	h.alarm.light_color=Color("ff8c24") if st!="" else Color("ff4512")
 	h.root.add_child(h.alarm)
