@@ -232,6 +232,7 @@ void fragment() {
 		vec2 cell = floor(field);
 		vec2 pos = fract(field);
 		vec2 nearest = vec2(8.);
+		float third = 8.;
 		for (int y = -1; y <= 1; y++) {
 			for (int x = -1; x <= 1; x++) {
 				vec2 offset = vec2(float(x), float(y));
@@ -240,6 +241,7 @@ void fragment() {
 				vec2 seed = fract((h.xx + h.yz) * h.zy);
 				vec2 delta = offset + .13 + .74 * seed - pos;
 				float d = dot(delta, delta);
+				third = min(third, max(d, nearest.y));
 				nearest.y = min(nearest.y, max(d, nearest.x));
 				nearest.x = min(nearest.x, d);
 			}
@@ -247,13 +249,19 @@ void fragment() {
 		float gap = sqrt(nearest.y) - sqrt(nearest.x);
 		float aa = clamp(.52 * fwidth(gap), .003, .13);
 		float strength = smoothstep(.29, .64, texture(wear, uv * .39 + .16).r + .09 * grade);
-		float width = (.012 + .011 * grade) * (.44 + .65 * strength);
+		float width = (.018 + .014 * grade) * (.55 + .60 * strength);
 		float line = (1. - smoothstep(width - aa, width + aa, gap)) * min(1., width / aa);
-		float halo = exp(-gap * 16.);
+		// Fine secondary seams taper away from three-way junctions.
+		float fork = sqrt(third) - sqrt(nearest.y);
+		float taper = 1. - smoothstep(.02, .38, gap);
+		float tip = (.01 + .009 * grade) * taper;
+		float blur = clamp(.5 * fwidth(fork), .004, .12);
+		float branch = (1. - smoothstep(tip-blur, tip+blur, fork)) * min(1., tip/blur);
+		float halo = exp(-gap * 11.) + .42 * taper * exp(-fork * 18.);
 		float wave = .5 + .5 * cos(local.z * 24. + local.y * 13. + warp.x * 2. + TIME * (2.1 + grade));
 		float pulse = wave * wave * wave;
-		float power = (.42 + .58 * grade) * (.18 + .82 * strength);
-		float mask = k == 1. ? .29 : (k == 2. || k == 5. ? .48 : 1.);
+		float power = (.64 + .56 * grade) * (.42 + .58 * strength);
+		float mask = k == 1. ? .48 : (k == 2. || k == 5. ? .55 : 1.);
 		vec3 gunmetal = vec3(.024, .031, .043) * (.62 + .64 * cloud + .38 * grain + .38 * edge);
 		float cover = k == 1. ? .86 : .95 * mask;
 		ALBEDO = mix(ALBEDO, gunmetal + energy * (.008 + .042 * halo), cover);
@@ -261,8 +269,8 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, .38 + .13 * grain - .12 * edge, mask);
 		CLEARCOAT = max(coat, .24 * mask);
 		vec3 hot = mix(energy, vec3(1.), .06 + .26 * pulse);
-		EMISSION = mix(EMISSION, power * (hot * line * (1.38 + 2.2 * pulse)
-			+ energy * halo * (.28 + .54 * pulse)), mask);
+		EMISSION = mix(EMISSION, power * (hot * line * (1.42 + 2.8 * pulse)
+			+ energy * (branch * (.65 + 1.35 * pulse) + halo * (.42 + .88 * pulse))), mask);
 	}
 	if(k==14.) {
 		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.

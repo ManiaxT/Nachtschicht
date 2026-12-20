@@ -256,6 +256,8 @@ func click(p,step=1):
 			return true
 		if g.state=="editor":
 			if act=="ed_close": g.close_editor()
+			elif act=="ed_all_finishes":
+				g.apply_finish_to_all()
 			elif act=="ed_galaxy" or act=="ed_cracks":
 				g.select_finish(act=="ed_cracks")
 			elif act=="ed_element":
@@ -530,7 +532,9 @@ func draw_editor(g):
 	rect(sx+sw-176,sy+52,160,5,t.bar_bg)
 	var xp_ratio=1.0 if w_prog.maxed else clampf(float(w_prog.cur)/maxf(1.0,float(w_prog.need)),0.0,1.0)
 	rect(sx+sw-176,sy+52,160*xp_ratio,5,t.accent)
-	ink(sx+16,sy+sh-14,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",12,t.muted,mono)
+	ink(sx+16,sy+sh-12,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",11,t.muted,mono)
+	var applied=Time.get_ticks_msec()<g.finish_applied_until
+	tab_btn(694,447,220,27,"ALLE %d WAFFEN AKTUALISIERT"%R.NAMES.size() if applied else "FÜR ALLE ÜBERNEHMEN","ed_all_finishes",applied,"",t)
 	var active_load=g.weapon_loadout(w_id)
 	ink(306,402,"PACK-A-PUNCH",13,t.accent2,mono)
 	ink(632,402,"VORSCHAU",13,t.accent2,mono)

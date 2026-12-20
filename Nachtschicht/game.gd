@@ -175,6 +175,7 @@ var editor_yaw=-0.52
 var editor_pitch=0.12
 var editor_zoom=1.0
 var editor_element=-1
+var finish_applied_until=0
 var editor_drag=false
 var editor_rig=Node3D.new()
 var editor_pivot=Node3D.new()
@@ -427,12 +428,22 @@ func strip_attachments(id):
 	save()
 
 func select_finish(fracture):
+	finish_applied_until=0
 	var current=weapon_loadout(editor_weapon)
 	current.fracture=fracture
 	weapon_loadouts[editor_weapon]=current
 	if editor_element<0: editor_element=0
 	rebuild_editor_preview()
 	save()
+
+func apply_finish_to_all():
+	var choice=weapon_loadout(editor_weapon).fracture
+	for id in R.NAMES.size():
+		var current=weapon_loadouts.get(id,{}).duplicate()
+		current.fracture=choice
+		weapon_loadouts[id]=current
+	save()
+	finish_applied_until=Time.get_ticks_msec()+2200
 
 func award_weapon_xp(id,amount):
 	if id<0 or id>=R.NAMES.size() or amount<=0: return

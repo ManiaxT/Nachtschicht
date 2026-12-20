@@ -129,7 +129,9 @@ Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870`
 
 Schalte den Strom ein und suche auf der Karte (`Tab`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
 
-Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard) und **Energierisse**. Das Spiel speichert deine Wahl auch ohne Aufsätze. In der Vorschau kannst du die fünf Elemente durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Das Element für die Runde bestimmst du weiterhin an der Schmiede.
+Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard) und **Energierisse**. Mit **Für alle übernehmen** überträgst du den gewählten Skin einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
+
+In der Vorschau kannst du die fünf Elemente durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Das Element für die Runde bestimmst du weiterhin an der Schmiede.
 
 Bei **Galaxy** ziehen leuchtende Nebel über die Waffe. Bei **Energierisse** laufen Lichtimpulse durch dunkles Metall. Mit jeder Stufe werden die Risse heller und die Impulse schneller. Die Bilder zeigen die M4 als **Pale Rider XX** mit Energierissen.
 
