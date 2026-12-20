@@ -256,6 +256,14 @@ func click(p,step=1):
 			return true
 		if g.state=="editor":
 			if act=="ed_close": g.close_editor()
+			elif act=="ed_galaxy" or act=="ed_cracks":
+				g.select_finish(act=="ed_cracks")
+			elif act=="ed_element":
+				g.editor_element=(g.editor_element+1)%R.ELEMENTS.size()
+				g.rebuild_editor_preview()
+			elif act=="ed_plain":
+				g.editor_element=-1
+				g.rebuild_editor_preview()
 			elif act=="ed_strip":
 				g.strip_attachments(g.editor_weapon)
 				g.audio.play_sfx("draw",0.85)
@@ -524,6 +532,14 @@ func draw_editor(g):
 	rect(sx+sw-176,sy+52,160*xp_ratio,5,t.accent)
 	ink(sx+16,sy+sh-14,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",12,t.muted,mono)
 	var active_load=g.weapon_loadout(w_id)
+	ink(306,402,"PACK-A-PUNCH",13,t.accent2,mono)
+	ink(632,402,"VORSCHAU",13,t.accent2,mono)
+	tab_btn(306,410,142,32,"GALAXY","ed_galaxy",not active_load.fracture,"",t)
+	tab_btn(454,410,154,32,"ENERGIERISSE","ed_cracks",active_load.fracture,"",t)
+	var preview=g.editor_element
+	var label="ELEMENT  ›" if preview<0 else R.ELEMENTS[preview].to_upper()+"  ›"
+	tab_btn(632,410,144,32,label,"ed_element",preview>=0,"",t)
+	tab_btn(782,410,132,32,"UNGESCHMIEDET","ed_plain",preview<0,"",t)
 	var avail_count=Arsenal.available_slots(w_id).size()
 	for s_idx in Arsenal.SLOTS.size():
 		var sl=Arsenal.SLOTS[s_idx]

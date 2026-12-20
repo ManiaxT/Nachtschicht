@@ -3,7 +3,12 @@ extends RefCounted
 # to the pistol, with -Z along the bore. The host only needs the phase and lock.
 const INSERT=.69
 const RELEASE=.89
-const SUPPORT=Vector3(0,-.058,.002)
+# Grip and trigger coordinates are shared with the glove builder.
+const GRIP=Vector3(0,0,.006)
+const TRIGGER=Vector3(0,-.049,-.062)
+const MAG_CONTACT=Vector3(.014,-.112,.003)
+const SLIDE_CONTACT=Vector3(.010,.060,-.023)
+const SUPPORT=Vector3(0,-.048,.002)
 const RAIL=Vector3(0,-1,.245)
 const WRIST=Vector3(-.043,-.064,.047)
 const LOCK=.043
@@ -107,7 +112,7 @@ static func pose(root,clip,slide,t,locked,variant,recoil,remote=false):
 	var settle=sin(PI*smoothstep(.66,.73,t))
 	var thumb=float(locked)*smoothstep(.72,.80,t)*(1.-smoothstep(.90,.99,t))
 	var pull=smoothstep(.80,.88,t)*(1.-smoothstep(RELEASE,.93,t))
-	if locked: open+=smoothstep(.255,.31,t)*(1.-smoothstep(.42,.50,t))
+	open+=smoothstep(.285 if locked else .37,.335 if locked else .41,t)*(1.-smoothstep(.435,.51,t))
 	# Extract along the grip, then sweep to the pouch. In third person
 	# keep the pouch within arm's reach instead of below the camera.
 	var distance=.163*drop+(.048 if remote else .228)*away
@@ -119,20 +124,26 @@ static func pose(root,clip,slide,t,locked,variant,recoil,remote=false):
 	slide.position.z=LOCK*(1.-smoothstep(RELEASE,.932,t))+.019*pull if locked else recoil*.045
 	var extended=.056 if variant==2 else (.033 if variant==3 else 0.)
 	# Slide the fingers up the exposed tube after the floor plate clears.
-	var contact=Vector3(.013,-.133-extended,.019+extended*.245)
-	if variant!=3: contact-=RAIL*.036*smoothstep(.018,.116,distance)
+	var contact=MAG_CONTACT+RAIL*extended
+	var exposed=smoothstep(.018,.116,distance) if variant!=3 else 0.
+	contact-=RAIL*.041*exposed
+	if variant==3: contact.x=-.009
+	# Guide the palm around the frame before closing on the release.
 	var spread=sin(PI*take)
 	hand.position=SUPPORT.lerp(clip.transform*contact,take)+Vector3(-.046,-.008,.006)*spread
-	hand.rotation=Vector3(-.13*take+clip.rotation.x,.15*spread,-.09*take)
+	hand.basis=clip.basis*Basis(Vector3.UP,.15*spread)*Basis(Vector3.RIGHT,-.24*take)
 	# Reach over the slide, pull it past the stop and release it.
 	if locked:
 		var grasp=smoothstep(INSERT,.80,t)*(1.-smoothstep(.89,.99,t))
-		hand.position=hand.position.lerp(Vector3(.010,.060,-.023+slide.position.z),grasp)
+		hand.position=hand.position.lerp(slide.transform*SLIDE_CONTACT,grasp)+Vector3(-.055,.024,0)*sin(PI*grasp)
 		hand.rotation=hand.rotation.lerp(Vector3(.18,-.15,-.47),grasp)
-		open*=1.-grasp
+		open=open*(1.-grasp)+.62*sin(PI*grasp)
+		take*=1.-grasp
+	open=clampf(open,0.,1.)
+	var pinch=take*(1.-open)*(.42+.58*exposed) if variant!=3 else 0.
 	for i in 4:
-		curl(left,i,Vector3(.30,.49,.32)*open-Vector3(.06,.18,.11)*take*(1.-open))
-	curl(left,4,Vector3(.31,.18,.04)*open-Vector3(.13,.11,.08)*take)
+		curl(left,i,Vector3(.20,.36,.25)*open*(1.-.055*i)-Vector3(.12,.29,.30)*pinch)
+	curl(left,4,Vector3(.14,.09,.04)*open-Vector3(.07,.06,.04)*pinch)
 	curl(right,0,Vector3(-.20,-.26,-.44)*lift(t)+Vector3(.018,.035,.045)*recoil)
 	right.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.32*thumb))
 	right.set_bone_pose_rotation(5,Quaternion(Vector3.RIGHT,.21*thumb))

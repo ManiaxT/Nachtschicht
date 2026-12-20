@@ -82,6 +82,17 @@ func walk_surface(loc,next):
 		result.y=Vehicles.climbing_height(truck_frame.affine_inverse()*result)
 	return result
 
+func casing_surface(hit):
+	var p=hit.position
+	if hit.normal.y>.55:
+		if absf(p.x)<9 and p.y>.15: return "metal"
+		if p.y<.14:
+			var q=p*frames[-1 if p.x<0 else 1]
+			if q.x>=18 and q.x<=38 and q.z>=-2 and q.z<=12: return "wood"
+			if q.x>38 or (q.x>11 and q.z>12): return "soft"
+		elif room(p) in [2,3,11,12]: return "wood"
+	return super.casing_surface(hit)
+
 func material(code):
 	if materials.has(code): return materials[code]
 	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","e2c28e","efe5cd","407574","374457","c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: return super.material(code)

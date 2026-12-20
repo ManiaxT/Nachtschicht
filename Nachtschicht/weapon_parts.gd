@@ -346,6 +346,8 @@ static func barrel_with_crown(m,z_start,z_end,y,rad,col,style,muz_id,trim):
 static func muzzle_attachment(m,pos,rad,muz_id,trim,style=""):
 	if muz_id==0: return
 	if style=="double_barrel":
+		# 32 mm bore spacing also has to accommodate the widest collar.
+		rad=minf(rad,.0134)
 		for by in [pos.y,pos.y-.032]:
 			var bp=Vector3(pos.x,by,pos.z)
 			match muz_id:
@@ -363,7 +365,7 @@ static func muzzle_attachment(m,pos,rad,muz_id,trim,style=""):
 					for k in 6:
 						var f=Basis(Z,k*TAU/6.)
 						m.box(bp-Z*.049+f.y*rad*1.02,Vector3(.004,.004,.010),L,H.SATIN,.001,f)
-					m.ring(bp-Z*.046,rad*1.10,rad*.72,.004,D,H.SATIN,I,20)
+					m.ring(bp-Z*.0475,rad*1.10,rad*.72,.004,D,H.SATIN,I,20)
 				4: # Competition fluted extended chokes.
 					m.cyl(bp-Z*.029,rad*1.12,.058,D,H.SATIN,I,24,.002)
 					for j in 2:
@@ -528,6 +530,7 @@ static func curved_mag(m,z_pos,y_top,width,depth,segs,start_rake,curve_step,col,
 	var tip_c=(front_pts[total]+back_pts[total])*.5
 	var end_ang=start_rake+curve_step*(total-1)
 	var end_b=Basis(X,end_ang)
+	m.set_meta("floor_grip",Transform3D(end_b,Vector3(0,tip_c.y,tip_c.x)-end_b.y*.0095))
 	m.box(Vector3(0,tip_c.y,tip_c.x)-end_b.y*.004,Vector3(width+.006,.011,depth+.008),D,H.RUBBER,.003,end_b,.002,3)
 	if mag_id==1:
 		var mid_c=(front_pts[2]+back_pts[2])*.5
@@ -772,7 +775,7 @@ static func stock_assembly(m,g,spec,stock_id):
 		if stock_id==2:
 			# Slimmer contoured lightweight sport buttpad with brass trim band.
 			m.extrude_side([
-				[butt_z-.008,pad_top-.004],[butt_z+.006,pad_top-.004],[butt_z+.014,pad_top-.014],
+				[butt_z-.008,pad_top-.001],[butt_z+.006,pad_top-.001],[butt_z+.014,pad_top-.014],
 				[butt_z+.015,pad_bot+.012],[butt_z+.002,pad_bot+.008],[butt_z-.008,pad_bot+.016]
 			],pad_width*.92,D,H.RUBBER,.0035)
 			m.box(Vector3(0,(pad_top+pad_bot)*.5,butt_z+.004),Vector3(pad_width*1.90,.008,.005),trim,H.BRASS,.001)
@@ -801,7 +804,7 @@ static func stock_assembly(m,g,spec,stock_id):
 				m.extrude_side([
 					[-.012,top_y],[.040,-.012],[.078,-.024],[.206,-.008],[.214,-.014],
 					[.216,-.098],[.198,-.108],[.102,-.076],[.040,-.080],[-.012,-.036]
-				],.0195,col,H.WOOD,.006)
+				],.0185,col,H.WOOD,.006)
 				m.extrude_side([[.208,-.008],[.224,-.010],[.226,-.100],[.210,-.106]],.020,D,H.RUBBER,.0035)
 				pad_grooves(m,.226,-.012,-.098,.032,5)
 			else:

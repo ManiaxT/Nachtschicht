@@ -19,6 +19,11 @@ var strafe=0.
 var skid=0.
 var slide_side=0.
 var slide_entry=0.
+var rise=0.
+var airborne=0.
+var impact=0.
+var impact_age=1.
+var compression=0.
 var pitch_lag=0.
 var offset=Vector2.ZERO
 var velocity=Vector2.ZERO
@@ -52,6 +57,26 @@ func reset(camera):
 	skid=0.
 	slide_side=0.
 	slide_entry=0.
+	rise=0.
+	airborne=0.
+	impact=0.
+	impact_age=1.
+	compression=0.
+
+# Follow the vertical speed before collision response removes it. A brief
+# compression and a slower release replace the one-frame camera drop.
+func vertical(dt,grounded,vertical_speed,jump_speed,landed):
+	if landed:
+		impact=clampf(-vertical_speed/jump_speed,.32,1.45)
+		impact_age=0.
+	impact_age+=dt
+	var target=0. if grounded else clampf(vertical_speed/jump_speed,-1.,1.)
+	rise=lerpf(rise,target,1.-exp(-16.*dt))
+	airborne=lerpf(airborne,0. if grounded else 1.,1.-exp(-13.*dt))
+	var down=smoothstep(0.,.062,impact_age)*(1.-smoothstep(.062,.225,impact_age))
+	var rebound=smoothstep(.15,.23,impact_age)*(1.-smoothstep(.23,.34,impact_age))
+	compression=impact*(down-.16*rebound)
+	return compression
 
 func shot(g,aim,left):
 	inspect_time=0.
@@ -128,6 +153,11 @@ func pose(model,g,ads,seconds,bob,side,loading):
 		(.012*step*stride-.19*speed+.057*glide+.08*slide_entry*free+pitch_lag*free),
 		side*(.039*swing*stride-.053*lateral)+(.23 if not g.akimbo else .075)*speed+.066*glide,
 		side*(.035*roll*stride-.069*lateral)-.31*speed+(-.31+.14*slide_side*side)*glide)
+	# A heavier weapon lags the takeoff, floats during descent and settles
+	# after contact. Dampen this during reloads and keep the sight line fixed.
+	var inertia=heavy*free
+	model.position+=Vector3(-.011*airborne,-.019*rise-.024*compression,-.016*airborne)*inertia
+	model.rotation+=Vector3(-.057*rise-.066*compression,.045*airborne,-.083*airborne+.028*compression)*inertia
 	# At full ADS the sight stays on the camera ray. All angular recoil
 	# then comes from the same camera transform used by hit detection.
 	model.position.z+=profile[3]*pulse*lerpf(1.,.42,ads)

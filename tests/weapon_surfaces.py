@@ -56,21 +56,23 @@ def depth_ties(triangles, axis):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("godot", help="Path to Godot or its command name")
+    parser.add_argument("--motion", action="store_true", help="Sample six reload phases across attachment presets")
     args = parser.parse_args()
+    count = 6 if args.motion else 5
     project = Path(__file__).resolve().parents[1] / "Nachtschicht"
     failures = 0
     with TemporaryDirectory() as output:
         subprocess.run([args.godot, "--headless", "--path", str(project), "--script",
-                        "../tests/weapon_surfaces.gd", "--", output], check=True, timeout=120)
+                        "../tests/weapon_surfaces.gd", "--", output] + (["motion"] if args.motion else []), check=True, timeout=120)
         for weapon in range(32):
-            for preset in range(5):
+            for preset in range(count):
                 triangles = read_triangles(Path(output) / f"{weapon:02}_{preset}.bin")
                 hits = [depth_ties(triangles, axis) for axis in range(3)]
                 # Slanted intersecting edges can give isolated ties. Flag broad patches.
                 if sum(hits) >= 25:
                     print(f"Weapon {weapon}, preset {preset}, X/Y/Z depth ties {hits}")
                     failures += 1
-    print(f"160 samples, {failures} flagged")
+    print(f"{32 * count} samples, {failures} flagged")
     return int(failures > 0)
 
 

@@ -18,6 +18,10 @@ var anchor=Vector3.ZERO
 var remote
 var active=false
 var width=.016
+var floor_grip=Transform3D.IDENTITY
+var joints
+var upright=false
+var radius=0.
 var forearms=[]
 var firing
 var firing_rest
@@ -30,8 +34,10 @@ func _init(root,g,grip=null):
 	action=root.get_node("Action")
 	bolt=root.get_node("Slide")
 	if clip.get_child_count()>0:
-		var bounds=clip.get_child(0).mesh.get_aabb()
+		var mesh=clip.get_child(0).mesh
+		var bounds=mesh.get_aabb()
 		anchor=bounds.get_center()
+		floor_grip=mesh.get_meta("floor_grip",Transform3D(Basis.IDENTITY,Vector3(anchor.x,bounds.position.y,anchor.z)))
 		width=clampf(bounds.size.x*.5,.014,.066)
 	firing=root.get_node("TriggerHand")
 	firing_rest=firing.transform
@@ -39,6 +45,9 @@ func _init(root,g,grip=null):
 	if not hand: hand=action.get_node_or_null("SupportHand")
 	if hand:
 		rest=hand.transform
+		joints=hand.get_node("Joints")
+		radius=hand.get_meta("grip_radius")
+		upright=g.group==0 or g.atts.underbarrel==2
 		if remote: wrist=rest.affine_inverse()*grip
 		else:
 			forearms=[hand.get_node("Forearm"),root.get_node("TriggerHand/Forearm")]
@@ -85,6 +94,16 @@ func grip_at(target,blend,rotation=Vector3.ZERO):
 		contact=action.transform.affine_inverse()*contact
 	hand.position=rest.origin.lerp(contact,blend)+arc
 	hand.rotation=rotation*blend
+	flex(sin(PI*blend),0.)
+
+func flex(spread,bend):
+	# The vertical grip curls towards +Z, the horizontal grip towards +Y.
+	var axis=Y if upright else -Z
+	for i in 4:
+		var angles=Vector3(.16,.29,.47)*spread*(1.-.05*i)-Vector3(0,.15,.85)*bend
+		for j in 3:
+			joints.set_bone_pose_rotation(1+i*3+j,Quaternion(axis,angles[j]))
+	joints.set_bone_pose_rotation(13,Quaternion(Y,.22*spread))
 
 func align_arms(model):
 	for i in forearms.size():
@@ -107,7 +126,9 @@ func reset():
 		clip.transform=Transform3D.IDENTITY
 		action.transform=Transform3D.IDENTITY
 		bolt.transform=Transform3D.IDENTITY
-		if hand: hand.transform=rest
+		if hand:
+			hand.transform=rest
+			joints.reset_bone_poses()
 		firing.transform=firing_rest
 		if prop: prop.hide()
 		active=false
@@ -155,6 +176,10 @@ func cylinder(t):
 	if hand:
 		grip_at(prop.position+Vector3(.012,-.002,.027)+Vector3(-.025,-.054,.031)*back,window(t,.16,.34,.77,.95),Vector3(.18,.22,-.13))
 
+static func pump_travel(style,phase):
+	if style not in ["pump","ksg"]: return 0.
+	return (.075 if style=="ksg" else .095)*window(phase,.22,.54,.59,.9)
+
 func tube(t,count,empty):
 	var n=clampi(count,1,16)
 	var cycle=clampf((t-.12)/.66,0.,1.)*n
@@ -167,8 +192,8 @@ func tube(t,count,empty):
 	prop.rotation.x=.39*(1.-push)
 	prop.visible=t>=.12 and t<.78 and f<.80
 	var grip=start.lerp(port,push)+Vector3(-.004,-.046,.009)
-	grip_at(grip,window(t,.0,.12,.78,.88),Vector3(.19,.0,-.24))
-	action.position.z=.084*window(t,.84,.91,.92,.99) if empty else 0.
+	action.position.z=(.075 if style=="ksg" else .095)*window(t,.855,.91,.92,.99) if empty else 0.
+	grip_at(grip,window(t,.0,.12,.78,.85),Vector3(.19,.0,-.24))
 
 func break_action(t):
 	var open=window(t,.08,.26,.74,.91)
@@ -243,10 +268,19 @@ func exchange(t,empty):
 	var b=Basis(Z,roll)*Basis(X,spin)
 	clip.transform=Transform3D(b,anchor-b*anchor+offset+stash)
 	clip.exchange(t,empty,seat,remote)
+	# Keep the fingertips on the floor plate throughout the magazine's
+	# translation and rotation. Top feeds are grasped from the side.
+	var bottom=style not in ["p90","needler","bizon"]
+	var hold=1. if bottom else 0.
 	var palm=clip.transform*(contact-X*(width-.014))
+	if bottom:
+		var local=-X*maxf(0.,width-radius)
+		if upright: local+=Y*.058-Z*.002
+		palm=clip.transform*floor_grip*local
 	if is_belt:
 		var lid=window(t,.69,.76,.78,.85)
 		palm=palm.lerp(action.transform*Vector3(-.026,.047,-.118),lid)
+		hold*=1.-lid
 		grasp=maxf(grasp,lid)
 	if style in ["hdr","ax50"]:
 		if empty: bolt_action(t,.04,.94)
@@ -270,8 +304,17 @@ func exchange(t,empty):
 			firing.rotation=Vector3(-.23,-.20,.32)*reach
 		else:
 			palm=palm.lerp(handle+bolt.position,reach)
+			hold*=1.-reach
 			grasp=maxf(grasp,reach)
-	grip_at(palm,grasp,Vector3(spin*.56,.21*lift,-.21+roll*.41))
+	var transfer=sin(PI*grasp)
+	var release=window(t,.285 if empty else .37,.345 if empty else .41,.44,.51)
+	var spread=maxf(release,maxf(transfer,sin(PI*hold)))
+	var arc=Vector3(-.085,-.052,.018)*transfer-X*.052*sin(PI*hold)
+	hand.position=rest.origin.lerp(palm,grasp)+arc
+	var orientation=Basis.from_euler(Vector3(spin*.56,.21*lift,-.21+roll*.41))
+	hand.basis=rest.basis.slerp(orientation.slerp(clip.basis*floor_grip.basis,hold),grasp)
+	var bend=clampf((radius-width)*16.,-.18,.32)*hold*grasp
+	flex(spread,bend*(1.-spread))
 
 static func dual(model,t,second,revolver,locked,recoil,remote=false):
 	var phase=Plan.dual_phase(t,second) if t>0. and t<1. else 0.

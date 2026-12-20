@@ -22,7 +22,7 @@ var index=0
 var last_played={}
 const RATE=44100
 const EXACT_PITCH_SFX=["hit","headshot","kill","buy","bottle","forge","reward","level_up","start","power","ui_deny","box_tick"]
-const DEBOUNCE_MS={"hit":42,"headshot":45,"kill":48,"step":90}
+const DEBOUNCE_MS={"hit":42,"headshot":45,"kill":48,"step":90,"case_wood":90,"case_metal":90,"case_stone":90,"case_soft":90}
 
 static func _sat(x:float, drive:float=1.35) -> float:
 	return tanh(x*drive)/tanh(drive)
@@ -35,6 +35,7 @@ static func _dur(kind:String) -> float:
 		"box_tick": return 0.08
 		"ui_deny": return 0.24
 		"draw": return 0.22
+		"case_wood","case_metal","case_stone","case_soft": return .19
 		"step": return 0.16
 		"pap_pistol_sup","pap_smg_sup": return 0.28
 		"pap_smg": return 0.30
@@ -101,6 +102,7 @@ func _ready():
 		"hit","headshot","kill",
 		"start","pain","buy","bottle","reward","level_up","power",
 		"mag_out","mag_in","rack","shell_in","knife","roar","step","groan","impact","slide",
+		"case_wood","case_metal","case_stone","case_soft",
 		"draw","box_tick","ui_deny","hatch","dash","pulse","forge"
 	]
 	for kind in kinds:
@@ -495,6 +497,14 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=_sat((lp1*0.82+hp_prev*0.22+sin(TAU*64.0*t)*0.16)*exp(-t*2.6)*(0.84+0.16*sin(110.0*t)),1.3)*0.8
 			"hatch":
 				v=_sat((lp1*0.80+sin(TAU*310.0*t)*0.40+sin(TAU*840.0*t)*0.22)*(exp(-t*16.0)+exp(-absf(t-0.25)*18.0)),1.45)
+			"case_wood","case_metal","case_stone","case_soft":
+				var ring=sin(TAU*3360.*t)+.54*sin(TAU*5010.*t)
+				var click=hp_prev*.65*exp(-t*195.)
+				match kind:
+					"case_soft": v=(lp1+.15*ring)*exp(-t*87.)*.46
+					"case_wood": v=click*.65+(.55*sin(TAU*395.*t)+.32*sin(TAU*721.*t)+.36*lp1)*exp(-t*59.)+.11*ring*exp(-t*62.)
+					"case_metal": v=click+.28*ring*exp(-t*24.)+.18*sin(TAU*1790.*t)*exp(-t*30.)
+					_: v=click+.33*ring*exp(-t*34.)
 			"step":
 				v=_sat((lp1*0.58+sin(TAU*74.0*t)*0.28+hp_prev*0.18)*exp(-t*32.0),1.25)*0.72
 			"pain":

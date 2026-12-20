@@ -130,34 +130,6 @@ static func laser_beam(parent,origin,length):
 	beam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(beam)
 
-static var active_casings=0
-const MAX_CASINGS=16
-
-static func eject(parent,group,id=-1):
-	if group==6 or id==3 or active_casings>=MAX_CASINGS: return
-	active_casings+=1
-	var case=pivot(parent)
-	var key="eject"+str(group)
-	var m=H.new()
-	if not H.cache.has(key):
-		var shell=group==2
-		var r=.013 if shell else .0074
-		var h=.043 if shell else (.016 if group<2 else .028)
-		m.turned(Vector3.ZERO,V,[[h,r],[h-.002,r],[-h*.7,r],[-h*.88,r*.93],[-h,r]],"a22a20" if shell else A,H.BRASS,12)
-		m.cyl(-U*h,r*1.12,.007,A,H.BRASS,V,14)
-		m.cyl(U*(h+.0004),r*.84,.001,D,H.RUBBER,V,12)
-	m.attach(case,key)
-	var origin=Vector3(.034,.033,-.144)
-	var velocity=Vector3(randf_range(1.7,2.2),randf_range(2.1,2.75),.16)
-	case.position=origin
-	var tween=case.create_tween()
-	tween.tween_method(func(t):
-		case.position=origin+velocity*t+Vector3.DOWN*5.2*t*t
-		case.rotation=Vector3(1.3+15*t,8*t,19*t)
-	,0.,.39,.39)
-	tween.tween_callback(case.queue_free)
-	case.tree_exiting.connect(func(): active_casings=maxi(0,active_casings-1))
-
 static func timepiece(m,wrist,b):
 	var normal=Vector3(-.26,.94,.46).slide(b.z).normalized()
 	var watch=Basis(b.z.cross(normal),b.z,normal)
@@ -430,26 +402,56 @@ static func firing_hand(parent,g,full_arm=true):
 			var z=-.036+i*.005
 			digit(m,[Vector3(.039,y,z+.016),Vector3(.021,y,z),Vector3(-.012,y,z-.002),Vector3(-.021,y,z+.015)],.011)
 			m.smooth_ellipsoid(Vector3(.043,y,z+.012),Vector3(.0065,.0075,.0095),PAD,H.RUBBER,I,12,6)
-		digit(m,[Vector3(.036,-.055,-.008),Vector3(.025,-.050,-.047),Vector3(.012,-.051,-.078),Vector3(-.014,-.052,-.081)],.010,[],rig)
+		var trigger=Pistol.TRIGGER-Pistol.GRIP if g.group==0 else Vector3(0,-.050,-.066)
+		digit(m,[Vector3(.036,-.055,-.008),Vector3(.025,-.050,-.047),
+			trigger+Vector3(.012,0,-.011),trigger+Vector3(-.014,-.001,-.009)],.010,[],rig)
 		digit(m,[Vector3(.016,-.087,.057),Vector3(.001,-.070,.044),Vector3(-.015,-.057,.029),Vector3(-.024,-.054,.008),Vector3(-.030,-.060,-.011)],.0135,[.024,.022,.017,.013,.011],rig)
 	var node=rig.attach(m,parent,key) if rig else m.attach(parent,key)
 	node.name="TriggerHand"
 	if full_arm: joint_sleeve(node,Vector3(.033,-.099,.07),false)
 	if pdw: node.position=Vector3(0,-.009,-.114)
 	elif classic: node.position=Vector3(0,.006,.014)
-	elif g.group==0: node.position=Z*.006
+	elif g.group==0: node.position=Pistol.GRIP
 	return node.position+Vector3(.033,-.099,.07)
+
+# (half width, underside, longitudinal centre) at the glove, in weapon space.
+# The accessory socket is not always the surface the fingers actually touch.
+static func support_contact(g,mount,under):
+	if g.group==0: return Vector3.ZERO
+	var p=mount
+	if under==2: return Vector3(.016,p.y,p.z)
+	if under==1: return Vector3(.014,p.y-.023,p.z)
+	if under==4:
+		# Behind the bipod clamp, clear of the folded legs.
+		p.z+=.076
+	match g.style:
+		"bizon":
+			p.x=.033 if g.atts.magazine==3 else .027
+			p.y=-.036-p.x
+			p.z=-.277
+		"pump": p.x=.030
+		"p90": p.z=-.229; p.y=-.067
+		"m4": p.x=.029
+		"origin12": p.x=.030
+		"double_barrel": p.x=.018
+		"m249":
+			if under!=4: p.y=-.036; p.x=.031
+		"flak": p.x=.025; p.y=-.014
+		"railgun": p.y=-.014
+	return p
 
 static func support_hand(parent,g,mount,under,full_arm=true):
 	var sidearm=g.group==0
 	var vertical=not sidearm and under==2
 	var angled=not sidearm and under==1
-	var key=("support/" if full_arm else "palm/")+("sidearm" if sidearm else str(mount.x)+"/"+str(under))
-	var rig=Pistol.new() if sidearm else null
+	var contact=support_contact(g,mount,under)
+	var pose="sidearm" if sidearm else ("vertical" if vertical else ("angled" if angled else "cradle"))
+	var key="support/%s/%d"%[pose,roundi(contact.x*1000.)]
+	var rig=Pistol.new()
 	var m=H.new()
 	if not H.cache.has(key):
-		if sidearm or vertical:
-			var radius=.030 if sidearm else .016
+		if sidearm:
+			var radius=.030
 			glove_shell(m,[
 				[-radius-.018,-.068,.064,.026,.027],
 				[-radius-.013,-.061,.048,.032,.034],
@@ -461,36 +463,65 @@ static func support_hand(parent,g,mount,under,full_arm=true):
 			knuckle_panel(m,Vector3(-radius-.038,-.050,.006),Basis(U,-1.47)*Basis(Z,-PI*.5),.075)
 			for i in 4:
 				var y=-.024-i*.020
-				var z=-radius-.009+i*.0025
-				digit(m,[Vector3(-radius-.013,y,.006),Vector3(-radius-.005,y,z+.006),Vector3(.005,y,z),Vector3(radius*.82,y,z+.009)],.0105,[],rig)
+				var z=-.047+i*.004
+				digit(m,[Vector3(-.043,y,-.008),Vector3(-.031,y,z+.005),
+					Vector3(.002,y,z),Vector3(.025-i*.003,y,z+.013)],.0106-i*.0005,[],rig)
 				m.smooth_ellipsoid(Vector3(-radius-.020,y,z+.008),Vector3(.0065,.0075,.010),PAD,H.RUBBER,I,12,6)
-			digit(m,[Vector3(-radius-.015,-.053,.040),Vector3(-radius-.012,-.033,.022),Vector3(-radius-.011,-.018,.001),Vector3(-radius-.007,-.010,-.028),Vector3(-radius+.002,-.008,-.065 if sidearm else -.043)],.012,[.021,.019,.015,.012,.010],rig)
-		else:
-			var w=mount.x
+			digit(m,[Vector3(-radius-.015,-.053,.040),Vector3(-radius-.012,-.033,.022),Vector3(-radius-.011,-.018,.001),Vector3(-radius-.007,-.010,-.028),Vector3(-radius+.002,-.008,-.065)],.012,[.021,.019,.015,.012,.010],rig)
+		elif vertical:
+			# Curl the fingertips around the 32 mm shaft. Keep the palm behind it.
 			glove_shell(m,[
-				[-w-.044,-.044,.079,.027,.026],
-				[-w-.035,-.036,.058,.033,.031],
-				[-w-.023,-.025,.035,.033,.031],
-				[-w-.014,-.019,.010,.031,.029],
-				[-w-.010,-.016,-.014,.028,.026],
-				[-w-.010,-.015,-.034,.024,.021],
-				[-w-.012,-.015,-.048,.013,.014]
+				[-.033,-.066,.062,.025,.026],[-.031,-.059,.043,.031,.034],
+				[-.035,-.054,.024,.027,.039],[-.038,-.052,.005,.022,.041],
+				[-.038,-.052,-.014,.020,.038],[-.035,-.053,-.026,.011,.029]
 			],-1)
-			knuckle_panel(m,Vector3(-w-.034,-.012,.003),Basis(U,-PI*.5)*Basis(X,-.38),.080)
+			knuckle_panel(m,Vector3(-.057,-.050,.006),Basis(U,-1.47)*Basis(Z,-PI*.5),.075)
 			for i in 4:
-				var z=-.033+.022*i
-				var y=-.010+(.26*z if angled else 0.)
-				digit(m,[Vector3(-w-.015,y-.013,z),Vector3(-.008,y,z),Vector3(w+.003,y+.005,z),Vector3(w+.007,y+.033,z)],.011)
-				m.smooth_ellipsoid(Vector3(-w-.030,-.019,z),Vector3(.006,.011,.0075),PAD,H.RUBBER,Basis(Z,-.23),12,6)
-			digit(m,[Vector3(-w-.025,-.024,.044),Vector3(-w-.022,-.005,.028),Vector3(-w-.015,.011,.006),Vector3(-w-.011,.019,-.020),Vector3(-w-.009,.019,-.048)],.0135,[.021,.020,.016,.013,.011])
-	var hand=rig.attach(m,parent,key) if rig else m.attach(parent,key)
+				var y=-.024-i*.020
+				var curl=.012-.002*i
+				digit(m,[Vector3(-.037,y,-.007),Vector3(-.020,y,-.018),
+					Vector3(.001,y,-.026),Vector3(.020,y,-.015),Vector3(.023,y,curl)],.0105-i*.0005,[],rig)
+			digit(m,[Vector3(-.037,-.048,.035),Vector3(-.018,-.029,.031),
+				Vector3(.004,-.017,.026),Vector3(.021,-.015,.017)],.013,[.019,.015,.012,.010],rig)
+		else:
+			var w=contact.x
+			glove_shell(m,[
+				[-w-.041,-.044,.079,.027,.026],
+				[-w-.033,-.036,.058,.033,.031],
+				[-w-.024,-.025,.035,.029,.029],
+				[-w-.021,-.019,.010,.025,.028],
+				[-w-.019,-.016,-.014,.022,.026],
+				[-w-.018,-.015,-.034,.020,.021],
+				[-w-.014,-.015,-.048,.013,.014]
+			],-1)
+			knuckle_panel(m,Vector3(-w-.040,-.012,.003),Basis(U,-PI*.5)*Basis(X,-.38),.080)
+			for i in 4:
+				var z=-.032+.021*i
+				# Trace the ramp and the rear stop of the angled foregrip.
+				var y=[-.009,-.004,.004,.006][i] if angled else 0.
+				var reach=[.022,.019,.013,.012][i] if angled else [.034,.039,.033,.022][i]
+				var r=.0115-.00055*i
+				digit(m,[Vector3(-w-.019,-.019,z),Vector3(-w*.54,y-r-.002,z),
+					Vector3(w*.62,y-r,z),Vector3(w+.008,y+.002,z),
+					Vector3(w+.009,y+reach*.60,z),Vector3(w+.007,y+reach,z-.002)],r,[],rig)
+				m.smooth_ellipsoid(Vector3(-w-.033,-.019,z),Vector3(.006,.011,.0075),PAD,H.RUBBER,Basis(Z,-.23),12,6)
+			digit(m,[Vector3(-w-.025,-.024,.044),Vector3(-w-.022,-.005,.028),Vector3(-w-.015,.011,.006),Vector3(-w-.011,.019,-.020),Vector3(-w-.009,.019,-.048)],.0135,[.021,.020,.016,.013,.011],rig)
+	var hand=rig.attach(m,parent,key)
 	hand.name="SupportHand"
-	hand.position=Vector3(0,-.058,.002) if sidearm else Vector3(0,mount.y-(.024 if angled else 0.),mount.z)
-	var joint=Vector3(-.043 if sidearm else -.029,-.064,.047) if sidearm or vertical else Vector3(-mount.x-.039,-.041,.062)
+	hand.position=Pistol.SUPPORT if sidearm else Vector3(0,contact.y,contact.z)
+	hand.set_meta("grip_radius",contact.x)
+	var joint=Vector3(-.043 if sidearm else -.032,-.064,.047) if sidearm or vertical else Vector3(-contact.x-.039,-.041,.062)
 	if full_arm: joint_sleeve(hand,joint,not sidearm)
 	return hand.position+joint
 
 static func hip_position(g):
+	# A small eye-relief adjustment by receiver length keeps the muzzle
+	# readable without scaling the hands or moving the ADS sight line.
+	var reference=[.21,.39,.69,.61,.82,.77,.63][g.group]
+	var depth=clampf((g.length-reference)*.29,-.027,.031)
+	return base_hip(g)+Z*depth
+
+static func base_hip(g):
 	match g.group:
 		0: return Vector3(.151,-.128,-.389)
 		1: return Vector3(.205,-.155,-.388 if g.style=="p90" else -.342)
@@ -546,6 +577,8 @@ static func model(parent,g,display=false):
 	var metal=[frame.attach(root,frame_key),slide.attach(bolt,slide_key),
 		action.attach(pump,pump_key)]
 	var mag_mesh=clip.attach(mag,mag_key)
+	if mag_mesh and clip.has_meta("floor_grip"):
+		mag_mesh.mesh.set_meta("floor_grip",clip.get_meta("floor_grip"))
 	mag.setup(mag_mesh,g)
 	if not mag.bodies.is_empty(): metal.append_array(mag.bodies)
 	elif mag_mesh: metal.append(mag_mesh)
@@ -564,6 +597,7 @@ static func model(parent,g,display=false):
 		for piece in metal:
 			if not piece: continue
 			piece.set_instance_shader_parameter("grade",float(g.level)/R.FORGE_MAX)
+			piece.set_instance_shader_parameter("fracture",float(g.atts.fracture))
 			piece.set_instance_shader_parameter("element",float(g.infusion))
 			piece.set_instance_shader_parameter("resonance",Vector3(color.r,color.g,color.b))
 	if display: return root

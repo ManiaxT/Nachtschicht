@@ -254,7 +254,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 				var mlen=.125*(1.38 if mag_id==2 else 1.0)
 				mag.box(Vector3(0,-.118-mlen*.42,-.194),Vector3(.024,mlen,.036),D,H.STEEL,.003,Basis(X,-.26),.0015,3)
 				mag.box(Vector3(0,-.120-mlen*.92,-.212-mlen*.12),Vector3(.028,.010,.042),B,H.RUBBER,.0025,Basis(X,-.26),.0015,2)
-			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.292; side_x=.023
+			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.314; side_x=.023
 		"p90":
 			# NO AR pistol grip! True monolithic sculpted P90 thumbhole bullpup chassis!
 			m.extrude_side([

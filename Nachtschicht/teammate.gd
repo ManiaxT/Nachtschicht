@@ -25,6 +25,8 @@ var guns=[]
 var badge=Label3D.new()
 var phase=0.
 var kick=0.
+var pump_period=0.
+var pump_age=1.
 var kit=[]
 var spark
 var blade
@@ -228,6 +230,8 @@ func equip(w):
 	var key=[w.id,w.level,w.infusion,w.atts]
 	if kit==key: return
 	kit=key
+	pump_age=1.
+	pump_period=minf(.42,preload("res://rules.gd").shot_delay(w,0)) if w.style in ["pump","ksg"] else 0.
 	for model in guns: model.queue_free()
 	guns.clear()
 	grips.clear()
@@ -258,6 +262,7 @@ func equip(w):
 
 func fire():
 	kick=.096
+	pump_age=0.
 	left_shot=dual and not left_shot
 	spark.position.x=-.383 if left_shot else 0.
 
@@ -334,6 +339,11 @@ func tick(p,dt):
 	elif reload_rig:
 		barrel.rotation.z=reload_rig.profile[2]*.74*reload_pose
 		aim.rotation.x+=.58*reload_pose
+		if pump_period>0.:
+			pump_age+=dt
+			if progress<=0.:
+				reload_rig.reset()
+				reload_rig.action.position.z=ReloadRig.pump_travel(reload_rig.style,pump_age/pump_period)
 		grips[0]=reload_rig.pose(progress,bool(p.flags&128),clampi((p.flags>>16)&15,1,10))
 		grips[1]=reload_rig.firing.transform*Vector3(.033,-.099,.07)
 	var inspect=float((p.flags>>24)&127)/127.

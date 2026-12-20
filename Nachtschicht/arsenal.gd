@@ -98,7 +98,7 @@ static func kill_xp(kind: String, head: bool, boss: bool) -> int:
 	return (150 if boss else (40 if kind != "Infizierter" else 25)) + (15 if head else 0)
 
 static func empty_loadout() -> Dictionary:
-	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0}
+	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false}
 
 static func _neutral_mods() -> Dictionary:
 	return {
@@ -377,6 +377,7 @@ static func option_by_id(id: int, slot: String, opt_id: int) -> Dictionary:
 static func normalized_loadout(id: int, raw: Dictionary, max_lvl: int = MAX_LEVEL) -> Dictionary:
 	var clean = empty_loadout()
 	if not (raw is Dictionary): return clean
+	clean.fracture = raw.get("fracture", false) is bool and raw.get("fracture", false)
 	for slot in SLOTS:
 		var chosen = raw.get(slot, 0)
 		if chosen is int or chosen is float:
@@ -465,7 +466,7 @@ static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dicti
 		var id = int(k)
 		if id >= 0 and id < SPECS.size():
 			var clean = normalized_loadout(id, loadouts_map[k], level_for_xp(int(xp_map.get(id, 0))))
-			if equipped_count(clean) > 0:
+			if equipped_count(clean) > 0 or clean.fracture:
 				out_load[str(id)] = clean
 	config.set_value("waffen", "xp", out_xp)
 	config.set_value("waffen", "aufsaetze", out_load)
@@ -486,6 +487,6 @@ static func restore_from(config: ConfigFile) -> Dictionary:
 			var id = int(k)
 			if id >= 0 and id < SPECS.size():
 				var clean = normalized_loadout(id, raw_load[k], level_for_xp(int(xp_out.get(id, 0))))
-				if equipped_count(clean) > 0:
+				if equipped_count(clean) > 0 or clean.fracture:
 					load_out[id] = clean
 	return {"xp": xp_out, "loadouts": load_out}

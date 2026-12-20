@@ -68,7 +68,20 @@ func angled(p,size,code,b,solid=false):
 		col.shape=BoxShape3D.new()
 		col.shape.size=size
 		col.transform=Transform3D(b,p)
+		col.set_meta("finish_code",code)
 		solid_body.add_child(col)
+
+func casing_surface(hit):
+	var collider=hit.collider
+	if collider is CollisionObject3D:
+		var owner_id=collider.shape_find_owner(hit.shape)
+		var shape=collider.shape_owner_get_owner(owner_id)
+		if shape and shape.has_meta("finish_code"):
+			match shape.get_meta("finish_code"):
+				STEEL,RUST,"40505b","28363e","272534": return "metal"
+				"82503a","78432b","75513a": return "wood"
+	if winter and not covered(room(hit.position)): return "soft"
+	return "stone"
 
 func material(code):
 	if materials.has(code): return materials[code]
@@ -124,6 +137,7 @@ func box(parent,pos,sz,code,solid=false):
 		var c=CollisionShape3D.new()
 		c.shape=BoxShape3D.new()
 		c.shape.size=sz
+		c.set_meta("finish_code",code)
 		(parent if parent is StaticBody3D else solid_body).add_child(c)
 		c.position=pos
 

@@ -125,21 +125,25 @@ Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Bei
 
 Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sechs Getränkeautomaten stehen in eigenen Bereichen ohne Waffenwand.
 
-## Resonanzschmiede & Pack-a-Punch-Camos (Dark Matter)
+## Resonanzschmiede & Pack-a-Punch-Skins
 
-Schalte den Strom ein und suche auf der Karte (`Tab`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. `E` kauft die angezeigte Stufe für deine aktive Waffe und übernimmt das Element — inklusive animierter **Dark-Matter-/Cosmic-Nebula-Tarnung** (ruhige, langsam strömende Galaxie-Adern mit tiefschwarzem Void, mattem Magazin, Griff, Mündung und Visier), neuem Namen, Mündungsfeuer und Treffereffekten.
+Schalte den Strom ein und suche auf der Karte (`Tab`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
+
+Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard) und **Energierisse**. Das Spiel speichert deine Wahl auch ohne Aufsätze. In der Vorschau kannst du die fünf Elemente durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Das Element für die Runde bestimmst du weiterhin an der Schmiede.
+
+Bei **Galaxy** ziehen leuchtende Nebel über die Waffe. Bei **Energierisse** laufen Lichtimpulse durch dunkles Metall. Mit jeder Stufe werden die Risse heller und die Impulse schneller. Die Bilder zeigen die M4 als **Pale Rider XX** mit Energierissen.
 
 Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin und Reserve um 10 % (und füllt die Munition auf). Ab Stufe 20 kannst du für 2.500 Punkte das Element wechseln (Re-Infusion). Die erste Stufe kostet 2.500 Punkte, die letzte 26.725.
 
 ![Resonanzschmiede in Frostwacht](output/Schmiede.png)
 
-| Frost (Frostanker XX) | Feuer (Glutanker XX) | Blitz (Sturmanker XX) |
+| Frost | Feuer | Blitz |
 |---|---|---|
-| ![Frostanker Dark-Matter-Camo](output/Frostanker.png) | ![Glutanker Dark-Matter-Camo](output/Glutanker.png) | ![Sturmanker Dark-Matter-Camo](output/Sturmanker.png) |
+| ![Eisblaue Risse](output/Frostanker.png) | ![Glutrote Risse](output/Glutanker.png) | ![Violette Risse](output/Sturmanker.png) |
 
-| Druck (Schallanker XX) | Metall (Stahlanker XX) |
+| Druck | Metall |
 |---|---|
-| ![Schallanker Dark-Matter-Camo](output/Schallanker.png) | ![Stahlanker Dark-Matter-Camo](output/Stahlanker.png) |
+| ![Mintgrüne Risse](output/Schallanker.png) | ![Goldene Risse](output/Stahlanker.png) |
 
 ## Waffen und Mystery Box
 
@@ -173,10 +177,11 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | glass.gdshader, standard.gdshader, pennon.gdshader, fire.gdshader | Bleiglas, bewegte Banner, Turmfahnen und flackerndes Feuer |
 | dockworks.gd | Hafenkräne, Industrieanlagen, Frachtcontainer und Beschläge |
 | actors.gd | Modelle von Waffen und Gegnern, Trefferreaktionen und Bewegung |
-| workshop.gd, finish.gdshader | Wiederverwendbare 3D-Modelle, PBR-Oberflächen und Dark-Matter-PaP-Shader |
+| workshop.gd, finish.gdshader | Wiederverwendbare 3D-Modelle, PBR-Oberflächen und animierte Energierisse |
 | firearms.gd, guns_compact.gd, guns_heavy.gd, lens.gdshader, muzzle.gdshader | 32 detaillierte Waffenmodelle, Zieloptiken, bewegliche Teile und Mündungsfeuer |
 | reload_plan.gd, reload_rig.gd, pistol_motion.gd, magazine_pair.gd | Nachladezeiten, Handbewegungen, Magazinwechsel und Durchladen |
-| weapon_motion.gd | Inspektion, Rückstoß und Waffenbewegung beim Laufen, Sprinten und Sliden |
+| weapon_motion.gd | Inspektion, Rückstoß, Waffenbewegung beim Laufen, Sprinten und Sliden sowie Absprung und Landung |
+| casings.gd | Auswurf, Flug und Aufprall von bis zu 16 wiederverwendeten Hülsen |
 | armory.gd, drafts.gd, print.gdshader | Technische Seitenansichten, Wandkäufe und Munitionskisten |
 | blade.gd | Messer, Handschuh und Schlaganimationen |
 | sculpt.gd | Gemeinsame Geometrie für Körperteile und Waffen |
@@ -205,5 +210,12 @@ python tests/weapon_surfaces.py ./tmp/godot/Godot_v4.5.1-stable_win64_console.ex
 ```
 
 Der Test prüft 32 Waffen mit je fünf Aufsatzvorgaben aus sechs Richtungen. Er meldet Modelle mit mindestens 25 mehrfach belegten Tiefenwerten im Millimeterraster. Einzelne Treffer an schrägen Kanten sind möglich. Kleine Details, verdeckte Flächen und Überschneidungen während einer Animation erfordern zusätzlich eine Sichtprüfung.
+
+Mit `--motion` prüft der Modelltest zusätzlich in einem eigenen Durchlauf sechs Nachladeposen pro Waffe mit wechselnden Aufsätzen. Der [Armvergleich](tests/arm_comparison.gd) verwendet das mitgelieferte glTF-Modell. Für die Vergleichsbilder muss der Ordner `tmp` existieren.
+
+```powershell
+godot --path Nachtschicht --resolution 1280x720 --windowed --disable-vsync --script ../tests/arm_comparison.gd -- --capture
+godot --headless --path Nachtschicht --script ../tests/casing_mix.gd
+```
 
 Der Ordner `Spiel` enthält die unabhängige C++-Referenz zur ursprünglichen Rundenplanung. Die Windows-Fassung nutzt ausschließlich die Godot-Skripte.

@@ -3,6 +3,7 @@ render_mode specular_schlick_ggx;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap_anisotropic;
 instance uniform float current = 1.0;
 instance uniform float grade=0.;
+instance uniform float fracture=0.;
 instance uniform float element=0.;
 instance uniform vec3 resonance=vec3(0.);
 varying vec3 local;
@@ -23,7 +24,7 @@ void fragment() {
 	float brush=texture(wear,p*vec2(4.,65.)).r;
 	float grain=grit-.5;
 	float rough=.35+.26*grain+.22*(m-.5);
-	float metal=.74;
+	float metal=.81;
 	vec3 base=dye*(.78+.45*cloud+.34*grain+.27*(brush-.5));
 	float chip=smoothstep(.64,.8,.44*cloud+.37*m+.19*grit);
 	float scratch=smoothstep(.66,.79,brush)*smoothstep(.39,.66,cloud);
@@ -42,7 +43,11 @@ void fragment() {
 			base=dye*(.88+.13*(cloud-.5)+.09*grain+.055*folds+.11*stitch*cut);
 			rough=.76+.10*grain;
 		} else {
-			base*=.79+.41*grit+stitch*cut*.21;
+			// Molded polymer has fine stippling and a burnished rim.
+			float pores=smoothstep(.57,.76,grit);
+			base=dye*(.88+.20*cloud+.14*grain-.075*pores+.14*edge);
+			rough=.76+.12*pores-.21*edge;
+			metal=.015;
 		}
 		polish=0.;
 	} else if (k==2.) {
@@ -60,9 +65,10 @@ void fragment() {
 		metal=.02;
 		vec2 uv=vec2(p.x*1.6,p.y*18.+.4*cloud+.33*m);
 		float w=texture(wear,uv).r;
-		float grainline=sin(uv.y*46.+w*12.);
+		float curl=sin(uv.x*22.+m*5.)*.18+.13*cloud;
+		float grainline=sin((uv.y+curl)*46.+w*12.)*(1.-smoothstep(.028,.16,fwidth(uv.y)));
 		base=dye*(.54+.78*w+.10*grainline+.08*grain);
-		rough=.44+.14*grain;
+		rough=.48+.11*grain-.07*grainline-.1*edge;
 		coat=.18;
 		polish=0.;
 	} else if (k==5.) {
@@ -123,7 +129,7 @@ void fragment() {
 		EMISSION=dye*.085+.01*light;
 	}
 	// Dark Matter / Cosmic Nebula Pack-a-Punch camo on weapon body and all attachments.
-	if (grade>0. && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
+	if (grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
 		float cmul = (k == 10.) ? 0.48 : ((k == 2.) ? 0.72 : 1.0);
 		vec2 q = vec2(local.z * 2.2 + local.x * 0.85, local.y * 2.6 + local.x * 0.65);
 		float t = TIME * (0.022 + 0.016 * grade);
@@ -208,6 +214,55 @@ void fragment() {
 			+ core_col * (s_dot * (0.35 + 0.25 * grade))
 			+ mix(vein_col, top_col, top_grad) * (fresnel * 0.16 + edge * 0.06);
 		EMISSION = mix(EMISSION, neb_emit, cmul);
+	}
+	// Keep fractures fixed in model space. Only light travels through the cuts.
+	if (grade > 0. && fracture > .5 && (k <= 5. || k == 9. || k == 12.)) {
+		vec3 energy = vec3(.026, .56, 1.);
+		if (element > 3.5) energy = vec3(1., .57, .055);
+		else if (element > 2.5) energy = vec3(.014, 1., .48);
+		else if (element > 1.5) energy = vec3(.71, .052, 1.);
+		else if (element > .5) energy = vec3(1., .095, .009);
+
+		vec2 uv = vec2(local.z + .63 * local.x, local.y - .77 * local.x);
+		vec2 field = uv * vec2(16., 21.);
+		vec2 warp = vec2(texture(wear, uv * .71).r, texture(wear, uv * .71 + .37).r);
+		field += (warp - .5) * .76;
+		field.y += (texture(wear, uv * 3.4).r - .5) * .14;
+		// Gap between the two closest jittered seeds traces fractured plates.
+		vec2 cell = floor(field);
+		vec2 pos = fract(field);
+		vec2 nearest = vec2(8.);
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec2 offset = vec2(float(x), float(y));
+				vec3 h = fract((cell + offset).xyx * vec3(.1031, .1030, .0973));
+				h += dot(h, h.yzx + 33.33);
+				vec2 seed = fract((h.xx + h.yz) * h.zy);
+				vec2 delta = offset + .13 + .74 * seed - pos;
+				float d = dot(delta, delta);
+				nearest.y = min(nearest.y, max(d, nearest.x));
+				nearest.x = min(nearest.x, d);
+			}
+		}
+		float gap = sqrt(nearest.y) - sqrt(nearest.x);
+		float aa = clamp(.52 * fwidth(gap), .003, .13);
+		float strength = smoothstep(.29, .64, texture(wear, uv * .39 + .16).r + .09 * grade);
+		float width = (.012 + .011 * grade) * (.44 + .65 * strength);
+		float line = (1. - smoothstep(width - aa, width + aa, gap)) * min(1., width / aa);
+		float halo = exp(-gap * 16.);
+		float wave = .5 + .5 * cos(local.z * 24. + local.y * 13. + warp.x * 2. + TIME * (2.1 + grade));
+		float pulse = wave * wave * wave;
+		float power = (.42 + .58 * grade) * (.18 + .82 * strength);
+		float mask = k == 1. ? .29 : (k == 2. || k == 5. ? .48 : 1.);
+		vec3 gunmetal = vec3(.024, .031, .043) * (.62 + .64 * cloud + .38 * grain + .38 * edge);
+		float cover = k == 1. ? .86 : .95 * mask;
+		ALBEDO = mix(ALBEDO, gunmetal + energy * (.008 + .042 * halo), cover);
+		METALLIC = mix(METALLIC, .84, mask);
+		ROUGHNESS = mix(ROUGHNESS, .38 + .13 * grain - .12 * edge, mask);
+		CLEARCOAT = max(coat, .24 * mask);
+		vec3 hot = mix(energy, vec3(1.), .06 + .26 * pulse);
+		EMISSION = mix(EMISSION, power * (hot * line * (1.38 + 2.2 * pulse)
+			+ energy * halo * (.28 + .54 * pulse)), mask);
 	}
 	if(k==14.) {
 		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.

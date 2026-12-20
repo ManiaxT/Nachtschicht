@@ -263,7 +263,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			P.receiver_details(m,bolt,.023,.000,end,trim,"m4")
 			P.barrel_with_crown(m,-.29,-l,.008,.0105,G,"m4",muz_id,trim)
 			P.curved_mag(mag,z_mag,-.032,.028,.062,7,.09,.038,D,trim,true,true,mag_id)
-			front_z=-l+.088; front_y=.014; ub_z=-.40; ub_y=-.017; side_x=.022
+			front_z=-l+.088; front_y=.014; ub_z=-.40; ub_y=-.023; side_x=.022
 		# ---------------- Snipers & DMR ----------------
 		"ax50","hdr":
 			m.extrude_side([
@@ -318,7 +318,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			P.receiver_details(m,bolt,.023,.000,end,trim,"ebr14")
 			P.barrel_with_crown(m,-.31,-l,.008,.0115,B,"ebr14",muz_id,trim)
 			P.curved_mag(mag,z_mag,-.030,.028,.062,5,.06,.028,B,trim,false,true,mag_id)
-			front_z=-.505; front_y=.030; ub_z=-.41; ub_y=-.012; side_x=.022
+			front_z=-.505; front_y=.030; ub_z=-.41; ub_y=-.025; side_x=.022
 		# ---------------- LMGs ----------------
 		"m249","pkm","holger":
 			m.extrude_side([
@@ -418,7 +418,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				mag.cyl(cp,.0058,.062 if mag_id==2 else .056,spec.accent,H.LIGHT,cb,6)
 				mag.ring(cp-cb.z*.014,.008,.0055,.007,trim,H.BRASS,cb,10)
 			if muz_id>0: P.muzzle_attachment(m,Vector3(0,.008,-l),.018,muz_id,trim,"needler")
-			front_z=-.395; front_y=.044; ub_z=-.36; ub_y=-.024; side_x=.024
+			front_z=-.395; front_y=.044; ub_z=-.36; ub_y=-.034; side_x=.024
 		"flak":
 			m.extrude_side([
 				[.004,.048],[-.322,.048],[-.332,.030],[-.326,-.038],[.004,-.036]

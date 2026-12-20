@@ -6,7 +6,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 ## Aktueller Stand
 
-**Schritt 1 ist weit fortgeschritten.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Als Nächstes sollen die Hände an allen Griffvarianten geprüft und die Übergänge beim Springen, Landen und Messern abgestimmt werden. Der Vergleich mit einem in Blender erstellten Armpaar steht noch aus.
+**Phase 1 ist abgeschlossen.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Die Stützhand richtet sich nach dem montierten Griff. Für Absprung, Landung und Messerwechsel gibt es eigene Übergänge. Hülsen springen nach dem Auswurf von der Umgebung ab. Die Ergebnisse des Armvergleichs und der Modelltests stehen unten. Phase 2 bleibt offen.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -22,14 +22,16 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 - [x] Windows-Version exportiert und die eingebauten Spieltests bestanden. Sie prüfen unter anderem alle drei Karten, die Berechnung von 1.000 Wellen, Nachladen, Inspektion, Bewegung und Fortschritt.
 - [x] Vier lokale Koop-Instanzen auf Nuketown bis Welle 2 getestet, einschließlich Wiederbelebung, Abbruch und Abrechnung.
 - [x] Der [Flächentest](tests/weapon_surfaces.py) hat 32 Waffen mit je fünf Aufsatzvorgaben aus sechs Richtungen geprüft. Keiner der 160 Fälle erreichte die Warnschwelle. Der Test erfasst die sichtbaren Flächen im Ruhezustand.
-- [x] Die Standardmodelle in Inspektion und Zielansicht aufgenommen. Den Magazinwechsel der P90 und die aufklappenden Deckel von M249 und PKM zusätzlich mit montierter Optik angesehen.
+- [x] Bei 94 Kombinationen aus Langwaffe und Unterlauf die Position der Stützhand in der Ego- und Mitspieleransicht verglichen. Dazu die Pumpbewegung, den Messerwechsel mit Akimbo und die Landung bei 30, 60 und 120 Hz geprüft.
+- [x] Den Hülsenauswurf nach links, rechts und unten, die Entnahme beim Nachladen, Bodenkontakt, Lebensdauer und Obergrenze getestet. Der automatische Test prüft, ob die vier Klänge geladen werden. Der Hörvergleich verwendet eine reproduzierbare Mischung aus den Spielklängen.
+- [x] Vergleichsbilder für M4, P90, Bizon, Pumpgun, KSG, AX-50 und M249 mit verschiedenen Unterläufen sowie für den schnellen Messerangriff angesehen.
 - [ ] Dasselbe Update auf getrennten PCs im LAN und über Hamachi testen. Der lokale Test deckt die reale Netzwerkverbindung zwischen den Rechnern nicht ab.
 
 ## Reihenfolge der nächsten Arbeiten
 
 | Reihenfolge | Priorität | Spielbares Ergebnis | Voraussetzung |
 |---|---|---|---|
-| 1 | Sehr hoch | Hände greifen und bedienen jede Waffe glaubwürdig | Griffe, schnelle Wechsel und Übergänge an allen Modellen prüfen |
+| 1 | Sehr hoch | Hände greifen und bedienen jede Waffe glaubwürdig | Griff- und Modelltests bei Änderungen wiederholen |
 | 2 | Hoch | Treffer und Gegnerverhalten sind klar lesbar | Trefferzonen und Schaden eindeutig zuordnen |
 | 3 | Hoch | Koop bleibt auch bei Verbindungsproblemen konsistent | Aktionen aus 1 und 2 über das Netzwerk abbilden |
 | 4 | Mittel | Mehr Entscheidungen während und nach einem Lauf | Belohnungen pro Spieler verlässlich abrechnen |
@@ -42,8 +44,8 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 - [x] Die Startpistole in Ruhe, beim Zielen, Schießen und Nachladen aus Ego- und Mitspielersicht aufnehmen. Aufnahmen zum Vergleich aufbewahren.
 - [x] In Godot bewegliche Finger an der Stützhand, Abzugsfinger und Daumen sowie die Bewegung der Stützhand am Handgelenk umsetzen.
-- [ ] Ein in Blender modelliertes und mit einem Skelett versehenes Armpaar als glTF in Godot erproben. Vor einer Umstellung Griffqualität, Aufwand und Bildrate mit dem bisherigen Modell vergleichen.
-- [ ] Kontaktpunkte für Griff, Abzug, Magazin und Verschluss festlegen. Hände beim Greifen an diesen Punkten ausrichten und beim Loslassen weich aus der Pose lösen.
+- [x] Ein in Blender modelliertes und mit einem Skelett versehenes Armpaar als glTF in Godot erproben. Vor einer Umstellung Griffqualität, Aufwand und Bildrate mit dem bisherigen Modell vergleichen.
+- [x] Kontaktpunkte für Griff, Abzug, Magazin und Verschluss festlegen. Hände beim Greifen an diesen Punkten ausrichten und beim Loslassen weich aus der Pose lösen.
 - [x] Nachladen mit Restmunition und mit leerem Magazin umsetzen. Magazin entnehmen, neues einsetzen und bei leerer Waffe den Verschluss bedienen. Den Munitionsstand genau einmal zum passenden Zeitpunkt ändern.
 - [x] Waffenwechsel, Messerangriff und Sprint in jeder Nachladephase testen. Festlegen, welche Aktionen abbrechen dürfen. Nach Abbruch müssen Magazin, Hände und Munitionsanzeige wieder zusammenpassen.
 
@@ -51,7 +53,9 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 Der Magazinwechsel gilt für einzeln geführte Selbstladepistolen. Sprinten lässt den Wechsel weiterlaufen. Waffenwechsel und Messer unterbrechen ihn. Vor dem Einsetzen bleibt der alte Munitionsstand erhalten, ab 69 % der Animation gilt das neue Magazin. Bei leerer Pistole zieht die Stützhand den Schlitten zurück und lässt ihn kurz vor Ende des Vorgangs vorschnellen. Der Test `check_pistol_reload()` prüft zwölf Abbrüche sowie Läufe mit 30, 60 und 120 Hz.
 
-Die Vergleichsbilder liegen lokal unter `tmp/Pistole-Vergleich`. Die Aufnahmen zeigen das Mitspielermodell aus einer festen Testkamera. Der Vergleich mit einem importierten Armpaar ist noch offen.
+Die Vergleichsbilder liegen lokal unter `tmp/Pistole-Vergleich`. Die Aufnahmen zeigen das Mitspielermodell aus einer festen Testkamera. Für den [Vergleich in Godot](tests/arm_comparison.gd) wurden zwei [Unterarme mit Skelett](tests/arms.glb) in [Blender 4.5](tests/build_arms.py) modelliert. Beide Varianten verwenden dieselben Handschuhe, Manschetten und Kontaktpunkte. Die vorhandenen Ärmel behalten Tarnstoff und Doppelnähte. Beim Griff gab es keinen sichtbaren Vorteil durch den Import.
+
+Auf der RX 6700 XT bei 1280 × 720 ergaben zwei Durchläufe pro Variante ohne VSync 301 und 334 FPS für die bisherigen Ärmel sowie 551 und 527 FPS für die einfacheren Blender-Ärmel. Mit VSync liefen beide bei rund 75 FPS. Die Messung umfasst je 120 Bilder beim Nachladen in einer festen Szene. Sie isoliert weder den Einfluss des Materials noch den des Skeletts. Für den Import wären zusätzlich zwei Skelettinstanzen und die Pflege der Bindungen nötig. Die Spielversion behält die detailreicheren Ärmel. Das leichtere Modell steht für spätere Leistungstests bereit.
 
 **Freigabe für weitere Waffen**
 Die Finger schweben in den Vergleichsaufnahmen weder neben dem Griff noch ragen sie sichtbar durch die Waffe. Das Magazin wechselt nachvollziehbar zwischen Hand und Waffe. Zehn unterbrochene Nachladevorgänge erzeugen oder vernichten keine Munition. Bei Akimbo sitzt jede Hand an ihrer eigenen Pistole.
@@ -75,7 +79,7 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 - Nach dem Leerschießen muss die Figur durchladen. Das geschieht automatisch am Ende des Nachladens. Wird der Vorgang nach Einsetzen unterbrochen, holen die Nachlade- oder die Feuertaste die fehlende Bewegung nach. Dafür ist keine zusätzliche Reserve nötig. Mit Restmunition entfällt dieser Schritt. Beim Kar98 wird der Verschluss zum Einlegen der Patronen weiterhin geöffnet.
 - Der Test `check_magazine_exchange()` prüft den Wechsel zwischen den Modellen, den Munitionsstand und die Wiederaufnahme nach einem Waffenwechsel.
 - Pumpgun und KSG laden in einzelnen Schritten. Ein erneuter Druck auf die Feuertaste beendet den Vorgang, sobald Munition verfügbar ist. Bei vergrößerter Kapazität werden zusätzliche Patronen in den regulären Ladestufen mitgeführt.
-- Akimbo verwendet versetzte Bewegungen für beide Waffen und zwei Einsetzzeitpunkte. Bereits eingesetzte Munition bleibt bei einer Unterbrechung erhalten.
+- Akimbo hat zwei getrennte Magazine und Munitionsanzeigen. Die linke Maustaste steuert die linke Pistole, die rechte Maustaste die rechte. Während eine Hand nachlädt, kann die andere schießen. Der Messerwechsel nutzt weiterhin eine gemeinsame Wartezeit.
 - Karten, Perks und Schmiedestufen verkürzen die Zeit zusammen um höchstens 40 %. Aufsätze wirken separat. Ein Wechsel mit Restmunition bleibt schneller.
 - Der Test `check_reloads()` prüft alle 32 Modelle und fünf Akimbo-Varianten in der Standardversion und auf Schmiedestufe 20, einschließlich Restmunition, Abbruch und Mitspielermodell.
 
@@ -83,19 +87,22 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 
 - [x] Überlappende Flächen an Gehäusen, Schaftkappen, Visierbrücken, Schienen und Optiken korrigieren. Dazu gehören die Oberseite der MP7 und die Schaftübergänge von P90, AUG, RAM-7 und KSG.
 - [x] Bei der P90 das Magazin seitlich aus der Visierbrücke führen. Bei M249 und PKM klappen Schiene, hinteres Visier und montierte Optik mit dem Deckel auf. Das Korn bleibt am Lauf.
-- [ ] Größen und Materialwirkung von Metall, Polymer und Holz pro Waffe weiter abstimmen. Bewegliche Teile mit allen Aufsätzen auf sichtbare Überschneidungen prüfen.
+- [x] Größen und Materialwirkung von Metall, Polymer und Holz pro Waffe weiter abstimmen. Bewegliche Teile mit allen Aufsätzen auf sichtbare Überschneidungen prüfen.
 - [x] Für jede Waffenklasse einen passenden Nachladeablauf erstellen. Besonderheiten wie einzelne Schrotpatronen, Trommel, Repetieren und zwei Pistolen separat behandeln.
-- [ ] Stützhand an normale, schräge und senkrechte Vordergriffe anpassen. Beim Pumpen muss die Hand dem Vorderschaft folgen.
+- [x] Die Stützhand greift je nach Handschutz, schrägem Griff oder Vertikalgriff unterschiedlich. Mit Zweibein liegt sie hinter der Halterung. Bei der Bizon bestimmt der Durchmesser des Magazins die Handposition.
+- [x] Bei Pumpgun und KSG folgt die Hand dem beweglichen Vorderschaft auch aus Mitspielersicht. Die Bewegungsdauer der Mitspieler wird aus Waffe und Aufsätzen geschätzt.
 - [x] Rückstoß und Rückkehr zum Ziel pro Waffenklasse abstimmen. Beim Zielen bleibt die Waffe an der Schussrichtung der Kamera ausgerichtet.
 - [x] Schrittbewegungen, Sprint und seitliche Neigung beim Sliden auf die Waffenhaltung übertragen.
-- [ ] Die Übergänge beim Springen, Landen und Messern weiter abstimmen.
+- [x] Die Waffe folgt beim Springen und Fallen der vertikalen Geschwindigkeit. Die Landung federt abhängig von der Fallgeschwindigkeit ab. Beim Zielen bleibt die Visierung zentriert. Die Schusswaffe wird beim Messerwechsel abgesenkt.
 - [x] Waffeninspektion mit frei belegbarer Taste ergänzen. Schießen oder Zielen beendet die Inspektion sofort.
   - Standardbelegung ist `I` oder Steuerkreuz links. Die Inspektion dauert 3,25 Sekunden. Bei Akimbo liegt der Fokus nacheinander auf der rechten und linken Waffe.
   - `check_weapon_motion()` prüft die Inspektion und Bewegungsposen für 32 Waffen und fünf Akimbo-Varianten sowie die Rückstoßrückstellung pro Waffenklasse bei 30, 60 und 120 Hz.
-- [ ] Hülsen passend zur Auswurfseite simulieren. Bodenklang nach Material wählen und die Zahl gleichzeitig aktiver Hülsen begrenzen.
+- [x] [Hülsen](Nachtschicht/casings.gd) in der Spielwelt auswerfen und bis zu 16 Modelle wiederverwenden. Pumpguns werfen beim Repetieren aus, Revolver und Doppelflinten beim Öffnen. Die Aufprallklänge unterscheiden Metall, Holz, harte Böden und weiche Flächen. Bei gemeinsam genutzten Bodenflächen wie dem Gelände in Nuketown dient die Position als Näherung.
+- [x] Die [Referenzmischung](tests/casing_mix.gd) für Holzböden, Pflaster, Metall und Schnee einzeln und Metall bei Dauerfeuer angehört. Holz klingt tiefer und kürzer, Metall weniger dominant. Der Vergleich enthält keinen simulierten Raumhall.
 
 **Abnahme**
-Alle Waffen mit Standardausstattung und verfügbaren Griffvarianten durchwechseln. Pro Klasse eine komplette Kampfsequenz bei 30, 60 und 120 Bildern pro Sekunde prüfen. Feuerrate und Munitionsverbrauch müssen gleich bleiben.
+- [x] Alle 32 Standardmodelle und 94 Langwaffen-Griffkombinationen geprüft. 192 Proben mit beweglichen Teilen und unterschiedlichen Aufsätzen lagen unter der Warnschwelle. Pro Waffe wurde zusätzlich ein Bild aus dem Nachladeablauf gesichtet. Stichproben decken nicht jede Kombination und jeden Animationszeitpunkt ab.
+- [x] Für jede der sieben Klassen bei 30, 60 und 120 Hz drei Schüsse, leeres Nachladen und eine halbe Sekunde Folgefeuer simuliert. Der Munitionsverbrauch blieb je Klasse gleich. Die Tests prüfen die Simulation unabhängig von der Bildrate beim Rendern.
 
 ## 2. Zombies und Trefferfeedback
 

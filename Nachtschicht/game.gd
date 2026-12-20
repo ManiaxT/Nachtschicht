@@ -104,6 +104,7 @@ var contact_time=0.0
 var knife_duration=0.52
 var knife_side=1
 var knife_out=false
+var blade_switch=0.
 var knife_stab=false
 var last_swing=-10.0
 var knife_hits=[]
@@ -133,6 +134,7 @@ var game_seed=0
 var test_map=false
 var muzzle_sway=0.0
 var inspect_station=0.
+var casings=preload("res://casings.gd").new()
 var weapon_motion=preload("res://weapon_motion.gd").new()
 var foot_clock=0.0
 var last_threat=0.0
@@ -172,6 +174,7 @@ var editor_hover=-1
 var editor_yaw=-0.52
 var editor_pitch=0.12
 var editor_zoom=1.0
+var editor_element=-1
 var editor_drag=false
 var editor_rig=Node3D.new()
 var editor_pivot=Node3D.new()
@@ -302,6 +305,7 @@ func change(next):
 	hud.queue_redraw()
 
 func clear_guns():
+	casings.delay=0.
 	if held:
 		held.free()
 		held=null
@@ -316,6 +320,7 @@ func clear_puffs():
 	puffs.clear()
 
 func new_map(value):
+	casings.reset()
 	weapon_motion.reset(cam)
 	bob=0.
 	clear_guns()
@@ -335,6 +340,7 @@ func new_map(value):
 	if not blade.get_child_count(): blade.build(yard)
 	blade.visible=false
 	knife_out=false
+	blade_switch=0.
 	knife_time=0
 	contact_time=0
 	knife_hits.clear()
@@ -415,7 +421,17 @@ func equip_attachment(id,slot_name,att_id):
 	return true
 
 func strip_attachments(id):
+	var fracture=weapon_loadout(id).fracture
 	weapon_loadouts[id]=Arsenal.empty_loadout()
+	weapon_loadouts[id].fracture=fracture
+	save()
+
+func select_finish(fracture):
+	var current=weapon_loadout(editor_weapon)
+	current.fracture=fracture
+	weapon_loadouts[editor_weapon]=current
+	if editor_element<0: editor_element=0
+	rebuild_editor_preview()
 	save()
 
 func award_weapon_xp(id,amount):
@@ -441,6 +457,9 @@ func rebuild_editor_preview():
 		editor_preview.free()
 		editor_preview=null
 	var g=R.gun(editor_weapon,weapon_loadout(editor_weapon))
+	if editor_element>=0:
+		g.level=R.FORGE_MAX
+		g.infusion=editor_element
 	editor_preview=Actor.Guns.model(editor_pivot,g,true)
 	var bz=Actor.Guns.bounds_z(g)
 	var span=maxf(0.32,bz.y-bz.x)
@@ -454,6 +473,7 @@ func rebuild_editor_preview():
 		second.position=Vector3(-.045,-.192,.076)
 
 func open_editor():
+	editor_element=-1
 	editor_weapon=clampi(editor_weapon if editor_weapon>=0 else starter,0,R.NAMES.size()-1)
 	editor_group=R.gun(editor_weapon).group
 	editor_slot="optic"
@@ -646,6 +666,7 @@ func equip():
 	refresh_prices()
 	clear_guns()
 	knife_out=false
+	blade_switch=0.
 	shot_left=false
 	next_left=false
 	other_age=1.
@@ -679,14 +700,19 @@ func equip():
 func position_gun():
 	var melee=knife_time>0
 	var t=1.0-knife_time/knife_duration if melee else -1.0
-	blade.visible=knife_out or melee
+	# Hide the swap below the screen edge. Quick strikes keep their original hit window.
+	var draw=1.-blade_switch if knife_out else blade_switch
+	if melee and not knife_out:
+		draw=smoothstep(.0,.20,t)*(1.-smoothstep(.74,1.,t))
+	var lower=1.-absf(2.*draw-1.)
+	view_model.position.y=-view_model.scale.y*.64*lower
+	view_model.rotation.x=-.26*lower
+	blade.visible=draw>=.5
 	held.visible=not blade.visible
 	if left_rig: left_rig.visible=held.visible
 	if blade.visible:
 		blade.pose(t,knife_side,knife_stab,bob,slide_blend)
-		if not knife_out:
-			blade.position.y=-0.5*(1.0-smoothstep(0,0.17,t)+smoothstep(0.76,1.0,t))
-		else: blade.position.y=0
+		blade.position.y=-.018*weapon_motion.rise-.022*weapon_motion.compression
 		blade.position.z=contact_time*0.66
 		aimlight.light_energy=0
 		aimlight.visible=false
@@ -709,14 +735,12 @@ func position_gun():
 	var hip=Actor.Guns.hip_position(g)
 	var ads_z=-0.249 if g.mods.has_scope else (-0.275 if g.atts.optic==3 else (-0.289 if g.atts.optic>0 else (-0.345 if g.group==0 else -0.305)))
 	held.position=hip.lerp(Vector3(0,-sight_height,ads_z),ads)
-	var lift=0.0 if body.is_on_floor() else clampf(body.velocity.y/JUMP_SPEED,-1.,1.)
-	held.position.y-=(lift*.012+landing_dip*.24)*(1.-ads)
 	var lean=muzzle_sway*(1-ads)
 	held.rotation=Vector3((1-ads)*0.048,lean+(1-ads)*(.254 if g.group==0 else .222),lean*.4-(1-ads)*.084)
 	if reload_rig and reload_time<=0: reload_rig.reset()
 	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
 	var cycle=shot_age/minf(0.42,R.shot_delay(g,levels[8]))
-	pump.position.z=(.075 if g.style=="ksg" else .095)*smoothstep(0.22,0.54,cycle)*(1-smoothstep(0.59,0.9,cycle)) if g.style in ["pump","ksg"] else 0.
+	pump.position.z=ReloadRig.pump_travel(g.style,cycle)
 	magazine.position=Vector3.ZERO
 	if Pistol.supported(g):
 		var progress=reload_progress()
@@ -750,7 +774,7 @@ func pose_pistol(g,side,age,model,flare):
 	# A mirrored parent handles handedness. Keep each slide, reload and flash independent.
 	var h=1 if side<0 else 0
 	var recoil=maxf(0.,1.-age*10.)*g.mods.recoil_mul
-	var lower=inspect_station*.08+landing_dip*.24
+	var lower=inspect_station*.08
 	model.position=Vector3(.208+side*muzzle_sway*.35,-.137-lower,-.39)
 	model.rotation=Vector3(.046,.28+side*muzzle_sway,-.12)
 	var ammo_h=g.ammo_l if h==1 else g.ammo_r
@@ -1173,6 +1197,7 @@ func advance_reload(dt):
 			var prev=hand_progress(h)
 			dual_rel_time[h]=maxf(0.,dual_rel_time[h]-step_dt)
 			var prog=hand_progress(h) if dual_rel_time[h]>0. else 1.
+			if g.style=="revolver" and prev<.28 and prog>=.28: casings.empty_chambers(self,g,h==1)
 			if prev<.16 and prog>=.16: audio.play_sfx("mag_out",pitch)
 			if not dual_rel_done[h] and prog>=.705:
 				dual_rel_done[h]=true
@@ -1203,6 +1228,7 @@ func advance_reload(dt):
 	reload_time=maxf(0.,reload_time-dt)
 	var progress=reload_progress() if reload_time>0 else 1.
 	var pitch=clampf(1.18-.073*g.group,.75,1.2)
+	if g.style in casings.MANUAL and previous<.28 and progress>=.28: casings.empty_chambers(self,g,false)
 	if previous<.17 and progress>=.17 and not R.ReloadPlan.tube(g):
 		audio.play_sfx("mag_out",pitch)
 	if g.akimbo and previous<.56 and progress>=.56: audio.play_sfx("mag_out",pitch)
@@ -1229,6 +1255,7 @@ func toggle_blade():
 	weapon_motion.inspect_time=0.
 	if knife_time>0: return
 	knife_out=not knife_out
+	blade_switch=1.-blade_switch
 	reload_time=0
 	clear_dual_reload()
 	zoom=false
@@ -1394,7 +1421,7 @@ func shoot(left=false):
 		other_age=shot_age
 		shot_left=false
 		fire_time=R.shot_delay(g,levels[8])
-	Actor.Guns.eject(left_parts[0] if shot_left else held,g.group,g.id)
+	casings.shot(self,g,shot_left)
 	var muzzle_flash=left_parts[1] if shot_left else flash
 	muzzle_flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
 	var sfx=weapon_sfx(g)
@@ -1853,7 +1880,7 @@ func move_player(input,sprint_key,dt):
 		body.velocity=dash_dir*burst+Vector3.UP*body.velocity.y
 		dash_time=maxf(0.,dash_time-dt)
 
-func update_slide_camera(dt):
+func update_slide_camera(dt,vertical_speed=0.):
 	if dash_time>0 and body.is_on_wall() and body.get_wall_normal().dot(dash_dir)<-.55:
 		dash_time=0
 	if slide_time>0 and body.is_on_wall() and body.get_wall_normal().dot(slide_dir)<-0.64:
@@ -1865,17 +1892,17 @@ func update_slide_camera(dt):
 	if not is_equal_approx(shape.shape.height,height):
 		shape.shape.height=height
 		shape.position.y=height*0.5
+	var landed=body.is_on_floor() and air_time>.12
+	landing_dip=.036*weapon_motion.vertical(dt,body.is_on_floor(),vertical_speed,JUMP_SPEED,landed)
 	if body.is_on_floor():
-		if air_time>0.12:
+		if landed:
 			hop_window=HOP_WINDOW
 			landing_speed=Vector2(body.velocity.x,body.velocity.z).length()
-			landing_dip=0.055
 			foot_clock=0.18
 			audio.play_sfx("step",0.73,0.62)
 		air_time=0
 	else:
 		air_time+=dt
-	landing_dip=move_toward(landing_dip,0.0,dt*0.42)
 	var walk=Vector2(body.velocity.x,body.velocity.z).length() if body.is_on_floor() and not low else 0.0
 	var running=walk>.35 and dash_time<=0
 	var step_length=.23 if sprinting else .34
@@ -1950,6 +1977,7 @@ func step(dt):
 		return
 	if state!="fight" and not (coop.playing and coop.phase=="fight"): return
 	if testing: tick_puffs(dt)
+	casings.tick(self,dt)
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
 	if coop.playing and (state!="fight" or not coop.alive(coop.me)):
@@ -1992,6 +2020,7 @@ func step(dt):
 		if town and absf(offset.y)>1.65: continue
 		offset.y=0
 		if offset.length()<0.82: body.velocity+=offset.normalized()*(0.82-offset.length())*13
+	var vertical_speed=body.velocity.y
 	body.move_and_slide()
 	if body.position.y< (-5.0 if winter else -1.0):
 		body.position=yard.center(last_room)+Vector3.UP
@@ -2002,7 +2031,7 @@ func step(dt):
 		air_time=0
 	var now=yard.room(body.position)
 	if now!=last_room: last_room=now; yard.repath(now)
-	update_slide_camera(dt)
+	update_slide_camera(dt,vertical_speed)
 	var primary=controls.held("fire") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_RIGHT)>0.4
 	# Only a fresh press interrupts shell loading, never sustained auto-fire.
 	if primary and not fire_held and reload_time>0 and R.ReloadPlan.tube(g) and g.ammo>0 and reload_count>0:
@@ -2012,6 +2041,7 @@ func step(dt):
 	var busy=primary or secondary or knife_out or knife_time>0 or reload_time>0
 	weapon_motion.move(dt,body.basis.inverse()*body.velocity,body.is_on_floor(),sprinting,slide_time>0,dash_time>0,zoom,busy)
 	fire_held=primary
+	blade_switch=move_toward(blade_switch,0.,dt/.16)
 	var old_knife=knife_time
 	if knife_out and (primary or secondary): begin_knife(secondary)
 	if knife_time>0:
@@ -2020,8 +2050,10 @@ func step(dt):
 		contact_time-=pause_time
 		knife_time=maxf(0,knife_time-dt+pause_time)
 		sweep_blade(old_t,1-knife_time/knife_duration)
-	var can_shoot=not knife_out and knife_time<=0 and old_knife<=0
+	var can_shoot=not knife_out and knife_time<=0 and old_knife<=0 and blade_switch<=0.
 	if g.akimbo:
+		# Dual triggers tick their own timers, but the knife still uses the shared one.
+		fire_time=maxf(0.,fire_time-dt)
 		var fire_left=controls.held("fire") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
 		var fire_right=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_RIGHT)>0.4
 		trigger_hand(fire_left and can_shoot,true,dt)
@@ -2388,7 +2420,7 @@ func verify():
 		await screenshot("aim")
 		cam.fov=75
 		aim_fraction=0
-		Actor.Guns.eject(held,gun().group)
+		casings.shot(self,gun(),false)
 		kick=1.0
 		shot_age=0.01
 		position_gun()
@@ -2466,6 +2498,9 @@ func verify():
 	if not await check_mystery(take_pictures): return fail("mystery box")
 	if not await check_arrivals(take_pictures): return fail("hatch entry")
 	if not await check_actions(take_pictures): return fail("slide or blade")
+	if not check_grips_and_transitions(): return fail("foregrip or movement transition")
+	if not check_casings(): return fail("ejected casings")
+	if not check_combat_cycle(): return fail("combat cycle")
 	if not check_weapon_motion(): return fail("weapon handling")
 	if not check_pistol_reload(): return fail("pistol reload")
 	if not check_reloads(): return fail("reload profiles")
@@ -2587,8 +2622,9 @@ func check_layout(report):
 func movement_tick(direction,run):
 	var dt=1.0/Engine.physics_ticks_per_second
 	move_player(direction,run,dt)
+	var vertical_speed=body.velocity.y
 	body.move_and_slide()
-	update_slide_camera(dt)
+	update_slide_camera(dt,vertical_speed)
 
 func check_movement():
 	var origin=yard.center(9)+Vector3.BACK*9
@@ -3267,6 +3303,145 @@ func check_actions(take_pictures):
 	print("PASS: sweep, thrust, recovery, door occlusion, ammo, slide height, timed slides, wall stop")
 	return true
 
+func check_casings():
+	for surface in ["metal","wood","stone","soft"]:
+		if not audio.bank.has("case_"+surface): return false
+	var w=R.gun(0,{"stock":4})
+	fill_gun(w)
+	w.reserve=capacity(w)
+	weapons=[w]
+	equip()
+	var before=w.ammo
+	body.velocity=Vector3.ZERO
+	casings.shot(self,w,false)
+	casings.shot(self,w,true)
+	var right=casings.pool[0]
+	var left=casings.pool[1]
+	if cam.global_basis.x.dot(right.velocity)<=0. or cam.global_basis.x.dot(left.velocity)>=0.: return false
+	var origin=right.obj.global_position
+	held.position.x+=.1
+	if not origin.is_equal_approx(right.obj.global_position): return false
+	for i in 90: casings.tick(self,1./60.)
+	if right.hits==0 or left.hits==0 or before!=w.ammo: return false
+	for i in 23: casings.shot(self,w,false)
+	if casings.pool.size()!=casings.LIMIT: return false
+	for i in 141: casings.tick(self,1./60.)
+	for c in casings.pool:
+		if c.obj.visible: return false
+	for id in [3,14]:
+		weapons=[loaded(id)]
+		equip()
+		var cursor=casings.next
+		shoot()
+		if cursor!=casings.next: return false
+		reload_weapon()
+		advance_reload(reload_total*.31)
+		if (cursor+1)%casings.LIMIT!=casings.next or gun().spent_r!=0: return false
+	weapons=[loaded(15)]
+	equip()
+	var cursor=casings.next
+	shoot()
+	if casings.delay<=0. or cursor!=casings.next: return false
+	casings.tick(self,.17)
+	if casings.next==cursor or casings.pool[cursor].velocity.y>=0.: return false
+	print("PASS: casing directions, pump timing, manual extraction, floor contact, pool limit and expiry")
+	return true
+
+func check_grips_and_transitions():
+	start(654)
+	var partner=preload("res://teammate.gd").new()
+	yard.add_child(partner)
+	partner.build(1,"Test")
+	var pose={"pos":body.position,"yaw":0.,"pitch":0.,"flags":0,"out":false,"down":0.}
+	var cases=0
+	for id in range(5,R.NAMES.size()):
+		for under in Arsenal.options_for(id,"underbarrel"):
+			var g=R.gun(id,{"underbarrel":under.id})
+			g.ammo=mag(g)
+			g.reserve=capacity(g)
+			weapons=[g]
+			equip()
+			partner.equip(g)
+			var hand=reload_rig.hand
+			if not hand or not hand.transform.is_finite(): return false
+			if not hand.position.is_equal_approx(partner.reload_rig.hand.position): return false
+			var mount=Actor.Guns.mounts[id]
+			if under.id==4 and hand.position.z<mount.z+.070: return false
+			if under.id==1 and not is_equal_approx(hand.position.y,mount.y-.023): return false
+			if under.id==2 and not is_equal_approx(hand.position.z,mount.z): return false
+			if g.style in ["pump","ksg"]:
+				var wrist=partner.grips[0]
+				var rest=hand.transform
+				var distance=.075 if g.style=="ksg" else .095
+				shot_age=.56*minf(.42,R.shot_delay(g,0))
+				position_gun()
+				partner.fire()
+				partner.tick(pose,partner.pump_period*.56)
+				if hand.get_parent()!=pump or not hand.transform.is_equal_approx(rest): return false
+				if not is_equal_approx(pump.position.z,distance): return false
+				if not is_equal_approx(partner.grips[0].z-wrist.z,distance): return false
+				partner.tick(pose,.5)
+				if not partner.grips[0].is_equal_approx(wrist): return false
+			cases+=1
+	partner.queue_free()
+	for hz in [30,60,120]:
+		var dt=1./hz
+		weapon_motion.reset(cam)
+		for frame in hz/2:
+			weapon_motion.vertical(dt,false,JUMP_SPEED-GRAVITY*frame*dt,JUMP_SPEED,false)
+		if weapon_motion.rise>=0.: return false
+		var peak=0.
+		for frame in hz/2:
+			var dip=weapon_motion.vertical(dt,true,-JUMP_SPEED,JUMP_SPEED,frame==0)
+			peak=maxf(dip,peak)
+		if peak<.97 or peak>1. or absf(weapon_motion.compression)>.001: return false
+	weapons=[R.gun(0,{"stock":4})]
+	fill_gun(gun())
+	gun().reserve=capacity(gun())
+	equip()
+	toggle_blade()
+	for tick in 14: step(1./60.)
+	if not blade.visible or left_rig.visible or held.visible: return false
+	begin_knife()
+	if knife_time<=0.: return false
+	for tick in 37: step(1./60.)
+	toggle_blade()
+	for tick in 14: step(1./60.)
+	if blade.visible or not left_rig.visible or not held.visible: return false
+	if not view_model.position.is_zero_approx() or not view_model.rotation.is_zero_approx(): return false
+	print("PASS: ",cases," foregrip setups, pump tracking in both views, landing at 30/60/120 Hz, Akimbo knife")
+	return true
+
+func check_combat_cycle():
+	# One continuous burst, empty reload and follow-up shot per class.
+	for id in [0,5,11,16,22,26,29]:
+		var expected=-1
+		for hz in [30,60,120]:
+			var dt=1./hz
+			var w=loaded(id)
+			weapons=[w]
+			equip()
+			w.ammo=3
+			w.reserve=mag(w)
+			fire_time=0.
+			for i in hz*4:
+				trigger(true,dt)
+				position_gun()
+				if reload_time>0.: break
+			if w.ammo!=0 or reload_time<=0.: return false
+			for i in hz*10:
+				advance_reload(dt)
+				position_gun()
+				if reload_time<=0.: break
+			if w.ammo!=mag(w) or w.reserve!=0 or w.needs_cycle: return false
+			for i in hz/2:
+				trigger(true,dt)
+				position_gun()
+			if w.ammo>=mag(w) or (expected>=0 and expected!=w.ammo): return false
+			expected=w.ammo
+	print("PASS: fire, empty reload and second burst for seven weapon classes at 30/60/120 Hz")
+	return true
+
 func check_weapon_motion():
 	start(654)
 	var key=InputEventKey.new()
@@ -3588,8 +3763,16 @@ func check_gunsmith(take_pictures):
 		if not support: return false
 		if bare.group>0:
 			var mount=Actor.Guns.mounts[id]
-			if not is_equal_approx(support.position.z,mount.z) or not is_equal_approx(support.position.y,mount.y): return false
-			if absf(mount.z)>=bare.length: return false
+			# The bare glove rests on the housing or magazine, which can
+			# sit above or behind the mounting point of a rail accessory.
+			var expected=Vector3(0,mount.y,mount.z)
+			match bare.style:
+				"bizon": expected=Vector3(0,-.063,-.277)
+				"p90": expected=Vector3(0,-.067,-.229)
+				"m249": expected.y=-.036
+				"flak","railgun": expected.y=-.014
+			if not support.position.is_equal_approx(expected): return false
+			if maxf(absf(mount.z),absf(support.position.z))>=bare.length: return false
 	if seen_styles.size()!=R.NAMES.size(): return false
 	if equip_attachment(16,"optic",1): return false
 	var base_m4=loaded(16)
@@ -3624,11 +3807,14 @@ func check_gunsmith(take_pictures):
 	var cfg=ConfigFile.new()
 	var test_xp={16:5100,0:0}
 	var test_load={16:weapon_loadout(16),0:{"optic":2,"muzzle":0,"underbarrel":0,"magazine":0,"stock":0}}
+	test_load[17]={"fracture":true}
 	Arsenal.write_to(cfg,test_xp,test_load)
 	var copy=ConfigFile.new()
 	if copy.parse(cfg.encode_to_text())!=OK: return false
 	var restored=Arsenal.restore_from(copy)
 	if restored.xp.get(16,0)!=5100 or restored.loadouts.has(0): return false
+	if not restored.loadouts.get(17,{}).get("fracture",false) or restored.loadouts[16].fracture: return false
+	if Arsenal.equipped_count(restored.loadouts[17])!=0: return false
 	if restored.loadouts.get(16,{}).get("optic",0)!=4: return false
 	menu()
 	open_editor()
