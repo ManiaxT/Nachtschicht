@@ -7,26 +7,27 @@ const FORGE_MAX = 20
 const REINFUSE_PRICE = 2500
 const TINT = ["61e6ff","ff642b","eb5cff","52ffc2","ffc456"]
 const ELEMENT_EFFECT = ["Frostnova","Flächenbrand","Kettenblitz","Druckwelle","Durchschlag"]
-const PREFIX = ["Frost","Glut","Sturm","Schall","Stahl"]
-# Each weapon keeps its own call sign beneath the element and forge rank.
-const CALLSIGN = [
-	"feder","zahn","dorn","falke","kralle",
-	"biss","stachel","natter","reißer","wirbel","speer",
-	"brecher","hammer","hagel","geist","walze",
-	"anker","jäger","wind","wacht","splitter","wolf",
-	"blick","lanze","stern","rabe",
-	"faust","kette","titan","kern","schwarm","schlag"]
+# Each weapon receives its own creative Pack-a-Punch name without an element prefix.
+const PAP_NAMES = [
+	"Glockenspiel","Blutschwur","Silberzunge","Henkersrad","Wüstenfürst",
+	"Kugelhagel","Sägezahn","Sternenregen","Reißwolf","Stahlbüffel","Alpensturm",
+	"Knochenbrecher","Höllenrachen","Bleigewitter","Zwillingstod","Schädelspalter",
+	"Walküre","Roter Zar","Narbenmacher","Stahlphönix","Rammbock","Silberwolf",
+	"Seelenbohrer","Armageddon","Totenstille","Scharfrichter",
+	"Kettensäge","Eisendrache","Höllenhund",
+	"Supernova","Dornenkrone","Donnerhall"]
 const MARK = ["","I","II","III","IV","V","VI","VII","VIII","IX","X",
 	"XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]
 const PERKS = ["Schnellzug","Ladehilfe","Taktgeber","Regeneration","Vitalität","Selbstrettung"]
 const PRICES = [1500,1500,2000,2000,3000,3000]
 const NAMES = [
-	"Möwe 9","Flut 45","Eisen 7","Lotse 38","Orkan 50",
-	"Riff MP","Hummel","Natter","Mündung","Taifun","Sturm 9",
-	"Brandung","Dock 12","Regen","Klabauter","Breitseite",
-	"Anker 16","Lee 44","Boreas","Fjord","Treibgut","Seewolf",
-	"Ferne","Harpon","Stern 80","Kormoran",
-	"Walross","Kette 90","Ballast","Impuls","Nadelsturm","Donnerrohr"]
+	"Glock 17","Colt M1911","Beretta M9","Colt Python","Desert Eagle",
+	"HK MP5","KRISS Vector","FN P90","HK MP7","PP-19 Bizon","Steyr AUG",
+	"Remington 870","Origin-12","AA-12","Browning 725","Kel-Tec KSG",
+	"M4A1","AK-47","FN SCAR-H","HK433","IWI Tavor","SIG MCX",
+	"AI AX50","Kar98k","CheyTac M200","Mk 14 EBR",
+	"M249 SAW","PKM","HK MG36",
+	"XM-99 Railgun","XM-30 Flechette","M32 Flak-40"]
 const CLASS_NAMES = ["Pistole","SMG","Schrotflinte","Sturmgewehr","Präzision","MG","Spezial"]
 const RPM = [
 	390,365,345,320,290,
@@ -96,8 +97,8 @@ static func forge_price(level):
 	if level>=FORGE_MAX: return 0
 	return 2500+800*level+25*level*level
 
-static func forge_name(id,infusion,level):
-	return PREFIX[infusion]+CALLSIGN[id]+" "+MARK[level]
+static func forge_name(id,_infusion,level):
+	return PAP_NAMES[id]+" "+MARK[level]
 
 static func forge(g,infusion):
 	if infusion<0 or infusion>=ELEMENTS.size(): return false

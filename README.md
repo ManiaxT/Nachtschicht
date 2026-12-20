@@ -123,7 +123,7 @@ Das mintgrüne und das gelbe Haus erkennst du an den gestreiften Markisen, bepfl
 
 Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Beide Häuser haben Innen- und Außentreppen sowie je vier springbare Fenster. Der rote Laster hat hinten und beidseitig offene Ladekanten; der Schulbus ist durch die Heck- und Seitentür begehbar. Die Westgarage (Strom) kostet 600 Punkte, Ostgarage (Schmiede) und Feuerwache (Mystery Box) je 950 Punkte.
 
-Pro Partie gibt es acht Wandkäufe (`Riff MP` im Startbereich 10, `Brandung` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sechs Getränkeautomaten stehen in eigenen Bereichen ohne Waffenwand.
+Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sechs Getränkeautomaten stehen in eigenen Bereichen ohne Waffenwand.
 
 ## Resonanzschmiede & Pack-a-Punch-Camos (Dark Matter)
 

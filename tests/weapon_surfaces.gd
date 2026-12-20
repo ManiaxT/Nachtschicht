@@ -7,7 +7,7 @@ const PRESETS=[
 	{"optic":2,"underbarrel":2,"muzzle":2,"stock":2,"magazine":2},
 	{"optic":4,"underbarrel":1,"muzzle":3,"stock":3,"magazine":3},
 	{"optic":1,"underbarrel":3,"muzzle":1,"stock":1,"magazine":1},
-	{"optic":3,"muzzle":4},
+	{"optic":3,"muzzle":4,"underbarrel":4},
 ]
 
 func _initialize():

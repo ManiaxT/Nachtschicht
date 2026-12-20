@@ -327,7 +327,7 @@ func tick(p,dt):
 		for i in 2:
 			var model=guns[i]
 			model.transform=Transform3D.IDENTITY
-			ReloadRig.dual(model,progress,i==1,revolver,bool(p.flags&128),kick*10.)
+			ReloadRig.dual(model,progress,i==1,revolver,bool(p.flags&128),kick*10.,true)
 			if i:
 				model.transform=Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3(-.383,0,0))*model.transform
 			grips[1-i]=model.transform*dual_grips[i]

@@ -264,11 +264,13 @@ func click(p,step=1):
 			elif act.begins_with("ed_grp/"):
 				g.editor_group=int(act.trim_prefix("ed_grp/"))
 				g.editor_weapon=Arsenal.group_ids(g.editor_group)[0]
+				if not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
 				g.editor_hover=-1
 				g.rebuild_editor_preview()
 				g.audio.play_sfx("draw",1.0)
 			elif act.begins_with("ed_wpn/"):
 				g.editor_weapon=int(act.trim_prefix("ed_wpn/"))
+				if not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
 				g.editor_hover=-1
 				g.rebuild_editor_preview()
 				g.audio.play_sfx("draw",1.05)
@@ -499,7 +501,7 @@ func draw_editor(g):
 		txt(wx+10,wy+20,R.NAMES[wid],16,t.accent if sel else t.text,font)
 		txt(wx+ww-8,wy+19,"LVL %d"%prog.level,13,t.accent2,mono,1)
 		txt(wx+10,wy+36,spec.tag,11,t.muted,font)
-		txt(wx+ww-8,wy+36,"%d/%d"%[eq_n,Arsenal.SLOTS.size()],11,t.accent if eq_n>0 else t.muted,mono,1)
+		txt(wx+ww-8,wy+36,"%d/%d"%[eq_n,Arsenal.available_slots(wid).size()],11,t.accent if eq_n>0 else t.muted,mono,1)
 		rect(wx+10,wy+46,ww-20,3,t.bar_bg)
 		var ratio=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
 		rect(wx+10,wy+46,(ww-20)*ratio,3,t.accent if prog.maxed else t.accent2)
@@ -518,42 +520,53 @@ func draw_editor(g):
 	rect(sx+sw-176,sy+52,160*xp_ratio,5,t.accent)
 	ink(sx+16,sy+sh-14,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",12,t.muted,mono)
 	var active_load=g.weapon_loadout(w_id)
+	var avail_count=Arsenal.available_slots(w_id).size()
 	for s_idx in Arsenal.SLOTS.size():
 		var sl=Arsenal.SLOTS[s_idx]
+		var sl_avail=Arsenal.slot_available(w_id,sl)
 		var eq_opt=Arsenal.option_by_id(w_id,sl,active_load[sl])
-		tab_btn(32+s_idx*176,496,168,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,eq_opt.name,t)
+		var sub_lbl=eq_opt.name if sl_avail else "Nicht verfügbar"
+		tab_btn(32+s_idx*176,496,168,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,sub_lbl,t)
 	tab_btn(1088,496,160,38,"ALLE ENTFERNEN","ed_strip",false,"",t)
 	var opts=Arsenal.options_for(w_id,g.editor_slot)
+	var slot_usable=Arsenal.slot_available(w_id,g.editor_slot)
 	var hovered_opt=null
 	g.editor_hover=-1
-	for o_idx in opts.size():
-		var opt=opts[o_idx]
-		var pitch=floori(1224./opts.size())
-		var cx=32+o_idx*pitch; var cy=544; var cw=pitch-8; var ch=152
-		var r=Rect2(cx,cy,cw,ch)
-		var hover=r.has_point(mouse)
-		if hover:
-			g.editor_hover=opt.id
-			hovered_opt=opt
-		var unlocked=opt.req<=w_prog.level
-		var equipped=active_load[g.editor_slot]==opt.id
-		styled_panel(cx,cy,cw,ch,t,equipped or (hover and unlocked),t.accent if equipped else (t.accent2 if hover and unlocked else (t.border_dim if unlocked else t.danger)),7.0)
-		rect(cx+4,cy,cw-8,4,t.accent if equipped else (t.accent2 if unlocked and hover else (t.border_dim if unlocked else t.danger)))
-		txt(cx+12,cy+28,opt.name,16,t.text if unlocked else t.muted,font)
-		var status_txt="AUSGERÜSTET" if equipped else ("BEREIT" if unlocked else "LVL %d NÖTIG"%opt.req)
-		var status_col=t.accent if equipped else (t.accent2 if unlocked else t.danger)
-		txt(cx+12,cy+48,status_txt,12,status_col,mono)
-		draw_multiline_string(font,Vector2(cx+12,cy+72),opt.desc,HORIZONTAL_ALIGNMENT_LEFT,cw-24,13,-1,t.text if unlocked else t.muted)
-		if not unlocked: txt(cx+12,cy+ch-14,"Durch Abschüsse freischalten",11,t.muted,font)
-		elif equipped: txt(cx+12,cy+ch-14,"Aktiv im Durchlauf",11,t.accent,font)
-		else: txt(cx+12,cy+ch-14,"Klicken zum Ausrüsten",11,t.accent2,font)
-		buttons.append([r,"ed_att/"+str(opt.id)])
+	if not slot_usable:
+		styled_panel(32,544,1216,152,t,false,t.border_dim,7.0)
+		rect(36,544,1208,4,t.border_dim)
+		txt(48,578,Arsenal.SLOT_NAMES[g.editor_slot].to_upper()+"  ·  NICHT VERFÜGBAR",18,t.muted,heading)
+		draw_multiline_string(font,Vector2(48,608),Arsenal.slot_lock_reason(w_id,g.editor_slot),HORIZONTAL_ALIGNMENT_LEFT,1180,14,-1,t.text)
+		txt(48,678,"Diese Bauart bietet keine Befestigung für diesen Aufsatzplatz.",12,t.muted,font)
+	else:
+		for o_idx in opts.size():
+			var opt=opts[o_idx]
+			var pitch=floori(1224./opts.size())
+			var cx=32+o_idx*pitch; var cy=544; var cw=pitch-8; var ch=152
+			var r=Rect2(cx,cy,cw,ch)
+			var hover=r.has_point(mouse)
+			if hover:
+				g.editor_hover=opt.id
+				hovered_opt=opt
+			var unlocked=opt.req<=w_prog.level
+			var equipped=active_load[g.editor_slot]==opt.id
+			styled_panel(cx,cy,cw,ch,t,equipped or (hover and unlocked),t.accent if equipped else (t.accent2 if hover and unlocked else (t.border_dim if unlocked else t.danger)),7.0)
+			rect(cx+4,cy,cw-8,4,t.accent if equipped else (t.accent2 if unlocked and hover else (t.border_dim if unlocked else t.danger)))
+			txt(cx+12,cy+28,opt.name,16,t.text if unlocked else t.muted,font)
+			var status_txt="AUSGERÜSTET" if equipped else ("BEREIT" if unlocked else "LVL %d NÖTIG"%opt.req)
+			var status_col=t.accent if equipped else (t.accent2 if unlocked else t.danger)
+			txt(cx+12,cy+48,status_txt,12,status_col,mono)
+			draw_multiline_string(font,Vector2(cx+12,cy+72),opt.desc,HORIZONTAL_ALIGNMENT_LEFT,cw-24,13,-1,t.text if unlocked else t.muted)
+			if not unlocked: txt(cx+12,cy+ch-14,"Durch Abschüsse freischalten",11,t.muted,font)
+			elif equipped: txt(cx+12,cy+ch-14,"Aktiv im Durchlauf",11,t.accent,font)
+			else: txt(cx+12,cy+ch-14,"Klicken zum Ausrüsten",11,t.accent2,font)
+			buttons.append([r,"ed_att/"+str(opt.id)])
 	var preview_load=active_load.duplicate()
 	if hovered_opt!=null: preview_load[g.editor_slot]=hovered_opt.id
 	var base_gun=R.gun(w_id)
 	var bars=Arsenal.stat_bars(base_gun,preview_load,g.career.damage_multiplier(base_gun.group))
 	txt(956,114,"WAFFENWERTE",17,t.text,heading)
-	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / %d AUFSÄTZE"%[Arsenal.equipped_count(active_load),Arsenal.SLOTS.size()]),11,t.accent2 if hovered_opt!=null else t.accent,mono,1)
+	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / %d AUFSÄTZE"%[Arsenal.equipped_count(active_load),avail_count]),11,t.accent2 if hovered_opt!=null else t.accent,mono,1)
 	rect(956,124,288,1,t.border_dim)
 	for b_idx in bars.size():
 		var st=bars[b_idx]

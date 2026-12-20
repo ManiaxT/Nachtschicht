@@ -60,22 +60,26 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 		m.cyl(Vector3(0,-.016,-.184),.0052,.108,C,H.CHROME,I,12)
 		for j in 5: m.box(Vector3(0,.032,-.128-j*.026),Vector3(.013,.007,.012),D,H.STEEL,.0008)
 		# Curved spur hammer on bolt pivot.
-		bolt.extrude_side([[-.012,.016],[.004,.016],[.008,.030],[.015,.038],[.009,.042],[.001,.035],[-.010,.028]],.0055,trim,H.BRASS,.0015)
-		# Fluted 6-shot cylinder with brass rims & silver primers.
-		mag.cyl(Vector3(0,-.006,-.088),.0275,.060,spec.upper,H.STEEL,I,30,.003)
-		for k in 6:
-			var ang=k*TAU/6.
-			var cpos=Vector3(cos(ang)*.015,-.006+sin(ang)*.015,-.057)
-			mag.cyl(cpos,.0065,.0035,A,H.BRASS,I,12)
-			mag.cyl(cpos+Z*.0019,.0024,.0008,C,H.CHROME,I,8)
-			var f=Basis(Z,ang+PI/6.)
-			mag.box(Vector3(0,-.006,-.088)+f.x*.026,Vector3(.006,.009,.042),D,H.STEEL,.0015,f,.0008,2)
-		if mag_id==2 or mag_id==3:
-			mag.ring(Vector3(0,-.006,-.088),.0305,.0275,.010,trim,H.BRASS,I,26)
+		bolt.extrude_side([[-.012,.016],[.004,.016],[.008,.030],[.015,.038],[.009,.042],[.001,.035],[-.010,.028]],.0055,C if stock_id==2 else trim,H.CHROME if stock_id==2 else H.BRASS,.0015)
+		if stock_id==2:
+			bolt.ring(Vector3(0,.034,.009),.008,.004,.006,trim,H.BRASS,S,14)
+		# Fluted 6-shot (or 8-shot) cylinder with brass rims & silver primers.
+		var chambers=8 if mag_id==2 else 6
+		var cyl_r=.0295 if mag_id==2 else .0275
+		var rim_r=.0175 if mag_id==2 else .015
+		mag.cyl(Vector3(0,-.006,-.088),cyl_r,.060,spec.upper,H.STEEL,I,32,.003)
+		for k in chambers:
+			var ang=k*TAU/chambers
+			var cpos=Vector3(cos(ang)*rim_r,-.006+sin(ang)*rim_r,-.057)
+			mag.cyl(cpos,.0058 if mag_id==2 else .0065,.0035,A,H.BRASS,I,12)
+			mag.cyl(cpos+Z*.0019,.0022,.0008,C,H.CHROME,I,8)
+			var f=Basis(Z,ang+PI/chambers)
+			mag.box(Vector3(0,-.006,-.088)+f.x*(cyl_r-.0015),Vector3(.006,.008,.042),D,H.STEEL,.0015,f,.0008,2)
+		if mag_id==2:
+			mag.ring(Vector3(0,-.006,-.088),cyl_r+.0022,cyl_r-.0005,.009,trim,H.BRASS,I,26)
 		if opt_id>0:
 			m.box(Vector3(0,ry-.004,-.074),Vector3(.026,.009,.100),B,H.STEEL,.002,I,.001,2)
-		P.muzzle_attachment(m,Vector3(0,.015,-l),.014,muz_id,trim)
-		P.underbarrel_attachment(m,g,ub_id,-.026,-l+.058)
+		P.muzzle_attachment(m,Vector3(0,.015,-l),.014,muz_id,trim,"revolver")
 		if opt_id==0: P.iron_sights(m,-.036,.036,-l+.020,.032,h,style,trim)
 		return
 	# Semi-auto pistols: slim frame, dust-cover rail, takedown lever, magazine, distinct sculpted slide!
@@ -90,8 +94,9 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 	var r_len=maxf(.032,r_back-r_front)
 	var r_c=(r_back+r_front)*.5
 	var p_ub_z=r_c
-	m.box(Vector3(0,f_bot-.005,r_c),Vector3(fw*1.75,.010,r_len),G,H.STEEL,.0025,I,.0012,3)
-	for j in 3: m.box(Vector3(0,f_bot-.009,r_front+.014+j*((r_len-.028)*.5)),Vector3(fw*1.65,.003,.007),D,H.RUBBER)
+	if style!="m1911":
+		m.box(Vector3(0,f_bot-.005,r_c),Vector3(fw*1.75,.010,r_len),G,H.STEEL,.0025,I,.0012,3)
+		for j in 3: m.box(Vector3(0,f_bot-.009,r_front+.014+j*((r_len-.028)*.5)),Vector3(fw*1.65,.003,.007),D,H.RUBBER)
 	for s in [-1,1]:
 		m.cyl(Vector3(s*(fw+.0006),-.022,-.086),.0042,.0025,L,H.STEEL,S,12)
 		m.box(Vector3(s*(fw+.0006),-.018,-.056),Vector3(.032,.006,.0035),G,H.STEEL,.002,S,.0008)
@@ -282,8 +287,8 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			P.barrel_with_crown(m,-.28,-l,.008,.0105,B,"p90",muz_id,trim)
 			bolt.box(Vector3(.024,.012,-.21),Vector3(.008,.012,.032),G,H.STEEL,.002)
 			# Translucent amber top horizontal 5.7mm magazine resting flush at y=0.044..0.058!
-			var mh=.020 if mag_id==3 else .014
-			mag.box(Vector3(0,.044+mh*.5,-.152),Vector3(.038 if mag_id==3 else .034,mh,.204),"9c6e2c",H.GLASS,.004,I,.002,3)
+			var mh=.020 if mag_id==2 else .014
+			mag.box(Vector3(0,.044+mh*.5,-.152),Vector3(.038 if mag_id==2 else .034,mh,.204),"9c6e2c",H.GLASS,.004,I,.002,3)
 			mag.cyl(Vector3(0,.050,-.068),.014,.015,D,H.RUBBER,V,16,.0015)
 			rear_z=-.068; front_z=-.258; front_y=ry; ub_z=-.255; ub_y=-.058; side_x=.022
 		"mp7":
@@ -320,11 +325,6 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			for j in 7: mag.ring(Vector3(0,-.036,-.170-j*.034),m_rad+.0018,m_rad-.002,.0035,trim,H.BRASS,I,24)
 			mag.box(Vector3(0,-.016,-.394),Vector3(.024,.028,.018),B,H.STEEL,.003)
 			P.barrel_with_crown(m,-.26,-l,.008,.0105,B,"bizon",muz_id,trim)
-			# Receiver-mounted underbarrel cradle keeps grips off the removable helical drum.
-			if ub_id in [1,2]:
-				for s in [-1,1]:
-					m.box(Vector3(s*.032,-.046,-.220),Vector3(.005,.048,.056),B,H.STEEL,.0015)
-				m.box(Vector3(0,-.068,-.220),Vector3(.068,.007,.060),B,H.STEEL,.0015)
 			rear_z=-.110; front_z=-l+.036; front_y=.018; ub_z=-.220; ub_y=-.070; side_x=.022
 		_:
 			# AUG-9 sculpted two-tone bullpup chassis with rear mag & anchored front sight!

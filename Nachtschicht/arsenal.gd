@@ -15,44 +15,44 @@ const GROUP_RANGES = [[0, 5], [5, 11], [11, 16], [16, 22], [22, 26], [26, 29], [
 
 const SPECS = [
 	# Pistolen (0..4)
-	{"style":"glock","tag":"Taktik-Pistole (X16)","body":"242a30","upper":"363e46","accent":"6d7882","furniture":"1b1f23","trim":"c49b57","wood":false,"bullpup":false},
-	{"style":"m1911","tag":"Klassik .45 (1911)","body":"5b6268","upper":"8a9298","accent":"c99c58","furniture":"744127","trim":"d2a85f","wood":true,"bullpup":false},
-	{"style":"beretta","tag":"Offener Schlitten (M9)","body":"232c35","upper":"2b3744","accent":"9ca8b0","furniture":"1c2024","trim":"78a8a0","wood":false,"bullpup":false},
-	{"style":"revolver","tag":"Schwerer Revolver (.357)","body":"606870","upper":"78818a","accent":"c99a54","furniture":"6a371f","trim":"d1a050","wood":true,"bullpup":false},
-	{"style":"deagle","tag":"Großkaliber (.50 GS)","body":"202428","upper":"a2aab0","accent":"d8a454","furniture":"191c20","trim":"d5a454","wood":false,"bullpup":false},
+	{"style":"glock","tag":"Taktik-Pistole · 9 mm","body":"242a30","upper":"363e46","accent":"6d7882","furniture":"1b1f23","trim":"c49b57","wood":false,"bullpup":false},
+	{"style":"m1911","tag":"Klassik-Pistole · .45 ACP","body":"5b6268","upper":"8a9298","accent":"c99c58","furniture":"744127","trim":"d2a85f","wood":true,"bullpup":false},
+	{"style":"beretta","tag":"Dienstpistole · 9 mm","body":"232c35","upper":"2b3744","accent":"9ca8b0","furniture":"1c2024","trim":"78a8a0","wood":false,"bullpup":false},
+	{"style":"revolver","tag":"Schwerer Revolver · .357","body":"606870","upper":"78818a","accent":"c99a54","furniture":"6a371f","trim":"d1a050","wood":true,"bullpup":false},
+	{"style":"deagle","tag":"Großkaliber · .50 AE","body":"202428","upper":"a2aab0","accent":"d8a454","furniture":"191c20","trim":"d5a454","wood":false,"bullpup":false},
 	# SMGs (5..10)
-	{"style":"mp5","tag":"Kompakt-MP (MP5)","body":"1f252b","upper":"2c333b","accent":"7f8b92","furniture":"1b1f23","trim":"b58c52","wood":false,"bullpup":false},
-	{"style":"vector","tag":"Schnellfeuer-MP (Vector)","body":"262b31","upper":"343a42","accent":"c98241","furniture":"1d2126","trim":"d88e46","wood":false,"bullpup":false},
-	{"style":"p90","tag":"Bullpup-PDW (P90)","body":"343d38","upper":"424d46","accent":"b28a48","furniture":"282f2b","trim":"73b8a6","wood":false,"bullpup":true},
-	{"style":"mp7","tag":"Taktik-PDW (MP7)","body":"293036","upper":"3b444c","accent":"7a9aa6","furniture":"1e2328","trim":"9fb0b5","wood":false,"bullpup":false},
-	{"style":"bizon","tag":"Helix-MP (PP-19 Bizon)","body":"25292c","upper":"353b40","accent":"9c6d42","furniture":"202427","trim":"c38b4e","wood":false,"bullpup":false},
-	{"style":"aug_smg","tag":"Bullpup-MP (AUG-9)","body":"5e5744","upper":"2c3238","accent":"b89a64","furniture":"4d4738","trim":"85b59f","wood":false,"bullpup":true},
+	{"style":"mp5","tag":"Kompakt-MP · 9 mm","body":"1f252b","upper":"2c333b","accent":"7f8b92","furniture":"1b1f23","trim":"b58c52","wood":false,"bullpup":false},
+	{"style":"vector","tag":"Schnellfeuer-MP · .45 ACP","body":"262b31","upper":"343a42","accent":"c98241","furniture":"1d2126","trim":"d88e46","wood":false,"bullpup":false},
+	{"style":"p90","tag":"Bullpup-PDW · 5,7 mm","body":"343d38","upper":"424d46","accent":"b28a48","furniture":"282f2b","trim":"73b8a6","wood":false,"bullpup":true},
+	{"style":"mp7","tag":"Taktik-PDW · 4,6 mm","body":"293036","upper":"3b444c","accent":"7a9aa6","furniture":"1e2328","trim":"9fb0b5","wood":false,"bullpup":false},
+	{"style":"bizon","tag":"Helix-MP · 9 mm","body":"25292c","upper":"353b40","accent":"9c6d42","furniture":"202427","trim":"c38b4e","wood":false,"bullpup":false},
+	{"style":"aug_smg","tag":"Bullpup-MP · 9 mm","body":"5e5744","upper":"2c3238","accent":"b89a64","furniture":"4d4738","trim":"85b59f","wood":false,"bullpup":true},
 	# Schrotflinten (11..15)
-	{"style":"pump","tag":"Pump-Action (M680)","body":"23282d","upper":"353c44","accent":"c9974c","furniture":"7c4024","trim":"cfa054","wood":true,"bullpup":false},
-	{"style":"origin12","tag":"Kastenmagazin (Origin 12)","body":"222930","upper":"36404a","accent":"82a8b2","furniture":"1d2125","trim":"8eb5be","wood":false,"bullpup":false},
-	{"style":"aa12","tag":"Trommel-Schrot (JAK-12)","body":"3b423c","upper":"4a534b","accent":"c48745","furniture":"2b302c","trim":"c98d4c","wood":false,"bullpup":false},
-	{"style":"double_barrel","tag":"Doppelflinte (725)","body":"2c3035","upper":"434950","accent":"d1a154","furniture":"7a3e22","trim":"d4a659","wood":true,"bullpup":false},
-	{"style":"ksg","tag":"Doppelrohr-Bullpup (KSG)","body":"645947","upper":"2b3137","accent":"b89868","furniture":"4f4638","trim":"74b8a8","wood":false,"bullpup":true},
+	{"style":"pump","tag":"Pump-Action · Kal. 12","body":"23282d","upper":"353c44","accent":"c9974c","furniture":"7c4024","trim":"cfa054","wood":true,"bullpup":false},
+	{"style":"origin12","tag":"Kastenmagazin · Kal. 12","body":"222930","upper":"36404a","accent":"82a8b2","furniture":"1d2125","trim":"8eb5be","wood":false,"bullpup":false},
+	{"style":"aa12","tag":"Automatik-Flinte · Kal. 12","body":"3b423c","upper":"4a534b","accent":"c48745","furniture":"2b302c","trim":"c98d4c","wood":false,"bullpup":false},
+	{"style":"double_barrel","tag":"Bockdoppelflinte · Kal. 12","body":"2c3035","upper":"434950","accent":"d1a154","furniture":"7a3e22","trim":"d4a659","wood":true,"bullpup":false},
+	{"style":"ksg","tag":"Doppelrohr-Bullpup · Kal. 12","body":"645947","upper":"2b3137","accent":"b89868","furniture":"4f4638","trim":"74b8a8","wood":false,"bullpup":true},
 	# Sturmgewehre (16..21)
-	{"style":"m4","tag":"Taktik-Karabiner (M4A1)","body":"293037","upper":"39424b","accent":"8f7d63","furniture":"6c5e4a","trim":"b8965d","wood":false,"bullpup":false},
-	{"style":"ak47","tag":"Sturmgewehr (AK-47)","body":"23272b","upper":"32373d","accent":"b88a4a","furniture":"7c3b21","trim":"c6914b","wood":true,"bullpup":false},
-	{"style":"scar","tag":"Schweres Gewehr (SCAR-H)","body":"282c30","upper":"9c8564","accent":"b8a07c","furniture":"8c7656","trim":"c5a468","wood":false,"bullpup":false},
-	{"style":"kilo","tag":"M-LOK Gewehr (Kilo 141)","body":"2b333a","upper":"454f57","accent":"74afa4","furniture":"23282d","trim":"7ec2b4","wood":false,"bullpup":false},
-	{"style":"ram7","tag":"Bullpup-Gewehr (RAM-7)","body":"434d3e","upper":"262c28","accent":"a6976c","furniture":"363f32","trim":"89c4a6","wood":false,"bullpup":true},
-	{"style":"m13","tag":"Spezial-Karabiner (M13)","body":"1e2328","upper":"2b323a","accent":"b7824b","furniture":"1a1e22","trim":"c89054","wood":false,"bullpup":false},
+	{"style":"m4","tag":"Taktik-Karabiner · 5,56 mm","body":"293037","upper":"39424b","accent":"8f7d63","furniture":"6c5e4a","trim":"b8965d","wood":false,"bullpup":false},
+	{"style":"ak47","tag":"Sturmgewehr · 7,62 mm","body":"23272b","upper":"32373d","accent":"b88a4a","furniture":"7c3b21","trim":"c6914b","wood":true,"bullpup":false},
+	{"style":"scar","tag":"Kampfgewehr · 7,62 mm","body":"282c30","upper":"9c8564","accent":"b8a07c","furniture":"8c7656","trim":"c5a468","wood":false,"bullpup":false},
+	{"style":"kilo","tag":"M-LOK Gewehr · 5,56 mm","body":"2b333a","upper":"454f57","accent":"74afa4","furniture":"23282d","trim":"7ec2b4","wood":false,"bullpup":false},
+	{"style":"ram7","tag":"Bullpup-Gewehr · 5,56 mm","body":"434d3e","upper":"262c28","accent":"a6976c","furniture":"363f32","trim":"89c4a6","wood":false,"bullpup":true},
+	{"style":"m13","tag":"Spezial-Karabiner · 5,56 mm","body":"1e2328","upper":"2b323a","accent":"b7824b","furniture":"1a1e22","trim":"c89054","wood":false,"bullpup":false},
 	# Präzision (22..25)
-	{"style":"ax50","tag":"Anti-Materiel (AX-50)","body":"786953","upper":"23282d","accent":"b89864","furniture":"5c503f","trim":"caa468","wood":false,"bullpup":false},
-	{"style":"kar98","tag":"Repetiergewehr (Kar98k)","body":"6b3a20","upper":"242a31","accent":"b68e4d","furniture":"6b3a20","trim":"c59b56","wood":true,"bullpup":false},
-	{"style":"hdr","tag":"Langstrecken-Sniper (HDR)","body":"2d3439","upper":"46504b","accent":"8aa69e","furniture":"22282b","trim":"7cc2b5","wood":false,"bullpup":false},
-	{"style":"ebr14","tag":"Taktik-DMR (EBR-14)","body":"5b646b","upper":"2c333a","accent":"a8b2b8","furniture":"32383e","trim":"c69a57","wood":false,"bullpup":false},
+	{"style":"ax50","tag":"Anti-Materiel · .50 BMG","body":"786953","upper":"23282d","accent":"b89864","furniture":"5c503f","trim":"caa468","wood":false,"bullpup":false},
+	{"style":"kar98","tag":"Repetiergewehr · 7,92 mm","body":"6b3a20","upper":"242a31","accent":"b68e4d","furniture":"6b3a20","trim":"c59b56","wood":true,"bullpup":false},
+	{"style":"hdr","tag":"Langstrecken-Sniper · .408","body":"2d3439","upper":"46504b","accent":"8aa69e","furniture":"22282b","trim":"7cc2b5","wood":false,"bullpup":false},
+	{"style":"ebr14","tag":"Taktik-DMR · 7,62 mm","body":"5b646b","upper":"2c333a","accent":"a8b2b8","furniture":"32383e","trim":"c69a57","wood":false,"bullpup":false},
 	# MG (26..28)
-	{"style":"m249","tag":"Gurt-MG (Bruen Mk9)","body":"2b3238","upper":"3b444c","accent":"c7954b","furniture":"4a513e","trim":"d2a052","wood":false,"bullpup":false},
-	{"style":"pkm","tag":"Schweres MG (PKM)","body":"333b37","upper":"444d48","accent":"c99249","furniture":"6d3d22","trim":"cc964d","wood":true,"bullpup":false},
-	{"style":"holger","tag":"Doppeltrommel-MG (Holger)","body":"22272c","upper":"343c44","accent":"938268","furniture":"292e34","trim":"a69375","wood":false,"bullpup":false},
+	{"style":"m249","tag":"Gurt-MG · 5,56 mm","body":"2b3238","upper":"3b444c","accent":"c7954b","furniture":"4a513e","trim":"d2a052","wood":false,"bullpup":false},
+	{"style":"pkm","tag":"Schweres MG · 7,62 mm","body":"333b37","upper":"444d48","accent":"c99249","furniture":"6d3d22","trim":"cc964d","wood":true,"bullpup":false},
+	{"style":"holger","tag":"Doppeltrommel-MG · 5,56 mm","body":"22272c","upper":"343c44","accent":"938268","furniture":"292e34","trim":"a69375","wood":false,"bullpup":false},
 	# Spezial (29..31)
-	{"style":"railgun","tag":"Impuls-Railgun (Tempest)","body":"242e38","upper":"374552","accent":"52e6ff","furniture":"1d252d","trim":"d29c4a","wood":false,"bullpup":false},
-	{"style":"needler","tag":"Nadelkarabiner (Sturm)","body":"2b2834","upper":"3e394a","accent":"ff8247","furniture":"211f28","trim":"6ee5d8","wood":false,"bullpup":false},
-	{"style":"flak","tag":"Flak-Werfer (Donner)","body":"373330","upper":"4b4440","accent":"e07b3a","furniture":"292523","trim":"d49a4e","wood":false,"bullpup":false}
+	{"style":"railgun","tag":"Impuls-Railgun · 12 MJ","body":"242e38","upper":"374552","accent":"52e6ff","furniture":"1d252d","trim":"d29c4a","wood":false,"bullpup":false},
+	{"style":"needler","tag":"Nadelkarabiner · Kristall","body":"2b2834","upper":"3e394a","accent":"ff8247","furniture":"211f28","trim":"6ee5d8","wood":false,"bullpup":false},
+	{"style":"flak","tag":"Flak-Werfer · 40 mm","body":"373330","upper":"4b4440","accent":"e07b3a","furniture":"292523","trim":"d49a4e","wood":false,"bullpup":false}
 ]
 
 static func gun_group(id: int) -> int:
@@ -129,60 +129,244 @@ static func _opt(opt_id: int, name: String, req: int, desc: String, overrides: D
 
 static func options_for(id: int, slot: String) -> Array:
 	var group = gun_group(id)
+	var style = spec(id).style
+	var bullpup = spec(id).bullpup
 	var pistol = group == 0
 	var out = []
 	match slot:
 		"optic":
 			out.append(_opt(0, "Kimme & Korn", 1, "Standard-Visierung\nSchnellstes Zielen"))
 			out.append(_opt(1, "Reflexvisier", 4 if group == 4 else 2, "Offenes Rotpunktvisier\n-8 % Streuung", {"spread_mul": 0.92, "has_glass": true}))
-			if group != 4:
-				out.append(_opt(2, "Holo-Visier", 6 if group in [0, 2] else 5, "Gepanzertes Ringvisier\n-14 % Streuung · -4 % ADS", {"spread_mul": 0.86, "ads_mul": 0.96, "has_glass": true}))
-			if group in [1, 3, 4, 5, 6]:
-				out.append(_opt(3, "Taktik-Optik 2×", 8 if group == 1 else 7, "2× Vergrößerung\n-20 % Streuung · +8 % Kopf", {"spread_mul": 0.80, "head_mul": 1.08, "ads_mul": 0.92, "zoom_fov": 50.0, "has_glass": true}))
-			if group in [3, 4, 5, 6]:
+			if (group in [1, 3, 5, 6]) or (group == 2 and style != "double_barrel") or style == "ebr14":
+				out.append(_opt(2, "Holo-Visier", 6 if group == 2 else 5, "Gepanzertes Ringvisier\n-14 % Streuung · -4 % ADS", {"spread_mul": 0.86, "ads_mul": 0.96, "has_glass": true}))
+			if style in ["revolver", "deagle"] or group in [1, 3, 4, 5] or style in ["railgun", "needler"]:
+				var req2 = 6 if style in ["revolver", "deagle"] else (8 if group == 1 else 7)
+				out.append(_opt(3, "Taktik-Optik 2×", req2, "2× Vergrößerung\n-20 % Streuung · +8 % Kopf", {"spread_mul": 0.80, "head_mul": 1.08, "ads_mul": 0.92, "zoom_fov": 50.0, "has_glass": true}))
+			if group in [3, 4] or style in ["holger", "railgun"]:
 				out.append(_opt(4, "Zielfernrohr 4×", 2 if group == 4 else 9, "Scharfschützen-Optik\n-28 % Streuung · +15 % Kopf", {"spread_mul": 0.72, "head_mul": 1.15, "ads_mul": 0.85, "zoom_fov": 42.0, "has_glass": true, "has_scope": true}))
 		"muzzle":
-			out.append(_opt(0, "Standard", 1, "Werks-Mündung\nKeine Modifikation"))
-			out.append(_opt(1, "Kompensator", 3, "-20 % Rückstoß\n-10 % Streuung", {"recoil_mul": 0.80, "spread_mul": 0.90}))
-			out.append(_opt(2, "Schalldämpfer", 6, "Gedämpft · -14 % Streuung\n+10 % Fernschaden", {"spread_mul": 0.86, "long_dmg_mul": 1.10, "recoil_mul": 0.90, "suppressed": true}))
-			out.append(_opt(3, "Schwere Bremse", 9, "+10 % Schaden · -22 % Streuung\n+1 Durchschlag", {"dmg_mul": 1.10, "spread_mul": 0.78, "pierce_add": 1, "ads_mul": 0.94}))
-			out.append(_opt(4, "Wirbeldämpfer", 35, "-35 % Rückstoß · gedämpft\n+12 % Feuerrate · -10 % ADS", {"suppressed":true,"recoil_mul":.65,"rpm_mul":1.12,"ads_mul":.9}))
+			if style == "revolver":
+				out.append(_opt(0, "Standard-Lauf", 1, "Werks-Lauf\nKeine Modifikation"))
+				out.append(_opt(1, "Portierter Lauf", 3, "-22 % Rückstoß\n-12 % Streuung", {"recoil_mul": 0.78, "spread_mul": 0.88}))
+				out.append(_opt(2, "Match-Lauf", 6, "-18 % Streuung · -10 % Rückstoß\n+10 % Fernschaden", {"spread_mul": 0.82, "long_dmg_mul": 1.10, "recoil_mul": 0.90}))
+				out.append(_opt(3, "Magnum-Bremse", 9, "+12 % Schaden · -22 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.12, "spread_mul": 0.78, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Laufgewicht Pro", 35, "-35 % Rückstoß · +12 % Feuerrate\nSchwerer Ausgleich · -8 % ADS", {"recoil_mul": 0.65, "rpm_mul": 1.12, "ads_mul": 0.92}))
+			elif style == "double_barrel":
+				out.append(_opt(0, "Standard-Läufe", 1, "Offene Läufe\nKeine Modifikation"))
+				out.append(_opt(1, "Vollchoke", 3, "-24 % Streuung\n+12 % Fernschaden", {"spread_mul": 0.76, "long_dmg_mul": 1.12}))
+				out.append(_opt(2, "Doppel-Komp.", 6, "-22 % Rückstoß\n-14 % Streuung", {"recoil_mul": 0.78, "spread_mul": 0.86}))
+				out.append(_opt(3, "Brecher-Mündung", 9, "+12 % Schaden · -18 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.12, "spread_mul": 0.82, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Wettkampf-Choke", 35, "-32 % Streuung · +15 % Fernschaden\n+10 % Feuerrate · -8 % ADS", {"spread_mul": 0.68, "long_dmg_mul": 1.15, "rpm_mul": 1.10, "ads_mul": 0.92}))
+			elif group == 2:
+				out.append(_opt(0, "Standard", 1, "Werks-Mündung\nKeine Modifikation"))
+				out.append(_opt(1, "Vollchoke", 3, "-22 % Streuung\n+12 % Fernschaden", {"spread_mul": 0.78, "long_dmg_mul": 1.12}))
+				out.append(_opt(2, "Schrot-Dämpfer", 6, "Gedämpft · -16 % Streuung\n+10 % Fernschaden", {"spread_mul": 0.84, "long_dmg_mul": 1.10, "recoil_mul": 0.90, "suppressed": true}))
+				out.append(_opt(3, "Brecher-Mündung", 9, "+10 % Schaden · -20 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.10, "spread_mul": 0.80, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Wirbeldämpfer", 35, "-35 % Rückstoß · gedämpft\n+12 % Feuerrate · -10 % ADS", {"suppressed": true, "recoil_mul": 0.65, "rpm_mul": 1.12, "ads_mul": 0.90}))
+			elif style == "flak":
+				out.append(_opt(0, "Standard-Trichter", 1, "Werks-Mündung\nKeine Modifikation"))
+				out.append(_opt(1, "Fokus-Trichter", 3, "-22 % Streuung\n+15 % Fernschaden", {"spread_mul": 0.78, "long_dmg_mul": 1.15}))
+				out.append(_opt(2, "Flak-Bremse", 6, "-24 % Rückstoß\n-14 % Streuung", {"recoil_mul": 0.76, "spread_mul": 0.86}))
+				out.append(_opt(3, "Splitter-Trichter", 9, "+12 % Schaden · -18 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.12, "spread_mul": 0.82, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Rückstoß-Dämpfer", 35, "-35 % Rückstoß · +14 % Feuerrate\nSchwere Mündung · -10 % ADS", {"recoil_mul": 0.65, "rpm_mul": 1.14, "ads_mul": 0.90}))
+			elif style in ["railgun", "needler"]:
+				out.append(_opt(0, "Standard-Schienen" if style == "railgun" else "Standard-Emitter", 1, "Werks-Mündung\nKeine Modifikation"))
+				out.append(_opt(1, "Feld-Stabilisator", 3, "-20 % Rückstoß\n-10 % Streuung", {"recoil_mul": 0.80, "spread_mul": 0.90}))
+				out.append(_opt(2, "Phasen-Dämpfer", 6, "Gedämpft · -14 % Streuung\n+10 % Fernschaden", {"spread_mul": 0.86, "long_dmg_mul": 1.10, "recoil_mul": 0.90, "suppressed": true}))
+				out.append(_opt(3, "Beschleuniger", 9, "+10 % Schaden · -22 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.10, "spread_mul": 0.78, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Resonanz-Dämpfer", 35, "-35 % Rückstoß · gedämpft\n+12 % Feuerrate · -10 % ADS", {"suppressed": true, "recoil_mul": 0.65, "rpm_mul": 1.12, "ads_mul": 0.90}))
+			else:
+				out.append(_opt(0, "Standard", 1, "Werks-Mündung\nKeine Modifikation"))
+				out.append(_opt(1, "Kompensator", 3, "-20 % Rückstoß\n-10 % Streuung", {"recoil_mul": 0.80, "spread_mul": 0.90}))
+				out.append(_opt(2, "Schalldämpfer", 6, "Gedämpft · -14 % Streuung\n+10 % Fernschaden", {"spread_mul": 0.86, "long_dmg_mul": 1.10, "recoil_mul": 0.90, "suppressed": true}))
+				out.append(_opt(3, "Schwere Bremse", 9, "+10 % Schaden · -22 % Streuung\n+1 Durchschlag · -6 % ADS", {"dmg_mul": 1.10, "spread_mul": 0.78, "pierce_add": 1, "ads_mul": 0.94}))
+				out.append(_opt(4, "Wirbeldämpfer", 35, "-35 % Rückstoß · gedämpft\n+12 % Feuerrate · -10 % ADS", {"suppressed": true, "recoil_mul": 0.65, "rpm_mul": 1.12, "ads_mul": 0.90}))
 		"underbarrel":
-			out.append(_opt(0, "Standard", 1, "Freie Unterlaufschiene" if pistol else "Freier Handschutz"))
-			if pistol:
+			if style in ["revolver", "m1911", "double_barrel", "kar98"]:
+				out.append(_opt(0, "Nicht verfügbar", 1, slot_lock_reason(id, slot)))
+			elif pistol:
+				out.append(_opt(0, "Standard", 1, "Freie Unterlaufschiene"))
 				out.append(_opt(1, "Kompakt-Laser", 4, "-24 % Hüftstreuung\n+15 % ADS-Tempo", {"hip_spread_mul": 0.76, "ads_mul": 1.15, "has_laser": true}))
 				out.append(_opt(2, "Laufgewicht", 7, "-25 % Rückstoß\n-15 % Streuung", {"recoil_mul": 0.75, "spread_mul": 0.85}))
 				out.append(_opt(3, "Taktik-Laser Pro", 10, "-32 % Hüftstreuung · +20 % ADS\n-10 % Streuung", {"hip_spread_mul": 0.68, "ads_mul": 1.20, "spread_mul": 0.90, "has_laser": true}))
+			elif style in ["p90", "bizon", "pump"]:
+				out.append(_opt(0, "Standard", 1, "Freie Seitenschiene"))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 6, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
+			elif style in ["ax50", "hdr"]:
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
+				out.append(_opt(4, "Zweibein", 4, "-30 % Rückstoß · -20 % Streuung\nStabile Auflage · -6 % ADS", {"recoil_mul": 0.70, "spread_mul": 0.80, "ads_mul": 0.94}))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
+			elif style == "ebr14":
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
+				out.append(_opt(1, "Angewink. Griff", 4, "+20 % ADS-Tempo\n-10 % Streuung", {"ads_mul": 1.20, "spread_mul": 0.90}))
+				out.append(_opt(4, "Zweibein", 7, "-30 % Rückstoß · -20 % Streuung\nStabile Auflage · -6 % ADS", {"recoil_mul": 0.70, "spread_mul": 0.80, "ads_mul": 0.94}))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
+			elif style in ["m249", "pkm"]:
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
+				out.append(_opt(4, "Zweibein", 4, "-30 % Rückstoß · -20 % Streuung\nStabile Auflage · -6 % ADS", {"recoil_mul": 0.70, "spread_mul": 0.80, "ads_mul": 0.94}))
+				out.append(_opt(2, "Vertikalgriff", 7, "-25 % Rückstoß\n-16 % Streuung", {"recoil_mul": 0.75, "spread_mul": 0.84}))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
+			elif style == "holger":
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
+				out.append(_opt(1, "Angewink. Griff", 4, "+20 % ADS-Tempo\n-10 % Streuung", {"ads_mul": 1.20, "spread_mul": 0.90}))
+				out.append(_opt(2, "Vertikalgriff", 6, "-25 % Rückstoß\n-16 % Streuung", {"recoil_mul": 0.75, "spread_mul": 0.84}))
+				out.append(_opt(4, "Zweibein", 8, "-30 % Rückstoß · -20 % Streuung\nStabile Auflage · -6 % ADS", {"recoil_mul": 0.70, "spread_mul": 0.80, "ads_mul": 0.94}))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
+			elif style == "flak":
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
+				out.append(_opt(2, "Schwerer Griff", 5, "-25 % Rückstoß\n-16 % Streuung", {"recoil_mul": 0.75, "spread_mul": 0.84}))
+				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
 			else:
+				out.append(_opt(0, "Standard", 1, "Freier Handschutz"))
 				out.append(_opt(1, "Angewink. Griff", 4, "+20 % ADS-Tempo\n-10 % Streuung", {"ads_mul": 1.20, "spread_mul": 0.90}))
 				out.append(_opt(2, "Vertikalgriff", 7, "-25 % Rückstoß\n-16 % Streuung", {"recoil_mul": 0.75, "spread_mul": 0.84}))
 				out.append(_opt(3, "PEQ-Taktik-Laser", 10, "-30 % Hüftstreuung · +18 % ADS\nSichtbarer Laserstrahl", {"hip_spread_mul": 0.70, "ads_mul": 1.18, "has_laser": true}))
 		"magazine":
-			out.append(_opt(0, "Standard-Magazin", 1, "Werks-Kapazität\nNormales Nachladen"))
-			out.append(_opt(1, "Schnellmagazin", 3, "-22 % Nachladezeit\nSchneller Wechsel", {"reload_mul": 0.78}))
-			out.append(_opt(2, "Erw. Magazin", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
-			out.append(_opt(3, "Trommel-Magazin", 8, "+50 % Magazin · +25 % Reserve\n-10 % Nachladezeit", {"mag_mul": 1.50, "reserve_mul": 1.25, "reload_mul": 0.90}))
+			match style:
+				"revolver":
+					out.append(_opt(0, "6-Schuss-Trommel", 1, "Werks-Trommel\nNormales Nachladen"))
+					out.append(_opt(1, "Schnelllader", 3, "-22 % Nachladezeit\nSchneller Trommelwechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "8-Schuss-Trommel", 6, "+35 % Kapazität · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				"pump", "ksg":
+					out.append(_opt(0, "Standard-Röhre", 1, "Werks-Kapazität\nEinzelladung"))
+					out.append(_opt(1, "Schnelllade-Klappe", 3, "-22 % Nachladezeit\nFlüssiges Nachladen", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Verlängerte Röhre", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				"double_barrel":
+					out.append(_opt(0, "Standard-Kammer", 1, "Klassischer Kipplauf\nNormales Nachladen"))
+					out.append(_opt(1, "Schnell-Ejektor", 3, "-22 % Nachladezeit\nAutomatischer Auswurf", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Schaft-Patronengurt", 6, "+35 % Reserve · -12 % Nachladen\nDirekter Patronenzugriff", {"reserve_mul": 1.35, "reload_mul": 0.88}))
+				"aa12":
+					out.append(_opt(0, "Standard-Trommel", 1, "Werks-Trommel\nNormales Nachladen"))
+					out.append(_opt(1, "Kastenmagazin", 3, "-24 % Nachladezeit · +10 % ADS\nHandlicher Wechsel", {"reload_mul": 0.76, "ads_mul": 1.10}))
+					out.append(_opt(2, "32er-Großtrommel", 6, "+45 % Magazin · +25 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.45, "reserve_mul": 1.25, "reload_mul": 1.06}))
+				"kar98":
+					out.append(_opt(0, "Internes Magazin", 1, "Werks-Kapazität\nNormales Nachladen"))
+					out.append(_opt(1, "Ladestreifen", 3, "-22 % Nachladezeit\nSchnelle Ladestreifen", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Grabenmagazin", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				"p90":
+					out.append(_opt(0, "50er-Magazin", 1, "Oberes P90-Magazin\nNormales Nachladen"))
+					out.append(_opt(1, "Schnellmagazin", 3, "-22 % Nachladezeit\nGriffiger Wechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Hochkapazitäts-Mag.", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				"bizon":
+					out.append(_opt(0, "Standard-Helix", 1, "Helix-Zylinder\nNormales Nachladen"))
+					out.append(_opt(1, "Schnell-Helix", 3, "-22 % Nachladezeit\nSchneller Wechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Lange Helix", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+					out.append(_opt(3, "Schwere Helix", 8, "+50 % Magazin · +25 % Reserve\n-10 % Nachladezeit", {"mag_mul": 1.50, "reserve_mul": 1.25, "reload_mul": 0.90}))
+				"m249", "pkm":
+					out.append(_opt(0, "Standard-Gurtkasten", 1, "Werks-Gurtkasten\nNormales Nachladen"))
+					out.append(_opt(1, "Leicht-Gurtbeutel", 3, "-24 % Nachladezeit · +10 % ADS\nSchneller Gurtwechsel", {"reload_mul": 0.76, "ads_mul": 1.10}))
+					out.append(_opt(2, "Großer Gurtkasten", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+					out.append(_opt(3, "Doppeltrommel-Gurt", 8, "+50 % Magazin · +25 % Reserve\n-10 % Nachladezeit", {"mag_mul": 1.50, "reserve_mul": 1.25, "reload_mul": 0.90}))
+				"holger":
+					out.append(_opt(0, "Doppeltrommel", 1, "Werks-Doppeltrommel\nNormales Nachladen"))
+					out.append(_opt(1, "30er-Schnellmag.", 3, "-24 % Nachladezeit · +12 % ADS\nSchlankes Kastenmagazin", {"reload_mul": 0.76, "ads_mul": 1.12}))
+					out.append(_opt(2, "Große Doppeltrommel", 6, "+45 % Magazin · +25 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.45, "reserve_mul": 1.25, "reload_mul": 1.06}))
+				"railgun":
+					out.append(_opt(0, "Standard-Zelle", 1, "Werks-Energiezelle\nNormales Nachladen"))
+					out.append(_opt(1, "Schnellwechsel-Zelle", 3, "-22 % Nachladezeit\nSchneller Zellenwechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Hochkapazitäts-Zelle", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				"needler":
+					out.append(_opt(0, "Kristallblock", 1, "Standard-Nadelsatz\nNormales Nachladen"))
+					out.append(_opt(1, "Schnell-Kristalle", 3, "-22 % Nachladezeit\nSchneller Kristallwechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Doppel-Kristallblock", 6, "+40 % Magazin · +25 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.40, "reserve_mul": 1.25, "reload_mul": 1.06}))
+				"flak":
+					out.append(_opt(0, "4-Kammer-Trommel", 1, "Werks-Drehtrommel\nNormales Nachladen"))
+					out.append(_opt(1, "Schnell-Trommel", 3, "-22 % Nachladezeit\nSchneller Trommelwechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "6-Kammer-Trommel", 6, "+50 % Magazin · +25 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.50, "reserve_mul": 1.25, "reload_mul": 1.06}))
+				"m1911", "beretta", "deagle", "mp7", "aug_smg", "ram7", "ax50", "hdr":
+					out.append(_opt(0, "Standard-Magazin", 1, "Werks-Kapazität\nNormales Nachladen"))
+					out.append(_opt(1, "Schnellmagazin", 3, "-22 % Nachladezeit\nSchneller Wechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Erw. Magazin", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+				_:
+					out.append(_opt(0, "Standard-Magazin", 1, "Werks-Kapazität\nNormales Nachladen"))
+					out.append(_opt(1, "Schnellmagazin", 3, "-22 % Nachladezeit\nSchneller Wechsel", {"reload_mul": 0.78}))
+					out.append(_opt(2, "Erw. Magazin", 6, "+35 % Magazin · +20 % Reserve\n+6 % Nachladezeit", {"mag_mul": 1.35, "reserve_mul": 1.20, "reload_mul": 1.06}))
+					out.append(_opt(3, "Trommel-Magazin", 8, "+50 % Magazin · +25 % Reserve\n-10 % Nachladezeit", {"mag_mul": 1.50, "reserve_mul": 1.25, "reload_mul": 0.90}))
 		"stock":
-			out.append(_opt(0, "Standard", 1, "Werks-Griff & Schaft"))
-			out.append(_opt(1, "Gummigriff", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))
 			if pistol:
-				out.append(_opt(2, "Leichter Schlitten", 5, "+8 % Feuerrate · +18 % ADS\n+12 % Zieltempo", {"rpm_mul": 1.08, "ads_mul": 1.18, "ads_move_mul": 1.12}))
+				out.append(_opt(0, "Standard", 1, "Werks-Griff & Mechanik"))
+				out.append(_opt(1, "Gummigriff", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))
+				if style == "revolver":
+					out.append(_opt(2, "Sport-Hahn", 5, "+8 % Feuerrate · +18 % ADS\n+12 % Zieltempo", {"rpm_mul": 1.08, "ads_mul": 1.18, "ads_move_mul": 1.12}))
+				else:
+					out.append(_opt(2, "Leichter Schlitten", 5, "+8 % Feuerrate · +18 % ADS\n+12 % Zieltempo", {"rpm_mul": 1.08, "ads_mul": 1.18, "ads_move_mul": 1.12}))
 				out.append(_opt(3, "Match-Abzug", 8, "+10 % Kopf · -18 % Rückstoß\n-12 % Streuung", {"head_mul": 1.10, "recoil_mul": 0.82, "spread_mul": 0.88}))
+				out.append(_opt(4, "Akimbo", 12, "Zwei Pistolen · +70 % Feuerrate\nDoppelmagazin · nur Hüftfeuer\n+55 % Hüftstreuung", {"mag_mul": 2., "rpm_mul": 1.7, "hip_spread_mul": 1.55, "reload_mul": 1.25}))
+			elif bullpup or style == "aa12":
+				out.append(_opt(0, "Standard", 1, "Werks-Gehäuse & Polster"))
+				out.append(_opt(1, "Grip-Tape" if style == "p90" else "Gummigriff", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))
+				out.append(_opt(2, "Leichte Schaftkappe", 5, "+22 % ADS · +18 % Zieltempo\n+5 % Feuerrate", {"ads_mul": 1.22, "ads_move_mul": 1.18, "rpm_mul": 1.05}))
+				out.append(_opt(3, "Wangenauflage", 8, "-22 % Rückstoß · -14 % Streuung\n+10 % Kopfschaden", {"recoil_mul": 0.78, "spread_mul": 0.86, "head_mul": 1.10}))
+				out.append(_opt(4, "Sturmgriff", 12, "-25 % Hüftstreuung\n+20 % Zieltempo · +8 % Feuerrate", {"hip_spread_mul": 0.75, "ads_move_mul": 1.20, "rpm_mul": 1.08}))
+			elif style in ["pump", "double_barrel", "kar98"]:
+				out.append(_opt(0, "Walnuss-Schaft", 1, "Klassischer Holzschaft"))
+				out.append(_opt(1, "Griff-Tape", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))
+				var short_name = "Karabiner-Schaft" if style == "kar98" else "Abgesägter Schaft"
+				out.append(_opt(2, short_name, 5, "+24 % ADS · +20 % Zieltempo\n+6 % Feuerrate", {"ads_mul": 1.24, "ads_move_mul": 1.20, "rpm_mul": 1.06}))
+				var heavy_name = "Scharfschützen-Schaft" if style == "kar98" else "Match-Holzschaft"
+				out.append(_opt(3, heavy_name, 8, "-22 % Rückstoß · -14 % Streuung\n+10 % Kopfschaden", {"recoil_mul": 0.78, "spread_mul": 0.86, "head_mul": 1.10}))
+				out.append(_opt(4, "Sturmgriff", 12, "-25 % Hüftstreuung\n+20 % Zieltempo · +8 % Feuerrate", {"hip_spread_mul": 0.75, "ads_move_mul": 1.20, "rpm_mul": 1.08}))
 			else:
+				out.append(_opt(0, "Standard", 1, "Werks-Griff & Schaft"))
+				out.append(_opt(1, "Gummigriff", 4, "+22 % ADS-Tempo\n-8 % Rückstoß", {"ads_mul": 1.22, "recoil_mul": 0.92}))
 				out.append(_opt(2, "Skelett-Schaft", 5, "+22 % ADS · +18 % Zieltempo\n+5 % Feuerrate", {"ads_mul": 1.22, "ads_move_mul": 1.18, "rpm_mul": 1.05}))
 				out.append(_opt(3, "Taktik-Schaft", 8, "-22 % Rückstoß · -14 % Streuung\n+10 % Kopfschaden", {"recoil_mul": 0.78, "spread_mul": 0.86, "head_mul": 1.10}))
-			if pistol:
-				out.append(_opt(4,"Akimbo",12,"Zwei Pistolen · +70 % Feuerrate\nDoppelmagazin · nur Hüftfeuer\n+55 % Hüftstreuung",{"mag_mul":2.,"rpm_mul":1.7,"hip_spread_mul":1.55,"reload_mul":1.25}))
-			else:
-				out.append(_opt(4,"Sturmgriff",12,"-25 % Hüftstreuung\n+20 % Zieltempo · +8 % Feuerrate",{"hip_spread_mul":.75,"ads_move_mul":1.2,"rpm_mul":1.08}))
+				out.append(_opt(4, "Sturmgriff", 12, "-25 % Hüftstreuung\n+20 % Zieltempo · +8 % Feuerrate", {"hip_spread_mul": 0.75, "ads_move_mul": 1.20, "rpm_mul": 1.08}))
 		"ammo":
-			out.append(_opt(0,"Standard",1,"Normale Munition"))
-			out.append(_opt(1,"Hohlspitz",15,"+28 % Kopfschaden",{"head_mul":1.28}))
-			out.append(_opt(2,"Hartkern",25,"+2 Durchschlag\n+8 % Rückstoß",{"pierce_add":2,"recoil_mul":1.08}))
-			out.append(_opt(3,"Hochgeschwindigkeit",45,"+35 % Fernschaden\n-15 % Streuung",{"long_dmg_mul":1.35,"spread_mul":.85}))
-			out.append(_opt(4,"Überdruck",70,"+22 % Schaden\n+12 % Rückstoß",{"dmg_mul":1.22,"recoil_mul":1.12}))
-			out.append(_opt(5,"Meisterladung",100,"+25 % Schaden · +1 Durchschlag\n+15 % Reserve",{"dmg_mul":1.25,"pierce_add":1,"reserve_mul":1.15}))
+			if group == 2:
+				out.append(_opt(0, "Standard-Schrot", 1, "Normale 12/70-Schrotladung"))
+				out.append(_opt(1, "Präzisions-Schrot", 15, "+28 % Kopfschaden\n-12 % Streuung", {"head_mul": 1.28, "spread_mul": 0.88}))
+				out.append(_opt(2, "Flechette-Schrot", 25, "+2 Durchschlag · +15 % Fernschaden\n+8 % Rückstoß", {"pierce_add": 2, "long_dmg_mul": 1.15, "recoil_mul": 1.08}))
+				out.append(_opt(3, "Flintenlaufgeschoss", 45, "-38 % Streuung · +35 % Fernschaden\n+10 % Kopfschaden", {"spread_mul": 0.62, "long_dmg_mul": 1.35, "head_mul": 1.10}))
+				out.append(_opt(4, "Magnum-Schrot", 70, "+22 % Schaden\n+12 % Rückstoß", {"dmg_mul": 1.22, "recoil_mul": 1.12}))
+				out.append(_opt(5, "Wolfram-Ladung", 100, "+25 % Schaden · +1 Durchschlag\n+15 % Reserve", {"dmg_mul": 1.25, "pierce_add": 1, "reserve_mul": 1.15}))
+			elif style == "railgun":
+				out.append(_opt(0, "Standard-Impuls", 1, "Normale Magnet-Bolzen"))
+				out.append(_opt(1, "Präzisions-Bolzen", 15, "+28 % Kopfschaden", {"head_mul": 1.28}))
+				out.append(_opt(2, "Wolfram-Penetrator", 25, "+2 Durchschlag\n+8 % Rückstoß", {"pierce_add": 2, "recoil_mul": 1.08}))
+				out.append(_opt(3, "Hyper-Ladung", 45, "+35 % Fernschaden\n-15 % Streuung", {"long_dmg_mul": 1.35, "spread_mul": 0.85}))
+				out.append(_opt(4, "Überstrom-Kern", 70, "+22 % Schaden\n+12 % Rückstoß", {"dmg_mul": 1.22, "recoil_mul": 1.12}))
+				out.append(_opt(5, "Resonanz-Kern", 100, "+25 % Schaden · +1 Durchschlag\n+15 % Reserve", {"dmg_mul": 1.25, "pierce_add": 1, "reserve_mul": 1.15}))
+			elif style == "needler":
+				out.append(_opt(0, "Standard-Kristalle", 1, "Normale Flechette-Kristalle"))
+				out.append(_opt(1, "Splitter-Nadeln", 15, "+28 % Kopfschaden", {"head_mul": 1.28}))
+				out.append(_opt(2, "Panzer-Kristalle", 25, "+2 Durchschlag\n+8 % Rückstoß", {"pierce_add": 2, "recoil_mul": 1.08}))
+				out.append(_opt(3, "Hochdruck-Nadeln", 45, "+35 % Fernschaden\n-15 % Streuung", {"long_dmg_mul": 1.35, "spread_mul": 0.85}))
+				out.append(_opt(4, "Instabile Kristalle", 70, "+22 % Schaden\n+12 % Rückstoß", {"dmg_mul": 1.22, "recoil_mul": 1.12}))
+				out.append(_opt(5, "Meister-Kristalle", 100, "+25 % Schaden · +1 Durchschlag\n+15 % Reserve", {"dmg_mul": 1.25, "pierce_add": 1, "reserve_mul": 1.15}))
+			elif style == "flak":
+				out.append(_opt(0, "Standard-Schrapnell", 1, "Normale 40mm-Flak-Ladung"))
+				out.append(_opt(1, "Kopf-Schrapnell", 15, "+28 % Kopfschaden\n-10 % Streuung", {"head_mul": 1.28, "spread_mul": 0.90}))
+				out.append(_opt(2, "Panzer-Schrapnell", 25, "+2 Durchschlag\n+8 % Rückstoß", {"pierce_add": 2, "recoil_mul": 1.08}))
+				out.append(_opt(3, "Bündel-Schrapnell", 45, "+35 % Fernschaden\n-25 % Streuung", {"long_dmg_mul": 1.35, "spread_mul": 0.75}))
+				out.append(_opt(4, "Überdruck-Flak", 70, "+22 % Schaden\n+12 % Rückstoß", {"dmg_mul": 1.22, "recoil_mul": 1.12}))
+				out.append(_opt(5, "Meister-Flak", 100, "+25 % Schaden · +1 Durchschlag\n+15 % Reserve", {"dmg_mul": 1.25, "pierce_add": 1, "reserve_mul": 1.15}))
+			else:
+				out.append(_opt(0, "Standard", 1, "Normale Munition"))
+				out.append(_opt(1, "Hohlspitz", 15, "+28 % Kopfschaden", {"head_mul": 1.28}))
+				out.append(_opt(2, "Hartkern", 25, "+2 Durchschlag\n+8 % Rückstoß", {"pierce_add": 2, "recoil_mul": 1.08}))
+				out.append(_opt(3, "Hochgeschwindigkeit", 45, "+35 % Fernschaden\n-15 % Streuung", {"long_dmg_mul": 1.35, "spread_mul": 0.85}))
+				out.append(_opt(4, "Überdruck", 70, "+22 % Schaden\n+12 % Rückstoß", {"dmg_mul": 1.22, "recoil_mul": 1.12}))
+				out.append(_opt(5, "Meisterladung", 100, "+25 % Schaden · +1 Durchschlag\n+15 % Reserve", {"dmg_mul": 1.25, "pierce_add": 1, "reserve_mul": 1.15}))
 	return out
+
+static func slot_available(id: int, slot: String) -> bool:
+	return options_for(id, slot).size() > 1
+
+static func available_slots(id: int) -> Array:
+	var out = []
+	for sl in SLOTS:
+		if slot_available(id, sl): out.append(sl)
+	return out
+
+static func slot_lock_reason(id: int, slot: String) -> String:
+	if slot != "underbarrel": return "Für diese Waffe nicht verfügbar"
+	match spec(id).style:
+		"revolver": return "Kein Unterlauf\nAusstoßerstange unter dem Lauf"
+		"m1911": return "Kein Unterlauf\nKlassisches Gehäuse ohne Schiene"
+		"double_barrel": return "Kein Unterlauf\nKlassischer Walnuss-Vorderschaft"
+		"kar98": return "Kein Unterlauf\nKlassischer Vollschaft ohne Schiene"
+	return "Für diese Waffe nicht verfügbar"
 
 static func option_by_id(id: int, slot: String, opt_id: int) -> Dictionary:
 	var opts = options_for(id, slot)

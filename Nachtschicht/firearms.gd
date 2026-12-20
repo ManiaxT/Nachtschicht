@@ -23,8 +23,16 @@ static func pivot(parent):
 	parent.add_child(child)
 	return child
 
-static func muzzle_extra(atts):
-	match int(atts.get("muzzle",0)):
+static func muzzle_extra(atts,style=""):
+	var m=int(atts.get("muzzle",0))
+	if m==0: return 0.
+	if style=="double_barrel":
+		return [.0,.036,.044,.052,.058][clampi(m,0,4)]
+	if style=="revolver":
+		return [.0,.042,.072,.062,.068][clampi(m,0,4)]
+	if style=="flak":
+		return [.0,.064,.064,.072,.078][clampi(m,0,4)]
+	match m:
 		1: return .042
 		2: return .138
 		3: return .068
@@ -34,8 +42,9 @@ static func muzzle_extra(atts):
 static func bounds_z(g):
 	var atts=g.get("atts",Arsenal.empty_loadout())
 	var spec=Arsenal.spec(g.id)
-	var front=-(g.length+.05+muzzle_extra(atts))
-	var rear=.06 if g.group==0 else (.20 if (spec.bullpup or spec.style=="aa12") else (.23 if int(atts.get("stock",0))==2 else .29))
+	var front=-(g.length+.05+muzzle_extra(atts,spec.style))
+	var st=int(atts.get("stock",0))
+	var rear=.06 if g.group==0 else (.20 if (spec.bullpup or spec.style=="aa12") else (.15 if (st==2 and spec.style in ["pump","double_barrel"]) else (.23 if st==2 else .29)))
 	return Vector2(front,rear)
 
 static func rail_y(g):
@@ -502,6 +511,7 @@ static func model(parent,g,display=false):
 	var opt_id=int(atts.get("optic",0))
 	var key_base="cad/%d"%g.id
 	var frame_key="%s/f/%d%d%d%d"%[key_base,opt_id,int(atts.get("muzzle",0)),int(atts.get("underbarrel",0)),int(atts.get("stock",0))]
+	if spec.style in ["pump","double_barrel","kar98"]: frame_key+="/m%d"%int(atts.get("magazine",0))
 	var slide_key="%s/sl/%d%d"%[key_base,opt_id,int(atts.get("stock",0))]
 	var hinged_sight=spec.style in ["m249","pkm"]
 	var pump_key="%s/pm/%d"%[key_base,int(atts.get("underbarrel",0))]
@@ -530,7 +540,10 @@ static func model(parent,g,display=false):
 			4: glass_info={"pos":Vector3(0,sight,z+.124),"size":Vector2(.0568,.0568),"scope":true}
 	var metal=[frame.attach(root,frame_key),slide.attach(bolt,slide_key),
 		action.attach(pump,pump_key)]
-	mag.setup(clip.attach(mag,mag_key),g)
+	var mag_mesh=clip.attach(mag,mag_key)
+	mag.setup(mag_mesh,g)
+	if not mag.bodies.is_empty(): metal.append_array(mag.bodies)
+	elif mag_mesh: metal.append(mag_mesh)
 	if not glass_info.is_empty():
 		glass(pump if hinged_sight else root,glass_info.pos,glass_info.size,glass_info.scope)
 	if g.group>0:
@@ -571,7 +584,7 @@ static func model(parent,g,display=false):
 		serial.visibility_range_end=1.
 	var barrel_y=.015 if spec.style=="revolver" else (.016 if spec.style in ["pump","ksg"] else (.018 if spec.style=="double_barrel" else (.012 if spec.style in ["origin12","aa12","flak"] else (-.014 if spec.style=="vector" else (.010 if (g.group==0 or spec.style in ["ram7","aug_smg"]) else .008)))))
 	var flash=pivot(root)
-	flash.position=Vector3(0,barrel_y,-g.length-(.030+muzzle_extra(atts)))
+	flash.position=Vector3(0,barrel_y,-g.length-(.030+muzzle_extra(atts,spec.style)))
 	var flare=MeshInstance3D.new()
 	flare.name="Plume"
 	flare.mesh=QuadMesh.new()

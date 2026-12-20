@@ -48,8 +48,14 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			for s in [-1,1]: m.box(Vector3(s*.012,.0375,-.146),Vector3(.0015,.003,.25),trim,H.BRASS)
 			P.receiver_details(m,bolt,.022,.004,end,trim,"pump")
 			P.barrel_with_crown(m,-.29,-l,.016,.015,spec.upper,"pump",muz_id,trim)
-			m.cyl(Vector3(0,-.026,-l*.60),.013,l*.66,B,H.STEEL,I,22,.0015)
-			m.cyl(Vector3(0,-.026,-l*.93),.0145,.022,L,H.STEEL,I,20,.0015)
+			var ext_tube=mag_id==2
+			var tube_len=l*(.72 if ext_tube else .66)
+			var tube_zc=-l*(.63 if ext_tube else .60)
+			m.cyl(Vector3(0,-.026,tube_zc),.013,tube_len,B,H.STEEL,I,22,.0015)
+			m.cyl(Vector3(0,-.026,-l*(.985 if ext_tube else .93)),.0145,.022,L,H.STEEL,I,20,.0015)
+			if ext_tube:
+				m.box(Vector3(0,-.005,-l*.92),Vector3(.028,.044,.014),G,H.STEEL,.003,I,.0015,2)
+				m.ring(Vector3(0,-.026,-l*.95),.0152,.0132,.005,trim,H.BRASS,I,18)
 			# Ventilated top rib + pillars seated cleanly onto barrel.
 			m.box(Vector3(0,.034,-l*.65),Vector3(.011,.006,l*.58),G,H.STEEL,.0015)
 			for j in 9: m.box(Vector3(0,.028,-end-.03-j*.042),Vector3(.009,.009,.011),D)
@@ -99,8 +105,9 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.screw(Vector3(s*.029,-.018,-.08),.0040,Basis(U,s*PI*.5),L)
 				m.screw(Vector3(s*.029,-.018,.13),.0040,Basis(U,s*PI*.5),L)
 			P.receiver_details(m,bolt,.028,.010,end,trim,"scar")
-			P.barrel_with_crown(m,-.42,-l,.012,.017,B,"origin12",muz_id,trim)
-			P.drum_mag(mag,z_mag,-.108,.076 if mag_id==2 else .068,.076,D,trim,false,-.030)
+			P.barrel_with_crown(m,-.42,-l,.012,.017,B,"aa12",muz_id,trim)
+			if mag_id==1: P.curved_mag(mag,z_mag,-.032,.034,.074,6,.0,.0,D,trim,true,true,1)
+			else: P.drum_mag(mag,z_mag,-.108,.076 if mag_id==2 else .068,.076,D,trim,false,-.030)
 			barrel_y=.012; ub_y=-.038; ub_z=-.38; front_z=-.418; front_y=.048; side_x=.029
 		"double_barrel":
 			# Classic break-action 725 receiver with brass engraved band & twin stacked barrels!
@@ -124,7 +131,15 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				[-.474,.026,.024,-.030,-.016,.006,.005]
 			],spec.furniture,H.WOOD)
 			for j in 7: pump.box(Vector3(0,-.042,-.24-j*.026),Vector3(.028,.003,.006),"381e16",H.WOOD)
-			if muz_id>0: P.muzzle_attachment(pump,Vector3(0,.018,-l),.016,muz_id,trim)
+			if muz_id>0: P.muzzle_attachment(pump,Vector3(0,.018,-l),.015,muz_id,trim,"double_barrel")
+			if mag_id==2:
+				# 4-shell leather side saddle on left receiver flank.
+				m.box(Vector3(-.025,-.002,-.122),Vector3(.007,.052,.136),D,H.RUBBER,.003,I,.001,3)
+				for i in 4:
+					var q=Vector3(-.034,.000,-.074-.032*i)
+					m.cyl(q,.0098,.058,"ac3023",H.ENAMEL,V,16,.001)
+					m.cyl(q+U*.023,.0105,.014,A,H.BRASS,V,18,.0008)
+					m.cyl(q+U*.031,.0112,.003,"dfb059",H.BRASS,V,18,.0008)
 			barrel_y=.018; ub_y=-.042; ub_z=-.36; front_z=-l+.026; front_y=.033; side_x=.022
 		"ksg":
 			# Sleek KSG dual-tube bullpup chassis reaching z=+0.184 with cheek weld pad!
@@ -288,6 +303,10 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			bolt.rod(Vector3(.018,.014,-.064),Vector3(.048,-.028,-.048),.0062,C,H.CHROME,10)
 			bolt.cyl(Vector3(.050,-.030,-.046),.0095,.011,C,H.CHROME,S,14,.0035)
 			P.barrel_with_crown(m,-.18,-l,.014,.0115,spec.upper,"kar98",muz_id,trim)
+			if mag_id==2:
+				# Historical extended Mauser trench box magazine below receiver floorplate.
+				m.box(Vector3(0,-.056,-.156),Vector3(.028,.048,.072),B,H.STEEL,.003,I,.0015,3)
+				m.box(Vector3(0,-.081,-.156),Vector3(.032,.006,.076),trim,H.BRASS,.002,I,.001,2)
 			rear_z=-.18; front_z=-l+.042; front_y=.025; ub_z=-.44; ub_y=-.030; side_x=.020
 		"ebr14":
 			m.extrude_side([
@@ -332,17 +351,20 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.rod(Vector3(.052,.066,-.24),Vector3(.052,.066,-.34),.0062,D,H.RUBBER,10)
 				m.rod(Vector3(.052,.066,-.34),Vector3(.023,.026,-.34),.0048,B,H.STEEL,8)
 				front_z=-l+.088; front_y=.022; side_x=.028
-			if style=="m249":
+			if style=="m249" and ub_id!=4:
 				for s in [-1,1]:
 					m.rod(Vector3(s*.022,-.028,-.46),Vector3(s*.030,-.038,-.27),.0058,B,H.STEEL,10)
 					m.box(Vector3(s*.031,-.038,-.26),Vector3(.013,.008,.015),D,H.RUBBER,.0015)
 			P.receiver_details(m,bolt,.029,.002,end,trim,style)
 			P.barrel_with_crown(m,-.31,-l,.008,.014,G,style,muz_id,trim)
-			if style=="holger" or mag_id==3:
+			if style=="holger":
+				if mag_id==1: P.curved_mag(mag,z_mag,-.034,.028,.062,7,.09,.038,D,trim,true,true,1)
+				else: P.drum_mag(mag,z_mag,-.086,.060 if mag_id==2 else .054,.062,D,trim,true,-.028)
+			elif mag_id==3:
 				P.drum_mag(mag,z_mag,-.086,.054,.062,D,trim,true,-.028)
 			else:
 				var tin_c="465239" if style=="m249" else "3e4b3c"
-				var mh=.118*(1.22 if mag_id==2 else 1.0)
+				var mh=.118*(1.22 if mag_id==2 else (.84 if mag_id==1 else 1.0))
 				mag.box(Vector3(.008,-.036-mh*.5,z_mag),Vector3(.112,mh,.102),tin_c,H.CLOTH if style=="m249" else H.STEEL,.012,I,.005,4)
 				mag.box(Vector3(.008,-.044,z_mag),Vector3(.118,.028,.108),G,H.STEEL,.007,I,.003,3)
 			ub_z=-.42; ub_y=-.022
@@ -387,13 +409,15 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.ring(Vector3(bp.x,bp.y,-l-.002),.0075,.004,.005,B,H.STEEL,I,12)
 			m.ring(Vector3(0,.008,-l+.045),.021,.016,.014,B,H.STEEL,I,20)
 			# Angled dual-row glowing crystal flechette rack flanking top rail (keeps optics clear!).
-			for j in 8:
+			var needles=12 if mag_id==2 else 8
+			var step_n=.018 if mag_id==2 else .026
+			for j in needles:
 				var side=-1. if j%2==0 else 1.
 				var cb=Basis(Z,-side*.45)*Basis(X,-.38)
-				var cp=Vector3(side*.022,.054,-.11-j*.026)
-				mag.cyl(cp,.0058,.056,spec.accent,H.LIGHT,cb,6)
+				var cp=Vector3(side*.022,.054,-.105-j*step_n)
+				mag.cyl(cp,.0058,.062 if mag_id==2 else .056,spec.accent,H.LIGHT,cb,6)
 				mag.ring(cp-cb.z*.014,.008,.0055,.007,trim,H.BRASS,cb,10)
-			if muz_id>0: P.muzzle_attachment(m,Vector3(0,.008,-l),.016,muz_id,trim)
+			if muz_id>0: P.muzzle_attachment(m,Vector3(0,.008,-l),.018,muz_id,trim,"needler")
 			front_z=-.395; front_y=.044; ub_z=-.36; ub_y=-.024; side_x=.024
 		"flak":
 			m.extrude_side([
@@ -411,14 +435,17 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			P.barrel_with_crown(m,-.31,-l,.012,.025,spec.upper,"flak",muz_id,trim)
 			for j in 4:
 				m.ring(Vector3(0,.012,-.35-j*.052),.033,.024,.011,spec.accent,H.BRASS,I,24)
-			# Chunky 4-chamber rotary flak drum!
-			mag.cyl(Vector3(0,-.074,z_mag),.066,.082,spec.body,H.STEEL,I,26,.005)
-			mag.ring(Vector3(0,-.074,z_mag),.069,.058,.006,trim,H.BRASS,I,26)
-			for k in 4:
-				var ang=k*TAU/4.+.4
-				var sp=Vector3(cos(ang)*.034,-.074+sin(ang)*.034,z_mag+.042)
-				mag.cyl(sp,.016,.006,spec.accent,H.BRASS,I,14)
-				mag.cyl(sp+Z*.0025,.006,.003,C,H.CHROME,I,10)
+			# Chunky 4-chamber (or 6-chamber) rotary flak drum!
+			var flak_n=6 if mag_id==2 else 4
+			var flak_r=.073 if mag_id==2 else .066
+			var flak_ring=.039 if mag_id==2 else .034
+			mag.cyl(Vector3(0,-.076 if mag_id==2 else -.074,z_mag),flak_r,.082,spec.body,H.STEEL,I,26,.005)
+			mag.ring(Vector3(0,-.076 if mag_id==2 else -.074,z_mag),flak_r+.003,flak_r-.008,.006,trim,H.BRASS,I,26)
+			for k in flak_n:
+				var ang=k*TAU/flak_n+.4
+				var sp=Vector3(cos(ang)*flak_ring,(-.076 if mag_id==2 else -.074)+sin(ang)*flak_ring,z_mag+.042)
+				mag.cyl(sp,.014 if mag_id==2 else .016,.006,spec.accent,H.BRASS,I,14)
+				mag.cyl(sp+Z*.0025,.0055,.003,C,H.CHROME,I,10)
 			barrel_y=.012; front_z=-.506; front_y=.042; ub_z=-.40; ub_y=-.018; side_x=.028
 	if style in ["ebr14","m249","needler","flak"]:
 		bolt.rod(Vector3(-.022,.008,-.15),Vector3(-.048,.008,-.15),.005,L,H.STEEL,10)

@@ -297,7 +297,7 @@ static func barrel_with_crown(m,z_start,z_end,y,rad,col,style,muz_id,trim):
 			m.box(Vector3(0,y,zc)+f.y*(rad*.95),Vector3(.0030,.0030,length*.74),D,H.STEEL,.0006,f)
 	var end_p=Vector3(0,y,z_end)
 	if muz_id>0:
-		muzzle_attachment(m,end_p,rad,muz_id,trim)
+		muzzle_attachment(m,end_p,rad,muz_id,trim,style)
 		return
 	match style:
 		"m4","kilo","ebr14","m249","m13","ram7","aug_smg","mp7":
@@ -317,7 +317,7 @@ static func barrel_with_crown(m,z_start,z_end,y,rad,col,style,muz_id,trim):
 				var f=Basis(Z,k*TAU/3.)
 				m.box(end_p-Z*.010+f.y*rad*1.14,Vector3(.005,.005,.011),G,H.SATIN,.0015,f)
 			m.ring(end_p-Z*.023,rad*1.02,rad*.64,.005,L,H.SATIN,I,18)
-		"origin12":
+		"origin12","aa12":
 			m.cyl(end_p-Z*.018,rad*1.18,.040,B,H.SATIN,I,22,.002)
 			for k in 8:
 				var f=Basis(Z,k*TAU/8.)
@@ -343,8 +343,86 @@ static func barrel_with_crown(m,z_start,z_end,y,rad,col,style,muz_id,trim):
 			m.ring(end_p-Z*.004,rad*1.08,rad*.64,.010,B,H.SATIN,I,20)
 			m.ring(end_p-Z*.009,rad*.98,rad*.62,.004,L,H.SATIN,I,20)
 
-static func muzzle_attachment(m,pos,rad,muz_id,trim):
+static func muzzle_attachment(m,pos,rad,muz_id,trim,style=""):
 	if muz_id==0: return
+	if style=="double_barrel":
+		for by in [pos.y,pos.y-.032]:
+			var bp=Vector3(pos.x,by,pos.z)
+			match muz_id:
+				1: # Extended knurled full choke tube on both stacked barrels.
+					m.cyl(bp-Z*.018,rad*1.08,.036,B,H.SATIN,I,22,.0015)
+					m.ring(bp-Z*.028,rad*1.12,rad*.94,.004,trim,H.BRASS,I,20)
+					m.ring(bp-Z*.036,rad*1.04,rad*.72,.004,L,H.SATIN,I,20)
+				2: # Twin ported barrel compensators.
+					m.cyl(bp-Z*.022,rad*1.14,.044,D,H.SATIN,I,22,.0018)
+					for j in 3:
+						for s in [-1,1]: m.box(bp+Vector3(s*rad*1.12,0,-.010-j*.011),Vector3(.003,.007,.005),B,H.RUBBER)
+					m.ring(bp-Z*.044,rad*1.06,rad*.70,.005,L,H.SATIN,I,20)
+				3: # Twin toothed breacher crowns.
+					m.cyl(bp-Z*.024,rad*1.16,.048,B,H.SATIN,I,22,.002)
+					for k in 6:
+						var f=Basis(Z,k*TAU/6.)
+						m.box(bp-Z*.049+f.y*rad*1.02,Vector3(.004,.004,.010),L,H.SATIN,.001,f)
+					m.ring(bp-Z*.046,rad*1.10,rad*.72,.004,D,H.SATIN,I,20)
+				4: # Competition fluted extended chokes.
+					m.cyl(bp-Z*.029,rad*1.12,.058,D,H.SATIN,I,24,.002)
+					for j in 2:
+						m.ring(bp-Z*(.014+j*.030),rad*1.16,rad*.96,.004,trim,H.BRASS,I,22)
+					m.ring(bp-Z*.058,rad*1.06,rad*.72,.005,G,H.SATIN,I,22)
+		return
+	if style=="revolver":
+		match muz_id:
+			1: # Ported revolver barrel compensator.
+				var c=pos-Z*.021
+				m.box(c,Vector3(rad*1.9,rad*2.2,.042),G,H.SATIN,.004,I,.0018,3)
+				for j in 3:
+					m.box(Vector3(0,c.y+rad*.95,c.z+.012-j*.011),Vector3(rad*1.1,.004,.005),D,H.RUBBER)
+				m.ring(pos-Z*.042,rad*.98,rad*.62,.005,L,H.SATIN,I,20)
+			2: # Elongated heavy vented match barrel extension.
+				m.cyl(pos-Z*.036,rad*1.06,.072,G,H.SATIN,I,24,.0015)
+				m.box(pos+Vector3(0,-.016,-.034),Vector3(rad*1.32,.024,.068),B,H.SATIN,.003,I,.0015,2)
+				m.ring(pos-Z*.012,rad*1.12,rad*.94,.004,trim,H.BRASS,I,22)
+				m.ring(pos-Z*.072,rad*1.02,rad*.62,.005,L,H.SATIN,I,22)
+			3: # Dual-port heavy magnum brake.
+				var c=pos-Z*.034
+				m.box(c,Vector3(rad*2.5,rad*2.1,.056),D,H.SATIN,.005,I,.002,3)
+				for s in [-1,1]:
+					for j in 2: m.box(c+Vector3(s*rad*1.18,0,.010-j*.020),Vector3(.004,rad*1.1,.011),B,H.RUBBER)
+				m.ring(pos-Z*.062,rad*1.02,rad*.64,.006,L,H.SATIN,I,20)
+			4: # Precision weighted match shroud.
+				m.box(pos+Vector3(0,-.012,-.034),Vector3(rad*1.92,.044,.068),B,H.SATIN,.004,I,.002,3)
+				for j in 3:
+					m.box(pos+Vector3(0,.010,-.014-j*.018),Vector3(rad*1.4,.004,.006),D,H.RUBBER)
+				m.ring(pos-Z*.068,rad*1.04,rad*.62,.006,trim,H.BRASS,I,22)
+		return
+	if style=="flak":
+		match muz_id:
+			1: # Narrow focus choke funnel.
+				m.turned(pos,I,[[.008,rad*1.02],[-.020,rad*1.22],[-.064,rad*1.04]],D,H.SATIN,24)
+				m.ring(pos-Z*.064,rad*1.06,rad*.72,.006,trim,H.BRASS,I,24)
+			2: # Heavy artillery side-port brake.
+				var c=pos-Z*.032
+				m.box(c,Vector3(rad*2.6,rad*2.1,.064),D,H.SATIN,.005,I,.002,3)
+				for s in [-1,1]:
+					for j in 2: m.box(c+Vector3(s*rad*1.25,0,.013-j*.026),Vector3(.005,rad*1.2,.015),B,H.RUBBER)
+				m.ring(pos-Z*.064,rad*1.08,rad*.72,.007,L,H.SATIN,I,24)
+			3: # Ribbed shrapnel breacher bell.
+				m.turned(pos,I,[[.008,rad*1.04],[-.036,rad*1.42],[-.070,rad*1.38]],B,H.SATIN,24)
+				for k in 8:
+					var f=Basis(Z,k*TAU/8.)
+					m.box(pos-Z*.071+f.y*rad*1.22,Vector3(.006,.006,.012),trim,H.BRASS,.001,f)
+			4: # Heavy double-ring recoil compensator.
+				m.cyl(pos-Z*.039,rad*1.24,.078,D,H.SATIN,I,26,.002)
+				for j in 3:
+					m.ring(pos-Z*(.012+j*.026),rad*1.32,rad*1.12,.006,trim if j==1 else G,H.BRASS if j==1 else H.SATIN,I,24)
+				m.ring(pos-Z*.078,rad*1.18,rad*.78,.006,L,H.SATIN,I,24)
+		return
+	if style in ["pump","origin12","aa12","ksg"] and muz_id==1:
+		# Extended knurled shotgun full-choke tube.
+		m.cyl(pos-Z*.021,rad*1.12,.042,B,H.SATIN,I,24,.0015)
+		m.ring(pos-Z*.031,rad*1.16,rad*.96,.004,trim,H.BRASS,I,22)
+		m.ring(pos-Z*.042,rad*1.08,rad*.72,.005,L,H.SATIN,I,22)
+		return
 	match muz_id:
 		1: # Machined ported compensator.
 			var c=pos-Z*.021
@@ -506,6 +584,17 @@ static func underbarrel_attachment(m,g,ub_id,y_bottom,fore_z,side_x=.023):
 			m.cyl(p+Vector3(0,.006,-.039),.0058,.004,"42ff70",H.LIGHT,I,12)
 			m.cyl(p+Vector3(0,-.007,-.039),.0050,.004,G,H.STEEL,I,12)
 			dial(m,p+Vector3(.013,-.007,-.016),S,.006,.004,trim)
+		4: # Tactical folding bipod mounted under forward rail.
+			var mount_p=Vector3(0,y_bottom-.005,fore_z)
+			m.box(mount_p,Vector3(.034,.010,.056),B,H.STEEL,.003,I,.0015,3)
+			m.cyl(mount_p-U*.009,.011,.024,G,H.STEEL,S,16,.0015)
+			for s in [-1,1]:
+				var pivot=mount_p+Vector3(s*.014,-.009,.004)
+				var foot=pivot+Vector3(s*.030,-.024,-.132)
+				m.rod(pivot,foot,.0056,G,H.STEEL,12)
+				m.rod(pivot.lerp(foot,.25),pivot.lerp(foot,.75),.0070,D,H.STEEL,10)
+				m.cyl(foot,.0095,.018,D,H.RUBBER,Basis(U,s*.22)*Basis(X,-.18),14,.002)
+				m.ring(pivot.lerp(foot,.16),.0082,.0058,.004,trim,H.BRASS,I,12)
 
 # HARD-ANCHORED iron sights: EVERY rear/front base physically penetrates rear_y/front_y by 0.005 m!
 static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim,barrel=null):
@@ -675,6 +764,76 @@ static func stock_assembly(m,g,spec,stock_id):
 	var col=spec.furniture
 	var mat=H.WOOD if wood else H.RUBBER
 	var trim=spec.trim
+	if spec.bullpup or spec.style=="aa12":
+		var butt_z=.178 if spec.style=="aa12" else (.182 if spec.style in ["ksg","p90"] else .170)
+		var pad_width=.027 if spec.style=="aa12" else (.0295 if spec.style=="ksg" else .0245)
+		var pad_top=.048 if spec.style=="aa12" else .046
+		var pad_bot=-.080 if spec.style=="aa12" else -.102
+		if stock_id==2:
+			# Slimmer contoured lightweight sport buttpad with brass trim band.
+			m.extrude_side([
+				[butt_z-.008,pad_top-.004],[butt_z+.006,pad_top-.004],[butt_z+.014,pad_top-.014],
+				[butt_z+.015,pad_bot+.012],[butt_z+.002,pad_bot+.008],[butt_z-.008,pad_bot+.016]
+			],pad_width*.92,D,H.RUBBER,.0035)
+			m.box(Vector3(0,(pad_top+pad_bot)*.5,butt_z+.004),Vector3(pad_width*1.90,.008,.005),trim,H.BRASS,.001)
+		else:
+			var extra=.008 if stock_id==3 else .0
+			m.extrude_side([
+				[butt_z-.012,pad_top],[butt_z+.006+extra,pad_top],[butt_z+.020+extra,pad_top-.012],
+				[butt_z+.022+extra,pad_bot+.006],[butt_z+.004,pad_bot],[butt_z-.012,pad_bot+.012]
+			],pad_width,D,H.RUBBER,.004)
+			pad_grooves(m,butt_z+.022+extra,pad_top-.014,pad_bot+.008,pad_width*1.48,7)
+		if stock_id==3:
+			# Raised tactical rubber cheek riser sitting cleanly atop the rear chassis.
+			var top_y=.049 if spec.style=="ksg" else (.0465 if spec.style=="aa12" else (.0445 if spec.style=="p90" else .0425))
+			var z0=.042 if spec.style=="ksg" else .052
+			var z1=butt_z-.018
+			m.extrude_side([
+				[z0,top_y],[z0+.014,top_y+.012],[z1-.012,top_y+.012],[z1,top_y]
+			],pad_width*.86,D,H.RUBBER,.003)
+			m.box(Vector3(0,top_y+.005,(z0+z1)*.5),Vector3(pad_width*1.76,.0025,(z1-z0)*.72),trim,H.BRASS)
+		return
+	if spec.style in ["pump","double_barrel","kar98"]:
+		var top_y=.004 if spec.style=="kar98" else .006
+		if stock_id==2:
+			if spec.style=="kar98":
+				# Compact shortened walnut carbine stock.
+				m.extrude_side([
+					[-.012,top_y],[.040,-.012],[.078,-.024],[.206,-.008],[.214,-.014],
+					[.216,-.098],[.198,-.108],[.102,-.076],[.040,-.080],[-.012,-.036]
+				],.0195,col,H.WOOD,.006)
+				m.extrude_side([[.208,-.008],[.224,-.010],[.226,-.100],[.210,-.106]],.020,D,H.RUBBER,.0035)
+				pad_grooves(m,.226,-.012,-.098,.032,5)
+			else:
+				# Classic sawed-off walnut raptor pistol-grip stock with brass heel cap.
+				m.extrude_side([
+					[-.012,top_y],[.036,-.008],[.086,-.036],[.136,-.088],[.124,-.112],
+					[.088,-.114],[.042,-.076],[-.012,-.036]
+				],.020,col,H.WOOD,.0065)
+				m.box(Vector3(0,-.016,-.008),Vector3(.042,.044,.008),trim,H.BRASS,.008,I,.0015,4)
+				m.cyl(Vector3(0,-.102,.130),.018,.009,trim,H.BRASS,Basis(X,.72),16,.002)
+			return
+		m.extrude_side([
+			[-.012,top_y],[.042,-.012],[.084,-.026],[.266,-.008],[.274,-.014],
+			[.276,-.112],[.256,-.122],[.110,-.082],[.042,-.086],[-.012,-.036]
+		],.020,col,H.WOOD,.0065)
+		m.box(Vector3(0,-.016,-.008),Vector3(.042,.044,.008),trim,H.BRASS,.008,I,.0015,4)
+		m.extrude_side([[.115,-.016],[.252,-.012],[.252,-.058],[.130,-.048]],.0218,col,H.WOOD,.0035)
+		if stock_id==3:
+			# Stitched leather sniper/match cheek riser + thicker pad.
+			m.extrude_side([
+				[.116,-.018],[.130,.008],[.244,.008],[.254,-.012],[.244,-.028],[.124,-.030]
+			],.0228,D,H.RUBBER,.004)
+			for j in 3:
+				m.box(Vector3(0,-.034,.145+j*.038),Vector3(.048,.004,.009),trim,H.BRASS,.001)
+		elif stock_id in [1,4]:
+			# Tactile cloth/rubber grip wrap around the wrist of the walnut stock.
+			for j in 4:
+				var wz=.032+j*.014
+				m.box(Vector3(0,-.044-j*.004,wz),Vector3(.043,.046,.009),D if j%2==0 else B,H.CLOTH,.003,Basis(X,-.25))
+		m.extrude_side([[.266,-.008],[.284,-.010],[.286,-.114],[.270,-.120]],.0205,D,H.RUBBER,.0035)
+		pad_grooves(m,.286,-.012,-.112,.034,6)
+		return
 	if stock_id==2:
 		# Sleek folding skeleton wire stock anchored inside receiver rear.
 		m.box(Vector3(0,-.006,.010),Vector3(.045,.048,.042),D,H.STEEL,.007,I,.0025,3)
@@ -697,20 +856,7 @@ static func stock_assembly(m,g,spec,stock_id):
 		m.extrude_side([[.268,.020],[.286,.018],[.288,-.108],[.270,-.108]],.020,D,H.RUBBER,.0035)
 		pad_grooves(m,.288,.016,-.106,.036,7)
 		return
-	if spec.bullpup:
-		# A short raised rubber lip sits over the rear edge of the molded shell.
-		var butt_z=.182 if spec.style in ["ksg","p90"] else .170
-		var pad_width=.0295 if spec.style=="ksg" else .0245
-		m.extrude_side([
-			[butt_z-.012,.046],[butt_z+.006,.046],[butt_z+.020,.034],
-			[butt_z+.022,-.096],[butt_z+.004,-.102],[butt_z-.012,-.090]
-		],pad_width,D,H.RUBBER,.004)
-		pad_grooves(m,butt_z+.022,.032,-.094,.036,7)
-		return
 	match spec.style:
-		"aa12":
-			m.extrude_side([[.178,.048],[.200,.048],[.202,-.076],[.178,-.080]],.027,D,H.RUBBER,.004)
-			pad_grooves(m,.202,.044,-.074,.046,6)
 		"mp5","mp7","ebr14":
 			m.cyl(Vector3(0,-.004,.002),.021,.028,B,H.STEEL,I,22,.002)
 			for s in [-1,1]: m.rod(Vector3(s*.020,-.005,.000),Vector3(s*.020,-.005,.240),.0052,G,H.STEEL,10)
@@ -761,16 +907,6 @@ static func stock_assembly(m,g,spec,stock_id):
 				m.screw(Vector3(s*.0196,-.008,.078),.0036,Basis(U,s*PI*.5),L)
 			m.extrude_side([[.260,.024],[.278,.022],[.280,-.092],[.262,-.096]],.0195,D,H.RUBBER,.0035)
 			pad_grooves(m,.280,.020,-.090,.034,6)
-		"pump","double_barrel","kar98":
-			var top_y=.004 if spec.style=="kar98" else .006
-			m.extrude_side([
-				[-.012,top_y],[.042,-.012],[.084,-.026],[.266,-.008],[.274,-.014],
-				[.276,-.112],[.256,-.122],[.110,-.082],[.042,-.086],[-.012,-.036]
-			],.020,col,H.WOOD,.0065)
-			m.box(Vector3(0,-.016,-.008),Vector3(.042,.044,.008),trim,H.BRASS,.008,I,.0015,4)
-			m.extrude_side([[.115,-.016],[.252,-.012],[.252,-.058],[.130,-.048]],.0218,col,H.WOOD,.0035)
-			m.extrude_side([[.266,-.008],[.284,-.010],[.286,-.114],[.270,-.120]],.0205,D,H.RUBBER,.0035)
-			pad_grooves(m,.286,-.012,-.112,.034,6)
 		"ak47":
 			m.box(Vector3(0,-.006,-.006),Vector3(.043,.046,.010),trim,H.BRASS,.005,I,.0015,3)
 			m.extrude_side([

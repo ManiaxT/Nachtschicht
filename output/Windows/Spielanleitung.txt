@@ -47,7 +47,7 @@ Tab zeigt Wege und Stationsnamen.
 Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
 
 NUKETOWN
-Am Südtor steht rechts die Riff MP. Laufe am Schulbus vorbei zur Westgarage
+Am Südtor steht rechts die HK MP5. Laufe am Schulbus vorbei zur Westgarage
 des mintgrünen Hauses. Das Tor kostet 600 Punkte. Schalte dort den Strom ein.
 In der Ostgarage beim gelben Haus steht die Schmiede, in der roten Feuerwache
 die Mystery Box. Für jedes dieser beiden Tore brauchst du 950 Punkte.
@@ -150,7 +150,7 @@ DIE ERSTEN RUNDEN
    ein tödlicher Kopftreffer 25 weitere. Bei leerem Magazin hilft das Messer.
 2. Schau aus der Nähe auf die Waffenzeichnung. Der Preis steht oben am Rahmen.
    E kauft sofort. Sind beide Plätze belegt, ersetzt du die aktive Waffe.
-   Die Riff MP kostet im Startraum 10 genau 750 Punkte. Die Brandung für 1.000 Punkte
+   Die HK MP5 kostet im Startraum 10 genau 750 Punkte. Die Remington 870 für 1.000 Punkte
    hängt in Nuketown in Gebiet 07, sonst in Raum 13. Sechs weitere Waffen wechseln
    je Partie. Jeder Wandkauf liegt in einem anderen Raum. Die sechs Automaten
    findest du in Räumen ohne Waffenwand. Tab zeigt dir die Verteilung.

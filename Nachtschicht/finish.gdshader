@@ -114,10 +114,17 @@ void fragment() {
 	CLEARCOAT_ROUGHNESS=.23;
 	EMISSION=base*(glow+.115)+(.17+metal*.68+coat*.24)*light*(1.-rough)*(.55+.35*grit)
 		+vec3(.46,.61,.8)*rim*(metal*.142+.055)+vec3(.07,.1,.132)*edge*metal;
-	// Dark Matter / Cosmic Nebula Pack-a-Punch camo (low-freq smooth swirl, deep obsidian void).
-	if (grade>0. && (k==0. || k==1. || k==3. || k==4. || k==5. || k==9.)) {
-		float grip_zone = (1.0 - smoothstep(-0.050, -0.028, local.y)) * (1.0 - smoothstep(0.055, 0.095, local.z));
-		float cmul = (k == 1.) ? (1.0 - grip_zone) : 1.0;
+	if(k==12.) {
+		// Matte, bead-blasted controls, optics and muzzles.
+		ALBEDO=dye*(.9+.3*grain);
+		ROUGHNESS=.78;
+		METALLIC=.075;
+		SPECULAR=.09;
+		EMISSION=dye*.085+.01*light;
+	}
+	// Dark Matter / Cosmic Nebula Pack-a-Punch camo on weapon body and all attachments.
+	if (grade>0. && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
+		float cmul = (k == 10.) ? 0.48 : ((k == 2.) ? 0.72 : 1.0);
 		vec2 q = vec2(local.z * 2.2 + local.x * 0.85, local.y * 2.6 + local.x * 0.65);
 		float t = TIME * (0.022 + 0.016 * grade);
 		// Low-frequency domain warp from seamless fBm texture (no high-freq static snow).
@@ -231,14 +238,6 @@ void fragment() {
 		ROUGHNESS=.84;
 		METALLIC=0.;
 		SPECULAR=.18;
-	}
-	if(k==12.) {
-		// Matte, bead-blasted controls just below the sight line.
-		ALBEDO=dye*(.9+.3*grain);
-		ROUGHNESS=.78;
-		METALLIC=.075;
-		SPECULAR=.09;
-		EMISSION=dye*.085+.01*light;
 	}
 	if(k==11.) {
 		// The anti-reflection face stays legible when pointed at the sky.

@@ -84,7 +84,9 @@ static func align_wrist(root,trigger=false):
 	var hand=root.get_node("TriggerHand" if trigger else "SupportHand")
 	var arm=hand.get_node("Forearm")
 	var frame=root.transform*hand.transform
-	var direction=(Vector3(.32 if trigger else -.29,-.47,.05)-frame*arm.position).normalized()
+	var wrist_pos=frame*arm.position
+	var elbow=Vector3(.32 if trigger else -.29,minf(-.47,wrist_pos.y-.16),.05)
+	var direction=(elbow-wrist_pos).normalized()
 	arm.basis=frame.basis.inverse()*Basis(Quaternion(Vector3.BACK,direction))
 
 static func pose(root,clip,slide,t,locked,variant,recoil,remote=false):

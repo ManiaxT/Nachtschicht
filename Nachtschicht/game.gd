@@ -1847,7 +1847,7 @@ func studio():
 		rebuild_editor_preview()
 		await screenshot("all_weapons/32_anker16_voll")
 		award_weapon_xp(22,5000)
-		for pair in [["optic",4],["muzzle",2],["underbarrel",1],["magazine",2],["stock",3]]:
+		for pair in [["optic",4],["muzzle",2],["underbarrel",4],["magazine",2],["stock",3]]:
 			equip_attachment(22,pair[0],pair[1])
 		editor_weapon=22
 		editor_group=R.gun(22).group
@@ -3224,7 +3224,8 @@ func check_progression():
 	start(654)
 	for id in R.NAMES.size():
 		var full=R.gun(id,{"muzzle":4,"stock":4,"ammo":5})
-		if full.akimbo!=(id<5) or not full.mods.suppressed or full.mods.pierce_add!=1: return false
+		var can_suppress=full.style not in ["revolver","double_barrel","flak"]
+		if full.akimbo!=(id<5) or full.mods.suppressed!=can_suppress or full.mods.pierce_add!=1: return false
 		var preview=Actor.Guns.model(yard,full,true)
 		preview.free()
 		if id>=5: continue
@@ -3300,6 +3301,15 @@ func check_gunsmith(take_pictures):
 	if weapon_level(16)!=10 or weapon_level(22)!=10: return false
 	for pair in [["optic",4],["muzzle",2],["underbarrel",3],["magazine",3],["stock",3]]:
 		if not equip_attachment(16,pair[0],pair[1]): return false
+	# Verify weapon-specific slot & attachment restrictions.
+	for wid in [1,3,14,23]:
+		if Arsenal.slot_available(wid,"underbarrel"): return false
+		if R.gun(wid,{"underbarrel":2}).atts.underbarrel!=0: return false
+	for wid in [3,7,11,14,23,29]:
+		if R.gun(wid,{"magazine":3}).atts.magazine!=0: return false
+	if R.gun(0,{"optic":2}).atts.optic!=0 or R.gun(3,{"optic":3}).atts.optic!=3: return false
+	if R.gun(22,{"underbarrel":4}).atts.underbarrel!=4 or R.gun(26,{"underbarrel":4}).atts.underbarrel!=4: return false
+	if R.gun(14,{"muzzle":2}).mods.suppressed or R.gun(31,{"muzzle":2}).mods.suppressed: return false
 	weapons[0]=loaded(16)
 	equip()
 	aim_fraction=1.0

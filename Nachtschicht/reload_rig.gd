@@ -273,21 +273,66 @@ func exchange(t,empty):
 			grasp=maxf(grasp,reach)
 	grip_at(palm,grasp,Vector3(spin*.56,.21*lift,-.21+roll*.41))
 
-static func dual(model,t,second,revolver,locked,recoil):
-	var phase=Plan.dual_phase(t,second)
-	var lift=window(phase,0.,.26,.71,1.)
-	var move=window(phase,.19,.43,.49,.705)
+static func dual(model,t,second,revolver,locked,recoil,remote=false):
 	var clip=model.get_node("Magazine")
 	var slide=model.get_node("Slide")
-	model.rotation+=Vector3(.41,.19,-.72)*lift
-	model.position+=Vector3(.014,.034,-.028)*lift
+	var right=model.get_node_or_null("TriggerHand/Joints")
+	var rail=Vector3(0,-1.,.245)
+	if t<=0. or t>=1.:
+		clip.transform=Transform3D.IDENTITY
+		if not revolver: clip.exchange(0.,locked,.43/.61,remote)
+		slide.position.z=.043 if (locked and not revolver) else recoil*.045
+		if right:
+			for j in 3:
+				right.set_bone_pose_rotation(1+j,Quaternion(Vector3.UP,[.018,.035,.045][j]*recoil))
+			right.set_bone_pose_rotation(4,Quaternion.IDENTITY)
+			right.set_bone_pose_rotation(5,Quaternion.IDENTITY)
+		return
+	var phase=Plan.dual_phase(t,second)
+	var other=Plan.dual_phase(t,not second)
+	# Keep the waiting pistol in a subtle protective guard cant while the other hand dips.
+	var guard=window(other,.14,.34,.72,.94)*(1.-window(phase,.02,.14,.84,.98))
+	model.position+=Vector3(-.024,-.018,.014)*guard
+	model.rotation+=Vector3(-.07,.14,-.18)*guard
+	var dip_y=-.21 if remote else -.31
+	var dip_x=-.038 if remote else -.064
+	var dip_z=.035 if remote else .052
+	var safe=window(phase,.02,.10,.86,.98)
+	var thumb_act=0.
 	if revolver:
-		clip.transform=hinge(Vector3(0,-.006,-.088),Z,TAU*smoothstep(.29,.64,phase))
-		clip.position+=Vector3(-.082,-.022,.014)*move
+		# Flick cylinder open & pitch muzzle up to dump casings, dip to belt speedloader, snap shut.
+		var dump=window(phase,.02,.16,.24,.38)
+		var dip=window(phase,.22,.39,.66,.84)
+		var swing=window(phase,.06,.18,.72,.82)
+		var thump=sin(PI*smoothstep(.61,.71,phase))
+		var close_snap=sin(PI*smoothstep(.74,.86,phase))
+		model.position+=Vector3(-.018*dump+dip_x*dip+.020*close_snap,.026*dump+dip_y*dip+.016*thump,-.014*dump+dip_z*dip)
+		model.rotation+=Vector3(.54*dump+.42*dip+.08*thump,.18*dump+.22*dip,-.46*dump-.32*dip+.36*close_snap)
+		var spin=smoothstep(.40,.66,phase)
+		clip.transform=hinge(Vector3(0,-.006,-.088),Z,TAU*spin)
+		clip.position+=Vector3(-.078,-.020,.010)*swing
+		thumb_act=window(phase,.03,.11,.18,.26)
 	else:
-		clip.transform=Transform3D(Basis.IDENTITY,Vector3(0,-.37,.09)*move)
-		clip.exchange(phase,locked,.43/.61)
-		var pull=window(t,.83,.917,.928,.98) if locked else 0.
-		model.rotation.x+=pull*.24
-		model.position.z+=pull*.028
-		slide.position.z=.043*(1.-smoothstep(.928,.98,t))+.019*pull if locked else recoil*.045
+		# Flick inward & drop empty mag visibly, dip grip smoothly to belt pouch to seat fresh mag,
+		# return to ready and snap the slide forward via thumb release when empty.
+		var flick=window(phase,.0,.13,.24,.38)
+		var dip=window(phase,.20,.38,.68,.86)
+		var seat_jolt=sin(PI*smoothstep(.65,.75,phase))
+		var settle=sin(PI*smoothstep(.78,.96,phase))
+		var snap=sin(PI*smoothstep(.82,.92,phase)) if locked else 0.
+		model.position+=Vector3(-.016*flick+dip_x*dip,.022*flick+dip_y*dip+.018*seat_jolt-.008*settle,-.014*flick+dip_z*dip-.016*snap)
+		model.rotation+=Vector3(.26*flick+.60*dip+.09*seat_jolt-.13*snap,.16*flick+.22*dip,-.54*flick-.34*dip+.08*settle)
+		var drop=smoothstep(.10,.30,phase) if locked else smoothstep(.30,.435,phase)
+		var insert_dist=1.-smoothstep(.45,.705,phase)
+		var travel=(.22 if locked else .16)*drop if phase<.435 else .16*insert_dist
+		clip.transform=Transform3D(Basis.IDENTITY,rail*travel)
+		clip.exchange(phase,locked,.43/.61,remote)
+		var slide_open=1.-smoothstep(.83,.90,phase)
+		slide.position.z=.043*slide_open if locked else recoil*.045
+		thumb_act=window(phase,.03,.10,.17,.25)+(window(phase,.76,.83,.89,.96) if locked else 0.)
+	if right:
+		var trigger_ang=Vector3(-.20,-.26,-.44)*safe+Vector3(.018,.035,.045)*recoil*(1.-safe)
+		for j in 3:
+			right.set_bone_pose_rotation(1+j,Quaternion(Vector3.UP,trigger_ang[j]))
+		right.set_bone_pose_rotation(4,Quaternion(Vector3.RIGHT,.34*thumb_act))
+		right.set_bone_pose_rotation(5,Quaternion(Vector3.RIGHT,.22*thumb_act))
