@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ReloadPlan=preload("res://reload_plan.gd")
 const Arsenal = preload("res://arsenal.gd")
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const FORGE_MAX = 20
@@ -42,15 +43,15 @@ const REACH=[
 	.613,.649,.685,.602,.495,.586,
 	.925,.814,.894,.718,
 	.796,.846,.657,.620,.632,.644]
-# Damage, magazine, reload, scatter, pellets
+# Damage, magazine, scatter, pellets. Timings are per model in ReloadPlan.
 const STATS = [
-	[44,12,1.35,0.010,1],
-	[29,32,1.7,0.022,1],
-	[22,7,2.1,0.078,9],
-	[54,27,1.95,0.014,1],
-	[191,8,2.45,0.004,1],
-	[51,78,3.8,0.025,1],
-	[132,10,2.15,0.012,1]]
+	[44,12,0.010,1],
+	[29,32,0.022,1],
+	[22,7,0.078,9],
+	[54,27,0.014,1],
+	[191,8,0.004,1],
+	[51,78,0.025,1],
+	[132,10,0.012,1]]
 const COLORS = ["597789","21776d","af502d","526653","495474","786142","912f4a"]
 const CARDS = [
 	["Hartkern","+12 % Grundschaden"],["Ruhige Hand","10 % weniger Streuung"],
@@ -77,7 +78,7 @@ static func gun(id, loadout = {}):
 		if id >= k: group += 1
 	var s = STATS[group]
 	var variant = id - [0,5,11,16,22,26,29][group]
-	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":s[2],"spread":s[3],"pellets":s[4],"length":REACH[id],"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1}
+	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":ReloadPlan.PROFILES[Arsenal.spec(id).style][0],"spread":s[2],"pellets":s[3],"length":REACH[id],"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1}
 	if id == 30:
 		g.mag=25; g.dmg=63
 	if id == 31:
@@ -86,6 +87,9 @@ static func gun(id, loadout = {}):
 	g.mods = Arsenal.aggregate(id, g.atts)
 	g.akimbo = group==0 and g.atts.stock==4
 	g.style = Arsenal.spec(id).style
+	g.mag_set=0
+	g.needs_cycle=false
+	g.reload+=ReloadPlan.rack_allowance(g)
 	return g
 
 static func forge_price(level):

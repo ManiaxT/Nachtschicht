@@ -56,7 +56,7 @@ static func _dur(kind:String) -> float:
 		"revolver","sniper_sup","railgun": return 0.62
 		"shotgun": return 0.68
 		"sniper": return 0.96
-		"reload": return 0.72
+		"mag_out","mag_in","rack","shell_in": return 0.24
 		"level_up": return 0.68
 		"buy": return 0.44
 		"bottle": return 0.88
@@ -100,7 +100,7 @@ func _ready():
 		"pap_railgun","pap_needler","pap_flak",
 		"hit","headshot","kill",
 		"start","pain","buy","bottle","reward","level_up","power",
-		"reload","knife","roar","step","groan","impact","slide",
+		"mag_out","mag_in","rack","shell_in","knife","roar","step","groan","impact","slide",
 		"draw","box_tick","ui_deny","hatch","dash","pulse","forge"
 	]
 	for kind in kinds:
@@ -471,13 +471,13 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=_sat(b1+b2,1.5)*0.72
 			"box_tick":
 				v=_sat((hp_prev*0.58+sin(TAU*1120.0*t)*0.36)*exp(-t*85.0),1.3)*0.68
-			"reload":
-				# 3-stage tactical reload: mag-out click -> mag-in thud -> bolt rack shk-clack
-				var mag_out=(hp_prev*0.62+sin(TAU*1750.0*t)*0.24)*exp(-absf(t-0.055)*140.0)
-				var mag_in=(lp1*0.85+sin(TAU*220.0*t)*0.42+hp_prev*0.38)*exp(-absf(t-0.28)*95.0)
-				var rack1=(hp_prev*0.65+n*0.28)*exp(-absf(t-0.50)*115.0)
-				var rack2=(hp_prev*0.72+sin(TAU*2100.0*t)*0.32)*exp(-absf(t-0.59)*125.0)
-				v=_sat(mag_out+mag_in+rack1+rack2,1.45)*0.88
+			"mag_out":
+				v=_sat((hp_prev*.65+sin(TAU*1750.*t)*.24)*exp(-t*65.)+n*.20*exp(-absf(t-.06)*41.),1.4)
+			"mag_in","shell_in":
+				var hz=460. if kind=="shell_in" else 220.
+				v=_sat((lp1*.85+sin(TAU*hz*t)*.42+hp_prev*.38)*exp(-t*52.)+hp_prev*.34*exp(-absf(t-.042)*94.),1.45)
+			"rack":
+				v=_sat((hp_prev*.65+n*.28)*exp(-t*48.)+(hp_prev*.72+sin(TAU*2100.*t)*.32)*exp(-absf(t-.09)*92.),1.45)
 			"draw":
 				v=_sat((hp_prev*0.52+sin(TAU*1680.0*t)*0.18+sin(TAU*2340.0*t)*0.14)*exp(-t*32.0),1.25)*0.72
 			"knife":

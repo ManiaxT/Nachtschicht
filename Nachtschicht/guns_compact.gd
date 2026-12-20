@@ -16,6 +16,14 @@ const C="c1cac5"
 const B="1c2429"
 const GRIP="202326"
 
+static func cartridge(parent):
+	var round_mesh=H.new()
+	if not H.cache.has("pistol cartridge"):
+		round_mesh.cyl(Vector3(0,-.041,-.008),.005,.023,A,H.BRASS,I,14)
+		round_mesh.smooth_ellipsoid(Vector3(0,-.041,-.021),Vector3(.005,.005,.009),"ba7049",H.BRASS)
+	var round_node=round_mesh.attach(parent,"pistol cartridge")
+	round_node.name="Cartridge"
+
 static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 	var l=g.length
 	var style=spec.style
@@ -65,7 +73,7 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 		if mag_id==2 or mag_id==3:
 			mag.ring(Vector3(0,-.006,-.088),.0305,.0275,.010,trim,H.BRASS,I,26)
 		if opt_id>0:
-			m.box(Vector3(0,ry-.004,-.074),Vector3(.026,.009,.104),B,H.STEEL,.002,I,.001,2)
+			m.box(Vector3(0,ry-.004,-.074),Vector3(.026,.009,.100),B,H.STEEL,.002,I,.001,2)
 		P.muzzle_attachment(m,Vector3(0,.015,-l),.014,muz_id,trim)
 		P.underbarrel_attachment(m,g,ub_id,-.026,-l+.058)
 		if opt_id==0: P.iron_sights(m,-.036,.036,-l+.020,.032,h,style,trim)
@@ -93,6 +101,16 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 	m.cyl(Vector3(0,.010,-l*.68),b_rad,l*.56,b_col,H.CHROME if style=="beretta" else H.STEEL,I,24,.0012)
 	m.ring(Vector3(0,.010,-l-.002),b_rad+.0015,b_rad*.62,.009,L,H.STEEL,I,20)
 	# Magazine seated cleanly inside grip.
+	# Full magazine body behind the floor plate, parallel to the grip rake.
+	var rail=Basis(X,-.24)
+	var center=Vector3(0,-.093,-.002)
+	mag.box(center,Vector3(.022,.115,.034),"485059",H.STEEL,.002,rail,.001,2)
+	for side in [-1,1]:
+		for z in [-.010,.010]:
+			mag.box(center+rail*Vector3(.011*side,0,z),Vector3(.0016,.091,.0025),G,H.STEEL,.0006,rail)
+		for j in 5:
+			mag.cyl(center+rail*Vector3(.0113*side,.026-j*.015,0),.0025,.001,D,H.RUBBER,rail*S,10)
+		mag.box(center+rail*Vector3(.008*side,.056,.006),Vector3(.004,.008,.018),B,H.STEEL,.001,rail)
 	var mag_extra=.056 if mag_id==2 else 0.0
 	if mag_id==3:
 		P.drum_mag(mag,.016,-.186,.048,.052,D,trim,false,-.142)
@@ -217,7 +235,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 				[-.264,-.122],[-.186,-.132],[-.150,-.082],[-.136,-.026],[.006,-.026]
 			],.022,spec.body,H.RUBBER,.0045)
 			m.loft_oct([
-				[.006,.046,.042,.010,.048,.004,.005],
+				[.008,.046,.042,.010,.048,.004,.005],
 				[-.360,.046,.042,.010,.048,.004,.005]
 			],spec.upper,H.STEEL)
 			for s in [-1,1]:
@@ -255,10 +273,10 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			m.rod(Vector3(0,-.076,-.162),Vector3(0,-.076,-.214),.0045,spec.body,H.RUBBER,10)
 			m.rod(Vector3(0,-.076,-.214),Vector3(0,-.048,-.226),.0045,spec.body,H.RUBBER,10)
 			m.box(Vector3(0,-.056,-.184),Vector3(.010,.022,.012),L,H.STEEL,.002)
-			# Open-arch P90 optic bridge (front & rear pillars leave top amber 5.7mm magazine clearly visible!).
-			m.extrude_side([[-.030,.042],[-.042,.068],[-.068,.068],[-.056,.042]],.018,spec.upper,H.STEEL,.003)
-			m.extrude_side([[-.250,.042],[-.254,.068],[-.274,.068],[-.284,.042]],.018,spec.upper,H.STEEL,.003)
-			m.loft_oct([[-.042,.038,.034,.060,.068,.002,.003],[-.272,.038,.034,.060,.068,.002,.003]],spec.upper,H.STEEL)
+			# Leave the full magazine channel open to the left, including the tall drum.
+			m.extrude_side([[-.012,.042],[-.018,.070],[-.046,.070],[-.043,.042]],.018,spec.upper,H.STEEL,.003)
+			m.extrude_side([[-.260,.042],[-.260,.070],[-.280,.070],[-.286,.042]],.018,spec.upper,H.STEEL,.003)
+			m.loft_oct([[-.015,.038,.034,.066,.074,.002,.003],[-.283,.038,.034,.066,.074,.002,.003]],spec.upper,H.STEEL)
 			for s in [-1,1]:
 				m.box(Vector3(s*.023,.030,-.23),Vector3(.006,.014,.068),G,H.STEEL,.0015)
 			P.barrel_with_crown(m,-.28,-l,.008,.0105,B,"p90",muz_id,trim)
@@ -266,16 +284,15 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			# Translucent amber top horizontal 5.7mm magazine resting flush at y=0.044..0.058!
 			var mh=.020 if mag_id==3 else .014
 			mag.box(Vector3(0,.044+mh*.5,-.152),Vector3(.038 if mag_id==3 else .034,mh,.204),"9c6e2c",H.GLASS,.004,I,.002,3)
-			for j in 13: mag.cyl(Vector3(0,.048,-.066-j*.0140),.0034,.028,A,H.BRASS,S,8)
 			mag.cyl(Vector3(0,.050,-.068),.014,.015,D,H.RUBBER,V,16,.0015)
-			rear_z=-.068; front_z=-.258; front_y=.068; ub_z=-.255; ub_y=-.058; side_x=.022
+			rear_z=-.068; front_z=-.258; front_y=ry; ub_z=-.255; ub_y=-.058; side_x=.022
 		"mp7":
 			m.loft_oct([
-				[.004,.040,.036,-.026,.040,.003,.005],
-				[-.308,.040,.036,-.026,.040,.003,.005]
+				[.004,.040,.039,-.026,.014,.003,.002],
+				[-.308,.040,.039,-.026,.014,.003,.002]
 			],spec.body,H.RUBBER)
 			m.loft_oct([
-				[.004,.042,.036,.010,.040,.002,.004],
+				[.006,.042,.036,.010,.040,.002,.004],
 				[-.306,.042,.036,.010,.040,.002,.004]
 			],spec.upper,H.STEEL)
 			for s in [-1,1]:

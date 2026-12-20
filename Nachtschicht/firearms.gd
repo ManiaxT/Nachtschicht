@@ -15,7 +15,7 @@ const S=H.SIDE
 const D="11151a"
 const A="e4ac59"
 const B="1c2429"
-const GRIP="564f3e"
+const GRIP="343934"
 const GLASS=preload("res://lens.gdshader")
 
 static func pivot(parent):
@@ -46,11 +46,11 @@ static func rail_y(g):
 			_: return .030
 	match Arsenal.spec(g.id).style:
 		"holger": return .072
-		"p90": return .068
+		"p90": return .074
 		"scar": return .056
 		"needler": return .054
 		"flak": return .052
-		"m249","pkm": return .050
+		"m249","pkm": return .056
 		"vector","aug_smg","ram7","aa12","ax50","hdr","railgun": return .048
 		"m4": return .046
 		"origin12","ksg","ak47","kilo","m13","ebr14": return .044
@@ -72,11 +72,11 @@ static func sight_height(g):
 				_: return .046
 		match Arsenal.spec(g.id).style:
 			"holger": return .094
-			"p90": return .090
+			"p90": return .096
 			"scar": return .080
 			"needler": return .078
 			"flak": return .076
-			"m249","pkm": return .074
+			"m249","pkm": return .080
 			"vector","aug_smg","ram7","aa12","ax50","hdr","railgun": return .070
 			"m4": return .068
 			"origin12","ksg","ak47","kilo","m13","ebr14": return .066
@@ -172,25 +172,19 @@ static func timepiece(m,wrist,b):
 static var mounts={}
 const PAD="292f30"
 const SEAM="101619"
-const SHELL="84775b"
+const Pistol=preload("res://pistol_motion.gd")
+const SHELL="424741"
 const THREAD="b8aa84"
 
-static func _organic_ring(center,rx,ry,b,cols=24,flat_side=0.0):
-	var ring=PackedVector3Array()
-	for k in cols:
-		var a=k*TAU/cols
-		var cx=cos(a)
-		var sy=sin(a)
-		if flat_side!=0.0 and cx*flat_side<0.0:
-			cx*=0.82
-		ring.append(center+b*Vector3(cx*rx,sy*ry,0.))
-	return ring
-
-static func sleeve(m,wrist,left,compact=false):
-	var end=Vector3(-.428 if left else .224,-.237,.388 if left else .243)
-	if compact: end=Vector3(-.249,-.222,.243)
-	var b=Basis(Quaternion(Z,(end-wrist).normalized()))
-	tactical_cuff(m,wrist,b,end.distance_to(wrist),left and not compact)
+# A rigid forearm baked into a glove swings through the camera when a gun
+# rolls. Keep the elbow below the viewport and rotate at the wrist instead.
+static func joint_sleeve(hand,wrist,left):
+	var key="wrist sleeve/"+str(left)
+	var m=H.new()
+	if not H.cache.has(key): tactical_cuff(m,Vector3.ZERO,I,.72,left)
+	var sleeve_node=m.attach(hand,key)
+	sleeve_node.name="Forearm"
+	sleeve_node.position=wrist
 
 static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
 	# Smooth-lofted combat sleeve with natural forearm anatomy and gentle cloth folds.
@@ -255,13 +249,51 @@ static func cuff_band(m,wrist,b,watch):
 		for j in [-1,0,1]:
 			m.box(tab+rot.y*.006+rot.x*j*.006,Vector3(.002,.001,.012),"938361",H.CLOTH,0.,rot)
 
-static func digit(m,points,r):
+# Follow the palm surface for the leather inlay and its two lines of stitching.
+static func glove_shell(m,sections,side):
+	var rings=[]
+	for i in sections.size()-1:
+		var a=Vector3(sections[i][0],sections[i][1],sections[i][2])
+		var b=Vector3(sections[i+1][0],sections[i+1][1],sections[i+1][2])
+		for j in 4:
+			var t=j*.25
+			var center=a.lerp(b,t)
+			var rx=lerpf(sections[i][3],sections[i+1][3],t)
+			var ry=lerpf(sections[i][4],sections[i+1][4],t)
+			var ring=PackedVector3Array()
+			for k in 40:
+				var ang=k*TAU/40.
+				var x=cos(ang)
+				var y=sin(ang)
+				var fold=.00093*sin(375.*center.z+3.*x+1.6*y)*smoothstep(.028,.07,center.z)
+				var panel=smoothstep(.22,.47,x*side+.32*y)
+				ring.append(center+Vector3(x*(rx+fold+.0011*panel),y*(ry+fold+.0011*panel),0.))
+			rings.append(ring)
+	var first=m.verts.size()
+	m.ink(SHELL,H.GLOVE)
+	m.smooth_loft(rings,true,true)
+	for j in rings.size():
+		for k in 40:
+			var a=k*TAU/40.
+			var f=cos(a)*side+.32*sin(a)
+			m.colors[first+j*40+k]=Color(SHELL).lerp(Color("242928"),smoothstep(.22,.47,f))
+		if j==0 or j>rings.size()-3: continue
+		for k in ([10,34] if side>0 else [10,26]):
+			var p=rings[j][k]
+			var q=rings[j+1][k]
+			m.rod(p,q,.00083,"191e1c",H.GLOVE,6)
+			var u=rings[j][k+side]
+			var v=rings[j+1][k+side]
+			m.rod(u,u.lerp(v,.56),.00042,"8c8875",H.CLOTH,5)
+
+static func digit(m,points,r,profile=[],rig=null):
+	var first_vertex=m.verts.size()
 	# Smooth-lofted anatomical gloved finger with subdivided Catmull-Rom curvature and rounded dome tip.
 	var n_pts=points.size()
 	if n_pts<2: return
 	var spine=[]
 	var rads=[]
-	var sub=3
+	var sub=3 if profile.is_empty() else 6
 	for i in n_pts-1:
 		var p0=points[maxi(0,i-1)]
 		var p1=points[i]
@@ -274,7 +306,7 @@ static func digit(m,points,r):
 			var u3=u2*u
 			var pt=0.5*((2.*p1)+(-p0+p2)*u+(2.*p0-5.*p1+4.*p2-p3)*u2+(-p0+3.*p1-3.*p2+p3)*u3)
 			var fi=float(i)+u
-			var taper=r*(1.-.062*fi)
+			var taper=r*(1.-.062*fi) if profile.is_empty() else lerpf(profile[i],profile[i+1],u)
 			var joint=1.0
 			if i>0 and u<.35: joint=1.+.055*(1.-u/.35)
 			elif i<n_pts-2 and u>.65: joint=1.+.055*((u-.65)/.35)
@@ -293,13 +325,22 @@ static func digit(m,points,r):
 			if tan_dir.length_squared()>1e-8:
 				b=Basis(Quaternion(axis,tan_dir))*b
 				axis=tan_dir
-		var flex=1.-.084*pow(absf(cos(PI*i/sub)),6.)
+		var flex=1.-.048*pow(absf(cos(PI*i/sub)),6.)
+		var backing=0.
+		if not profile.is_empty():
+			var u=float(i)/sub
+			backing=smoothstep(.35,1.3,u)*(1.-smoothstep(.76,1.,absf(u-round(u))*2.))
+			flex+=.035*backing
 		var rx=rads[i]*1.02*flex
 		var ry=rads[i]*.92*flex
 		var ring=PackedVector3Array()
 		for k in cols:
 			var a=TAU*k/cols
-			ring.append(spine[i]+b*Vector3(cos(a)*rx,sin(a)*ry,0.))
+			var radial=b*Vector3(cos(a)*rx,sin(a)*ry,0.)
+			if not profile.is_empty():
+				var up=smoothstep(.24,.74,radial.normalized().dot(Vector3(-.45,.85,.25)))
+				radial*=1.+up*(.054*backing-.032)
+			ring.append(spine[i]+radial)
 		rings.append(ring)
 	# Smooth sculpted rounded dome fingertip.
 	var tip=spine[spine.size()-1]
@@ -312,26 +353,28 @@ static func digit(m,points,r):
 		rings.append(ring)
 	# Reverse so rings[0] is at +axis (tip) and rings[last] is at -axis (base), matching outward winding.
 	rings.reverse()
+	var start=m.verts.size()
 	m.ink(GRIP,H.GLOVE)
 	m.smooth_loft(rings,true,true)
-	# Subtle dark suede grip pad cap smoothly hugging the fingertip.
-	m.smooth_ellipsoid(tip+axis*tr*.32,Vector3(tr*.96,tr*.86,tr*.56),PAD,H.GLOVE,b,14,6)
-	# Fine recessed flex creases at each finger joint.
-	var prev_a=(points[1]-points[0]).normalized()
-	var jb=Basis(Quaternion(Z,prev_a))
-	for i in range(1,n_pts-1):
-		var jt=(points[i+1]-points[i-1]).normalized()
-		jb=Basis(Quaternion(prev_a,jt))*jb
-		prev_a=jt
-		var jr=r*(1.-.062*i)
-		m.ring(points[i],jr*.997,jr*.88,.0014,"302e27",H.GLOVE,jb,16)
+	if not profile.is_empty():
+		# Soft sewn reinforcement follows the outside of the thumb through each bend.
+		for i in spine.size():
+			var row=rings.size()-2-i
+			for k in cols:
+				var n=(rings[row][k]-spine[i]).normalized()
+				var facing=n.dot(Vector3(-.45,.85,.25))
+				var panel=smoothstep(.36,.66,facing)*smoothstep(.4,1.3,float(i)/sub)
+				var rib=i%sub==3
+				m.colors[start+row*cols+k]=Color(GRIP).lerp(Color("363a34" if rib else "494e46"),panel)
 	# Reinforced curved finger gussets, with stitching on either edge.
 	for j in range(2,rings.size()-2):
 		for k in [2,10]:
 			var a=rings[j][k]
 			var end=rings[j+1][k]
 			m.rod(a,end,.00053,PAD,H.GLOVE,5)
-			if j%2==0: m.rod(a,a.lerp(end,.53),.00059,"9c896a",H.CLOTH,5)
+			if j%2==0: m.rod(a,a.lerp(end,.53),.00044,"767669",H.CLOTH,5)
+
+	if rig: rig.bind_digit(m,first_vertex,points)
 
 # Contoured carbon-fiber knuckle shell with 4 individually domed ergonomic guards.
 static func knuckle_panel(m,p,b,width):
@@ -353,49 +396,31 @@ static func firing_hand(parent,g,full_arm=true):
 	var classic=g.style in ["pump","double_barrel","kar98"]
 	var pdw=g.style=="p90"
 	var key=("grip/" if full_arm else "glove/")+("pdw" if pdw else ("sidearm" if g.group==0 else "standard"))
+	var rig=Pistol.new() if g.group==0 else null
 	var m=H.new()
 	if not H.cache.has(key):
-		var wrist=Vector3(.033,-.099,.07)
-		if full_arm: sleeve(m,wrist,false)
-		# Smooth-lofted anatomical palm & backhand transitioning seamlessly from cuff to knuckles.
-		var palm_rings=[]
-		for a in [
-			[.042,-.108,.092,.024,.027],
-			[.033,-.099,.072,.033,.035],
-			[.022,-.086,.050,.041,.040],
-			[.017,-.076,.028,.042,.045],
-			[.024,-.078,.004,.034,.044],
-			[.031,-.080,-.016,.020,.035]
-		]:
-			palm_rings.append(_organic_ring(Vector3(a[0],a[1],a[2]),a[3],a[4],I,24,-1.0))
-		m.ink(SHELL,H.GLOVE)
-		m.smooth_loft(palm_rings,true,true)
-		# Sculpted rounded thenar muscle / thumb web & contoured dorsal glove panel.
-		m.smooth_ellipsoid(Vector3(.003,-.069,.038),Vector3(.025,.031,.028),GRIP,H.GLOVE,Basis(X,.34)*Basis(U,-.16),20,10)
-		m.smooth_ellipsoid(Vector3(.038,-.080,.034),Vector3(.016,.036,.032),GRIP,H.GLOVE,Basis(U,.14),18,8)
-		knuckle_panel(m,Vector3(.052,-.081,.012),Basis(U,1.30)*Basis(Z,PI*.5),.076)
-		for i in 3:
-			var p=Vector3(-.016+.010*i,-.064,.042)
-			m.rod(p,p+Vector3(.007,-.020,.020),.0011,PAD,H.CLOTH,8)
-		if g.group==0:
-			# Contoured padded backstrap/heel panel below the pistol slide.
-			var rot=Basis(X,-.96)*Basis(U,.18)
-			var q=Vector3(.022,-.056,.058)
-			m.smooth_ellipsoid(q,Vector3(.031,.027,.0095),GRIP,H.GLOVE,rot,18,8)
-			for i in [-1,0,1]:
-				m.smooth_ellipsoid(q+rot.y*i*.0105+rot.z*.0065,Vector3(.021,.0038,.0032),PAD,H.RUBBER,rot,12,5)
-		if pdw:
-			m.smooth_ellipsoid(Vector3(.002,-.082,.002),Vector3(.023,.037,.029),GRIP,H.GLOVE,I,18,8)
+		glove_shell(m,[
+			[.046,-.108,.088,.026,.026],
+			[.036,-.100,.074,.034,.033],
+			[.023,-.087,.058,.040,.037],
+			[.016,-.080,.044,.042,.040],
+			[.016,-.079,.027,.041,.043],
+			[.021,-.081,.008,.035,.044],
+			[.031,-.084,-.012,.020,.041],
+			[.031,-.084,-.022,.010,.030]
+		],1)
+		knuckle_panel(m,Vector3(.053,-.081,.010),Basis(U,1.30)*Basis(Z,PI*.5),.074)
 		# Three fingers below the guard, index on trigger, sculpted thumb along grip.
 		for i in 3:
 			var y=-.078-i*.020
-			var z=-.027+i*.004
+			var z=-.036+i*.005
 			digit(m,[Vector3(.039,y,z+.016),Vector3(.021,y,z),Vector3(-.012,y,z-.002),Vector3(-.021,y,z+.015)],.011)
 			m.smooth_ellipsoid(Vector3(.043,y,z+.012),Vector3(.0065,.0075,.0095),PAD,H.RUBBER,I,12,6)
-		digit(m,[Vector3(.036,-.055,-.008),Vector3(.025,-.048,-.049),Vector3(.014,-.048,-.069),Vector3(-.004,-.05,-.070)],.010)
-		digit(m,[Vector3(-.009,-.064,.033),Vector3(-.024,-.056,.014),Vector3(-.026,-.049,-.008),Vector3(-.025,-.044,-.022)],.0135)
-	var node=m.attach(parent,key)
+		digit(m,[Vector3(.036,-.055,-.008),Vector3(.025,-.050,-.047),Vector3(.012,-.051,-.078),Vector3(-.014,-.052,-.081)],.010,[],rig)
+		digit(m,[Vector3(.016,-.087,.057),Vector3(.001,-.070,.044),Vector3(-.015,-.057,.029),Vector3(-.024,-.054,.008),Vector3(-.030,-.060,-.011)],.0135,[.024,.022,.017,.013,.011],rig)
+	var node=rig.attach(m,parent,key) if rig else m.attach(parent,key)
 	node.name="TriggerHand"
+	if full_arm: joint_sleeve(node,Vector3(.033,-.099,.07),false)
 	if pdw: node.position=Vector3(0,-.009,-.114)
 	elif classic: node.position=Vector3(0,.006,.014)
 	elif g.group==0: node.position=Z*.006
@@ -406,72 +431,50 @@ static func support_hand(parent,g,mount,under,full_arm=true):
 	var vertical=not sidearm and under==2
 	var angled=not sidearm and under==1
 	var key=("support/" if full_arm else "palm/")+("sidearm" if sidearm else str(mount.x)+"/"+str(under))
+	var rig=Pistol.new() if sidearm else null
 	var m=H.new()
 	if not H.cache.has(key):
 		if sidearm or vertical:
 			var radius=.030 if sidearm else .016
-			var wrist=Vector3(-radius-.013,-.064,.047)
-			if full_arm: sleeve(m,wrist,true,sidearm)
-			# Smooth-lofted support palm wrapping naturally around the grip.
-			var p_rings=[]
-			for a in [
-				[-radius-.014,-.065,.058,.030,.032],
-				[-radius-.012,-.059,.036,.034,.039],
-				[-radius-.011,-.054,.014,.032,.042],
-				[-radius-.012,-.052,-.008,.025,.040],
-				[-radius-.014,-.052,-.024,.014,.032]
-			]:
-				p_rings.append(_organic_ring(Vector3(a[0],a[1],a[2]),a[3],a[4],I,22,1.0))
-			m.ink(SHELL,H.GLOVE)
-			m.smooth_loft(p_rings,true,true)
-			# Rounded thumb web & contoured outer hand cushion.
-			m.smooth_ellipsoid(Vector3(-radius-.011,-.032,.016),Vector3(.021,.026,.024),GRIP,H.GLOVE,Basis(X,.24),18,8)
-			m.smooth_ellipsoid(Vector3(-radius-.026,-.052,.016),Vector3(.014,.034,.028),GRIP,H.GLOVE,I,16,8)
+			glove_shell(m,[
+				[-radius-.018,-.068,.064,.026,.027],
+				[-radius-.013,-.061,.048,.032,.034],
+				[-radius-.011,-.055,.028,.034,.039],
+				[-radius-.011,-.052,.008,.033,.042],
+				[-radius-.012,-.052,-.011,.026,.040],
+				[-radius-.014,-.052,-.028,.013,.031]
+			],-1)
 			knuckle_panel(m,Vector3(-radius-.038,-.050,.006),Basis(U,-1.47)*Basis(Z,-PI*.5),.075)
 			for i in 4:
 				var y=-.024-i*.020
 				var z=-radius-.009+i*.0025
-				digit(m,[Vector3(-radius-.013,y,.006),Vector3(-radius-.005,y,z+.006),Vector3(.005,y,z),Vector3(radius*.82,y,z+.009)],.0105)
+				digit(m,[Vector3(-radius-.013,y,.006),Vector3(-radius-.005,y,z+.006),Vector3(.005,y,z),Vector3(radius*.82,y,z+.009)],.0105,[],rig)
 				m.smooth_ellipsoid(Vector3(-radius-.020,y,z+.008),Vector3(.0065,.0075,.010),PAD,H.RUBBER,I,12,6)
-			digit(m,[Vector3(-radius-.013,-.032,.027),Vector3(-radius-.010,-.014,-.002),Vector3(-radius-.006,-.007,-.032),Vector3(-radius-.002,-.006,-.063 if sidearm else -.028)],.012)
-			# Dorsal panel follows the heel of the palm. Keep the thumb clear of the slide.
-			var rot=Basis(U,-.79)*Basis(X,.43)
-			var back=Vector3(-radius-.029,-.04,.037)
-			m.box(back,Vector3(.037,.045,.009),GRIP,H.GLOVE,.009,rot,.003)
-			for i in 4:
-				m.box(back+rot.z*.005+rot.y*(i-1.5)*.008,Vector3(.029-absf(i-1.5)*.003,.004,.004),PAD,H.RUBBER,.0018,rot,.001)
+			digit(m,[Vector3(-radius-.015,-.053,.040),Vector3(-radius-.012,-.033,.022),Vector3(-radius-.011,-.018,.001),Vector3(-radius-.007,-.010,-.028),Vector3(-radius+.002,-.008,-.065 if sidearm else -.043)],.012,[.021,.019,.015,.012,.010],rig)
 		else:
 			var w=mount.x
-			var wrist=Vector3(-w-.039,-.041,.062)
-			if full_arm: sleeve(m,wrist,true)
-			# Smooth-lofted cupped rifle-forend palm flowing seamlessly from wrist to knuckles.
-			var r_rings=[]
-			for a in [
-				[-w-.040,-.042,.072,.028,.027],
-				[-w-.028,-.033,.046,.031,.030],
-				[-w-.015,-.022,.020,.030,.028],
-				[-w-.010,-.017,-.006,.028,.026],
-				[-w-.010,-.016,-.030,.024,.022],
-				[-w-.012,-.015,-.045,.015,.016]
-			]:
-				r_rings.append(_organic_ring(Vector3(a[0],a[1],a[2]),a[3],a[4],I,22,1.0))
-			m.ink(SHELL,H.GLOVE)
-			m.smooth_loft(r_rings,true,true)
-			# Sculpted wrist heel, dorsal leather pad & contoured thumb saddle.
-			m.smooth_ellipsoid(Vector3(-w-.028,-.022,.038),Vector3(.022,.022,.028),GRIP,H.GLOVE,Basis(X,.26),18,8)
-			m.smooth_ellipsoid(Vector3(-w-.024,-.014,.002),Vector3(.015,.020,.042),GRIP,H.GLOVE,I,18,8)
+			glove_shell(m,[
+				[-w-.044,-.044,.079,.027,.026],
+				[-w-.035,-.036,.058,.033,.031],
+				[-w-.023,-.025,.035,.033,.031],
+				[-w-.014,-.019,.010,.031,.029],
+				[-w-.010,-.016,-.014,.028,.026],
+				[-w-.010,-.015,-.034,.024,.021],
+				[-w-.012,-.015,-.048,.013,.014]
+			],-1)
 			knuckle_panel(m,Vector3(-w-.034,-.012,.003),Basis(U,-PI*.5)*Basis(X,-.38),.080)
 			for i in 4:
 				var z=-.033+.022*i
 				var y=-.010+(.26*z if angled else 0.)
 				digit(m,[Vector3(-w-.015,y-.013,z),Vector3(-.008,y,z),Vector3(w+.003,y+.005,z),Vector3(w+.007,y+.033,z)],.011)
 				m.smooth_ellipsoid(Vector3(-w-.030,-.019,z),Vector3(.006,.011,.0075),PAD,H.RUBBER,Basis(Z,-.23),12,6)
-			digit(m,[Vector3(-w-.018,-.003,.034),Vector3(-w-.011,.016,.009),Vector3(-w-.009,.024,-.027),Vector3(-w-.007,.021,-.050)],.0135)
-	var hand=m.attach(parent,key)
+			digit(m,[Vector3(-w-.025,-.024,.044),Vector3(-w-.022,-.005,.028),Vector3(-w-.015,.011,.006),Vector3(-w-.011,.019,-.020),Vector3(-w-.009,.019,-.048)],.0135,[.021,.020,.016,.013,.011])
+	var hand=rig.attach(m,parent,key) if rig else m.attach(parent,key)
 	hand.name="SupportHand"
 	hand.position=Vector3(0,-.058,.002) if sidearm else Vector3(0,mount.y-(.024 if angled else 0.),mount.z)
-	if sidearm or vertical: return hand.position+Vector3(-.043 if sidearm else -.029,-.064,.047)
-	return hand.position+Vector3(-mount.x-.039,-.041,.062)
+	var joint=Vector3(-.043 if sidearm else -.029,-.064,.047) if sidearm or vertical else Vector3(-mount.x-.039,-.041,.062)
+	if full_arm: joint_sleeve(hand,joint,not sidearm)
+	return hand.position+joint
 
 static func hip_position(g):
 	match g.group:
@@ -487,7 +490,11 @@ static func model(parent,g,display=false):
 	var root=pivot(parent)
 	var bolt=pivot(root)
 	var pump=pivot(root)
-	var mag=pivot(root)
+	var mag=preload("res://magazine_pair.gd").new()
+	root.add_child(mag)
+	pump.name="Action"
+	mag.name="Magazine"
+	bolt.name="Slide"
 	var atts=g.get("atts",Arsenal.empty_loadout())
 	var spec=Arsenal.spec(g.id)
 	var ry=rail_y(g)
@@ -496,7 +503,10 @@ static func model(parent,g,display=false):
 	var key_base="cad/%d"%g.id
 	var frame_key="%s/f/%d%d%d%d"%[key_base,opt_id,int(atts.get("muzzle",0)),int(atts.get("underbarrel",0)),int(atts.get("stock",0))]
 	var slide_key="%s/sl/%d%d"%[key_base,opt_id,int(atts.get("stock",0))]
+	var hinged_sight=spec.style in ["m249","pkm"]
 	var pump_key="%s/pm/%d"%[key_base,int(atts.get("underbarrel",0))]
+	if hinged_sight: pump_key+="/%d"%opt_id
+	if spec.style=="double_barrel": pump_key+="/%d/%d"%[opt_id,int(atts.get("muzzle",0))]
 	var mag_key="%s/mg/%d"%[key_base,int(atts.get("magazine",0))]
 	var stock_key="%s/st/%d"%[key_base,int(atts.get("stock",0))]
 	var frame=H.new()
@@ -510,7 +520,7 @@ static func model(parent,g,display=false):
 			1: mounts[g.id]=Compact.smg(frame,slide,clip,g,spec,atts,ry,sight)
 			_: mounts[g.id]=Heavy.heavy(frame,slide,action,clip,g,spec,atts,ry,sight)
 		if opt_id>0:
-			glass_info=Parts.optic(frame,g,opt_id,ry,sight,spec.trim)
+			glass_info=Parts.optic(action if hinged_sight else frame,g,opt_id,ry,sight,spec.trim)
 	elif opt_id>0:
 		var z=-.070 if g.group==0 else (-.150 if opt_id==4 else -.120)
 		match opt_id:
@@ -520,9 +530,9 @@ static func model(parent,g,display=false):
 			4: glass_info={"pos":Vector3(0,sight,z+.124),"size":Vector2(.0568,.0568),"scope":true}
 	var metal=[frame.attach(root,frame_key),slide.attach(bolt,slide_key),
 		action.attach(pump,pump_key)]
-	clip.attach(mag,mag_key)
+	mag.setup(clip.attach(mag,mag_key),g)
 	if not glass_info.is_empty():
-		glass(root,glass_info.pos,glass_info.size,glass_info.scope)
+		glass(pump if hinged_sight else root,glass_info.pos,glass_info.size,glass_info.scope)
 	if g.group>0:
 		var rear=H.new()
 		if not H.cache.has(stock_key): Parts.stock_assembly(rear,g,spec,int(atts.get("stock",0)))
@@ -554,9 +564,9 @@ static func model(parent,g,display=false):
 		if not g.akimbo: support_hand(root,g,Vector3.ZERO,ub_id)
 	else:
 		var mount=mounts[g.id]
-		var forward=pump if spec.style in ["pump","ksg"] else root
+		var forward=pump if spec.style in ["pump","ksg","double_barrel"] else root
 		support_hand(forward,g,mount,ub_id)
-		if ub_id==3: laser_beam(root,Vector3(mount.x+.012,.016,mount.z-.04),5.5)
+		if ub_id==3: laser_beam(pump if spec.style=="double_barrel" else root,Vector3(mount.x+.012,.016,mount.z-.04),5.5)
 		var serial=H.lettering(root,Vector3(-.0245,-.016,-.156),g.name.to_upper()+" • %03d"%(g.id+1),"c3b699",.000105,"mono",Basis(U,-PI/2))
 		serial.visibility_range_end=1.
 	var barrel_y=.015 if spec.style=="revolver" else (.016 if spec.style in ["pump","ksg"] else (.018 if spec.style=="double_barrel" else (.012 if spec.style in ["origin12","aa12","flak"] else (-.014 if spec.style=="vector" else (.010 if (g.group==0 or spec.style in ["ram7","aug_smg"]) else .008)))))

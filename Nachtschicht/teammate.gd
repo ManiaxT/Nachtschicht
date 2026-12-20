@@ -32,6 +32,14 @@ var knife_grips=[]
 var slash=0.
 var tint
 var dual=false
+const Pistol=preload("res://pistol_motion.gd")
+const ReloadRig=preload("res://reload_rig.gd")
+var reload_rig
+var revolver=false
+var dual_grips=[]
+var pistol_motion=false
+var hand_phase=0.
+var magazine_variant=0
 var sidearm=false
 var run=0.
 var slide=0.
@@ -223,7 +231,13 @@ func equip(w):
 	for model in guns: model.queue_free()
 	guns.clear()
 	grips.clear()
+	dual_grips.clear()
+	hand_phase=0.
+	reload_rig=null
+	revolver=w.style=="revolver"
 	sidearm=w.group==0
+	pistol_motion=Pistol.supported(w)
+	magazine_variant=w.atts.magazine
 	dual=w.akimbo
 	firearm_z=Guns.bounds_z(w).x
 	for i in (2 if dual else 1):
@@ -233,10 +247,13 @@ func equip(w):
 			model.position.x=-.383
 			model.scale.x=-1.
 		grips.push_front(model.transform*grip)
+		if dual: dual_grips.append(grip)
 		guns.append(model)
 	if not dual:
 		var mount=Vector3.ZERO if sidearm else Guns.mounts[w.id]
-		grips.push_front(Guns.support_hand(guns[0],w,mount,w.atts.underbarrel,false))
+		var hand_parent=guns[0].get_node("Action") if w.style in ["pump","ksg","double_barrel"] else guns[0]
+		grips.push_front(Guns.support_hand(hand_parent,w,mount,w.atts.underbarrel,false))
+		if not pistol_motion: reload_rig=ReloadRig.new(guns[0],w,grips[0])
 	spark.position.z=firearm_z
 
 func fire():
@@ -274,7 +291,10 @@ func tick(p,dt):
 	phase+=dt*clampf(speed*1.83,2.,17.)
 	down=lerpf(down,1. if p.down>0 else 0.,blend)
 	slide=lerpf(slide,1. if p.flags&1 and p.down<=0 else 0.,blend)
-	reload_pose=lerpf(reload_pose,1. if p.flags&4 else 0.,blend)
+	var target=((p.flags>>8)&255)/255. if p.flags&4 else 0.
+	hand_phase=lerpf(hand_phase,target,1.-exp(-42.*dt)) if target>=hand_phase else target
+	var progress=hand_phase
+	reload_pose=Pistol.lift(progress)
 	run=lerpf(run,1. if speed>7. or p.flags&2 else 0.,blend)
 	var stride=clampf(speed*.128,0.,.86)*(1.-slide)*(1.-down)
 	var hip=.873-.57*slide-.592*down+.019*sin(phase*2.)*stride
@@ -293,6 +313,36 @@ func tick(p,dt):
 	aim.rotation.x=clampf(p.pitch*.8,-1.,1.)+.075-.72*reload_pose+kick
 	barrel.rotation.z=.87*reload_pose
 	barrel.position=Vector3(.19 if dual else (.035 if sidearm else .114),.053+.066*int(bool(p.flags&32)),(-.54 if sidearm else -.362)+kick+.07*reload_pose)
+	for i in guns.size():
+		guns[i].get_node("Magazine").set_feed((p.flags>>(20+i))&1,bool(p.flags&(1<<22)))
+	if pistol_motion:
+		var gun=guns[0]
+		barrel.rotation.z=-.49*reload_pose
+		aim.rotation.x+=.78*reload_pose
+		barrel.position.z+=.13*reload_pose
+		grips[0]=Pistol.pose(gun,gun.get_node("Magazine"),gun.get_node("Slide"),progress,bool(p.flags&128),magazine_variant,kick*10.,true)
+	elif dual:
+		barrel.rotation.z=0.
+		aim.rotation.x+=.60*reload_pose
+		for i in 2:
+			var model=guns[i]
+			model.transform=Transform3D.IDENTITY
+			ReloadRig.dual(model,progress,i==1,revolver,bool(p.flags&128),kick*10.)
+			if i:
+				model.transform=Transform3D(Basis.from_scale(Vector3(-1,1,1)),Vector3(-.383,0,0))*model.transform
+			grips[1-i]=model.transform*dual_grips[i]
+	elif reload_rig:
+		barrel.rotation.z=reload_rig.profile[2]*.74*reload_pose
+		aim.rotation.x+=.58*reload_pose
+		grips[0]=reload_rig.pose(progress,bool(p.flags&128),clampi((p.flags>>16)&15,1,10))
+		grips[1]=reload_rig.firing.transform*Vector3(.033,-.099,.07)
+	var inspect=float((p.flags>>24)&127)/127.
+	var examine=smoothstep(.0,.17,inspect)*(1.-smoothstep(.82,1.,inspect))
+	var carry=float(bool(p.flags&(1<<23)))*(1.-reload_pose)
+	barrel.rotation.z+=examine*(-.36+.70*smoothstep(.31,.52,inspect))-.24*carry
+	barrel.rotation.y=.56*examine+.15*carry
+	barrel.position.z+=.076*examine
+	aim.rotation.x+=.10*examine-.24*carry
 	blade.visible=bool(p.flags&8)
 	slash=lerpf(slash,1. if p.flags&64 else 0.,blend)
 	if blade.visible:

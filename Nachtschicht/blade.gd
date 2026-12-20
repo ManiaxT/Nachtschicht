@@ -67,23 +67,19 @@ func build_handle(y):
 	var hand=H.new()
 	var guns=A.Guns
 	if not H.cache.has("knife glove"):
-		var k_rings=[]
-		for a in [
-			[.064,-.047,.074,.040,.042],
+		guns.glove_shell(hand,[
+			[.064,-.047,.078,.040,.042],
 			[.056,-.040,.054,.047,.052],
-			[.046,-.028,.032,.042,.060],
-			[.039,-.018,.008,.034,.062],
-			[.032,-.014,-.018,.024,.052]
-		]:
-			k_rings.append(guns._organic_ring(Vector3(a[0],a[1],a[2]),a[3],a[4],Basis.IDENTITY,24,-1.0))
-		hand.ink(guns.SHELL,H.GLOVE)
-		hand.smooth_loft(k_rings,true,true)
-		hand.smooth_ellipsoid(Vector3(.046,-.026,.048),Vector3(.036,.042,.038),guns.GRIP,H.GLOVE,Basis(Vector3.RIGHT,.26),20,10)
+			[.046,-.024,.032,.042,.063],
+			[.039,-.013,.008,.034,.065],
+			[.032,-.010,-.018,.024,.059],
+			[.026,-.010,-.027,.017,.050]
+		],1)
 		guns.knuckle_panel(hand,Vector3(.056,-.010,.020),Basis(Vector3.UP,1.18)*Basis(Vector3.FORWARD,PI*.5),.090)
 		for i in 4:
 			var h=.037-i*.031
 			guns.digit(hand,[Vector3(.036,h,-.019),Vector3(.008,h,-.045),Vector3(-.031,h,-.034),Vector3(-.046,h,.003),Vector3(-.022,h,.039),Vector3(.009,h,.045)],.0172)
-		guns.digit(hand,[Vector3(.053,-.035,.059),Vector3(.027,.008,.069),Vector3(-.014,.042,.058),Vector3(-.045,.044,.022)],.0205)
+		guns.digit(hand,[Vector3(.053,-.035,.059),Vector3(.027,.008,.069),Vector3(-.014,.042,.058),Vector3(-.045,.044,.022)],.0205,[.031,.026,.021,.017])
 	hand.attach(grip,"knife glove")
 	var cuff=H.new()
 	if not H.cache.has("knife cuff"):

@@ -205,12 +205,12 @@ void fragment() {
 	if(k==14.) {
 		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.
 		vec2 uv=local.xy+local.z*vec2(.48,-.86);
-		float nap=texture(wear,uv*84.).r;
-		float micro=texture(wear,uv*210.).r;
+		float nap=texture(wear,uv*5.2).r;
+		float micro=texture(wear,uv*21.).r;
 		float detail=1.-smoothstep(.00045,.0019,length(fwidth(uv)));
 		float stitch=detail*sin(uv.x*1750.+uv.y*780.)*sin(uv.y*1900.-uv.x*780.);
 		float pores=detail*smoothstep(.59,.80,micro);
-		ALBEDO=dye*(.73+.34*nap+.16*(micro-.5)+.11*stitch+.09*edge-.25*pores);
+		ALBEDO=dye*(.63+.59*nap+.47*(micro-.5)+.19*stitch+.09*edge-.36*pores);
 		EMISSION=dye*.075+rim*vec3(.042,.038,.032);
 		METALLIC=0.;
 		ROUGHNESS=.68+.14*nap;

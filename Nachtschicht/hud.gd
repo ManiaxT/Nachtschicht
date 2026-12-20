@@ -898,8 +898,10 @@ func weapon_plate(g,w,t):
 		var x=1063+i*pitch
 		var col=(ammo_col if low else tint) if i<filled else t.border_dim
 		draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+3,686),Vector2(x+pitch+1,686),Vector2(x+pitch-2,691)]),col)
-	if g.reload_time>0 or w.ammo==0:
+	if g.reload_time>0 or w.ammo==0 or w.needs_cycle:
 		var hint="NACHLADEN …" if g.reload_time>0 else ("["+c.label("reload").to_upper()+"] NACHLADEN" if w.reserve else "["+c.label("swap").to_upper()+"] WECHSELN")
+		if w.needs_cycle and (g.reload_time<=0 or g.reload_step>=g.reload_count):
+			hint="DURCHLADEN …" if g.reload_time>0 else "["+c.label("reload").to_upper()+"] DURCHLADEN"
 		ink(1258,614,hint,15,ammo_col if low else tint,dial,1)
 
 func counters(g,w):
@@ -964,7 +966,7 @@ func gameplay(g):
 	for i in 4:
 		var dir=Vector2.RIGHT.rotated(i*PI/2)
 		var center=Vector2(640,360)
-		if reading: continue
+		if reading or g.weapon_motion.inspect_time>0: continue
 		if g.aim_fraction<0.92 or g.knife_out or g.knife_time>0:
 			var gap=6+(9 if w.pellets>1 else 0)+g.kick*6
 			draw_line(center+dir*gap,center+dir*(gap+7),Color.BLACK,4)

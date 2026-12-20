@@ -5,7 +5,7 @@ const DEFAULTS={
 	"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,
 	"sprint":KEY_SHIFT,"jump":KEY_SPACE,"slide":KEY_C,"slide2":KEY_CTRL,"use":KEY_E,
 	"map":KEY_TAB,"dash":KEY_Q,"pulse":KEY_G,
-	"fire":-MOUSE_BUTTON_LEFT,"aim":-MOUSE_BUTTON_RIGHT,"reload":KEY_R,
+	"fire":-MOUSE_BUTTON_LEFT,"aim":-MOUSE_BUTTON_RIGHT,"reload":KEY_R,"inspect":KEY_I,
 	"strike":KEY_F,"blade":KEY_3,"swap":KEY_X,"first":KEY_1,"second":KEY_2,
 	"mod":KEY_T,"fullscreen":KEY_F11
 }
@@ -13,7 +13,7 @@ const NAMES={
 	"forward":"Vorwärts","back":"Rückwärts","left":"Links","right":"Rechts",
 	"sprint":"Sprinten","jump":"Springen / Bunny-Hop","slide":"Rutschen","slide2":"Rutschen · alternativ",
 	"use":"Benutzen / Kaufen","map":"Karte halten","dash":"Dash","pulse":"Schockwelle",
-	"fire":"Feuern / Hieb","aim":"Zielen / Stich","reload":"Nachladen",
+	"fire":"Feuern / Hieb","aim":"Zielen / Stich","reload":"Nachladen","inspect":"Waffe inspizieren",
 	"strike":"Schneller Hieb","blade":"Messer ziehen","swap":"Waffe wechseln",
 	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Schmiedeelement","fullscreen":"Vollbild"
 }

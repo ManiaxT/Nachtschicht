@@ -34,7 +34,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 	var front_z=-l+.048
 	var front_y=.020
 	if style in ["pump","double_barrel","kar98"]:
-		P.classic_trigger(m,-.060,-.028,trim,B,false)
+		P.classic_trigger(m,-.060,-.031 if style=="pump" else -.028,trim,B,false)
 	else:
 		P.pistol_grip(m,spec,stock_id,false,-.032,-.020,.0)
 	match style:
@@ -45,7 +45,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				[.004,.044,.040,-.034,.040,.008,.010],
 				[-.296,.044,.040,-.034,.040,.008,.010]
 			],spec.body,H.STEEL)
-			for s in [-1,1]: m.box(Vector3(s*.014,.040,-.146),Vector3(.002,.002,.25),trim,H.BRASS)
+			for s in [-1,1]: m.box(Vector3(s*.012,.0375,-.146),Vector3(.0015,.003,.25),trim,H.BRASS)
 			P.receiver_details(m,bolt,.022,.004,end,trim,"pump")
 			P.barrel_with_crown(m,-.29,-l,.016,.015,spec.upper,"pump",muz_id,trim)
 			m.cyl(Vector3(0,-.026,-l*.60),.013,l*.66,B,H.STEEL,I,22,.0015)
@@ -59,7 +59,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			for i in 10: pump.ring(mid+Z*(.058-i*.0125),.0305,.027,.0032,"381e16",H.WOOD,I,22)
 			for s in [-1,1]: pump.ring(mid+Z*s*.090,.028,.022,.005,trim,H.BRASS,I,24)
 			# 5-shell side saddle on left receiver flank.
-			m.box(Vector3(-.025,-.001,-.165),Vector3(.009,.056,.168),D,H.RUBBER,.003,I,.001,3)
+			m.box(Vector3(-.025,.000,-.165),Vector3(.009,.056,.168),D,H.RUBBER,.003,I,.001,3)
 			for i in 5:
 				var q=Vector3(-.036,.002,-.098-.033*i)
 				m.cyl(q,.0105,.064,"ac3023",H.ENAMEL,V,18,.001)
@@ -93,7 +93,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			for s in [-1,1]:
 				for j in 5: m.box(Vector3(s*.029,.006,-.24-j*.034),Vector3(.003,.028,.012),D,H.RUBBER,.001)
 				m.box(Vector3(s*.029,-.012,.04),Vector3(.003,.026,.18),D,H.RUBBER,.004)
-				m.box(Vector3(s*.029,-.008,-.15),Vector3(.003,.016,.14),D,H.RUBBER,.003)
+				m.box(Vector3(s*.029,-.010,-.15),Vector3(.003,.012,.14),D,H.RUBBER,.003)
 				m.box(Vector3(s*.029,.012,-.04),Vector3(.0025,.006,.42),spec.accent,H.BRASS)
 				m.box(Vector3(s*.029,-.030,-.06),Vector3(.0025,.003,.32),B,H.RUBBER)
 				m.screw(Vector3(s*.029,-.018,-.08),.0040,Basis(U,s*PI*.5),L)
@@ -112,17 +112,19 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			m.box(Vector3(0,.036,-.038),Vector3(.009,.008,.044),L,H.CHROME,.002,Basis(U,.15))
 			var dlen=l-.215
 			for by in [.018,-.014]:
-				m.cyl(Vector3(0,by,-.215-dlen*.5),.015,dlen,spec.upper,H.STEEL,I,26,.0015)
-				m.ring(Vector3(0,by,-l-.002),.015,.0105,.008,L,H.STEEL,I,22)
-			m.box(Vector3(0,.002,-.215-dlen*.5),Vector3(.012,.018,dlen),D,H.STEEL)
+				pump.cyl(Vector3(0,by,-.215-dlen*.5),.015,dlen,spec.upper,H.STEEL,I,26,.0015)
+				pump.ring(Vector3(0,by,-.214),.015,.011,.004,L,H.STEEL,I,20)
+				pump.cyl(Vector3(0,by,-.214),.011,.001,D,H.RUBBER,I,20)
+				pump.ring(Vector3(0,by,-l-.002),.015,.0105,.008,L,H.STEEL,I,22)
+			pump.box(Vector3(0,.002,-.215-dlen*.5),Vector3(.012,.018,dlen-.006),D,H.STEEL)
 			# Sculpted tapered walnut forend hugging lower barrel.
-			m.loft_oct([
+			pump.loft_oct([
 				[-.218,.038,.036,-.042,-.010,.008,.006],
 				[-.440,.034,.032,-.038,-.012,.008,.006],
 				[-.474,.026,.024,-.030,-.016,.006,.005]
 			],spec.furniture,H.WOOD)
-			for j in 7: m.box(Vector3(0,-.042,-.24-j*.026),Vector3(.028,.003,.006),"381e16",H.WOOD)
-			if muz_id>0: P.muzzle_attachment(m,Vector3(0,.018,-l),.016,muz_id,trim)
+			for j in 7: pump.box(Vector3(0,-.042,-.24-j*.026),Vector3(.028,.003,.006),"381e16",H.WOOD)
+			if muz_id>0: P.muzzle_attachment(pump,Vector3(0,.018,-l),.016,muz_id,trim)
 			barrel_y=.018; ub_y=-.042; ub_z=-.36; front_z=-l+.026; front_y=.033; side_x=.022
 		"ksg":
 			# Sleek KSG dual-tube bullpup chassis reaching z=+0.184 with cheek weld pad!
@@ -135,7 +137,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.box(Vector3(s*.029,-.022,-.18),Vector3(.003,.014,.20),D,H.RUBBER,.003)
 				m.box(Vector3(s*.029,.030,-.04),Vector3(.0025,.005,.38),spec.accent,H.BRASS)
 				for dz in [-.22,-.06,.10]: m.screw(Vector3(s*.029,-.022,dz),.0040,Basis(U,s*PI*.5),L)
-				for j in 4: m.box(Vector3(s*.029,.006,.02+j*.032),Vector3(.003,.028,.010),B,H.STEEL,.0015)
+				for j in 4: m.box(Vector3(s*.030,.006,.02+j*.032),Vector3(.005,.028,.010),B,H.STEEL,.0015)
 			m.box(Vector3(0,.044,.06),Vector3(.042,.009,.14),D,H.RUBBER,.003)
 			P.barrel_with_crown(m,-.31,-l,.016,.015,spec.upper,"pump",muz_id,trim)
 			m.box(Vector3(0,-.004,-l*.82),Vector3(.052,.054,.014),B,H.STEEL,.004,I,.002,3) # Dual-tube front clamp yoke
@@ -180,7 +182,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				[.004,-.002],[-.296,-.002],[-.296,-.034],[.004,-.034]
 			],.022,spec.body,H.RUBBER,.0035)
 			m.loft_oct([
-				[.004,.048,.040,-.006,.056,.004,.006],
+				[.006,.048,.040,-.006,.056,.004,.006],
 				[-.542,.046,.038,-.006,.056,.004,.006]
 			],spec.upper,H.STEEL)
 			for s in [-1,1]:
@@ -198,7 +200,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				[.004,.022],[-.296,.022],[-.296,-.032],[.004,-.032]
 			],.022,spec.body,H.STEEL,.0035)
 			m.loft_oct([
-				[.004,.044,.038,.010,.044,.003,.005],
+				[.006,.044,.038,.010,.044,.003,.005],
 				[-.296,.044,.038,.010,.044,.003,.005]
 			],spec.upper,H.STEEL)
 			if style=="m13":
@@ -225,7 +227,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			],spec.upper,H.STEEL)
 			for s in [-1,1]:
 				m.box(Vector3(s*.024,-.008,.04),Vector3(.003,.024,.18),D,H.RUBBER,.004)
-				m.box(Vector3(s*.024,-.006,-.14),Vector3(.003,.016,.13),D,H.RUBBER,.003)
+				m.box(Vector3(s*.024,-.008,-.14),Vector3(.003,.012,.13),D,H.RUBBER,.003)
 				m.box(Vector3(s*.0245,.018,-.06),Vector3(.0025,.006,.34),spec.accent,H.BRASS)
 				for dz in [-.18,-.04,.10]: m.screw(Vector3(s*.024,-.024,dz),.0036,Basis(U,s*PI*.5),L)
 			m.box(Vector3(0,-.032,.092),Vector3(.048,.016,.074),D,H.RUBBER,.004,I,.002,3) # Flared magwell collar
@@ -239,7 +241,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				[.004,.018],[-.296,.018],[-.296,-.034],[-.264,-.046],[-.200,-.046],[-.186,-.032],[.004,-.032]
 			],.022,spec.body,H.STEEL,.0035)
 			m.loft_oct([
-				[.004,.044,.038,.010,.046,.003,.005],
+				[.006,.044,.038,.010,.046,.003,.005],
 				[-.296,.044,.038,.010,.046,.003,.005]
 			],spec.upper,H.STEEL)
 			P.handguard_quad(m,-.29,-.50,.008,.044,.048,spec.body,spec.furniture)
@@ -257,11 +259,11 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.screw(Vector3(s*.025,-.026,-.07),.0038,Basis(U,s*PI*.5),L)
 				m.screw(Vector3(s*.025,-.026,-.26),.0038,Basis(U,s*PI*.5),L)
 			if style=="hdr":
-				m.loft_oct([[.004,.044,.038,.012,.048,.003,.005],[-.565,.042,.036,.012,.046,.003,.005]],spec.upper,H.STEEL)
+				m.loft_oct([[.006,.044,.038,.012,.048,.003,.005],[-.565,.042,.036,.012,.045,.003,.005]],spec.upper,H.STEEL)
 				P.handguard_mlok(m,-.33,-.58,.008,.046,.050,spec.upper,trim,spec.accent)
 				front_z=-.560; front_y=.034
 			else:
-				m.loft_oct([[.004,.044,.038,.012,.048,.003,.005],[-.520,.042,.036,.012,.046,.003,.005]],spec.upper,H.STEEL)
+				m.loft_oct([[.006,.044,.038,.012,.048,.003,.005],[-.520,.042,.036,.012,.045,.003,.005]],spec.upper,H.STEEL)
 				P.handguard_mlok(m,-.34,-.56,.008,.048,.050,spec.body,trim,"")
 				front_z=-.540; front_y=.034
 			bolt.cyl(Vector3(0,.016,-.09),.011,.13,C,H.CHROME,I,18)
@@ -291,7 +293,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			m.extrude_side([
 				[.004,.022],[-.332,.022],[-.332,-.034],[.004,-.032]
 			],.022,spec.body,H.STEEL,.0035)
-			m.loft_oct([[.004,.042,.036,.014,.044,.003,.005],[-.328,.042,.036,.014,.044,.003,.005]],spec.upper,H.STEEL)
+			m.loft_oct([[.006,.042,.036,.014,.044,.003,.005],[-.328,.042,.036,.014,.044,.003,.005]],spec.upper,H.STEEL)
 			P.handguard_mlok(m,-.32,-.52,.010,.042,.040,spec.upper,trim,"")
 			m.cyl(Vector3(0,-.016,-l*.58),.009,l*.46,L,H.STEEL,I,16)
 			P.receiver_details(m,bolt,.023,.000,end,trim,"ebr14")
@@ -303,27 +305,32 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			m.extrude_side([
 				[.004,.030],[-.320,.030],[-.320,-.038],[.004,-.036]
 			],.028,spec.body,H.STEEL,.0045)
+			var top=.050 if style=="holger" else .040
 			m.loft_oct([
-				[.004,.056,.048,.016,.050,.004,.006],
-				[-.318,.056,.048,.016,.050,.004,.006]
+				[.006,.056,.048,.016,top,.004,.006],
+				[-.318,.056,.048,.016,top,.004,.006]
 			],spec.upper,H.STEEL)
 			if style=="holger":
 				# Iconic G36 open-arch carry-rail bridge!
-				m.extrude_side([[-.040,.048],[-.056,.070],[-.084,.070],[-.072,.048]],.018,spec.upper,H.STEEL,.003)
-				m.extrude_side([[-.268,.048],[-.272,.070],[-.300,.070],[-.314,.048]],.018,spec.upper,H.STEEL,.003)
-				m.loft_oct([[-.054,.038,.032,.062,.072,.002,.003],[-.298,.038,.032,.062,.072,.002,.003]],spec.upper,H.STEEL)
+				m.extrude_side([[-.040,.048],[-.056,.067],[-.084,.067],[-.072,.048]],.018,spec.upper,H.STEEL,.003)
+				m.extrude_side([[-.268,.048],[-.272,.067],[-.300,.067],[-.314,.048]],.018,spec.upper,H.STEEL,.003)
+				m.loft_oct([[-.051,.038,.032,.062,.072,.002,.003],[-.304,.038,.032,.062,.072,.002,.003]],spec.upper,H.STEEL)
 				P.handguard_mlok(m,-.31,-.53,.006,.052,.054,spec.upper,trim,spec.accent)
 				front_z=-.515; front_y=.033; side_x=.026
 			else:
 				# Hinged ribbed MG feed-tray cover & brass barrel-change latch.
-				for j in 5: m.box(Vector3(0,.051,-.06-j*.042),Vector3(.040,.003,.010),D,H.STEEL,.0008)
+				m.cyl(Vector3(0,.048,-.278),.009,.063,L,H.STEEL,S,16)
+				pump.box(Vector3(0,.045,-.145),Vector3(.049,.016,.258),spec.upper,H.STEEL,.004)
+				for side in [-1,1]:
+					for j in 5:
+						pump.box(Vector3(.021*side,.052,-.06-j*.042),Vector3(.007,.005,.010),D,H.STEEL,.0008)
 				m.box(Vector3(-.029,.028,-.26),Vector3(.006,.014,.026),trim,H.BRASS,.002)
 				P.handguard_mlok(m,-.31,-.51,.006,.052,.054,spec.body,trim,"")
 				for j in 5: m.cyl(Vector3(.027,.010,-.33-j*.034),.006,.004,D,H.RUBBER,S,12)
 				# Top angled carry handle.
-				m.rod(Vector3(.020,.042,-.24),Vector3(.020,.066,-.24),.0048,B,H.STEEL,8)
-				m.rod(Vector3(.020,.066,-.24),Vector3(.020,.066,-.34),.0062,D,H.RUBBER,10)
-				m.rod(Vector3(.020,.066,-.34),Vector3(.020,.042,-.34),.0048,B,H.STEEL,8)
+				m.rod(Vector3(.026,.030,-.24),Vector3(.052,.066,-.24),.0048,B,H.STEEL,8)
+				m.rod(Vector3(.052,.066,-.24),Vector3(.052,.066,-.34),.0062,D,H.RUBBER,10)
+				m.rod(Vector3(.052,.066,-.34),Vector3(.023,.026,-.34),.0048,B,H.STEEL,8)
 				front_z=-l+.088; front_y=.022; side_x=.028
 			if style=="m249":
 				for s in [-1,1]:
@@ -338,10 +345,6 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				var mh=.118*(1.22 if mag_id==2 else 1.0)
 				mag.box(Vector3(.008,-.036-mh*.5,z_mag),Vector3(.112,mh,.102),tin_c,H.CLOTH if style=="m249" else H.STEEL,.012,I,.005,4)
 				mag.box(Vector3(.008,-.044,z_mag),Vector3(.118,.028,.108),G,H.STEEL,.007,I,.003,3)
-				for i in 7:
-					var q=Vector3(-.048-.008*sin(i*.40),.004-i*.014,z_mag)
-					mag.cyl(q,.0052,.062,A,H.BRASS,I,10)
-					mag.cyl(q+Z*.009,.006,.010,B,H.STEEL,I,8)
 			ub_z=-.42; ub_y=-.022
 		# ---------------- Specials ----------------
 		"railgun":
@@ -352,7 +355,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 			var rzc=-.305-rlen*.5
 			for s in [-1,1]:
 				m.box(Vector3(s*.017,.008,rzc),Vector3(.012,.038,rlen),spec.upper,H.STEEL,.003,I,.0018,3)
-				m.box(Vector3(s*.026,.008,-.15),Vector3(.003,.009,.20),spec.accent,H.LIGHT)
+				m.box(Vector3(s*.026,.006,-.15),Vector3(.003,.007,.20),spec.accent,H.LIGHT)
 				for j in 4: m.box(Vector3(s*.026,-.014,-.21-j*.024),Vector3(.003,.014,.009),D,H.RUBBER)
 			m.box(Vector3(0,.008,rzc),Vector3(.010,.012,rlen),spec.accent,H.LIGHT)
 			for j in 5:
@@ -375,7 +378,7 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				m.box(Vector3(s*.025,.006,-.18),Vector3(.003,.008,.24),trim,H.LIGHT)
 				m.box(Vector3(s*.0245,-.014,-.14),Vector3(.003,.014,.18),D,H.RUBBER,.003)
 				for j in 4: m.box(Vector3(s*.025,.006,-.31-j*.024),Vector3(.003,.024,.008),D,H.STEEL,.001)
-			m.cyl(Vector3(-.024,-.008,-.05),.009,.004,spec.accent,H.LIGHT,Basis(U,-PI*.5),12)
+			m.cyl(Vector3(-.025,-.008,-.05),.009,.006,spec.accent,H.LIGHT,Basis(U,-PI*.5),12)
 			var nlen=l-.390
 			for k in 3:
 				var ang=k*TAU/3.
@@ -417,11 +420,17 @@ static func heavy(m,bolt,pump,mag,g,spec,atts,ry,h):
 				mag.cyl(sp,.016,.006,spec.accent,H.BRASS,I,14)
 				mag.cyl(sp+Z*.0025,.006,.003,C,H.CHROME,I,10)
 			barrel_y=.012; front_z=-.506; front_y=.042; ub_z=-.40; ub_y=-.018; side_x=.028
-	if style=="holger":
+	if style in ["ebr14","m249","needler","flak"]:
+		bolt.rod(Vector3(-.022,.008,-.15),Vector3(-.048,.008,-.15),.005,L,H.STEEL,10)
+		bolt.cyl(Vector3(-.048,.008,-.15),.009,.016,D,H.RUBBER,S,14,.002)
+	if style in ["m249","pkm"]:
+		P.rail_picatinny(pump,-.036,-.250,ry)
+	elif style=="holger":
 		P.rail_picatinny(m,-.060,-.294,ry,.028)
 	elif style not in ["double_barrel","kar98"]:
 		P.rail_picatinny(m,-.036,-minf(l-.16,.38),ry,.030)
-	P.underbarrel_attachment(pump if (style in ["pump","ksg"] and ub_id!=3) else m,g,ub_id,ub_y,ub_z,side_x)
+	P.underbarrel_attachment(pump if style=="double_barrel" or (style in ["pump","ksg"] and ub_id!=3) else m,g,ub_id,ub_y,ub_z,side_x)
 	if opt_id==0:
-		P.iron_sights(m,rear_z,ry,front_z,front_y,h,style,trim)
+		var rear=pump if style in ["m249","pkm"] else m
+		P.iron_sights(rear,rear_z,ry,front_z,front_y,h,style,trim,pump if style=="double_barrel" else m)
 	return Vector3(side_x,ub_y,ub_z)

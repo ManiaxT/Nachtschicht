@@ -74,6 +74,7 @@ Maus               Umsehen
 Linke Maustaste    Schießen oder Messerhieb
 Rechte Maustaste   Zielen oder Messerstich
 R                  Nachladen
+I                  Waffe inspizieren oder die Inspektion beenden
 F                  Schneller Messerhieb, anschließend zurück zur Waffe
 3                  Messer ziehen oder wegstecken
 Q                  Dash in Bewegungsrichtung
@@ -92,12 +93,19 @@ Linker und rechter Stick für Bewegung und Blickrichtung. RT feuert, LT zielt.
 LB sprintet, B im Sprint löst den Rutscher aus. RB löst einen schnellen Hieb aus.
 Drücke den linken Stick für jeden Sprung einmal.
 Drücke den rechten Stick für den Dash, Steuerkreuz oben für die Schockwelle.
+Steuerkreuz links inspiziert die Waffe.
 Steuerkreuz unten zieht das Messer. RT schlägt zu, LT sticht zu.
 X lädt nach, Y wechselt die Waffe. A benutzt Geräte und kauft direkt.
 An der Schmiede wählst du mit Steuerkreuz rechts das Element. A kauft die Stufe.
 In Menüs bricht B ab. Mit dem Steuerkreuz durch Menüs
 navigieren und die gewünschte Verbesserung mit A wählen.
 Die Ansichtstaste zeigt den Plan, die Menütaste pausiert.
+
+WAFFENINSPEKTION
+Mit I drehst du die Waffe für etwa drei Sekunden. Bei Akimbo siehst du beide
+Pistolen nacheinander. Unter „Steuerung & Maus“ kannst du „Waffe inspizieren“
+auf eine andere Taste oder Maustaste legen. Schießen und Zielen brechen die
+Inspektion sofort ab. Auch Sprint, Rutschen und Nachladen beenden sie.
 
 BEWEGUNG UND MESSER
 Du kannst unbegrenzt sprinten. Tippe im Sprint C oder Strg an, am Controller B.

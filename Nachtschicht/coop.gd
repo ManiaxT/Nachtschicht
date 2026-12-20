@@ -547,9 +547,18 @@ func local_move():
 	var holding=g.state=="fight" and (g.controls.held("use") or Input.is_joy_button_pressed(0,JOY_BUTTON_A))
 	var flags=int(g.slide_time>0)+2*int(g.dash_time>0)+4*int(g.reload_time>0)+8*int(g.knife_time>0 or g.knife_out)+16*int(holding)+32*int(g.zoom)+64*int(g.knife_time>0)
 	p.pos=g.body.position
-	p.yaw=g.body.rotation.y
+	p.yaw=g.body.rotation.y+g.weapon_motion.offset.y
 	p.pitch=g.cam.rotation.x
 	p.vel=g.body.velocity
+	flags|=g.gun().mag_set<<20
+	flags|=int(g.weapon_motion.run>.5)<<23
+	flags|=roundi(g.weapon_motion.inspect_phase()*127.)<<24
+	if g.reload_time>0 or g.gun().group==0:
+		# High bits carry the normalized reload pose without an extra message.
+		flags|=roundi(g.reload_progress()*255.)<<8
+		if g.reload_time>0: flags|=g.reload_count<<16
+		if (g.reload_empty if g.reload_time>0 else (g.gun().ammo==0 or g.gun().needs_cycle)): flags|=128
+	if g.gun().ammo>0: flags|=1<<22
 	p.flags=flags
 	p.hp=g.hp
 	p.maxhp=g.max_hp
@@ -841,6 +850,7 @@ func knock(id):
 		g.hp=0.
 		g.body.velocity=Vector3.ZERO
 		g.view_model.visible=false
+		g.weapon_motion.reset(g.cam)
 		g.cam.position.y=.56
 		g.cam.fov=75.
 		g.interact=null

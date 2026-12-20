@@ -1,0 +1,165 @@
+# Nachtschicht – Umsetzungsplan
+
+Godot 4.5.1 · Windows · Solo und Koop für bis zu vier Spieler · Frostwacht, Nuketown und Hafen
+
+Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md). Abgehakte Punkte sind umgesetzt. Offene Punkte beschreiben den nächsten Ausbau oder eine noch ausstehende Prüfung.
+
+## Aktueller Stand
+
+**Schritt 1 ist weit fortgeschritten.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Als Nächstes sollen die Hände an allen Griffvarianten geprüft und die Übergänge beim Springen, Landen und Messern abgestimmt werden. Der Vergleich mit einem in Blender erstellten Armpaar steht noch aus.
+
+| Bereich | Bereits spielbar |
+|---|---|
+| Partien | Solo und privater Koop für bis zu vier Spieler über LAN oder Hamachi, Endlosmodus, Bosswellen und direkter Wellenwechsel nach der Kartenwahl |
+| Karten | Frostwacht, Nuketown und Hafen mit freischaltbaren Wegen, Wandkäufen, Munitionsstationen, Mystery Box und sechs Perkautomaten |
+| Bewegung und Kampf | Unbegrenzter Sprint, Slide mit Abklingzeit, Slide-Jump, begrenzter Sprungbonus, Dash, Schockwelle und Messer |
+| Waffen | 32 Waffen, fünf Akimbo-Varianten, dreh- und zoombare Vorschau, sechs Aufsatzplätze, 100 Waffenlevel, Inspektion und klassenspezifischer Rückstoß |
+| Fortschritt | Karten pro Welle, 20 Schmiedestufen, fünf Elemente und dauerhafte Verbesserungen für Waffenklassen, Perks und Elemente über Marken |
+| Bedienung | Frei belegbare Tasten, Maus- und Zielempfindlichkeit, kompaktes HUD mit Perks und Fähigkeiten, Übersichtskarte und direkte Käufe |
+
+### Geprüft für dieses Update
+
+- [x] Windows-Version exportiert und die eingebauten Spieltests bestanden. Sie prüfen unter anderem alle drei Karten, die Berechnung von 1.000 Wellen, Nachladen, Inspektion, Bewegung und Fortschritt.
+- [x] Vier lokale Koop-Instanzen auf Nuketown bis Welle 2 getestet, einschließlich Wiederbelebung, Abbruch und Abrechnung.
+- [x] Der [Flächentest](tests/weapon_surfaces.py) hat 32 Waffen mit je fünf Aufsatzvorgaben aus sechs Richtungen geprüft. Keiner der 160 Fälle erreichte die Warnschwelle. Der Test erfasst die sichtbaren Flächen im Ruhezustand.
+- [x] Die Standardmodelle in Inspektion und Zielansicht aufgenommen. Den Magazinwechsel der P90 und die aufklappenden Deckel von M249 und PKM zusätzlich mit montierter Optik angesehen.
+- [ ] Dasselbe Update auf getrennten PCs im LAN und über Hamachi testen. Der lokale Test deckt die reale Netzwerkverbindung zwischen den Rechnern nicht ab.
+
+## Reihenfolge der nächsten Arbeiten
+
+| Reihenfolge | Priorität | Spielbares Ergebnis | Voraussetzung |
+|---|---|---|---|
+| 1 | Sehr hoch | Hände greifen und bedienen jede Waffe glaubwürdig | Griffe, schnelle Wechsel und Übergänge an allen Modellen prüfen |
+| 2 | Hoch | Treffer und Gegnerverhalten sind klar lesbar | Trefferzonen und Schaden eindeutig zuordnen |
+| 3 | Hoch | Koop bleibt auch bei Verbindungsproblemen konsistent | Aktionen aus 1 und 2 über das Netzwerk abbilden |
+| 4 | Mittel | Mehr Entscheidungen während und nach einem Lauf | Belohnungen pro Spieler verlässlich abrechnen |
+| 5 | Mittel | Karten wirken lebendiger und bleiben flüssig | Vergleichsszenen und Leistung vor dem Umbau messen |
+| 6 | Mittel | Ausrüstung, Gruppe und Fortschritt sind direkt sichtbar | Modelle aus 1 und 3 sowie Statistikdaten aus 4 wiederverwenden |
+
+## 1. Waffen, Hände und Animationen
+
+### Erstes Arbeitspaket – eine Pistole vom Ziehen bis zum Nachladen
+
+- [x] Die Startpistole in Ruhe, beim Zielen, Schießen und Nachladen aus Ego- und Mitspielersicht aufnehmen. Aufnahmen zum Vergleich aufbewahren.
+- [x] In Godot bewegliche Finger an der Stützhand, Abzugsfinger und Daumen sowie die Bewegung der Stützhand am Handgelenk umsetzen.
+- [ ] Ein in Blender modelliertes und mit einem Skelett versehenes Armpaar als glTF in Godot erproben. Vor einer Umstellung Griffqualität, Aufwand und Bildrate mit dem bisherigen Modell vergleichen.
+- [ ] Kontaktpunkte für Griff, Abzug, Magazin und Verschluss festlegen. Hände beim Greifen an diesen Punkten ausrichten und beim Loslassen weich aus der Pose lösen.
+- [x] Nachladen mit Restmunition und mit leerem Magazin umsetzen. Magazin entnehmen, neues einsetzen und bei leerer Waffe den Verschluss bedienen. Den Munitionsstand genau einmal zum passenden Zeitpunkt ändern.
+- [x] Waffenwechsel, Messerangriff und Sprint in jeder Nachladephase testen. Festlegen, welche Aktionen abbrechen dürfen. Nach Abbruch müssen Magazin, Hände und Munitionsanzeige wieder zusammenpassen.
+
+**Zwischenstand der Startpistole**
+
+Der Magazinwechsel gilt für einzeln geführte Selbstladepistolen. Sprinten lässt den Wechsel weiterlaufen. Waffenwechsel und Messer unterbrechen ihn. Vor dem Einsetzen bleibt der alte Munitionsstand erhalten, ab 69 % der Animation gilt das neue Magazin. Bei leerer Pistole zieht die Stützhand den Schlitten zurück und lässt ihn kurz vor Ende des Vorgangs vorschnellen. Der Test `check_pistol_reload()` prüft zwölf Abbrüche sowie Läufe mit 30, 60 und 120 Hz.
+
+Die Vergleichsbilder liegen lokal unter `tmp/Pistole-Vergleich`. Die Aufnahmen zeigen das Mitspielermodell aus einer festen Testkamera. Der Vergleich mit einem importierten Armpaar ist noch offen.
+
+**Freigabe für weitere Waffen**
+Die Finger schweben in den Vergleichsaufnahmen weder neben dem Griff noch ragen sie sichtbar durch die Waffe. Das Magazin wechselt nachvollziehbar zwischen Hand und Waffe. Zehn unterbrochene Nachladevorgänge erzeugen oder vernichten keine Munition. Bei Akimbo sitzt jede Hand an ihrer eigenen Pistole.
+
+### Nachladezeiten und Bedienung
+
+Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitpunkt und Bewegungswinkel pro Modell fest. Waffen mit derselben Bauart teilen sich einen Bewegungsablauf. Die Zeiten gelten bei leerer Waffe mit Standardausrüstung ohne Boni.
+
+| Klasse | Vorher | Jetzt |
+|---|---:|---:|
+| Selbstladepistolen | 1,35 s | 2,36–2,84 s |
+| Revolver | 1,35 s | 3,45 s |
+| Maschinenpistolen | 1,70 s | 2,64–3,44 s |
+| Schrotflinten | 2,10 s | 2,92–4,44 s |
+| Sturmgewehre | 1,95 s | 2,98–3,50 s |
+| Präzisionsgewehre | 2,45 s | 3,68–4,32 s |
+| Maschinengewehre | 3,80 s | 4,50–6,38 s |
+| Spezialwaffen | 2,15 s | 3,34–4,69 s |
+
+- Waffen mit Wechselmagazin haben zwei getrennte Magazinmodelle mit unterschiedlichen Markierungen. Leere Magazine fallen weg. Bei Restmunition verstaut die Figur das alte Magazin. Verbliebene Patronen bleiben erhalten.
+- Nach dem Leerschießen muss die Figur durchladen. Das geschieht automatisch am Ende des Nachladens. Wird der Vorgang nach Einsetzen unterbrochen, holen die Nachlade- oder die Feuertaste die fehlende Bewegung nach. Dafür ist keine zusätzliche Reserve nötig. Mit Restmunition entfällt dieser Schritt. Beim Kar98 wird der Verschluss zum Einlegen der Patronen weiterhin geöffnet.
+- Der Test `check_magazine_exchange()` prüft den Wechsel zwischen den Modellen, den Munitionsstand und die Wiederaufnahme nach einem Waffenwechsel.
+- Pumpgun und KSG laden in einzelnen Schritten. Ein erneuter Druck auf die Feuertaste beendet den Vorgang, sobald Munition verfügbar ist. Bei vergrößerter Kapazität werden zusätzliche Patronen in den regulären Ladestufen mitgeführt.
+- Akimbo verwendet versetzte Bewegungen für beide Waffen und zwei Einsetzzeitpunkte. Bereits eingesetzte Munition bleibt bei einer Unterbrechung erhalten.
+- Karten, Perks und Schmiedestufen verkürzen die Zeit zusammen um höchstens 40 %. Aufsätze wirken separat. Ein Wechsel mit Restmunition bleibt schneller.
+- Der Test `check_reloads()` prüft alle 32 Modelle und fünf Akimbo-Varianten in der Standardversion und auf Schmiedestufe 20, einschließlich Restmunition, Abbruch und Mitspielermodell.
+
+### Auf alle Waffen übertragen
+
+- [x] Überlappende Flächen an Gehäusen, Schaftkappen, Visierbrücken, Schienen und Optiken korrigieren. Dazu gehören die Oberseite der MP7 und die Schaftübergänge von P90, AUG, RAM-7 und KSG.
+- [x] Bei der P90 das Magazin seitlich aus der Visierbrücke führen. Bei M249 und PKM klappen Schiene, hinteres Visier und montierte Optik mit dem Deckel auf. Das Korn bleibt am Lauf.
+- [ ] Größen und Materialwirkung von Metall, Polymer und Holz pro Waffe weiter abstimmen. Bewegliche Teile mit allen Aufsätzen auf sichtbare Überschneidungen prüfen.
+- [x] Für jede Waffenklasse einen passenden Nachladeablauf erstellen. Besonderheiten wie einzelne Schrotpatronen, Trommel, Repetieren und zwei Pistolen separat behandeln.
+- [ ] Stützhand an normale, schräge und senkrechte Vordergriffe anpassen. Beim Pumpen muss die Hand dem Vorderschaft folgen.
+- [x] Rückstoß und Rückkehr zum Ziel pro Waffenklasse abstimmen. Beim Zielen bleibt die Waffe an der Schussrichtung der Kamera ausgerichtet.
+- [x] Schrittbewegungen, Sprint und seitliche Neigung beim Sliden auf die Waffenhaltung übertragen.
+- [ ] Die Übergänge beim Springen, Landen und Messern weiter abstimmen.
+- [x] Waffeninspektion mit frei belegbarer Taste ergänzen. Schießen oder Zielen beendet die Inspektion sofort.
+  - Standardbelegung ist `I` oder Steuerkreuz links. Die Inspektion dauert 3,25 Sekunden. Bei Akimbo liegt der Fokus nacheinander auf der rechten und linken Waffe.
+  - `check_weapon_motion()` prüft die Inspektion und Bewegungsposen für 32 Waffen und fünf Akimbo-Varianten sowie die Rückstoßrückstellung pro Waffenklasse bei 30, 60 und 120 Hz.
+- [ ] Hülsen passend zur Auswurfseite simulieren. Bodenklang nach Material wählen und die Zahl gleichzeitig aktiver Hülsen begrenzen.
+
+**Abnahme**
+Alle Waffen mit Standardausstattung und verfügbaren Griffvarianten durchwechseln. Pro Klasse eine komplette Kampfsequenz bei 30, 60 und 120 Bildern pro Sekunde prüfen. Feuerrate und Munitionsverbrauch müssen gleich bleiben.
+
+## 2. Zombies und Trefferfeedback
+
+- [ ] Körperbau, Kleidung und Ausrüstung variieren. Normale Gegner und Spezialgegner auch bei Nacht an ihrer Silhouette unterscheidbar halten.
+- [ ] Übergänge zwischen Laufen, Angreifen, Zurücktaumeln und Tod überarbeiten. Treffer an Kopf, Rumpf und Gliedmaßen unterschiedlich animieren.
+- [ ] Physikalisch reagierende Leichen mit begrenzter Lebensdauer ergänzen. Sie dürfen weder Spieler blockieren noch weitere Treffer zählen.
+- [ ] Einschusslöcher, Blutspuren und Partikel nach getroffener Oberfläche auswählen. Alte Effekte bei hoher Last entfernen.
+- [ ] Gegner an Engstellen auf mehrere erreichbare Wege verteilen. Flankenläufe müssen am tatsächlichen Standort beginnen. Bestehende Spawnabstände und Sichtprüfungen erhalten.
+- [ ] Zuerst einen Spezialgegner und einen Boss mit angekündigtem Angriff, Ausweichfenster und erkennbarer Schwachstelle bauen. Weitere Varianten nach Spieltests ergänzen.
+
+**Abnahme**
+Auf jeder Karte eine Horde durch Türen, Treppen und enge Wege führen. Gegner erreichen den Spieler ohne sichtbare Teleports. Kopftreffer, Körpertreffer und tödliche Treffer sind unterscheidbar. Im Koop zählt jeder Tod genau einmal.
+
+## 3. Koop und Verbindungsstabilität
+
+- [x] Nachladefortschritt, eingesetztes Magazin, leere Waffe, Sprint und Inspektion an das Mitspielermodell übertragen.
+- [ ] Nachladen, Waffenwechsel, Messer und Schüsse für Mitspieler mit Startzeit, Waffe und Abbruch synchronisieren. Der Host entscheidet über spielrelevante Ergebnisse.
+- [ ] Helm, Kleidung und Ausrüstungsfarben pro Profil wählbar machen. Teamfarben und Namensschilder lesbar halten.
+- [ ] Kontextabhängige Markierungen für Gegner, Waffen, Automaten und Orte mit kurzer Lebensdauer und begrenzter Wiederholrate ergänzen.
+- [ ] Über die frei belegbare Taste Tab eine kompakte Übersicht mit Abschüssen, Schaden, Wiederbelebungen und Verbindungsqualität zeigen.
+- [ ] Getrennte Gäste wieder in die laufende Sitzung aufnehmen. Der Host stellt Ausrüstung, Punkte und Zustand wieder her. Beim Beenden durch den Host die Runde sauber abrechnen.
+- [ ] Gegnerzahl, gleichzeitig aktive Zombies und Bossleben für ein bis vier Spieler abstimmen. Änderungen der Gruppengröße zur nächsten Welle berücksichtigen.
+
+**Abnahme**
+Partien mit zwei, drei und vier Instanzen testen. Einen Gast während des Kampfes trennen und erneut verbinden. Inventar und Belohnungen dürfen sich nicht verdoppeln. Zusätzlich je eine Partie auf getrennten PCs im LAN und über Hamachi durchführen und Ergebnisse getrennt festhalten.
+
+## 4. Roguelike und langfristiger Fortschritt
+
+- [ ] Seltenheitsstufen für Waffen entwerfen. Sie sollen die Fundqualität bestimmen und mit den 20 Schmiedestufen, Aufsätzen und permanenten Klassenboni zusammenspielen.
+- [ ] Synergien zwischen Elementen, Fähigkeiten und Karten ergänzen. Flächenschaden, Kontrolle und Auslösehäufigkeit gegen dieselben Gegnergruppen vergleichen.
+- [ ] Besondere Ereignisse alle fünf bis zehn Wellen einbauen. Den direkten Wellenwechsel ohne erzwungene Wartezeit erhalten.
+- [ ] Weitere permanente Verbesserungen über die vorhandene Währung anbieten. Kosten, aktuelle Stufe und nächsten Bonus vor dem Kauf anzeigen.
+- [ ] Tägliche und wöchentliche Aufgaben, Erfolge, persönliche Rekorde und freischaltbare Tarnungen ergänzen.
+- [ ] Freiwilliges Prestige mit klarer Vorschau der erhaltenen und zurückgesetzten Werte einführen. Vor Änderungen am Speicherformat ältere Profile sichern und übernehmen.
+
+**Abnahme**
+Ein bestehendes und ein neues Profil durch Kauf, Rundenende, Neustart und Prestige führen. Aufgaben dürfen nur einmal auszahlen. Für frühe, mittlere und späte Wellen Schaden, Überlebenszeit und Belohnungen bei gleicher Ausgangslage vergleichen.
+
+## 5. Grafik, Umgebung und Klang
+
+- [ ] Je Karte feste Vergleichspositionen bei Tag und Nacht aufnehmen. Bildzeiten und Speicherverbrauch in einer ruhigen Szene und einer großen Welle erfassen.
+- [ ] Physikalisch basierte Materialien mit Oberflächenstruktur, Rauheit und Gebrauchsspuren erstellen. Zuerst Waffen, Wandkäufe, Mystery Box und Perkautomaten bearbeiten.
+- [ ] Innenräume, Fassaden und Requisiten pro Karte ausarbeiten. Deckungshöhen, Fenster, Sprungwege und Laufwege beibehalten.
+- [ ] Bewegliche Vegetation, Wetter und ausgewählte zerstörbare Objekte ergänzen. Spielrelevante Zerstörung über den Host synchronisieren.
+- [ ] Räumliche Geräusche, Hall in Innenräumen, Schritte und Einschläge je Untergrund abstimmen. Gegnergeräusche müssen im Kampf ortbar bleiben.
+- [ ] Einstellungen für Schatten, Effekte, Sichtweite und Wetter anbieten. Entfernte Objekte vereinfachen und aufwendige Effekte begrenzen.
+
+**Abnahme**
+Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die durchschnittlichen und langsamsten Bildzeiten dokumentieren. Sichtbarkeit, Deckung und Kollisionsgrenzen auf allen Karten bei niedrigen und hohen Einstellungen kontrollieren.
+
+## 6. Menüs und Präsentation
+
+- [ ] Animiertes 3D-Hauptmenü mit dem eigenen Charakter und der gewählten Ausrüstung erstellen.
+- [ ] Alle verbundenen Spieler in der Lobby mit Modell, Name und Bereitschaft anzeigen. Kartenwahl und Verbindungsstatus sichtbar halten.
+- [x] Alle 32 Waffen im Gunsmith dreh- und zoombar darstellen und die Aufsätze in der Vorschau zeigen.
+- [ ] Die Vorschau um freischaltbare Tarnungen und eine Auswahl der Schmiedeeffekte erweitern.
+- [ ] Nach der Partie Schaden, Abschüsse, Wiederbelebungen, Währung, Waffenfortschritt und neue Freischaltungen übersichtlich zusammenfassen.
+
+**Abnahme**
+Vom Hauptmenü über Ausrüstung und Lobby bis zur nächsten Runde mit Maus und Tastatur navigieren. Bei 720p, 1080p und Ultrawide auf abgeschnittene Texte prüfen. Die Endabrechnung muss mit den gespeicherten Werten übereinstimmen.
+
+## Prüfung vor jedem größeren Update
+
+- [ ] Solo und Koop getrennt testen. Freie Tastenbelegung, Empfindlichkeit, kompakte Anzeige und Käufe ohne zusätzliche Bestätigungsfenster erhalten.
+- [ ] Bestehende Spieltests und die betroffenen Kartenprüfungen ausführen. Fehler und noch ausstehende Tests dokumentieren.
+- [ ] Windows-Version erstellen, starten und die geänderte Funktion im Spiel prüfen. Bei Modell- und UI-Änderungen Vergleichsbilder sichern.
+- [ ] Erst nach der Abnahme die erledigten Aufgaben abhaken und das nächste Arbeitspaket beginnen.

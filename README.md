@@ -2,7 +2,7 @@
 
 Ein Zombie-Roguelite in der Ego-Perspektive für Solo und privaten Koop mit zwei bis vier Spielern. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
 
-**[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · [Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
+**[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · **[Aktueller Umsetzungsplan](Umsetzungsplan.md)** · [Früherer Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
 
 Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesamten Inhalt und starte `Nachtschicht.exe`. Die Datei `Nachtschicht.pck` muss im selben Ordner bleiben. Godot wird nur zum Bearbeiten des Projekts benötigt.
 
@@ -47,6 +47,7 @@ Im [Hauptmenü](output/Nuketown-Menue.png) wählst du mit ↑ und ↓ oder Tab e
 - **Bewegung:** Halte `Umschalt` für unbegrenzten Sprint. Tippe `C` oder `Strg` für einen **Slide** (1,15 s Cooldown). Mit der `Leertaste` springst du auch aus dem Rutschen ab; für **Bunny-Hops** bei der Landung erneut drücken (Bonus bis 7,5 %).
 - **Fähigkeiten** – Unter der Lebensleiste siehst du von links nach rechts den Ladebalken für den Dash (`Q`), die Schockwelle (`G`) und den Slide (`C` oder `Strg`). Ein voller Balken zeigt an, dass die Fähigkeit bereit ist. Der Taktgeber verkürzt die Abklingzeit von Dash und Schockwelle um 30 %.
 - **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung.
+- **Waffeninspektion** · Mit `I` oder Steuerkreuz links betrachtest du deine Waffe. Erneutes Drücken, Schießen oder Zielen beendet die Animation sofort. Die Taste ist unter „Steuerung & Maus“ frei belegbar.
 - **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `Tab` öffnet die Übersichtskarte. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
 
@@ -174,6 +175,8 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | actors.gd | Modelle von Waffen und Gegnern, Trefferreaktionen und Bewegung |
 | workshop.gd, finish.gdshader | Wiederverwendbare 3D-Modelle, PBR-Oberflächen und Dark-Matter-PaP-Shader |
 | firearms.gd, guns_compact.gd, guns_heavy.gd, lens.gdshader, muzzle.gdshader | 32 detaillierte Waffenmodelle, Zieloptiken, bewegliche Teile und Mündungsfeuer |
+| reload_plan.gd, reload_rig.gd, pistol_motion.gd, magazine_pair.gd | Nachladezeiten, Handbewegungen, Magazinwechsel und Durchladen |
+| weapon_motion.gd | Inspektion, Rückstoß und Waffenbewegung beim Laufen, Sprinten und Sliden |
 | armory.gd, drafts.gd, print.gdshader | Technische Seitenansichten, Wandkäufe und Munitionskisten |
 | blade.gd | Messer, Handschuh und Schlaganimationen |
 | sculpt.gd | Gemeinsame Geometrie für Körperteile und Waffen |
@@ -192,5 +195,15 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 ```
 
 Der Schalter `--verify` führt die vollständige automatische Prüfung ohne Profiländerungen aus. Ohne den Schalter startet das Hauptmenü. Die 1.000 Runden beziehen sich auf die Berechnung der Wellen.
+
+### Waffenflächen prüfen
+
+Der optionale [Modelltest](tests/weapon_surfaces.py) benötigt Python mit NumPy und Godot. Er lädt die Waffen ohne Spielerprofil und schreibt seine Messdaten in einen temporären Ordner.
+
+```powershell
+python tests/weapon_surfaces.py ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe
+```
+
+Der Test prüft 32 Waffen mit je fünf Aufsatzvorgaben aus sechs Richtungen. Er meldet Modelle mit mindestens 25 mehrfach belegten Tiefenwerten im Millimeterraster. Einzelne Treffer an schrägen Kanten sind möglich. Kleine Details, verdeckte Flächen und Überschneidungen während einer Animation erfordern zusätzlich eine Sichtprüfung.
 
 Der Ordner `Spiel` enthält die unabhängige C++-Referenz zur ursprünglichen Rundenplanung. Die Windows-Fassung nutzt ausschließlich die Godot-Skripte.

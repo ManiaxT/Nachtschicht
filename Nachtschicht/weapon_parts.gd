@@ -508,15 +508,16 @@ static func underbarrel_attachment(m,g,ub_id,y_bottom,fore_z,side_x=.023):
 			dial(m,p+Vector3(.013,-.007,-.016),S,.006,.004,trim)
 
 # HARD-ANCHORED iron sights: EVERY rear/front base physically penetrates rear_y/front_y by 0.005 m!
-static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
+static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim,barrel=null):
 	var glow="6ef5c8" if style in ["railgun","needler"] else "ff8b38"
 	var rear_base=rear_y-.005
 	var rear_span=maxf(.010,sight_h-rear_base)
+	var front=barrel if barrel else m
 	var front_base=front_y-.005
 	var front_span=maxf(.010,sight_h-front_base)
 	match style:
 		"mp5":
-			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.030,rear_span*.84,.032),B,H.SATIN,.004,I,.0015,3)
+			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.033,rear_span*.84,.032),B,H.SATIN,.004,I,.0015,3)
 			m.cyl(Vector3(0,sight_h-.011,rear_z+.002),.012,.011,D,H.SATIN,V,16,.0015)
 			m.ring(Vector3(0,sight_h+.001,rear_z+.002),.009,.0055,.006,G,H.SATIN,I,16)
 			# Solid HK drum hood anchored squarely onto barrel top front_y.
@@ -532,8 +533,8 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 				[front_z-.018,front_base-.004],
 				[front_z+.024,front_base-.004],
 				[front_z+.020,front_y+.006],
-				[front_z+.005,sight_h+.004],
-				[front_z-.005,sight_h+.004],
+				[front_z+.005,sight_h-.003],
+				[front_z-.005,sight_h-.003],
 				[front_z-.014,front_y+.006]
 			],.0085,B,H.SATIN,.0018)
 			for s in [-1,1]: m.box(Vector3(s*.009,sight_h+.002,front_z),Vector3(.0035,.014,.012),B,H.SATIN,.001)
@@ -544,22 +545,22 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 			m.box(Vector3(0,sight_h-.006,rear_z),Vector3(.018,.006,.042),L,H.SATIN,.001)
 			for s in [-1,1]: m.box(Vector3(s*.009,sight_h-.001,rear_z+.018),Vector3(.005,.010,.007),B,H.SATIN)
 			# Hooded AK front sight tower wrapped down onto barrel.
-			m.extrude_side([
+			front.extrude_side([
 				[front_z-.014,front_base-.006],
 				[front_z+.016,front_base-.006],
 				[front_z+.008,sight_h+.001],
 				[front_z-.008,sight_h+.001]
 			],.0085,B,H.SATIN,.0015)
-			m.ring(Vector3(0,sight_h+.001,front_z),.011,.008,.012,B,H.SATIN,I,16)
-			m.cyl(Vector3(0,sight_h-.002,front_z),.0020,.010,glow,H.LIGHT)
+			front.ring(Vector3(0,sight_h+.001,front_z),.011,.008,.012,B,H.SATIN,I,16)
+			front.cyl(Vector3(0,sight_h-.002,front_z),.0020,.010,glow,H.LIGHT)
 		"double_barrel","pump":
 			# Low classic shotgun bead sight anchored cleanly onto receiver & barrel rib.
 			m.box(Vector3(0,rear_base+rear_span*.34,rear_z),Vector3(.026,rear_span*.68,.022),B,H.SATIN,.002,I,.001,2)
 			for s in [-1,1]:
 				m.box(Vector3(s*.008,sight_h-.003,rear_z),Vector3(.008,.010,.018),B,H.SATIN,.001)
 				m.cyl(Vector3(s*.008,sight_h-.001,rear_z+.010),.0020,.003,"a3f5d0",H.LIGHT)
-			m.box(Vector3(0,front_base+front_span*.42,front_z),Vector3(.009,front_span*.84,.012),B,H.SATIN,.0015)
-			m.cyl(Vector3(0,sight_h-.001,front_z),.0031,.006,glow,H.LIGHT,V,12,.0008)
+			front.box(Vector3(0,front_base+front_span*.42,front_z),Vector3(.009,front_span*.84,.012),B,H.SATIN,.0015)
+			front.cyl(Vector3(0,sight_h-.001,front_z),.0031,.006,glow,H.LIGHT,V,12,.0008)
 		"glock","m1911","beretta","revolver","deagle":
 			# Crisp slim dovetail pistol iron sights.
 			m.box(Vector3(0,rear_base+rear_span*.42,rear_z),Vector3(.028,rear_span*.84,.016),B,H.SATIN,.002,I,.001,2)
@@ -571,20 +572,20 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim):
 			m.cyl(Vector3(0,sight_h-.001,front_z+.006),.0019,.003,glow,H.LIGHT)
 		_:
 			# Sleek MW low-profile flip-up sights strictly anchored to rear_y and front_y!
-			m.box(Vector3(0,rear_base+rear_span*.38,rear_z),Vector3(.030,rear_span*.76,.024),B,H.SATIN,.0025,I,.0012,2)
+			m.box(Vector3(0,rear_base+rear_span*.38,rear_z),Vector3(.033,rear_span*.76,.024),B,H.SATIN,.0025,I,.0012,2)
 			for s in [-1,1]:
 				m.box(Vector3(s*.010,sight_h-.002,rear_z),Vector3(.0055,.015,.012),D,H.SATIN,.0012)
 				m.cyl(Vector3(s*.010,sight_h-.001,rear_z+.0065),.0018,.0018,"8dffbb",H.LIGHT)
-			m.box(Vector3(0,front_base+front_span*.48,front_z),Vector3(.020,front_span*.96,.020),B,H.SATIN,.0025,I,.0012,2)
-			for s in [-1,1]: m.box(Vector3(s*.0085,sight_h-.001,front_z),Vector3(.0038,.014,.011),D,H.SATIN,.001)
-			m.box(Vector3(0,sight_h-.002,front_z),Vector3(.0026,.010,.004),glow,H.LIGHT)
+			front.box(Vector3(0,front_base+front_span*.48,front_z),Vector3(.020,front_span*.96,.020),B,H.SATIN,.0025,I,.0012,2)
+			for s in [-1,1]: front.box(Vector3(s*.0085,sight_h-.001,front_z),Vector3(.0038,.014,.011),D,H.SATIN,.001)
+			front.box(Vector3(0,sight_h-.002,front_z),Vector3(.0026,.010,.004),glow,H.LIGHT)
 
 static func optic(m,g,opt_id,ry,h,trim):
 	var pistol=g.group==0
 	var z=-.070 if pistol else (-.150 if opt_id==4 else -.120)
 	var foot_y=ry+.003
 	var foot_len=.058 if pistol else (.110 if opt_id==4 else .072)
-	var foot_w=.032 if pistol else .036
+	var foot_w=.034 if pistol else .038
 	m.box(Vector3(0,foot_y,z),Vector3(foot_w,.011,foot_len),D,H.SATIN,.0025,I,.0015,3)
 	for s in [-1,1]:
 		m.screw(Vector3(s*(foot_w*.48),foot_y,z+.018),.0034,Basis(U,s*PI*.5),L)
@@ -617,7 +618,7 @@ static func optic(m,g,opt_id,ry,h,trim):
 			var riser_h=maxf(.008,(h-.030)-(foot_y+.003))
 			m.box(Vector3(0,foot_y+.003+riser_h*.5,z+.006),Vector3(.044,riser_h+.006,.068),B,H.SATIN,.003,I,.0015,3)
 			m.box(o+Vector3(0,-.025,.006),Vector3(.052,.010,.072),B,H.SATIN,.003,I,.0015,3)
-			m.box(o+Vector3(0,.024,0),Vector3(.058,.008,.054),G,H.SATIN,.002,I,.0012,2)
+			m.box(o+Vector3(0,.024,0),Vector3(.058,.008,.057),G,H.SATIN,.002,I,.0012,2)
 			for s in [-1,1]:
 				m.box(o+Vector3(s*.026,-.001,0),Vector3(.007,.056,.054),G,H.SATIN,.002,I,.001,2)
 				m.box(o+Vector3(s*.0225,0,0),Vector3(.002,.040,.042),D,H.RUBBER,.0006)
@@ -634,7 +635,7 @@ static func optic(m,g,opt_id,ry,h,trim):
 			m.ring(o,.029,.023,.092,D,H.SATIN,I,30)
 			for s in [-1,1]:
 				var q=o+Z*s*.040
-				m.ring(q,.033,.023,.018,G,H.SATIN,I,30)
+				m.ring(q,.033,.0225,.018,G,H.SATIN,I,30)
 				m.ring(q-Z*s*.006,.034,.030,.0028,trim,H.BRASS,I,26)
 			dial(m,o+U*.034,V,.010,.011,trim)
 			dial(m,o-X*.036,Basis(U,-PI/2),.011,.015,trim)
@@ -651,7 +652,7 @@ static func optic(m,g,opt_id,ry,h,trim):
 				var q=o+Z*.108*s
 				m.ring(q,.041,.028,.044,D,H.SATIN,I,36)
 				m.ring(q-Z*s*.015,.042,.038,.003,trim,H.BRASS,I,32)
-				m.ring(q+Z*s*.024,.036,.028,.006,G,H.RUBBER,I,36)
+				m.ring(q+Z*s*.024,.036,.027,.006,G,H.RUBBER,I,36)
 				for j in 22:
 					var b=Basis(Z,TAU*j/22.)
 					m.box(q+b.y*.041,Vector3(.0034,.0026,.020),G,H.RUBBER,0.,b)
@@ -676,7 +677,7 @@ static func stock_assembly(m,g,spec,stock_id):
 	var trim=spec.trim
 	if stock_id==2:
 		# Sleek folding skeleton wire stock anchored inside receiver rear.
-		m.box(Vector3(0,-.006,.010),Vector3(.042,.048,.042),D,H.STEEL,.007,I,.0025,3)
+		m.box(Vector3(0,-.006,.010),Vector3(.045,.048,.042),D,H.STEEL,.007,I,.0025,3)
 		for y in [.012,-.030]:
 			m.rod(Vector3(0,y,-.002),Vector3(0,y-.012,.212),.0068,G,H.STEEL,12)
 		m.rod(Vector3(0,.003,.138),Vector3(0,-.038,.138),.0048,B,H.STEEL,10)
@@ -685,7 +686,7 @@ static func stock_assembly(m,g,spec,stock_id):
 		return
 	if stock_id==3:
 		# Heavy precision cheek-riser chassis stock with open bottom window!
-		m.box(Vector3(0,-.004,.012),Vector3(.042,.048,.032),B,H.STEEL,.006,I,.002,3)
+		m.box(Vector3(0,-.004,.012),Vector3(.045,.048,.032),B,H.STEEL,.006,I,.002,3)
 		m.extrude_side([
 			[-.004,.022],[.110,.024],[.266,.024],[.272,.016],[.272,-.106],[.244,-.106],
 			[.224,-.044],[.124,-.030],[-.004,-.028]
@@ -697,16 +698,18 @@ static func stock_assembly(m,g,spec,stock_id):
 		pad_grooves(m,.288,.016,-.106,.036,7)
 		return
 	if spec.bullpup:
-		var butt_z=.182 if spec.style=="ksg" else (.178 if spec.style=="p90" else (.166 if spec.style in ["ram7","aug_smg"] else .155))
+		# A short raised rubber lip sits over the rear edge of the molded shell.
+		var butt_z=.182 if spec.style in ["ksg","p90"] else .170
+		var pad_width=.0295 if spec.style=="ksg" else .0245
 		m.extrude_side([
-			[butt_z-.032,.042],[butt_z+.006,.042],[butt_z+.020,.034],
-			[butt_z+.022,-.096],[butt_z+.004,-.102],[butt_z-.032,-.090]
-		],.022 if spec.style!="ksg" else .026,D,H.RUBBER,.004)
+			[butt_z-.012,.046],[butt_z+.006,.046],[butt_z+.020,.034],
+			[butt_z+.022,-.096],[butt_z+.004,-.102],[butt_z-.012,-.090]
+		],pad_width,D,H.RUBBER,.004)
 		pad_grooves(m,butt_z+.022,.032,-.094,.036,7)
 		return
 	match spec.style:
 		"aa12":
-			m.extrude_side([[.178,.046],[.200,.046],[.202,-.076],[.178,-.080]],.027,D,H.RUBBER,.004)
+			m.extrude_side([[.178,.048],[.200,.048],[.202,-.076],[.178,-.080]],.027,D,H.RUBBER,.004)
 			pad_grooves(m,.202,.044,-.074,.046,6)
 		"mp5","mp7","ebr14":
 			m.cyl(Vector3(0,-.004,.002),.021,.028,B,H.STEEL,I,22,.002)
@@ -715,7 +718,7 @@ static func stock_assembly(m,g,spec,stock_id):
 			pad_grooves(m,.252,.026,-.084,.038,6)
 		"bizon","holger","vector":
 			# Crisp folding side-hinge skeletal triangle stock!
-			m.box(Vector3(0,-.006,.006),Vector3(.042,.050,.032),B,H.STEEL,.006,I,.002,3)
+			m.box(Vector3(0,-.006,.006),Vector3(.045,.050,.032),B,H.STEEL,.006,I,.002,3)
 			m.cyl(Vector3(-.022,-.006,.012),.006,.044,G,H.STEEL,V,14,.001)
 			m.rod(Vector3(0,.014,.000),Vector3(0,.010,.240),.0076,G if spec.style!="vector" else spec.body,H.STEEL if spec.style!="vector" else H.RUBBER,12)
 			m.rod(Vector3(0,-.024,.000),Vector3(0,-.080,.240),.0076,G if spec.style!="vector" else spec.body,H.STEEL if spec.style!="vector" else H.RUBBER,12)
@@ -731,8 +734,8 @@ static func stock_assembly(m,g,spec,stock_id):
 			m.extrude_side([
 				[-.006,-.022],[.124,-.042],[.264,-.072],[.258,-.106],[.100,-.064],[-.006,-.038]
 			],.020,col,H.WOOD,.0045)
-			m.extrude_side([[.236,.004],[.268,.004],[.268,-.108],[.236,-.102]],.021,col,H.WOOD,.005)
-			m.extrude_side([[.264,.004],[.282,.002],[.284,-.108],[.266,-.110]],.021,D,H.RUBBER,.003)
+			m.extrude_side([[.236,.004],[.268,.004],[.268,-.108],[.236,-.102]],.022,col,H.WOOD,.005)
+			m.extrude_side([[.264,.004],[.282,.002],[.284,-.108],[.266,-.110]],.023,D,H.RUBBER,.003)
 			pad_grooves(m,.284,.000,-.106,.036,6)
 		"m249":
 			# Heavy Para/SAW skeletonized buttstock with open frame & folding shoulder flap!
@@ -748,7 +751,7 @@ static func stock_assembly(m,g,spec,stock_id):
 			pad_grooves(m,.286,.016,-.102,.038,6)
 		"scar":
 			# Slimmer iconic FDE SCAR-H Ugg-boot stock with adjustable cheek pad & recessed latch panel!
-			m.box(Vector3(0,-.004,.008),Vector3(.044,.054,.034),B,H.STEEL,.006,I,.002,3)
+			m.box(Vector3(0,-.004,.008),Vector3(.046,.054,.034),B,H.STEEL,.006,I,.002,3)
 			m.extrude_side([
 				[.002,.024],[.086,.024],[.114,.032],[.236,.032],[.264,.020],
 				[.266,-.088],[.232,-.096],[.206,-.088],[.192,-.038],[.002,-.032]
@@ -804,8 +807,8 @@ static func stock_assembly(m,g,spec,stock_id):
 			],.0155,col,mat,.0035)
 			# Rear vertical spine closing the A-frame cleanly!
 			m.extrude_side([
-				[.234,.014],[.270,.014],[.270,-.098],[.238,-.098]
-			],.019,col,mat,.004)
+				[.234,.011],[.267,.011],[.270,-.096],[.238,-.096]
+			],.018,col,mat,.003)
 			m.ring(Vector3(0,-.056,.222),.011,.0075,.006,L,H.STEEL,S,16)
 			m.extrude_side([[.266,.020],[.284,.018],[.286,-.098],[.268,-.100]],.020,D,H.RUBBER,.0035)
 			pad_grooves(m,.286,.016,-.096,.034,7)
