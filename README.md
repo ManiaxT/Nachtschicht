@@ -16,7 +16,7 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit der Schaltfläche **Koop**. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion. Die neuen Trefferzonen und Angriffe benötigen Koop-Protokoll 2. Ältere Versionen sind damit inkompatibel. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 1. Verbindet euch mit demselben lokalen Netzwerk oder tretet demselben Hamachi-Netz bei. Wählt eure Startwaffe und das Element im Hauptmenü.
 2. Der Host öffnet **Koop**, trägt einen Namen und bei Bedarf ein Passwort ein und klickt auf **Erstellen**. Das Feld für die Host-IP bleibt leer.
@@ -102,6 +102,15 @@ Du kannst im Hauptmenü und im Spiel deine **eigenen `.mp3`-Dateien** abspielen 
 Mehrere Tracks pro Ordner werden zufällig gemischt und per Crossfade abgespielt; in Pause, Draft und Einstellungen regelt die Musik automatisch leiser. Im **Hauptmenü** (unten rechts) und im **Pause-Menü** gibt es separate Lautstärke für **SFX** und **Musik**, **„Ordner“**, **„Neu laden“** und **„Weiter ›“**.
 
 ![Hauptmenü auf Nuketown mit MP3-Musikleiste](output/Nuketown-Menue.png)
+
+## Infizierte und Spezialangriffe
+
+Treffer an Kopf, Rumpf, Armen und Beinen lösen unterschiedliche Reaktionen aus. Ein verletzter Infizierter kann auch kriechend weiter angreifen. Die Horde nutzt freie Nebenwege, wenn sich Gegner an einer Tür stauen.
+
+- Ab Welle 6 markiert der [Zünder](output/Zuender.png) deine Position mit einem orangefarbenen Kreis. Du hast 1,35 Sekunden, um den Bereich zu verlassen.
+- In jeder 30. Welle lädt der [Echogeber](output/Echogeber.png) einen Angriff mit 5,6 Metern Reichweite um sich herum auf. Geh innerhalb von 1,75 Sekunden auf Abstand oder hinter eine feste Wand.
+
+Bei beiden Gegnern unterbricht ein Schuss auf den leuchtenden Brustkern den Angriff und verursacht dreifachen Schaden.
 
 ## Karten
 
@@ -198,6 +207,10 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 
 ```powershell
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht -- --verify
+foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall') {
+    & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --script "../tests/$test.gd" -- --verify
+    if ($LASTEXITCODE -ne 0) { throw "$test fehlgeschlagen" }
+}
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --export-release "Windows Desktop" "../output/Windows/Nachtschicht.exe"
 ```
 

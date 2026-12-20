@@ -527,6 +527,11 @@ func home(s):
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,34.5,3.31,6.5,7.,.17,3.,CREAM,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
+	# Close the service void above the ground-floor landing. The staircase
+	# runs from x=31 down to x=25 in plan, so leave its entire slope clear.
+	part(s,31.,5.04,6.5,.26,3.46,3.18,STUCCO,true)
+	part(s,34.5,5.04,5.,7.,3.46,.26,STUCCO,true)
+	part(s,30.85,3.49,6.5,.055,.18,2.77,CREAM)
 	platform(s,21.5,6.5,7.,3.)
 	platform(s,29.5,10,23.,4.)
 	stairs(s,31,6.5,3.,-1.)
@@ -664,8 +669,9 @@ func backyard(s):
 		part(s,a[0],1.34,a[1],a[2]-.20,.20,a[3]-.20,HEDGE)
 		Details.hedge(self,at(s,a[0],a[1]),b,a[2],a[3])
 	for j in 17:
+		if j in [12,13,14]: continue # Broken paving at the breach near x=36.
 		part(s,20+j*1.25,.017,-14.5+cos(j*.34)*.62,.87,.027,1.18,STUCCO,false,Basis(U,.22*sin(j*.47)))
-	for j in 7:
+	for j in 5:
 		part(s,41.8+j*1.29,.017,1.2+sin(j*.37)*1.32,.99,.029,1.15,STUCCO)
 	# A-frame swing with raised timber sandpit border, gussets & suspended seats.
 	var u=51. if s<0 else 52.
@@ -1954,10 +1960,14 @@ func surroundings():
 func entries():
 	# Exit vectors point away from the border, into clear space.
 	for s in [-1,1]:
-		for a in [[58,0,-1,0],[44,14.7,-1,0],[36,-15.,-1,0],[31.,2.26,1,0],[27.,-8.9,0,1],[25,14.8,-1,0],[19,-14.8,0,1],[13,5.75,0,-1],[49,1.2,-1,0],[43,-10,0,1],[33.,10.11,-1,0]]:
+		for a in [[58,0,-1,0],[44,14.7,-1,0],[36,-15.,-1,0,"path"],
+				[31.,2.68,1,0,"floorboard"],[27.,-8.9,0,1,"service"],
+				[25,14.8,-1,0],[19,-14.8,0,1,"path"],[13,5.75,0,-1],
+				[49,1.2,-1,0,"path"],[43,-10,0,1],[33.,10.11,-1,0,"floorboard"]]:
 			hatch(s,a)
-	hatch(1,[54.2,-9.3,-1,0])
-	for a in [[-4.9,19,0,-1],[5.3,10.,-1,0],[6.36,-13.,-1,0],[-8.75,-2.36,1,0],[-5.66,-21.,1,0]]:
+	hatch(1,[54.2,-9.3,-1,0,"shelter"])
+	for a in [[-4.35,19,0,-1,"manhole"],[4.32,9.,-1,0,"manhole"],[6.36,-13.,-1,0],
+			[-8.75,-2.36,1,0,"manhole"],[-5.66,-21.,1,0,"service"]]:
 		hatch(0,a)
 
 func hatch(s,a):
@@ -1965,11 +1975,8 @@ func hatch(s,a):
 	p.y=ground(p)
 	var dir=frame(s)*Vector3(a[2],0,a[3])*3.7
 	var r_id=room(p)
-	var style="cellar"
-	if s==0 or r_id in [4,6,7,8,9,10,13]:
-		style="manhole"
-	elif r_id in [2,3,11,12]:
-		style="floorboard"
+	# Sectors include pavement, lawns and buildings. Match the actual footprint.
+	var style=a[4] if a.size()>4 else "soil"
 	arrivals.add_hatch(self,r_id,p+dir,-dir,atan2(dir.x,dir.z),style)
 
 func draw_plan(hud,here):

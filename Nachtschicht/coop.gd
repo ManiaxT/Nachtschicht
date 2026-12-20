@@ -8,7 +8,7 @@ const Arsenal=preload("res://arsenal.gd")
 const Career=preload("res://career.gd")
 const Avatar=preload("res://teammate.gd")
 const Port=24567
-const VERSION=1
+const VERSION=2
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -501,7 +501,7 @@ func receive_host(m):
 				world_seq=m[3]
 				read_world(m[2])
 		"spawn":
-			var z=Actor.zombie(g.yard,m[2],m[3],m[4])
+			var z=Actor.zombie(g.yard,m[2],m[3],m[4],m[1])
 			z.rising=g.yard.arrivals.RISE
 			z.node.position.y-=1.98*z.scale
 			z.net_id=m[1]
@@ -517,11 +517,14 @@ func receive_host(m):
 			var h=g.yard.arrivals.hatches[m[1]]
 			if h.alarm!=null: g.yard.arrivals.close(h)
 		"reward":
-			if undead.has(m[1]):
-				var z=undead[m[1]]
-				g.enemies.erase(z)
-				g.corpse(z)
-				undead.erase(m[1])
+			if not undead.has(m[1]): return
+			var z=undead[m[1]]
+			z.last_head=m[5]
+			z.impact_zone=m[8]
+			z.impact_dir=m[9]
+			g.enemies.erase(z)
+			g.corpse(z)
+			undead.erase(m[1])
 			pay(m)
 		"damage":
 			if phase=="fight" and m[1]==g.wave and alive(me): g.damage(m[2])
@@ -540,7 +543,9 @@ func receive_host(m):
 					for other in m[3]:
 						if undead.has(other): g.Flux.arc(g.yard,g.Flux.chest(z),g.Flux.chest(undead[other]))
 		"signal":
-			if undead.has(m[1]): g.special_warning(undead[m[1]])
+			if undead.has(m[1]):
+				undead[m[1]].blast=m[2]
+				g.special_warning(undead[m[1]])
 
 func local_move():
 	var p=actors[me]
@@ -647,6 +652,8 @@ func world_snapshot():
 	for z in g.enemies:
 		var n=z.node
 		var bits=(clampi(roundi(1000.*z.hp/z.max),0,1000)<<8)+int(z.crawl)+2*int(z.arm)+4*int(z.wind>0)+8*int(z.rush>0)+16*int(z.rising>.85)+32*int(z.hurt>0)+64*int(z.fire>0 or z.ember>0)+128*int(z.rime>0)
+		# Bits 18..21 fit exactly into a float32 alongside flags and HP.
+		bits|=(z.get("impact_zone",1)<<18)|(z.get("missing",1)<<21)
 		data.append_array(PackedFloat32Array([z.net_id,n.position.x,n.position.y,n.position.z,n.rotation.y,bits]))
 	broadcast(["world",g.wave,data,packet_seq],true)
 
@@ -658,10 +665,13 @@ func read_world(data):
 		z.dest=Vector3(data[i+1],data[i+2],data[i+3])
 		z.angle=data[i+4]
 		var f=int(data[i+5])
-		z.hp=maxf(.01,z.max*(f>>8)/1000.)
+		z.hp=maxf(.01,z.max*((f>>8)&1023)/1000.)
+		z.impact_zone=(f>>18)&7
+		z.missing=(f>>21)&1
 		z.crawl=bool(f&1)
 		z.arm=bool(f&2)
 		z.wind=f&4
+		if not (f&8) and z.rush>0 and is_instance_valid(z.get("warning")): z.warning.queue_free()
 		z.rush=f&8
 		z.rising=1. if f&16 else 0.
 		z.hurt=.15 if f&32 else 0.
@@ -717,13 +727,14 @@ func boss_factor():
 func report_hit(z,zone,point,knife,weak):
 	send(1,["hit",g.wave,z.net_id,zone,point,knife,g.knife_stab,weak])
 	g.hit_time=.135
-	g.hit_head=zone==0
+	g.hit_head=zone==0 or zone==Actor.CORE
+	if zone!=Actor.CORE: g.impacts.blood(g,point,g.cam.global_position.direction_to(point))
 	g.audio.play_sfx("headshot" if zone==0 else "hit",1.,.55)
 	g.puff(point,"!ff9b59" if zone==0 else "8c2f26",4)
 
 func receive_hit(id,m):
 	if m.size()!=8 or m[1]!=g.wave or not m[2] is int or not undead.has(m[2]): return
-	if not m[3] is int or m[3]<0 or m[3]>2 or not m[4] is Vector3 or not m[4].is_finite(): return
+	if not m[3] is int or m[3]<0 or m[3]>Actor.CORE or not m[4] is Vector3 or not m[4].is_finite(): return
 	if not m[5] is bool or not m[6] is bool or not m[7] is bool: return
 	var z=undead[m[2]]
 	var p=actors[id]
@@ -731,6 +742,7 @@ func receive_hit(id,m):
 	if not gear or z.hp<=0 or z.rising>.85: return
 	var origin=p.pos+Vector3.UP*(.88 if p.flags&1 else 1.63)
 	var point=m[4]
+	if m[3]==Actor.CORE and (m[5] or z.kind not in ["Zünder","Echogeber"] or point.distance_to(Actor.core_position(z))>.29*z.scale): return
 	var dist=origin.distance_to(point)
 	if dist>(4.5 if m[5] else 76.) or point.distance_to(z.node.position)>3.5*z.scale: return
 	var ray=PhysicsRayQueryParameters3D.create(origin,point,1)
@@ -740,7 +752,7 @@ func receive_hit(id,m):
 	if m[5]:
 		amount=(165 if m[6] else 110)*(1.+gear.levels[7]*.45)*(.72 if m[7] else 1.)
 		if not z.boss:
-			z.wind=0.
+			Actor.interrupt_attack(z)
 			z.delay=maxf(z.delay,.28)
 			z.push+=dir*2.6
 	elif m[7] and gear.weapon.infusion==4: amount*=gear.career.power(4)
@@ -753,11 +765,12 @@ func credit(z,id):
 	z.contributors[id]=clock
 
 func reward(z):
+	if not undead.has(z.net_id): return
 	var winner=z.get("attacker",me)
 	var helpers=[]
 	for id in z.get("contributors",{}):
 		if id!=winner and clock-z.contributors[id]<12.: helpers.append(id)
-	var event=["reward",z.net_id,winner,helpers,z.get("last_gun",-1),z.get("last_head",false),z.kind,z.boss]
+	var event=["reward",z.net_id,winner,helpers,z.get("last_gun",-1),z.get("last_head",false),z.kind,z.boss,z.get("impact_zone",1),z.get("impact_dir",z.node.global_basis.z)]
 	broadcast(event)
 	pay(event)
 	undead.erase(z.net_id)

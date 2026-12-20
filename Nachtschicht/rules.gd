@@ -140,17 +140,22 @@ static func pierce_count(g,charged=true):
 
 static func wave(n, difficulty):
 	var boss = ("Taucher" if n%20==10 else "Lotsin") if n%10==0 else ""
+	if n%30==0: boss="Echogeber"
 	var base = 9+6*(n-1) if n<=20 else mini(207,123+3*(n-20))
 	var count = roundi(base*[0.8,1.0,1.2][difficulty]*(1.0 if boss=="" else 2.0/3.0))
 	var specials = roundi(count*(0 if n<3 else clampi(n-10,10,25))/100.0)
 	var kinds = ["Läufer","Rufer","Kletterer","Brecher"]
+	var unlocked=mini(4,floori(n/3.0))
+	if n>=6:
+		kinds.insert(unlocked,"Zünder")
+		unlocked+=1
 	var focus = ("Läufer" if n%20==15 else "Kletterer") if n>=15 and n%10==5 and boss=="" else ""
 	var queue = []
 	if boss!="": queue.append(boss)
 	var j=0
 	for i in range(count):
 		if floori((i+1)*specials/float(count))>j:
-			queue.append(focus if focus!="" else kinds[(j+n)%mini(4,floori(n/3.0))])
+			queue.append(focus if focus!="" else kinds[(j+n)%unlocked])
 			j+=1
 		else: queue.append("Infizierter")
 	return {"queue":queue,"boss":boss,"scale":1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)}

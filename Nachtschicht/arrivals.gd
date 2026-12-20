@@ -21,6 +21,105 @@ func build(yard):
 
 const H=preload("res://workshop.gd")
 
+static func breach(root,plates,paved,variant):
+	# A fixed lip of torn sod surrounds two crumbling banks. Local randomness
+	# keeps the terrain identical for peers without consuming gameplay RNG.
+	var key="breach/%d/%d"%[int(paved),variant]
+	var rng=RandomNumberGenerator.new()
+	rng.seed=177+variant
+	var frame=H.new()
+	var earth=["36271d","473728","513820","63492e","422d1e"]
+	if not H.cache.has(key):
+		frame.smooth_ellipsoid(Vector3.UP*.009,Vector3(.68,.012,.61),"140f0b",H.RUBBER,Basis.IDENTITY,24,4)
+		var inner=[]
+		var outer=[]
+		for i in 32:
+			var radial=Vector3.RIGHT.rotated(Vector3.DOWN,i*TAU/32.)
+			var radial_size=.91+.13*sin(i*.62+variant)+.09*cos(i*1.41)
+			var edge=radial*(radial_size+rng.randf_range(-.05,.15))
+			inner.append(radial*.61+Vector3.UP*.035)
+			outer.append(edge+Vector3.UP*.004)
+			var b=Basis(Vector3.UP,-i*TAU/32.)
+			var col=earth[rng.randi_range(0,4)]
+			frame.smooth_ellipsoid(radial*(.47+.28*radial_size)+Vector3.UP*.01,Vector3(rng.randf_range(.14,.28),rng.randf_range(.03,.094),.18),col,H.CLOTH,b,6,3)
+			for j in 3:
+				var stone=edge*rng.randf_range(.85,1.21)
+				var size=rng.randf_range(.014,.055)
+				frame.smooth_ellipsoid(stone,Vector3(size,size*.72,size*1.25),col,H.CLOTH,b,5,3)
+			if paved and i in [3,6,18,22,25]:
+				var tilt=b*Basis(Vector3.BACK,rng.randf_range(-.34,-.13))*Basis(Vector3.UP,rng.randf_range(-.58,.58))
+				frame.box(radial*rng.randf_range(.74,1.)+Vector3.UP*.056,Vector3(rng.randf_range(.21,.43),.071,rng.randf_range(.17,.43)),"beac8e",H.PAINT,.019,tilt,.008)
+			else:
+				if i%3!=0:
+					frame.smooth_ellipsoid(edge*.94,Vector3(.17,rng.randf_range(.043,.093),.21),"646831" if i%2 else "505925",H.CLOTH,b,6,3)
+				for j in 4:
+					var foot=edge+b.z*rng.randf_range(-.11,.11)
+					var tip=foot+Vector3.UP*rng.randf_range(.055,.175)+radial*.06
+					frame.rod(foot,tip,.01,"707334" if j%2 else "525927",H.CLOTH,4)
+		frame.ink("513523",H.CLOTH)
+		frame.bridge(outer,inner)
+		frame.finish_mesh(key)
+	H.new().attach(root,key)
+	for s in [-1,1]:
+		var bank_key=key+"/"+str(s)
+		var bank=H.new()
+		if not H.cache.has(bank_key):
+			for i in 7:
+				var z=(i-3)*.153
+				var w=sqrt(.41-z*z)
+				var p=Vector3(s*(w*.5-.69)+.063*sin(i*1.9),.012,z)
+				bank.smooth_ellipsoid(p,Vector3(w*.48,rng.randf_range(.044,.094),.16),earth[rng.randi_range(0,4)],H.CLOTH,Basis.IDENTITY,7,3)
+				for j in 4:
+					var lump=p+Vector3(w*rng.randf_range(-.38,.38),.047,rng.randf_range(-.06,.06))
+					bank.smooth_ellipsoid(lump,Vector3(.13,.041,.087)*rng.randf_range(.55,1.32),earth[rng.randi_range(0,4)],H.CLOTH,Basis.IDENTITY,5,3)
+		var leaf=bank.attach(root,bank_key)
+		leaf.position.x=s*.69
+		plates.append(leaf)
+
+static func access_panel(root,plates,style):
+	var wood=style=="floorboard"
+	var shelter=style=="shelter"
+	var frame_key="access/"+style
+	var leaf_key=frame_key+"/leaf"
+	var frame=H.new()
+	if not H.cache.has(frame_key):
+		frame.box(Vector3.UP*.041,Vector3(1.42,.012,1.52),"100e0c",H.RUBBER)
+		for s in [-1,1]:
+			var trim="523627" if wood else "303535"
+			var material=H.WOOD if wood else H.STEEL
+			frame.box(Vector3(.73*s,.05,0),Vector3(.07,.035,1.62),trim,material,.005)
+			frame.box(Vector3(0,.05,.78*s),Vector3(1.42,.035,.06),trim,material,.005)
+			if not wood:
+				for i in 9:
+					frame.box(Vector3((i-4)*.154,.043,.867*s),Vector3(.082,.005,.108),"d9a441",H.PAINT,0.,Basis(Vector3.UP,.46))
+		frame.finish_mesh(frame_key)
+		var leaf=H.new()
+		if wood:
+			for i in 4:
+				leaf.box(Vector3(.086+i*.171,0,0),Vector3(.168,.026,1.488),"865839" if i%2 else "754832",H.WOOD,.002)
+		else:
+			leaf.box(Vector3(.343,0,0),Vector3(.681,.026,1.48),"405349" if shelter else "454949",H.STEEL,.006)
+			for j in 13:
+				var z=(j-6)*.102
+				if shelter:
+					leaf.box(Vector3(.30,.017,z),Vector3(.45,.014,.024),"637366",H.STEEL,.006)
+				else:
+					leaf.box(Vector3(.315,.014,z),Vector3(.45,.004,.046),"11181a",H.RUBBER,.002)
+		for s in [-1,1]:
+			leaf.box(Vector3(.107,.019,.54*s),Vector3(.21,.015,.05),"393632",H.STEEL,.004)
+			leaf.cyl(Vector3(.155,.03,.54*s),.013,.009,"a48a61",H.BRASS,H.VERTICAL,8)
+		leaf.box(Vector3(.595,.016,0),Vector3(.094,.012,.193),"1f2222",H.STEEL,.006)
+		leaf.rod(Vector3(.595,.033,-.079),Vector3(.595,.033,.079),.016,"b89355" if wood or shelter else "788382",H.STEEL,8)
+		leaf.finish_mesh(leaf_key)
+	frame.attach(root,frame_key)
+	for s in [-1,1]:
+		var pivot=Node3D.new()
+		root.add_child(pivot)
+		pivot.position=Vector3(s*.692,.059,0)
+		var leaf=H.new().attach(pivot,leaf_key)
+		if s>0: leaf.rotation.y=PI
+		plates.append(pivot)
+
 func add_hatch(y,room,center,offset,yaw=null,style=""):
 	var p=center+offset
 	var root=Node3D.new()
@@ -57,46 +156,10 @@ func add_hatch(y,room,center,offset,yaw=null,style=""):
 		var lid=H.new().attach(root,lkey)
 		lid.position=Vector3(0,.034,0)
 		plates.append(lid)
-	elif style=="cellar" or style=="floorboard":
-		# Backyard Wooden Storm-Cellar / Crawlspace Hatch OR Flush Indoor Hardwood Trapdoor!
-		var is_cellar=style=="cellar"
-		var fkey="nuke "+style+" frame"
-		if not H.cache.has(fkey):
-			var fm=H.new()
-			fm.box(Vector3.UP*.018,Vector3(1.56,.032,1.56),"090b0d",H.RUBBER)
-			var c_frame="9e9586" if is_cellar else "6d4a31"
-			var k_frame=H.PAINT if is_cellar else H.WOOD
-			for s in [-1,1]:
-				fm.box(Vector3(s*.83,.042,0),Vector3(.14,.082,1.80),c_frame,k_frame,.012)
-				fm.box(Vector3(0,.042,s*.83),Vector3(1.54,.082,.14),c_frame,k_frame,.012)
-			if is_cellar:
-				# Organic soil & gravel berm tucked around the concrete storm-cellar collar.
-				for d in 10:
-					var da=d*TAU/10.+.3
-					var dp=Vector3(cos(da)*1.04,.025,sin(da)*1.04)
-					fm.smooth_ellipsoid(dp,Vector3(.26,.055,.22),"7c6244" if d%2==0 else "695138",H.CLOTH,Basis(Vector3.UP,da),8,4)
-			fm.finish_mesh(fkey)
-		H.new().attach(root,fkey)
-		var lkey="nuke "+style+" leaf"
-		if not H.cache.has(lkey):
-			var lm=H.new()
-			var c_wood="765038" if is_cellar else "8b6040"
-			var c_trim="5d3d29" if is_cellar else "744e32"
-			# Leaf extends from hinge at x=0 to x=+0.74 (mirrored by scale/rotation for left/right).
-			lm.box(Vector3(.37,0,0),Vector3(.74,.036,1.50),c_wood,H.WOOD,.006)
-			for p_i in 4:
-				lm.box(Vector3(.10+p_i*.18,.020,0),Vector3(.014,.008,1.48),c_trim,H.WOOD)
-			for hz in [-.46,.46]:
-				lm.box(Vector3(.22,.024,hz),Vector3(.42,.016,.075),"24292e" if is_cellar else "c49a4c",H.STEEL if is_cellar else H.BRASS,.004)
-			lm.ring(Vector3(.62,.028,0),.052,.034,.014,"24292e" if is_cellar else "d4a952",H.STEEL if is_cellar else H.BRASS,H.VERTICAL,10)
-			lm.finish_mesh(lkey)
-		for s in [-1,1]:
-			var pivot=Node3D.new()
-			root.add_child(pivot)
-			pivot.position=Vector3(s*.76,.068,0)
-			var leaf=H.new().attach(pivot,lkey)
-			if s>0: leaf.rotation.y=PI
-			plates.append(pivot)
+	elif style in ["soil","path"]:
+		breach(root,plates,style=="path",posmod(roundi(p.x*3.+p.z),5))
+	elif style in ["floorboard","service","shelter"]:
+		access_panel(root,plates,style)
 	else:
 		# Default industrial retracting hatch for Frostwacht & Harbor.
 		y.box(root,Vector3.UP*0.035,Vector3(1.73,0.04,1.73),"080e13")
@@ -199,7 +262,7 @@ func close(h):
 		if h.plates.size()>0:
 			h.plates[0].position=Vector3(0,.034,0)
 			h.plates[0].rotation=Vector3.ZERO
-	elif st=="cellar" or st=="floorboard":
+	elif st in ["floorboard","service","shelter"]:
 		for leaf in h.plates: leaf.rotation.z=0.0
 	else:
 		for leaf in h.plates: leaf.scale.x=1.0
@@ -218,7 +281,7 @@ func tick(g,dt):
 			if h.plates.size()>0:
 				h.plates[0].position=Vector3(opening*1.12,.034+opening*.045,0)
 				h.plates[0].rotation.z=-opening*.24
-		elif st=="cellar" or st=="floorboard":
+		elif st in ["floorboard","service","shelter"]:
 			for i in h.plates.size():
 				var s=-1.0 if i==0 else 1.0
 				h.plates[i].rotation.z=-s*opening*1.75
@@ -250,9 +313,12 @@ func emerge(z,dt):
 	var t=1.0-z.rising/RISE
 	var lift=smoothstep(0.0,1.0,t)
 	var reach=sin(t*PI)
-	preload("res://actors.gd").animate(z,dt)
+	preload("res://actors.gd").animate(z,dt,0.)
 	z.node.position.y=z.entry_y-1.98*z.scale*(1.0-lift)
 	z.body.rotation.x-=reach*0.38
-	for arm in z.arms: arm.rotation.x+=reach*1.24
+	for i in 2:
+		var pull=sin(PI*smoothstep(.04+i*.11,.91+i*.08,t))
+		z.arms[i].rotation.x+=pull*1.52
+		z.elbows[i].rotation.x+=pull*.31
 	z.delay=0.55
 	z.mark=z.node.position

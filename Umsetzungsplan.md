@@ -6,7 +6,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 ## Aktueller Stand
 
-**Phase 1 ist abgeschlossen.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Die Stützhand richtet sich nach dem montierten Griff. Für Absprung, Landung und Messerwechsel gibt es eigene Übergänge. Hülsen springen nach dem Auswurf von der Umgebung ab. Die Ergebnisse des Armvergleichs und der Modelltests stehen unten. Phase 2 bleibt offen.
+**Phase 1 und 2 sind abgeschlossen.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Die Infizierten reagieren auf Treffer an einzelnen Gliedmaßen. Zünder und Echogeber kündigen ihre Angriffe mit einem Warnkreis an. Als Nächstes folgt die Verbindungsstabilität im Koop.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -106,15 +106,23 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 
 ## 2. Zombies und Trefferfeedback
 
-- [ ] Körperbau, Kleidung und Ausrüstung variieren. Normale Gegner und Spezialgegner auch bei Nacht an ihrer Silhouette unterscheidbar halten.
-- [ ] Übergänge zwischen Laufen, Angreifen, Zurücktaumeln und Tod überarbeiten. Treffer an Kopf, Rumpf und Gliedmaßen unterschiedlich animieren.
-- [ ] Physikalisch reagierende Leichen mit begrenzter Lebensdauer ergänzen. Sie dürfen weder Spieler blockieren noch weitere Treffer zählen.
-- [ ] Einschusslöcher, Blutspuren und Partikel nach getroffener Oberfläche auswählen. Alte Effekte bei hoher Last entfernen.
-- [ ] Gegner an Engstellen auf mehrere erreichbare Wege verteilen. Flankenläufe müssen am tatsächlichen Standort beginnen. Bestehende Spawnabstände und Sichtprüfungen erhalten.
-- [ ] Zuerst einen Spezialgegner und einen Boss mit angekündigtem Angriff, Ausweichfenster und erkennbarer Schwachstelle bauen. Weitere Varianten nach Spieltests ergänzen.
+- [x] Die 28 Ausgänge auf Nuketown dem Untergrund zuordnen. Auf Asphalt liegen drei Kanaldeckel, auf Grünflächen und Wegen bricht Erde auf. Häuser haben Holzklappen, Garagen und Feuerwache Wartungsgitter, der Schutzraum eine Stahlluke.
+- [x] Vier Varianten der normalen Infizierten mit unterschiedlichem Körperbau, Kleidung und Ausrüstung einbauen. [Tagansicht](output/Infizierte-Tag.png) und [Nachtansicht](output/Infizierte-Nacht.png) zeigen zusätzlich den Läufer.
+- [x] Aufsteigen, Gang, Sprint, Stillstand, einarmiges Ausholen, Kriechen und animierten Sturz überarbeiten. Die Schritte folgen dem Bewegungstempo.
+- [x] Den unzugänglichen Hohlraum [über dem Treppenabsatz](output/Nuketown-Treppe.png) in beiden Häusern auf Nuketown mit sichtbaren, festen Wänden verschließen.
+- [x] Die Silhouetten der fünf Spezialgegner und drei Bosse auf jeder Karte bei Nacht prüfen.
+- [x] Treffer an Kopf, Rumpf, linkem und rechtem Arm sowie linkem und rechtem Bein unterscheiden und im Koop übertragen.
+- [x] Bis zu sechs Körper gleichzeitig physikalisch simulieren. Sie kollidieren nur mit der Umgebung und verschwinden nach 3,8 Sekunden.
+- [x] Einschusslöcher, Blutspuren und Partikel nach Oberfläche auswählen. Bis zu 60 Spuren bleiben maximal zwölf Sekunden sichtbar.
+- [x] Gegner an Engstellen auf mehrere erreichbare Wege verteilen. Flankenläufe beginnen am tatsächlichen Standort. Spawnabstände und Sichtprüfungen bleiben erhalten.
+- [x] [Zünder](output/Zuender.png) und [Echogeber](output/Echogeber.png) mit Warnkreis, Ausweichfenster und unterbrechbarem Angriff einbauen.
 
 **Abnahme**
-Auf jeder Karte eine Horde durch Türen, Treppen und enge Wege führen. Gegner erreichen den Spieler ohne sichtbare Teleports. Kopftreffer, Körpertreffer und tödliche Treffer sind unterscheidbar. Im Koop zählt jeder Tod genau einmal.
+- [x] [Ausgänge und Animationen](tests/phase2.gd) geprüft. Alle 28 Ausgänge öffnen und schließen sich.
+- [x] Im [Wegtest](tests/phase2_routes.gd) erreichten auf jeder Karte sechs von sechs Gegner das Ziel ohne Positionssprung. Bei einem Stau wechselte die Route zum freien Durchgang. War nur der volle Durchgang offen, blieb dieser nutzbar.
+- [x] Der [Kampftest](tests/phase2_combat.gd) prüft Trefferzonen, Schwachstellen, Angriffsabbruch, Schaden, Ausweichen, Bodenkontakt und die Grenzen für Körper und Spuren.
+- [x] Der [Falltest](tests/phase2_fall.gd) misst in 24 Fällen, wie weit sich der Oberkörper nach einem tödlichen Treffer auf ebenem Boden bewegt. Mit begrenzter Anfangsgeschwindigkeit betrug der größte horizontale Abstand bei normalen Infizierten 1,23 m, bei Läufern 1,40 m, beim Echogeber 1,99 m und bei kriechenden Gegnern 0,30 m.
+- [x] Im [lokalen Koop-Test](tests/coop.gd) mit Host und Gast kam der Armtreffer beim Gast an. Für den Abschuss des Gasts erhielt der Host eine Unterstützung. Die erneut zugestellte Meldung brachte keine zweite Belohnung.
 
 ## 3. Koop und Verbindungsstabilität
 
@@ -163,6 +171,40 @@ Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die
 
 **Abnahme**
 Vom Hauptmenü über Ausrüstung und Lobby bis zur nächsten Runde mit Maus und Tastatur navigieren. Bei 720p, 1080p und Ultrawide auf abgeschnittene Texte prüfen. Die Endabrechnung muss mit den gespeicherten Werten übereinstimmen.
+
+## 7. Android-Port mit Controller
+
+Erstes Zielgerät ist das CMF Phone 2 Pro von Nothing mit dem VOYEE S08 über Bluetooth. Die erste Android-Version soll sich ab dem Hauptmenü vollständig per Controller bedienen lassen. Touch-Steuerung ist für diese Phase nicht vorgesehen.
+
+- [ ] Eine direkt installierbare Android-APK aus dem gemeinsamen Godot-Projekt erstellen. Querformat, Bildschirmränder und separate Grafikprofile für Android einrichten. Die Windows-Grafikeinstellungen beibehalten.
+- [ ] VOYEE S08 koppeln. A und HOME mindestens drei Sekunden halten und in den Android-Bluetooth-Einstellungen „Gamepad“ auswählen. Die tatsächliche Tasten- und Achsenzuordnung am Gerät prüfen.
+- [ ] Hauptmenü, Lobby, Waffen-Editor, Käufe, Pause und Endabrechnung per Controller bedienbar machen. Bei Verbindungsverlust eine Meldung anzeigen und nach erneutem Verbinden weiterspielen lassen.
+- [ ] Freie Tastenbelegung, Stick-Empfindlichkeit, Totzonen und Zielhilfe anbieten und die Einstellungen dauerhaft speichern.
+- [ ] Alle drei Karten, 32 Waffen, beide Pack-a-Punch-Skins, Fortschritt und Spielstände auf Android prüfen. Solo und Koop getrennt testen.
+
+**Vorgesehene Belegung für den VOYEE S08**
+
+| Taste | Aktion |
+|---|---|
+| Linker / rechter Stick | Laufen / Umsehen |
+| L3 / R3 | Sprinten / Messer |
+| ZL / ZR | Zielen / Schießen |
+| B / A | Springen / Rutschen |
+| Y | Interagieren in Reichweite, sonst nachladen |
+| X | Waffe wechseln |
+| L / R | Fähigkeiten |
+| + / − | Pause / Karte |
+
+**Grafikziele für den Gerätetest**
+
+| Profil | Interne Auflösung | FPS-Ziel | Schatten | Partikel |
+|---|---|---|---|---|
+| Sparmodus | 540p | 30 | Aus | Niedrig |
+| Ausgewogen | 720p | 45 | Niedrig | Mittel |
+| Performance | 720p | 60 | Aus | Niedrig |
+
+**Abnahme**
+Die APK auf dem Zielgerät installieren und vom Hauptmenü bis zum Start einer zweiten Partie ohne Touch-Eingaben spielen. Nach einer Bluetooth-Unterbrechung die Steuerung erneut prüfen. Zuerst stabile 30 FPS mit vielen Zombies und aktiven Schmiedeeffekten anstreben. Bildrate und Erwärmung über längere Partien messen, bevor die höheren FPS-Ziele bewertet werden.
 
 ## Prüfung vor jedem größeren Update
 

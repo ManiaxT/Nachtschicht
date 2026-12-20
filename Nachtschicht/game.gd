@@ -135,6 +135,8 @@ var test_map=false
 var muzzle_sway=0.0
 var inspect_station=0.
 var casings=preload("res://casings.gd").new()
+var remains=preload("res://remains.gd").new()
+var impacts=preload("res://impacts.gd").new()
 var weapon_motion=preload("res://weapon_motion.gd").new()
 var foot_clock=0.0
 var last_threat=0.0
@@ -321,6 +323,8 @@ func clear_puffs():
 	puffs.clear()
 
 func new_map(value):
+	remains.reset()
+	impacts.reset()
 	casings.reset()
 	weapon_motion.reset(cam)
 	bob=0.
@@ -527,6 +531,7 @@ func end_run():
 	change("dead")
 
 func clear_zombies():
+	remains.reset()
 	spawn_list=[]
 	if yard and yard.arrivals:
 		for h in yard.arrivals.hatches:
@@ -1332,7 +1337,7 @@ func sweep_blade(previous_t,t):
 		# Brief contact resistance on the hand only. Movement stays responsive.
 		if knife_hits.size()==1: contact_time=0.031
 		if not z.boss:
-			z.wind=0
+			Actor.interrupt_attack(z)
 			z.delay=maxf(z.delay,0.28)
 			z.push+=Vector3(dir.x,0,dir.z)*2.6
 		audio.play_sfx("impact")
@@ -1451,21 +1456,8 @@ func shoot(left=false):
 		var hits=[]
 		for z in enemies:
 			if z.hp<=0 or z.rising>0.85: continue
-			var base=z.node.position
-			var size=z.scale
-			var h=0.48 if z.crawl else 1.0
-			var part=-1
-			var depth=(base-origin).dot(dir)
-			if depth<0 or depth>distance+0.2: continue
-			var index=0
-			for zone in [[1.66,0.249],[1.16,0.42],[0.49,0.41]]:
-				var point=base+Vector3.UP*zone[0]*h*size
-				var closest=origin+dir*(point-origin).dot(dir)
-				if point.distance_to(closest)<zone[1]*size:
-					part=index
-					break
-				index+=1
-			if part>=0: hits.append([depth,z,part])
+			var contact=Actor.trace(z,origin,dir,distance)
+			if not contact.is_empty(): hits.append(contact)
 		hits.sort_custom(func(a,b): return a[0]<b[0])
 		var charged=g.level>0 and flux_wait<=0.
 		var max_targets=R.pierce_count(g,charged)+levels[17]+(levels[20] if element==4 else 0)
@@ -1474,10 +1466,11 @@ func shoot(left=false):
 			var amount=R.damage(g,levels[0])
 			if charged and g.infusion==4 and j>0: amount*=career.power(4)
 			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false,0,charged and j>0)
-		if hits.is_empty() and wall: puff(end,"!feb774",2)
+		if wall and hits.size()<max_targets: impacts.wall(self,wall)
 	weapon_motion.shot(g,aim_fraction,shot_left)
 
 func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
+	if z.hp<=0.: return
 	if coop.playing and not coop.host:
 		coop.report_hit(z,zone,point,knife,secondary)
 		return
@@ -1494,8 +1487,21 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
 	if distance<5: damage*=1+cards[13]*0.15
 	z.last_gun=-1 if knife else active_gun.id
 	z.last_head=head
-	if zone==2 and z.kind in ["Läufer","Infizierter"]: z.crawl=true
-	if not knife and zone==1 and damage>=45: z.arm=true
+	z.impact_zone=zone
+	z.impact_dir=dir
+	if zone in [2,3] and z.kind in ["Läufer","Infizierter"]: z.crawl=true
+	if not knife and zone in [4,5] and damage>=45 and not z.arm:
+		z.arm=true
+		z.missing=zone-4
+	if zone==Actor.CORE:
+		damage*=3.
+		z.rush=0.
+		z.slow=maxf(z.slow,1.25)
+		if is_instance_valid(z.get("warning")): z.warning.queue_free()
+		puff(point,"!ffcb63",8)
+	elif z.get("blood_until",0.)<=time:
+		impacts.blood(self,point,dir)
+		z.blood_until=time+.11
 	var n=cards[20]+(cards[23] if knife else 0)
 	match affinity:
 		0:
@@ -1535,7 +1541,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
 	z.hurt=0.18
 	if head and z.hp<=0 and not coop.playing: money+=25+cards[6]*20
 	if not remote:
-		hit_time=0.135; hit_head=head
+		hit_time=0.135; hit_head=head or zone==Actor.CORE
 		if head: audio.play_sfx("headshot",1.0,0.72)
 		elif not knife: audio.play_sfx("hit",1.0,0.54)
 	if knife or active_gun.level==0 or head:
@@ -1581,12 +1587,10 @@ func kill_reward(id,head,kind,boss_kill):
 func corpse(z):
 	Flux.extinguish(z)
 	if z.get("shadow"): z.shadow.visible=false
-	var fall=z.node.create_tween()
-	fall.tween_property(z.node,"rotation:x",1.49,0.28)
-	fall.tween_property(z.node,"position:y",-1.1,0.7)
-	fall.tween_callback(z.node.queue_free)
+	remains.drop(z)
 
 func eliminate(z):
+	if not z in enemies: return
 	enemies.erase(z)
 	corpse(z)
 	var attacker=z.get("attacker",coop.me)
@@ -1625,7 +1629,7 @@ func damage(amount):
 func spawn_from(h):
 	var kind=spawn_list.pop_front()
 	var health=scale_hp*coop.boss_factor() if coop.playing and kind==boss else scale_hp
-	var infected=Actor.zombie(yard,kind,h.p,health)
+	var infected=Actor.zombie(yard,kind,h.p,health,coop.next_id+1 if coop.playing else -1)
 	if coop.playing: coop.spawned(infected,h.p,health)
 	infected.rising=yard.arrivals.RISE
 	infected.exit_point=h.exit
@@ -1680,8 +1684,14 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 		var lead=Vector3(target_vel.x,0,target_vel.z).limit_length(8.0)*0.40
 		if yard.room(goal+lead)==target_room: dest+=lead
 	elif z.kind=="Brecher" and dist>4.5 and loc_room==target_room:
-		var flank=goal+right_axis*2.7
-		if yard.room(flank)==target_room: dest=flank
+		# Approach a reachable side of the player from the current cell.
+		var side=1. if z.lean>=0. else -1.
+		for sign_side in [side,-side]:
+			var flank=goal+right_axis*2.7*sign_side
+			if yard.room(flank)!=target_room or not yard.lanes.clear_path(goal,flank): continue
+			if loc.distance_to(flank)>1. and yard.lanes.clear_path(loc,flank):
+				dest=flank
+				break
 	dest=yard.lanes.target(z,loc,dest,dt)
 	var dir=dest-loc
 	dir.y=0
@@ -1691,13 +1701,16 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 	if z.kind=="Läufer": speed*=1.62
 	if z.slow>0: speed*=0.48
 	if z.crawl: speed*=0.46
-	if z.special<=0 and dist<9 and exposed:
+	if z.special<=0 and dist<9 and exposed and (z.kind!="Echogeber" or dist<5.6):
 		z.special=6.0
 		if z.kind in ["Brecher","Taucher"]:
 			z.charge=dir; z.rush=1.18
 			audio.play_sfx("roar")
-		elif z.kind=="Echogeber":
-			z.rush=1.75; z.charge=dir; audio.play_sfx("roar",0.67)
+		elif z.kind in ["Echogeber","Zünder"]:
+			z.blast=loc if z.kind=="Echogeber" else goal
+			z.rush=1.75 if z.kind=="Echogeber" else 1.35
+			z.charge=loc.direction_to(goal)
+			audio.play_sfx("roar",.67 if z.boss else 1.37)
 			special_warning(z)
 		elif z.kind=="Rufer":
 			yard.arrivals.next_warning=yard.arrivals.clock
@@ -1709,11 +1722,11 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 	if z.rush>0:
 		z.rush-=dt
 		dir=z.charge
-		if z.kind in ["Echogeber","Lotsin"]:
+		if z.kind in ["Echogeber","Zünder","Lotsin"]:
 			speed=0
-			if z.rush<=0 and exposed:
-				if z.kind=="Echogeber" and dist<5.6: hurt_target(id,38)
-				if z.kind=="Lotsin" and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: hurt_target(id,42)
+			if z.rush<=0:
+				if z.kind!="Lotsin": detonate(z)
+				elif exposed and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: hurt_target(id,42)
 		else:
 			speed=0 if z.rush>0.67 else 11.6
 			if dist<1.6 and z.rush<=0.67 and exposed: hurt_target(id,30); z.rush=0
@@ -1747,17 +1760,38 @@ func hurt_target(id,amount):
 	if coop.playing: coop.hurt(id,amount)
 	else: damage(amount)
 
+func detonate(z):
+	var center=z.blast+Vector3.UP*.38
+	puff(center,"!ff62c7" if z.boss else "!ff8c17",16)
+	audio.play_sfx("impact")
+	for id in (coop.actors.keys() if coop.playing else [0]):
+		if coop.playing and not coop.alive(id): continue
+		var pos=body.position if not coop.playing or id==coop.me else coop.actors[id].pos
+		if pos.distance_to(z.blast)>(5.6 if z.boss else 1.85): continue
+		var ray=PhysicsRayQueryParameters3D.create(center,pos+Vector3.UP*.78,1)
+		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+			hurt_target(id,38 if z.boss else 22)
+
 func special_warning(z):
-	if coop.playing and coop.host: coop.broadcast(["signal",z.net_id])
-	if z.kind=="Echogeber":
-		var ring=Actor.pivot(z.node,Vector3.ZERO)
-		for i in 32:
-			var a=i*TAU/32
-			var mark=Actor.part(yard,ring,Vector3(cos(a),0.018,sin(a)),Vector3(0.026,0.025,0.165),"!ff674d")
-			mark.rotation.y=-a
-		var tween=ring.create_tween()
-		tween.tween_property(ring,"scale",Vector3.ONE*(5.6/z.scale),1.75)
-		tween.tween_callback(ring.queue_free)
+	if coop.playing and coop.host: coop.broadcast(["signal",z.net_id,z.get("blast",z.node.position)])
+	if z.kind in ["Echogeber","Zünder"]:
+		var alert=Actor.pivot(z.node,Vector3.ZERO)
+		alert.top_level=true
+		alert.global_transform=Transform3D(Basis.IDENTITY,z.blast+Vector3.UP*.085)
+		z.warning=alert
+		var duration=1.75 if z.boss else 1.35
+		var radius=5.6 if z.boss else 1.85
+		for i in 2:
+			var ring=MeshInstance3D.new()
+			ring.mesh=TorusMesh.new()
+			ring.mesh.outer_radius=radius
+			ring.mesh.inner_radius=radius-.085
+			ring.mesh.material=yard.material("!ff49d7" if z.boss else "!ff861a")
+			alert.add_child(ring)
+			if i:
+				ring.scale=Vector3(.04,1.,.04)
+				ring.create_tween().tween_property(ring,"scale",Vector3.ONE,duration)
+		alert.create_tween().tween_interval(duration).finished.connect(alert.queue_free)
 	else:
 		var beam=Actor.part(yard,z.node,Vector3(0,0.05,-3.6),Vector3(0.75,0.03,7.2),"!ff6942")
 		var tween=beam.create_tween()
@@ -1790,8 +1824,9 @@ func pulse_at(pos,visual_only=false):
 		z.push=delta.normalized()*strength*(6. if z.boss else 19.)
 		z.slow=maxf(z.slow,.65 if z.boss else 1.8)
 		if not z.boss:
-			z.wind=0.
+			Actor.interrupt_attack(z)
 			z.rush=0.
+			if is_instance_valid(z.get("warning")): z.warning.queue_free()
 			z.delay=maxf(z.delay,.85)
 	# Expanding ripples stay at the point of activation.
 	for i in 2:
@@ -1989,6 +2024,7 @@ func step(dt):
 	if state!="fight" and not (coop.playing and coop.phase=="fight"): return
 	if testing: tick_puffs(dt)
 	casings.tick(self,dt)
+	impacts.tick(dt)
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
 	if coop.playing and (state!="fight" or not coop.alive(coop.me)):
@@ -2095,6 +2131,7 @@ func world_step(dt):
 	else:
 		yard.arrivals.tick(self,dt)
 	var n_en=enemies.size()
+	yard.lanes.update_traffic(enemies,dt)
 	var pos_arr=PackedVector3Array()
 	var sep_arr=PackedVector3Array()
 	pos_arr.resize(n_en)
@@ -2448,7 +2485,10 @@ func verify():
 		test_map=true
 		await screenshot("map")
 		test_map=false
+	# Aim at the animated target rather than empty space above a sprinting head.
+	cam.look_at(enemies[1].head.global_position)
 	shoot()
+	cam.rotation=Vector3.ZERO
 	if enemies[1].hp>=enemies[1].max: return fail("hitscan")
 	for z in enemies: z.hp=0
 	step(0.016)
@@ -2733,11 +2773,14 @@ func check_abilities():
 	var foe=Actor.zombie(yard,"Infizierter",body.position+Vector3.LEFT*2,1.0)
 	var far=Actor.zombie(yard,"Infizierter",body.position+Vector3.LEFT*9,1.0)
 	foe.wind=.1
+	Actor.animate(foe,.12,0.)
 	enemies.append_array([foe,far])
 	key.keycode=KEY_G
 	_input(key)
 	movement_tick(Vector3.ZERO,false)
 	if foe.push.x>=0 or foe.slow<=0 or foe.wind>0 or far.slow>0 or pulse_cooldown<=0: return false
+	Actor.animate(foe,dt,0.)
+	if foe.attack_time<.66: return false
 	foe.push=Vector3.ZERO
 	_input(key)
 	movement_tick(Vector3.ZERO,false)
@@ -4011,6 +4054,12 @@ func check_forge(take_pictures):
 
 func check_town_shortcuts():
 	var valid=true
+	for s in [-1,1]:
+		for height in [3.58,4.7,5.8]:
+			var wall=PhysicsRayQueryParameters3D.create(yard.at(s,29.,6.5,height),yard.at(s,33.,6.5,height),1)
+			if get_world_3d().direct_space_state.intersect_ray(wall).is_empty():
+				printerr("Open ceiling void at staircase ",s," height ",height)
+				return false
 	body.rotation=Vector3.ZERO
 	var truck=yard.truck_frame
 	var hub=truck*Vector3(0,0,yard.Vehicles.DOOR_Z)
@@ -4186,12 +4235,24 @@ func check_town(take_pictures):
 	var lanes=yard.lanes
 	var spawn=lanes.cell(yard.center(9))
 	var valid=check_town_shortcuts()
+	if yard.arrivals.hatches.size()!=28: return false
 	for i in 16:
 		var path=lanes.grid.get_id_path(spawn,lanes.cell(yard.center(i)))
 		if path.is_empty()==yard.opened.has(i):
 			printerr("Incorrect sector access ",i)
 			valid=false
 	for h in yard.arrivals.hatches:
+		if h.style=="manhole":
+			# Keep the entire cast-iron rim on the asphalt, clear of the curb.
+			if Vector2(h.p.x,h.p.z).length()>10.05 and not (h.p.z>0 and absf(h.p.x)<4.86):
+				return false
+		elif h.style=="floorboard":
+			if h.room not in [2,3,11,12]: return false
+		elif h.style=="service":
+			if h.room not in [4,7,13]: return false
+		elif h.style=="shelter":
+			if h.room!=15: return false
+		elif h.style not in ["soil","path"]: return false
 		if not lanes.clear_path(h.p,h.exit) or lanes.grid.is_point_solid(lanes.cell(h.p)):
 			printerr("Blocked hatch ",h.p," -> ",h.exit)
 			valid=false

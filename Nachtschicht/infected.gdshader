@@ -144,7 +144,7 @@ void fragment() {
 	float fill=.02;
 	if (k==0. || k==3.) {
 		base*=k==0. ? 1.08 : 1.12;
-		fill=k==0. ? .065 : .075;
+		fill=k==0. ? .14 : .105;
 	} else if (k==4. || k==5.) {
 		base*=1.04;
 		fill=.045;

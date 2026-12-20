@@ -7,6 +7,37 @@ const RADIUS=0.43
 var grid=AStarGrid2D.new()
 var blockers={}
 var version=0
+var traffic={}
+var refresh=0.
+
+# Temporary costs never turn a door into a wall. Even if only one path
+# exists a pursuer can still traverse it. Existing routes keep their turn.
+func update_traffic(enemies,dt):
+	refresh-=dt
+	if refresh>0.: return
+	refresh=.48
+	for c in traffic: grid.set_point_weight_scale(c,1.)
+	traffic.clear()
+	if enemies.size()<4: return
+	for z in enemies:
+		if z.rising>0 or z.hp<=0.: continue
+		var origin=cell(z.node.position)
+		for x in range(-2,3):
+			for y in range(-2,3):
+				var c=origin+Vector2i(x,y)
+				if not grid.is_in_boundsv(c) or grid.is_point_solid(c): continue
+				var cost=1.6-.28*(abs(x)+abs(y))
+				traffic[c]=minf(8.,traffic.get(c,1.)+cost)
+	for c in traffic: grid.set_point_weight_scale(c,traffic[c])
+
+func crowded(a,b):
+	if traffic.is_empty(): return false
+	var distance=a.distance_to(b)
+	if distance<3.: return false
+	var dir=a.direction_to(b)
+	for i in range(2,mini(14,int(distance*2.)-2)):
+		if traffic.get(cell(a+dir*i*.5),1.)>2.75: return true
+	return false
 
 func cell(p):
 	return Vector2i(roundi(p.x/CELL),roundi(p.z/CELL))
@@ -105,7 +136,7 @@ func target(z,loc,dest,dt):
 	if start.distance_squared_to(goal)<900:
 		var block_t=z.get("direct_block",0.0)-dt
 		if block_t<=0.0:
-			if clear_path(loc,dest):
+			if clear_path(loc,dest) and not crowded(loc,dest):
 				z.direct_block=0.0
 				return dest
 			z.direct_block=0.12
@@ -136,6 +167,9 @@ func target(z,loc,dest,dt):
 		elif path.size()>1:
 			var k=mini(cursor+18,path.size()-1)
 			while k>cursor+1 and not clear_path(loc,center(path[k])): k-=1
+			if k>cursor+4 and crowded(loc,center(path[k])):
+				k=cursor+4
+				while k>cursor+1 and not clear_path(loc,center(path[k])): k-=1
 			z.waypoint=center(path[k])
 	z.waypoint.y=loc.y
 	return z.waypoint

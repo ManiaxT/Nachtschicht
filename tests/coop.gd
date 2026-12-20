@@ -149,14 +149,15 @@ class Sample:
 			yard.arrivals.next_warning=200.
 		if age>.5 and idx==0 and target_id<0:
 			var spot=yard.center(9)+Vector3(0,0,-.7)
-			var z=Actor.zombie(yard,"Infizierter",spot,1.)
+			var z=Actor.zombie(yard,"Infizierter",spot,1.,coop.next_id+1)
 			enemies.append(z)
 			coop.spawned(z,spot,1.)
 			z.speed=0.
 			target_id=z.net_id
-			apply_hit(z,1,1.,2.,Vector3.FORWARD,spot+Vector3.UP,false)
+			apply_hit(z,4,1.,2.,Vector3.FORWARD,z.elbows[0].global_position,false)
 		if age>1.3 and idx==1 and not fired and enemies.size()>0:
 			var z=enemies[0]
+			if z.get("impact_zone",-1)!=4: return fail("replicated arm hit")
 			for i in 10: R.forge(gun(),2)
 			equip()
 			cam.look_at(z.node.position+Vector3.UP*1.16)
@@ -166,6 +167,11 @@ class Sample:
 		if age>2.3 and not bought:
 			if idx==1 and (kills!=1 or weapon_xp.is_empty()): return fail("guest shots")
 			if idx==0 and coop.assists!=1: return fail("host assist")
+			if idx==1:
+				# A replayed reward must not grant a second kill or payout.
+				var before=money
+				coop.receive_host(["reward",1,coop.me,[],0,false,"Infizierter",false,1,Vector3.FORWARD])
+				if kills!=1 or money!=before: return fail("duplicate reward")
 			print("PASS guest damage / kill / assist ",idx," ",money)
 			bought=true
 			var door=yard.stations.filter(func(s): return s.kind=="door")[0]
