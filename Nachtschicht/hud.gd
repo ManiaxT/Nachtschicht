@@ -877,7 +877,7 @@ func weapon_plate(g,w,t):
 		rect(1063,686,186*clampf(1.-g.knife_time/g.knife_duration,0.,1.),4,tint)
 		return
 	if forged:
-		txt(1063,648,w.name,fit_size(w.name,139,17,11,face),t.text,face)
+		txt(1063,648,w.name,fit_size(w.name,139,17,9,face),t.text,face)
 		txt(1249,647,"%02d/20"%w.level,14,tint,dial,1)
 		txt(1063,664,R.NAMES[w.id],fit_size(R.NAMES[w.id],59,12,10,dial),t.muted,dial)
 		txt(1063,678,R.ELEMENTS[w.infusion].to_upper(),12,tint,dial)

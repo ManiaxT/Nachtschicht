@@ -128,7 +128,7 @@ func refresh(powered,g,element,controls):
 	var full=g.level>=R.FORGE_MAX
 	var switching=full and element!=g.infusion
 	var next=mini(g.level+1,R.FORGE_MAX)
-	var nameplate=R.forge_name(g.id,element,g.level if switching else next).to_upper()
+	var nameplate=R.forge_name(g.id,element,g.level if switching else next,g.get("akimbo",false)).to_upper()
 	shell.set_instance_shader_parameter("current",1. if powered else .025)
 	shell.set_instance_shader_parameter("resonance",tv if powered else Vector3.ZERO)
 	rotor.set_instance_shader_parameter("current",1.4 if powered else .025)

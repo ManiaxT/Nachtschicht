@@ -7,15 +7,18 @@ const FORGE_MAX = 20
 const REINFUSE_PRICE = 2500
 const TINT = ["61e6ff","ff642b","eb5cff","52ffc2","ffc456"]
 const ELEMENT_EFFECT = ["Frostnova","Flächenbrand","Kettenblitz","Druckwelle","Durchschlag"]
-# Each weapon receives its own creative Pack-a-Punch name without an element prefix.
+# Original Cold-War-style Pack-a-Punch names (wordplay, folklore & leetspeak) + dual-wield pairs.
 const PAP_NAMES = [
-	"Glockenspiel","Blutschwur","Silberzunge","Henkersrad","Wüstenfürst",
-	"Kugelhagel","Sägezahn","Sternenregen","Reißwolf","Stahlbüffel","Alpensturm",
-	"Knochenbrecher","Höllenrachen","Bleigewitter","Zwillingstod","Schädelspalter",
-	"Walküre","Roter Zar","Narbenmacher","Stahlphönix","Rammbock","Silberwolf",
-	"Seelenbohrer","Armageddon","Totenstille","Scharfrichter",
-	"Kettensäge","Eisendrache","Höllenhund",
-	"Supernova","Dornenkrone","Donnerhall"]
+	"Clockout","Spite","Vendetta","Fang","Shock",
+	"Mephisto 5","KRISS-Kross","P-Ninetmare","Seventh Seal","Stampede 19","Steyrway to Hell",
+	"Deathreaper","Original Sin-12","Riot Act","Double Indemnity","K-S-Gorgon",
+	"Pale Rider","Koschei's Curse","Scarmageddon","Lorelei","Golem's Wrath","M-C-Xecutioner",
+	"Splitting Headache","Kar-nage 98k","Interventionist","E-B-Reaper",
+	"S4W-DU5T","Baba Yaga","Tatzelwurm",
+	"Faraday's Folly","Acupuncturist","Brimstone 40"]
+const PAP_DUAL_NAMES = [
+	"Clockout & Overtime","Spite & Malice","Vendetta & Omertà",
+	"Fang & Coil","Shock & Awe"]
 const MARK = ["","I","II","III","IV","V","VI","VII","VIII","IX","X",
 	"XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX"]
 const PERKS = ["Schnellzug","Ladehilfe","Taktgeber","Regeneration","Vitalität","Selbstrettung"]
@@ -97,19 +100,21 @@ static func forge_price(level):
 	if level>=FORGE_MAX: return 0
 	return 2500+800*level+25*level*level
 
-static func forge_name(id,_infusion,level):
-	return PAP_NAMES[id]+" "+MARK[level]
+static func forge_name(id,_infusion,level,akimbo=false):
+	var title=PAP_DUAL_NAMES[id] if (akimbo and id>=0 and id<PAP_DUAL_NAMES.size()) else PAP_NAMES[id]
+	return title+" "+MARK[level]
 
 static func forge(g,infusion):
 	if infusion<0 or infusion>=ELEMENTS.size(): return false
+	var dual=bool(g.get("akimbo",false))
 	if g.level>=FORGE_MAX:
 		if infusion==g.infusion: return false
 		g.infusion=infusion
-		g.name=forge_name(g.id,infusion,g.level)
+		g.name=forge_name(g.id,infusion,g.level,dual)
 		return true
 	g.level+=1
 	g.infusion=infusion
-	g.name=forge_name(g.id,infusion,g.level)
+	g.name=forge_name(g.id,infusion,g.level,dual)
 	return true
 
 static func magazine_size(g,bonus):
