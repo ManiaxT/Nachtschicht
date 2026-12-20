@@ -1,6 +1,6 @@
 # Nachtschicht
 
-Ein Zombie-Roguelite in der Ego-Perspektive für einen Spieler. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
+Ein Zombie-Roguelite in der Ego-Perspektive für Solo und privaten Koop mit zwei bis vier Spielern. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
 
 **[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · [Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
 
@@ -9,6 +9,33 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 ![Burghof von Frostwacht bei Mondlicht](output/Frostwacht.png)
 
 [Brunnen](output/Brunnen.png) · [Gruft](output/Gruft.png) · [Bastei](output/Bastei.png) · [Ostweg](output/Ostweg.png) · [Sternwarte](output/Sternwarte.png) · [Hafen bei Sonnenuntergang](output/Hafen-Tag.png) · [Hafen bei Nacht](output/Hafen-Nacht.png)
+
+## Koop im LAN oder über Hamachi
+
+![Koop-Charakter mit Schrotflinte auf Nuketown](output/Koop-Charakter.png)
+
+Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
+
+Verwendet auf allen PCs dieselbe Spielversion mit der Schaltfläche **Koop**. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+
+1. Verbindet euch mit demselben lokalen Netzwerk oder tretet demselben Hamachi-Netz bei. Wählt eure Startwaffe und das Element im Hauptmenü.
+2. Der Host öffnet **Koop**, trägt einen Namen und bei Bedarf ein Passwort ein und klickt auf **Erstellen**. Das Feld für die Host-IP bleibt leer.
+3. Der Host kann in der Lobby durch die verfügbaren IPv4-Adressen schalten und die passende kopieren. Für Hamachi teilt er die virtuelle IPv4-Adresse mit der Gruppe.
+4. Die Gäste geben unter **Koop** die Adresse, ihren Namen und gegebenenfalls das Passwort ein und klicken auf **Beitreten**.
+5. Der Host wählt Karte, Schwierigkeit und Tageszeit. Alle klicken auf **Bereit**, dann klickt der Host auf **Partie starten**. Jede Änderung der Einsatzoptionen setzt die Bereitschaft zurück.
+
+Gespielt wird über ENet mit UDP-Port 24567. Prüft bei Verbindungsproblemen die gewählte IPv4-Adresse und die Freigabe der Spielanwendung im verwendeten privaten Netzwerk. Verwendet die Funktion nur mit vertrauten Mitspielern. Der Host steuert Welt und Gegner, jeder PC verwaltet seine Bewegung und sein persönliches Inventar. Das Passwort beschränkt den Zutritt. Es gibt keinen öffentlichen Spielersuchdienst, keinen dedizierten Server und keinen Schutz vor manipulierten Spielclients.
+
+- **Gemeinsamer Fortschritt** umfasst Türen, Strom, Gegner und Wellen. Die Box ist während der Verlosung für die kaufende Person reserviert. Waffen, Perks, Geld, Karten und Marken gehören jedem Spieler einzeln. Eine Vorlage bringt 40 Punkte.
+- **Rettung** funktioniert 30 Sekunden lang. Geh nahe an den Mitspieler und halte die Benutzen-Taste für drei Sekunden. Verblutete Spieler schauen bis zur nächsten Welle zu und wechseln mit der Leertaste die Perspektive. Liegen alle am Boden, endet die Partie.
+- **Kartenwahl** dauert höchstens 20 Sekunden. Wer keine Karte wählt, erhält die erste. Sobald alle gewählt haben, geht es direkt weiter.
+- **Esc** öffnet im Kampf das persönliche Menü. Die Partie läuft weiter. Der Testmodus ist im Koop deaktiviert. Ein Beitritt nach dem Start oder ein Hostwechsel ist nicht möglich. Verlässt der Host die Partie, endet sie für alle.
+
+### Weiterentwicklung
+
+Die Solo-Regeln für Schaden, Waffen, Karten und Gegner gelten auch im Koop. In [coop.gd](Nachtschicht/coop.gd) stehen Netzablauf, Teamgrößenfaktoren und Rettungszeiten. Die eigene Spielfigur bleibt lokal steuerbar. [teammate.gd](Nachtschicht/teammate.gd) zeichnet die anderen Spieler und [coop_ui.gd](Nachtschicht/coop_ui.gd) die Lobby. Bei inkompatiblen Änderungen am Nachrichtenformat muss die Protokollversion erhöht werden.
+
+Der [Koop-Test](tests/coop.gd) startet pro Prozess eine Instanz mit Testprofil. Im Projektstamm für zwei Spieler zunächst `godot --headless --path Nachtschicht --script ../tests/coop.gd -- 0 2 1` und dann in einem zweiten Terminal denselben Aufruf mit `1 2 1` am Ende starten. Die drei Zahlen geben Spielerindex, Gruppengröße und Karte an. Für den Kauf- und Treffertest auf Nuketown in beiden Aufrufen zusätzlich `scenario` anhängen.
 
 ## Neue Features & Bedienung
 
@@ -77,7 +104,7 @@ Mehrere Tracks pro Ordner werden zufällig gemischt und per Crossfade abgespielt
 
 ## Karten
 
-Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown** und **Hafen**. Mit **Endlos starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
+Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown** und **Hafen**. Mit **Solo starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
 
 In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sechs Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
 

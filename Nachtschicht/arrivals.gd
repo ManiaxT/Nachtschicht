@@ -126,7 +126,12 @@ func safe(p,player,forward):
 	return delta.length_squared()>=radius*radius
 
 func available(h,g,forward):
-	if not g.yard.routes.has(h.room) or not safe(h.p,g.body.position,forward): return false
+	if not g.yard.routes.has(h.room): return false
+	if g.coop.playing:
+		for id in g.coop.actors:
+			var a=g.coop.actors[id]
+			if g.coop.alive(id) and not safe(h.p,a.pos,-Basis(Vector3.UP,a.yaw).z): return false
+	elif not safe(h.p,g.body.position,forward): return false
 	for z in g.enemies:
 		if h.p.distance_squared_to(z.node.position)<1.9: return false
 	return true
@@ -134,20 +139,27 @@ func available(h,g,forward):
 func select_hatch(g,forward):
 	var best=null
 	var best_score=-INF
+	var focus=g.body.position
+	if g.coop.playing:
+		var team=g.coop.actors.keys().filter(func(id): return g.coop.alive(id))
+		if team.size()>0:
+			var player=g.coop.actors[team[g.coop.spawn_index%team.size()]]
+			focus=player.pos
+			forward=-Basis(Vector3.UP,player.yaw).z
 	for h in hatches:
 		if h.ready>clock or h.alarm!=null or not available(h,g,forward): continue
-		var delta=h.p-g.body.position
+		var delta=h.p-focus
 		var distance=delta.length()
 		var alignment=forward.dot(delta.normalized())
 		# Prefer approaches through already opened doors and short routes.
-		var hops=g.yard.depth[h.room]
+		var hops=g.yard.depth[h.room] if not g.coop.playing else int(h.room!=g.yard.room(focus))
 		var score=-absf(distance-13.0)-14.0*maxi(0,hops-1)+alignment*3.5+randf()*2.2
 		# Keep local hatches in rotation as the courts and bridges get larger.
 		if hops==0: score-=4.0
 		# Spread successive warnings around the player, even in later waves.
 		for point in recent:
 			if point.distance_squared_to(h.p)<100.: score-=12.
-			if (point-g.body.position).normalized().dot(delta.normalized())>.77: score-=6.
+			if (point-focus).normalized().dot(delta.normalized())>.77: score-=6.
 		if alignment < -0.8: score-=8.0
 		if distance<8: score-=3.5
 		if score>best_score:
@@ -156,6 +168,9 @@ func select_hatch(g,forward):
 	return best
 
 func warn(h,g):
+	if g.coop.playing and g.coop.host:
+		g.coop.broadcast(["warning",hatches.find(h)])
+		g.coop.spawn_index+=1
 	recent.push_front(h.p)
 	if recent.size()>2: recent.pop_back()
 	waiting+=1
@@ -210,19 +225,22 @@ func tick(g,dt):
 			waiting-=1
 			h.reserved=false
 			# The player may have turned or sprinted over during the warning.
+			if g.coop.playing and not g.coop.host: continue
 			if g.spawn_list.is_empty() or not available(h,g,forward):
+				if g.coop.playing: g.coop.broadcast(["cancel",hatches.find(h)])
 				close(h)
 				next_warning=clock
 				continue
 			g.spawn_from(h)
 		if age>=RELEASE: close(h)
+	if g.coop.playing and not g.coop.host: return
 	if clock<next_warning or g.spawn_list.size()<=waiting or g.enemies.size()+waiting>=MAX_ACTIVE: return
 	var hatch=select_hatch(g,forward)
 	if hatch==null:
 		next_warning=clock+0.15
 		return
 	warn(hatch,g)
-	next_warning=clock+maxf(0.23,0.64-0.032*g.wave)
+	next_warning=clock+maxf(0.23,0.64-0.032*g.wave)/(sqrt(g.coop.actors.size()) if g.coop.playing else 1.)
 
 func emerge(z,dt):
 	z.rising=maxf(0,z.rising-dt)

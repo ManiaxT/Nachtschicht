@@ -62,8 +62,8 @@ static func _ensure_flames(z):
 
 # Balance a single proc against a short burst. Use base cadence and pellet
 # count so that a fast SMG or a shotgun is not penalised for low bullet damage.
-static func effect_damage(game,g):
-	return R.damage(g,game.levels[0])*sqrt(60.*.14*g.pellets/(g.delay*g.dmg))
+static func effect_damage(game,g,gear=null):
+	return R.damage(g,(gear.levels if gear else game.levels)[0])*sqrt(60.*.14*g.pellets/(g.delay*g.dmg))
 
 static func ignite_card(z,dur,dps=18.,source=-1):
 	_ensure_flames(z)
@@ -107,13 +107,13 @@ static func blast_targets(game,primary,radius,limit):
 			targets.append(pair[1])
 	return targets
 
-static func burst(game,g,z):
+static func burst(game,g,z,gear=null):
 	var cold=g.infusion==0
 	var tier=floori(g.level/10.)
 	var radius=(3.0 if cold else 2.5)+.5*tier
 	var targets=blast_targets(game,z,radius,(4 if cold else 3)+tier)
-	var power=game.career.power(g.infusion)
-	var damage=effect_damage(game,g)*power
+	var power=(gear.career if gear else game.career).power(g.infusion)
+	var damage=effect_damage(game,g,gear)*power
 	for target in targets:
 		if cold:
 			freeze(target,g.level,power)
@@ -146,11 +146,11 @@ static func arc(yard,start,end):
 	tween.tween_interval(.14)
 	tween.tween_callback(bolt.queue_free)
 
-static func discharge(game,g,z):
+static func discharge(game,g,z,gear=null):
 	var visited=[z]
 	var origin=chest(z)
 	var space=game.get_world_3d().direct_space_state
-	var per_shot=effect_damage(game,g)
+	var per_shot=effect_damage(game,g,gear)
 	for hop in 2+floori(g.level/10.):
 		var nearest=null
 		var distance=4.5*4.5
@@ -164,17 +164,17 @@ static func discharge(game,g,z):
 			distance=d
 		if nearest==null: break
 		visited.append(nearest)
-		nearest.hp-=per_shot*.95*pow(.82,hop)*game.career.power(2)
+		nearest.hp-=per_shot*.95*pow(.82,hop)*(gear.career if gear else game.career).power(2)
 		nearest.hurt=.16
 		nearest.last_gun=g.id
 		nearest.last_head=false
 		arc(game.yard,origin,chest(nearest))
 		origin=chest(nearest)
 
-static func repel(game,g,z,dir):
+static func repel(game,g,z,dir,gear=null):
 	var origin=chest(z)
 	var radius=2.+.05*g.level
-	var impact=effect_damage(game,g)*.30
+	var impact=effect_damage(game,g,gear)*.30
 	for other in game.enemies:
 		if other.hp<=0 or other.rising>0: continue
 		var offset=chest(other)-origin
@@ -193,7 +193,7 @@ static func repel(game,g,z,dir):
 		var force=dir if other==z else offset.normalized()
 		var hdir=Vector3(force.x,0,force.z)
 		if hdir.length_squared()>.0001: hdir=hdir.normalized()
-		other.push+=hdir*game.career.power(3)*(8.+.4*g.level)*(.65 if other!=z else 1.)*(.3 if other.boss else 1.)
+		other.push+=hdir*(gear.career if gear else game.career).power(3)*(8.+.4*g.level)*(.65 if other!=z else 1.)*(.3 if other.boss else 1.)
 		other.push=other.push.limit_length(19.)
 	var m=H.new()
 	if not H.cache.has("shock_front"):
@@ -225,10 +225,10 @@ static func sparks(game,point,dir):
 
 # One shared combat timer prevents stacking through pellets, penetration or swaps.
 const COOLDOWN=[2.,2.5,3.,3.5,2.]
-static func inflict(game,g,z,dir,point):
+static func inflict(game,g,z,dir,point,gear=null):
 	game.puff(point-dir*.22,"!"+R.TINT[g.infusion],5)
 	match g.infusion:
-		0,1: burst(game,g,z)
-		2: discharge(game,g,z)
-		3: repel(game,g,z,dir)
+		0,1: burst(game,g,z,gear)
+		2: discharge(game,g,z,gear)
+		3: repel(game,g,z,dir,gear)
 		4: sparks(game,point,dir)

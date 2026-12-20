@@ -1007,23 +1007,30 @@ func avenue():
 					var next=p+Z*2*k-U*sin(PI*k/12.)*1.38
 					pipe(prev,next,.022,INK)
 					prev=next
-	# Mid-century roadside marquee with chrome boomerang trim, marquee bulbs & 3D Sputnik starburst.
-	var b=Basis(U,.659)
-	var p=Vector3(-6.78,0,10.95)
+	part(0,7.48,1.317,19.5,.26,2.634,3.7,WOOD,true)
+	south_marquee()
+
+func south_marquee():
+	# One local frame for the whole billboard, between the fence and the checkpoint.
+	# Outside the arena, so the posts need no collision or minimap footprint.
+	var size=2.25
+	var b=Basis(U,PI)
+	var pose=Transform3D(b.scaled(Vector3.ONE*size),Vector3(0,0,27.))
+	Details.marquee(self,pose.origin,pose.basis)
 	for k in [-1,1]:
-		block(p+b.x*1.24*k+U*1.76,Vector3(.17,3.52,.17),CREAM,b,true)
-	block(p+U*2.99,Vector3(4.56,1.94,.20),"ced7da",b)
-	block(p+U*2.99,Vector3(4.42,1.82,.23),CREAM,b)
-	block(p+U*2.99,Vector3(4.24,1.66,.26),"1a635c",b)
-	block(p+U*2.74+b.z*.14,Vector3(4.12,.061,.038),"!ffb636",b)
+		block(pose*Vector3(1.24*k,1.76,0),Vector3(.17,3.52,.17)*size,CREAM,b)
+	var center=pose*(U*2.99)
+	block(center,Vector3(4.56,1.94,.20)*size,"ced7da",b)
+	block(center,Vector3(4.42,1.82,.23)*size,CREAM,b)
+	block(center,Vector3(4.24,1.66,.26)*size,"1a635c",b)
+	block(pose*Vector3(0,2.74,.14),Vector3(4.12,.061,.038)*size,"!ffb636",b)
 	for bi in 12:
 		var bx=-1.98+bi*(3.96/11.)
 		for by in [2.14,3.84]:
-			block(p+b.x*bx+U*by+b.z*.145,Vector3(.08,.08,.08),"!ffde8a",b)
-	signboard(p+U*3.59+b.z*.15,b.z,"Welcome to",1.82,"ffdf99","script")
-	signboard(p+U*3.068+b.z*.15,b.z,"NUKETOWN",3.73)
-	pop_label=signboard(p+U*2.421+b.z*.15,b.z,"NEVADA  •  POP 00",3.32,"ffdb95","mono")
-	var star=p+U*4.04-b.x*1.87+b.z*.201
+			block(pose*Vector3(bx,by,.145),Vector3.ONE*.08*size,"!ffde8a",b)
+	signboard(pose*Vector3(0,3.59,.15),b.z,"Welcome to",1.82*size,"ffdf99","script")
+	signboard(pose*Vector3(0,3.068,.15),b.z,"NUKETOWN",3.73*size)
+	pop_label=signboard(pose*Vector3(0,2.421,.15),b.z,"NEVADA  •  POP 00",3.32*size,"ffdb95","mono")
 	var skey="nuketown sputnik"
 	var sm=H.new()
 	if not H.cache.has(skey):
@@ -1038,9 +1045,8 @@ func avenue():
 			sm.rod(d*.22,d*ln,.028 if i%2==0 else .018,"ffac32",H.BRASS,8)
 			sm.cyl(d*ln,.055 if i%2==0 else .038,.065,"ffe0ab",H.LIGHT,Basis(Z,ang),10,.02)
 	var snode=sm.attach(self,skey)
-	snode.transform=Transform3D(b,star)
+	snode.transform=pose*Transform3D(I,Vector3(-1.87,4.04,.201))
 	snode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	part(0,7.48,1.317,19.5,.26,2.634,3.7,WOOD,true)
 
 func services():
 	# Compensate for Armory.mount's +0.53*normal and Mystery.build's +1.52*normal

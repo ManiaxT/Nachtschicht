@@ -152,6 +152,7 @@ var editor_rig=Node3D.new()
 var editor_pivot=Node3D.new()
 var editor_preview=null
 var profile_ready=false
+var coop=preload("res://coop.gd").new()
 
 func _ready():
 	var uargs=OS.get_cmdline_user_args()
@@ -223,6 +224,8 @@ func _ready():
 	hud=Hud.new()
 	hud.game=self
 	add_child(hud)
+	add_child(coop)
+	coop.setup(self)
 	menu()
 	if testing: call_deferred("verify")
 
@@ -239,12 +242,12 @@ func save():
 	profile.set_value("option","musik",music_volume)
 	profile.set_value("option","grafik",high_detail)
 	profile.set_value("option","fps",show_fps)
-	profile.set_value("option","testmodus",sandbox_mode)
-	profile.set_value("option","tageszeit",time_of_day)
+	profile.set_value("option","testmodus",coop.original[3] if coop.playing else sandbox_mode)
+	profile.set_value("option","tageszeit",coop.original[2] if coop.playing else time_of_day)
 	profile.set_value("option","element",element)
-	profile.set_value("option","stufe",difficulty)
+	profile.set_value("option","stufe",coop.original[1] if coop.playing else difficulty)
 	profile.set_value("option","startwaffe",starter)
-	profile.set_value("option","karte",location)
+	profile.set_value("option","karte",coop.original[0] if coop.playing else location)
 	career.write_to(profile)
 	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
 	profile.save("user://profil.cfg")
@@ -329,6 +332,8 @@ func new_map(value):
 	last_room=9
 
 func menu():
+	coop.last_result=false
+	view_model.visible=true
 	new_map(9214)
 	for st in yard.stations:
 		st.label.visible=false
@@ -434,6 +439,7 @@ func close_editor():
 
 # Keep the original endless record keys for existing profiles.
 func key_id():
+	if coop.playing: return "coop-%d-%d"%[location,difficulty]
 	return ("town-" if town else ("frost-" if winter else ""))+"1-"+str(difficulty)
 
 func unlocked():
@@ -459,6 +465,7 @@ func clear_zombies():
 	enemies.clear()
 
 func toggle_sandbox():
+	if coop.playing: return
 	sandbox_mode=not sandbox_mode
 	if sandbox_mode and state in ["fight","pause"]:
 		money=999999
@@ -476,6 +483,8 @@ func toggle_sandbox():
 	hud.queue_redraw()
 
 func start(seed_value=0):
+	coop.last_result=false
+	view_model.visible=true
 	career.begin_run()
 	flux_wait=0.
 	editor_rig.visible=false
@@ -491,7 +500,7 @@ func start(seed_value=0):
 	weapons=[loaded(starter)]; slot=0
 	equip()
 	save()
-	next_wave()
+	if not coop.playing: next_wave()
 
 func next_wave():
 	wave+=1
@@ -504,6 +513,7 @@ func next_wave():
 		audio.play_sfx("start")
 		return
 	var plan=R.wave(wave,difficulty)
+	if coop.playing: coop.scale_wave(plan)
 	boss=plan.boss; scale_hp=plan.scale
 	spawn_list=plan.queue
 	yard.arrivals.next_warning=yard.arrivals.clock+(0.55 if wave==1 else 0.15)
@@ -536,7 +546,8 @@ func choice(index):
 		if id==24:
 			for g in weapons: g.reserve=capacity(g)
 		if id==25: money+=500
-		next_wave()
+		if coop.playing: coop.picked()
+		else: next_wave()
 
 func loaded(id):
 	var g=R.gun(id,weapon_loadout(id))
@@ -550,6 +561,7 @@ func capacity(g): return R.reserve_size(g,levels[10])
 func gun(): return weapons[slot]
 
 func equip():
+	coop.sync_gear()
 	bench_index=gun().infusion if gun().level>0 else element
 	aimlight.light_color=Color(R.TINT[bench_index] if gun().level>0 else "ffb455")
 	refresh_prices()
@@ -686,7 +698,14 @@ func acquire_weapon(id):
 	else: weapons[slot]=purchased
 	equip()
 
+func activate_power(st):
+	yard.power=true
+	yard.refresh_machines(perks)
+	if winter: yard.lift_grilles(last_room)
+	st.label.text="NETZ AKTIV"
+
 func use():
+	if coop.playing and (coop.purchase!=-1 or coop.rescue_target(coop.me)!=0): return
 	if interact==null: return
 	var st=interact
 	var k=st.kind
@@ -698,6 +717,9 @@ func use():
 	if money<price:
 		audio.play_sfx("ui_deny")
 		return
+	if coop.playing and k in ["door","power","mystery"]:
+		coop.buy(st)
+		return
 	match k:
 		"door":
 			yard.unlock(st)
@@ -705,10 +727,7 @@ func use():
 			interact=null
 		"power":
 			if yard.power: return
-			yard.power=true
-			yard.refresh_machines(perks)
-			if winter: yard.lift_grilles(last_room)
-			st.label.text="NETZ AKTIV"
+			activate_power(st)
 		"ammo":
 			if gun().reserve>=capacity(gun()): audio.play_sfx("ui_deny"); return
 			gun().reserve=capacity(gun())
@@ -766,7 +785,7 @@ func close_controls():
 	change(controls_from)
 
 func action_pressed(action):
-	if state!="fight": return
+	if state!="fight" or (coop.playing and not coop.alive(coop.me)): return
 	match action:
 		"reload": reload_weapon()
 		"use": use()
@@ -793,6 +812,19 @@ func _input(e):
 	var active=state=="fight"
 	var key=e is InputEventKey and e.pressed and not e.echo
 	var mouse=e is InputEventMouseButton and e.pressed
+	if state=="lobby":
+		if key and e.keycode==KEY_ESCAPE: coop.leave()
+		elif mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
+		return
+	if state in ["waiting","loading"]:
+		if key and e.keycode==KEY_ESCAPE: coop.leave()
+		return
+	if active and coop.playing and not coop.alive(coop.me):
+		if key and e.keycode==KEY_ESCAPE:
+			previous="fight"
+			change("pause")
+		elif key and e.keycode==KEY_SPACE: coop.cycle_view()
+		return
 	if state=="controls":
 		if controls.capture!="":
 			if (key and e.keycode==KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_B):
@@ -918,7 +950,10 @@ func _input(e):
 		if k in [KEY_1,KEY_2,KEY_3]: choice(k-KEY_1)
 		return
 	if state=="menu" and k==KEY_ENTER: start(); return
-	if state=="dead" and k==KEY_ENTER: start(); return
+	if state=="dead" and k==KEY_ENTER:
+		if coop.last_result: coop.lobby()
+		else: start()
+		return
 	var action=controls.keys.find_key(k)
 	if action=="fullscreen":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -1001,7 +1036,7 @@ func sweep_blade(previous_t,t):
 		var amount=(165 if knife_stab else 110)*(1+levels[7]*0.45)
 		if not knife_hits.is_empty(): amount*=0.72
 		knife_hits.append(z.node.get_instance_id())
-		apply_hit(z,1,amount,h[0],dir,h[2]-dir*0.18,true)
+		apply_hit(z,1,amount,h[0],dir,h[2]-dir*0.18,true,0,knife_hits.size()>1)
 		# Brief contact resistance on the hand only. Movement stays responsive.
 		if knife_hits.size()==1: contact_time=0.031
 		if not z.boss:
@@ -1058,6 +1093,7 @@ func weapon_sfx(g):
 func shoot():
 	var g=gun()
 	if g.ammo<=0: reload_weapon(); return
+	if coop.playing: coop.local_action+=1
 	g.ammo-=1
 	other_age=shot_age
 	shot_left=g.akimbo and next_left
@@ -1104,49 +1140,71 @@ func shoot():
 			var hit=hits[j]
 			var amount=R.damage(g,levels[0])
 			if charged and g.infusion==4 and j>0: amount*=career.power(4)
-			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false)
+			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false,0,charged and j>0)
 		if hits.is_empty() and wall: puff(end,"!feb774",2)
 	cam.rotation.x=minf(1.42,cam.rotation.x+(0.015 if g.group in [2,4] else 0.005)*g.mods.recoil_mul)
 
-func apply_hit(z,zone,damage,distance,dir,point,knife):
+func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
+	if coop.playing and not coop.host:
+		coop.report_hit(z,zone,point,knife,secondary)
+		return
+	var remote=coop.actors[source] if source!=0 else null
+	var active_gun=remote.gear.weapon if remote else gun()
+	var cards=remote.gear.levels if remote else levels
+	var affinity=remote.gear.element if remote else element
+	var attacker=source if remote else coop.me
+	if coop.playing: coop.credit(z,attacker)
 	var head=zone==0
-	var active_gun=gun()
 	if z.rime>0.: damage*=Flux.FROST_BONUS
-	if head: damage*=(2+levels[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
-	if distance>10: damage*=(1+levels[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
-	if distance<5: damage*=1+levels[13]*0.15
+	if head: damage*=(2+cards[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
+	if distance>10: damage*=(1+cards[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
+	if distance<5: damage*=1+cards[13]*0.15
 	z.last_gun=-1 if knife else active_gun.id
 	z.last_head=head
 	if zone==2 and z.kind in ["Läufer","Infizierter"]: z.crawl=true
 	if not knife and zone==1 and damage>=45: z.arm=true
-	var n=levels[20]+(levels[23] if knife else 0)
-	match element:
+	var n=cards[20]+(cards[23] if knife else 0)
+	match affinity:
 		0:
-			if z.slow>0: damage*=1+0.25*levels[21]
+			if z.slow>0: damage*=1+0.25*cards[21]
 			if n>0: z.slow=maxf(z.slow,1.1*n)
 		1:
-			if z.fire>0 or z.ember>0: damage*=1+0.25*levels[21]
+			if z.fire>0 or z.ember>0: damage*=1+0.25*cards[21]
 			if n>0: Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id)
 		2,4:
-			var multi=(n if element==2 else 0)+(levels[21] if head else 0)
+			var multi=(n if affinity==2 else 0)+(cards[21] if head else 0)
 			if multi>0:
 				for other in enemies:
 					if other!=z and other.node.position.distance_to(z.node.position)<4:
 						other.hp-=damage*0.28*multi
+						if coop.playing: coop.credit(other,attacker)
 						break
-			if element==4 and z.boss: damage*=1+0.35*levels[23]
-		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(levels[21] if head else 0))
-	var effect=not knife and active_gun.level>0 and flux_wait<=0.
+			if affinity==4 and z.boss: damage*=1+0.35*cards[23]
+		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(cards[21] if head else 0))
+	var effect=not knife and active_gun.level>0 and (remote.flux if remote else flux_wait)<=0.
 	if effect:
-		flux_wait=Flux.COOLDOWN[active_gun.infusion]
-		Flux.inflict(self,active_gun,z,dir,point)
-	if not knife and gun().id==29: z.push+=Vector3(dir.x,0,dir.z)*15
+		if remote: remote.flux=Flux.COOLDOWN[active_gun.infusion]
+		else: flux_wait=Flux.COOLDOWN[active_gun.infusion]
+		var before=[]
+		if coop.playing:
+			for target in enemies: before.append([target,target.hp,target.ember])
+		Flux.inflict(self,active_gun,z,dir,point,remote.gear if remote else null)
+		if coop.playing:
+			var arcs=[]
+			for row in before:
+				var target=row[0]
+				if target.hp<row[1] or target.ember>row[2]:
+					coop.credit(target,attacker)
+					arcs.append(target.net_id)
+			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs])
+	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	z.hp-=damage
 	z.hurt=0.18
-	if head and z.hp<=0: money+=25+levels[6]*20
-	hit_time=0.135; hit_head=head
-	if head: audio.play_sfx("headshot",1.0,0.72)
-	elif not knife: audio.play_sfx("hit",1.0,0.54)
+	if head and z.hp<=0 and not coop.playing: money+=25+cards[6]*20
+	if not remote:
+		hit_time=0.135; hit_head=head
+		if head: audio.play_sfx("headshot",1.0,0.72)
+		elif not knife: audio.play_sfx("hit",1.0,0.54)
 	if knife or active_gun.level==0 or head:
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
 	elif not effect:
@@ -1168,32 +1226,43 @@ func puff(pos,color,num):
 		tween.tween_property(b,"position",pos+Vector3(randf_range(-0.3,0.3),randf_range(-0.45,0.3),randf_range(-0.3,0.3)),0.16)
 		tween.tween_callback(b.queue_free)
 
-func eliminate(z):
-	enemies.erase(z)
+func kill_reward(id,head,kind,boss_kill):
 	kills+=1
-	audio.play_sfx("kill",1.08 if bool(z.get("last_head",false)) else 0.96,0.56)
+	audio.play_sfx("kill",1.08 if head else .96,.56)
+	money+=100+levels[16]*10
+	if hp>0: hp=minf(max_hp,hp+levels[11]*3)
+	if id>=0: award_weapon_xp(id,Arsenal.kill_xp(kind,head,boss_kill))
+
+func corpse(z):
 	Flux.extinguish(z)
 	if z.get("shadow"): z.shadow.visible=false
-	money+=100+levels[16]*10
-	hp=minf(max_hp,hp+levels[11]*3)
-	if int(z.get("last_gun",-1))>=0:
-		award_weapon_xp(int(z.last_gun),Arsenal.kill_xp(z.kind,bool(z.get("last_head",false)),bool(z.boss)))
 	var fall=z.node.create_tween()
 	fall.tween_property(z.node,"rotation:x",1.49,0.28)
 	fall.tween_property(z.node,"position:y",-1.1,0.7)
 	fall.tween_callback(z.node.queue_free)
-	if levels[22]:
+
+func eliminate(z):
+	enemies.erase(z)
+	corpse(z)
+	var attacker=z.get("attacker",coop.me)
+	var remote=coop.actors.get(attacker) if attacker!=coop.me else null
+	if coop.playing: coop.reward(z)
+	else: kill_reward(int(z.get("last_gun",-1)),bool(z.get("last_head",false)),z.kind,z.boss)
+	var cards=remote.gear.levels if remote and remote.gear else levels
+	var affinity=remote.gear.element if remote and remote.gear else element
+	if cards[22]:
 		for other in enemies:
 			var offset=other.node.position-z.node.position
 			if offset.length()<4:
-				match element:
-					0: other.slow=maxf(other.slow,levels[22]*2)
-					1: Flux.ignite_card(other,levels[22]*1.3,22.+8.*levels[22],-1)
-					2,4: other.hp-=levels[22]*34
-					3: other.push=offset.normalized()*levels[22]*8
+				if coop.playing and affinity in [1,2,4]: coop.credit(other,attacker)
+				match affinity:
+					0: other.slow=maxf(other.slow,cards[22]*2)
+					1: Flux.ignite_card(other,cards[22]*1.3,22.+8.*cards[22],-1)
+					2,4: other.hp-=cards[22]*34
+					3: other.push=offset.normalized()*cards[22]*8
 
 func damage(amount):
-	if safe>0 or state!="fight": return
+	if safe>0 or (state!="fight" and not coop.playing) or (coop.playing and not coop.alive(coop.me)): return
 	hp-=amount*(1-levels[14]*0.08)
 	hurt_time=3.6
 	safe=0.42
@@ -1204,11 +1273,15 @@ func damage(amount):
 			yard.refresh_machines(perks)
 			hint("Selbstrettung   /   %.1f Sekunden Schutz"%safe)
 		else:
-			hp=0; end_run()
+			hp=0
+			if coop.playing: coop.knock(coop.me)
+			else: end_run()
 
 func spawn_from(h):
 	var kind=spawn_list.pop_front()
-	var infected=Actor.zombie(yard,kind,h.p,scale_hp)
+	var health=scale_hp*coop.boss_factor() if coop.playing and kind==boss else scale_hp
+	var infected=Actor.zombie(yard,kind,h.p,health)
+	if coop.playing: coop.spawned(infected,h.p,health)
 	infected.rising=yard.arrivals.RISE
 	infected.exit_point=h.exit
 	infected.entry_y=h.p.y
@@ -1225,12 +1298,18 @@ func advance_enemy(z,dt):
 		return
 	var n=z.node
 	var loc=n.position
-	var goal=body.position
+	var id=coop.target(z) if coop.playing else 0
+	var peer=coop.actors.get(id) if id!=coop.me else null
+	var target_pos=peer.pos if peer else body.position
+	var target_vel=peer.vel if peer else body.velocity
+	var right_axis=Basis(Vector3.UP,peer.yaw).x if peer else body.basis.x
+	var target_room=yard.room(target_pos) if peer else last_room
+	var goal=target_pos
 	goal.y=yard.ground(goal)
 	var dist=loc.distance_to(goal)
-	var exposed=yard.room(loc)==last_room
+	var exposed=yard.room(loc)==target_room
 	if dist<9:
-		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,body.position+Vector3.UP*0.68,1)
+		var ray=PhysicsRayQueryParameters3D.create(loc+Vector3.UP*0.68,target_pos+Vector3.UP*0.68,1)
 		exposed=get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
@@ -1243,13 +1322,13 @@ func advance_enemy(z,dt):
 		z.recover-=dt
 		dest=yard.center(yard.room(loc))
 	elif z.exit_point!=null: dest=z.exit_point
-	elif z.kind=="Läufer" and dist>3 and yard.room(loc)==last_room:
+	elif z.kind=="Läufer" and dist>3 and yard.room(loc)==target_room:
 		# Intercept a moving player without cutting across locked gates.
-		var lead=Vector3(body.velocity.x,0,body.velocity.z).limit_length(8.0)*0.40
-		if yard.room(goal+lead)==last_room: dest+=lead
-	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==last_room:
-		var flank=goal+body.basis.x*2.7
-		if yard.room(flank)==last_room: dest=flank
+		var lead=Vector3(target_vel.x,0,target_vel.z).limit_length(8.0)*0.40
+		if yard.room(goal+lead)==target_room: dest+=lead
+	elif z.kind=="Brecher" and dist>4.5 and yard.room(loc)==target_room:
+		var flank=goal+right_axis*2.7
+		if yard.room(flank)==target_room: dest=flank
 	dest=yard.lanes.target(z,loc,dest,dt)
 	var dir=dest-loc
 	dir.y=0
@@ -1266,42 +1345,32 @@ func advance_enemy(z,dt):
 			audio.play_sfx("roar")
 		elif z.kind=="Echogeber":
 			z.rush=1.75; z.charge=dir; audio.play_sfx("roar",0.67)
-			var ring=Actor.pivot(z.node,Vector3.ZERO)
-			for i in 32:
-				var a=i*TAU/32
-				var mark=Actor.part(yard,ring,Vector3(cos(a),0.018,sin(a)),Vector3(0.026,0.025,0.165),"!ff674d")
-				mark.rotation.y=-a
-			var tween=ring.create_tween()
-			tween.tween_property(ring,"scale",Vector3.ONE*(5.6/z.scale),1.75)
-			tween.tween_callback(ring.queue_free)
+			special_warning(z)
 		elif z.kind=="Rufer":
 			yard.arrivals.next_warning=yard.arrivals.clock
 			for o in enemies: o.speed=minf(2.6,o.speed+0.18)
 			audio.play_sfx("roar")
 		elif z.kind=="Lotsin":
 			z.rush=1.26; z.charge=dir; audio.play_sfx("roar")
-			var beam=Actor.part(yard,z.node,Vector3(0,0.05,-3.6),Vector3(0.75,0.03,7.2),"!ff6942")
-			var tween=beam.create_tween()
-			tween.tween_interval(1.26)
-			tween.tween_callback(beam.queue_free)
+			special_warning(z)
 	if z.rush>0:
 		z.rush-=dt
 		dir=z.charge
 		if z.kind in ["Echogeber","Lotsin"]:
 			speed=0
 			if z.rush<=0 and exposed:
-				if z.kind=="Echogeber" and dist<5.6: damage(38)
-				if z.kind=="Lotsin" and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: damage(42)
+				if z.kind=="Echogeber" and dist<5.6: hurt_target(id,38)
+				if z.kind=="Lotsin" and (goal-loc).dot(dir)>0 and (goal-loc).cross(dir).length()<0.94: hurt_target(id,42)
 		else:
 			speed=0 if z.rush>0.67 else 11.6
-			if dist<1.6 and z.rush<=0.67 and exposed: damage(30); z.rush=0
+			if dist<1.6 and z.rush<=0.67 and exposed: hurt_target(id,30); z.rush=0
 			elif z.rush<=0 and z.kind=="Taucher": z.slow=1.55
 	elif z.wind>0:
 		speed=0
 		z.wind-=dt
 		if z.wind<=0:
 			if dist<2.08*z.scale and exposed:
-				damage((28 if z.boss else 18)*(0.68 if z.arm else 1))
+				hurt_target(id,(28 if z.boss else 18)*(0.68 if z.arm else 1))
 			z.delay=0.88
 	elif dist<1.4*z.scale and z.delay<=0 and exposed:
 		z.wind=0.32
@@ -1326,6 +1395,27 @@ func advance_enemy(z,dt):
 		z.recover=1.3
 		z.lost=0
 
+func hurt_target(id,amount):
+	if coop.playing: coop.hurt(id,amount)
+	else: damage(amount)
+
+func special_warning(z):
+	if coop.playing and coop.host: coop.broadcast(["signal",z.net_id])
+	if z.kind=="Echogeber":
+		var ring=Actor.pivot(z.node,Vector3.ZERO)
+		for i in 32:
+			var a=i*TAU/32
+			var mark=Actor.part(yard,ring,Vector3(cos(a),0.018,sin(a)),Vector3(0.026,0.025,0.165),"!ff674d")
+			mark.rotation.y=-a
+		var tween=ring.create_tween()
+		tween.tween_property(ring,"scale",Vector3.ONE*(5.6/z.scale),1.75)
+		tween.tween_callback(ring.queue_free)
+	else:
+		var beam=Actor.part(yard,z.node,Vector3(0,0.05,-3.6),Vector3(0.75,0.03,7.2),"!ff6942")
+		var tween=beam.create_tween()
+		tween.tween_interval(1.26)
+		tween.tween_callback(beam.queue_free)
+
 func ability_delay(seconds):
 	return seconds*(.70-.03*career.perk(2) if 2 in perks else 1.)
 
@@ -1333,8 +1423,14 @@ func cast_pulse():
 	if pulse_cooldown>0: return
 	pulse_cooldown=ability_delay(9.0)
 	audio.play_sfx("pulse")
-	var origin=body.position+Vector3.UP*.85
-	for z in enemies:
+	if coop.playing:
+		coop.local_fx+=1
+		if not coop.host: coop.send(1,["pulse"])
+	pulse_at(body.position,coop.playing and not coop.host)
+
+func pulse_at(pos,visual_only=false):
+	var origin=pos+Vector3.UP*.85
+	for z in ([] if visual_only else enemies):
 		if z.rising>0 or z.hp<=0: continue
 		var point=z.node.position+Vector3.UP*.85
 		var delta=point-origin
@@ -1365,8 +1461,8 @@ func cast_pulse():
 		ring.mesh=mesh
 		ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		yard.add_child(ring)
-		ring.position=body.position
-		ring.position.y=yard.ground(body.position)+.15+i*.23
+		ring.position=pos
+		ring.position.y=yard.ground(pos)+.15+i*.23
 		ring.scale=Vector3(.1,1.,.1)
 		var tween=ring.create_tween()
 		tween.tween_interval(i*.07)
@@ -1501,6 +1597,7 @@ func find_station():
 			closest=d; interact=st
 
 func step(dt):
+	coop.process_net(dt)
 	time+=dt
 	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
 	if state=="menu":
@@ -1512,9 +1609,12 @@ func step(dt):
 		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
 		editor_pivot.scale=Vector3.ONE*editor_zoom
 		return
-	if state!="fight": return
+	if state!="fight" and not (coop.playing and coop.phase=="fight"): return
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
+	if coop.playing and (state!="fight" or not coop.alive(coop.me)):
+		world_step(dt)
+		return
 	title_time-=dt; info_time-=dt; hit_time-=dt
 	shot_age+=dt
 	other_age+=dt
@@ -1574,10 +1674,17 @@ func step(dt):
 	var inspecting=interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and not (secondary and g.akimbo) and shot_age>.45
 	inspect_station=move_toward(inspect_station,1. if inspecting else 0.,dt*(5. if inspecting else 12.))
 	position_gun()
+	world_step(dt)
+
+func world_step(dt):
 	last_threat-=dt
 	if last_threat<=0 and not enemies.is_empty():
 		audio.play_sfx("groan",randf_range(0.85,1.3))
 		last_threat=randf_range(3.0,6.0)
+	if coop.playing and not coop.host:
+		yard.arrivals.tick(self,dt)
+		if town and yard.pop_label: yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+coop.remaining)
+		return
 	if sandbox_mode and not testing:
 		money=999999
 	else:
@@ -1586,10 +1693,12 @@ func step(dt):
 		var z=enemies[i]
 		if z.hp<=0: eliminate(z)
 		else: advance_enemy(z,dt)
-		if state!="fight": return
+		if state!="fight" and not coop.playing: return
 	if town and yard.pop_label:
 		yard.pop_label.text="NEVADA  •  POP %02d"%(enemies.size()+spawn_list.size())
-	if state=="fight" and not (sandbox_mode and not testing) and enemies.is_empty() and spawn_list.is_empty(): finish_wave()
+	if (state=="fight" or coop.playing) and not (sandbox_mode and not testing) and enemies.is_empty() and spawn_list.is_empty():
+		if coop.playing: coop.finish_wave()
+		else: finish_wave()
 
 func studio():
 	winter=false

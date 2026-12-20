@@ -47,7 +47,6 @@ static func install(y):
 		utility(y,y.at(s,34.19,-4.55),y.frame(s)*H.SIDE,false)
 		for z in [-12.,12.]:
 			transformer(y,Vector3(s*9.79,0,z),Basis(U,-s*PI*.5))
-	marquee(y)
 	fire_crew(y)
 	pavement(y)
 
@@ -329,9 +328,7 @@ static func utility(y,p,b,bin_only):
 			m.ring(end+U*.176,.09,.068,.025,OXIDE,H.ENAMEL,H.VERTICAL,14)
 	mount(y,m,key,p,b,true)
 
-static func marquee(y):
-	var p=Vector3(-6.78,0,10.95)
-	var b=Basis(U,.659)
+static func marquee(y,p,b):
 	var m=H.new()
 	var key="turnaround marquee"
 	if not H.cache.has(key):

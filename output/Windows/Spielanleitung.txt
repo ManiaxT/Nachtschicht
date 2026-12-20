@@ -1,6 +1,6 @@
 NACHTSCHICHT
 Ein 3D-Zombie-Roguelite für Windows 64 Bit
-Einzelspieler · Deutsch · Offline
+Solo offline · Privater Koop mit 2 bis 4 Spielern · Deutsch
 
 START
 Bei einer ZIP-Datei zuerst den gesamten Inhalt entpacken.
@@ -9,7 +9,30 @@ Nachtschicht.exe starten. Eine separate Godot-Installation ist zum Spielen nicht
 
 Im Hauptmenü wechselt „Karte“ zwischen Frostwacht, Nuketown und Hafen.
 Die Auswahl bleibt gespeichert. Rekorde zählen je Karte und Schwierigkeit.
-„Endlos starten“ beginnt bei Runde 1. Es gibt keine feste Rundengrenze.
+„Solo starten“ beginnt bei Runde 1. Es gibt keine feste Rundengrenze.
+
+KOOP ÜBER LAN ODER HAMACHI
+Alle verwenden dieselbe Spielversion und verbinden sich mit demselben LAN
+oder demselben Hamachi-Netz. Jeder wählt im Hauptmenü Startwaffe und Element.
+
+1. Host wählt Koop, trägt seinen Namen und optional ein Passwort ein und
+   klickt auf Erstellen. Das Feld für die Host-IP bleibt leer.
+2. Die eigene IP in der Lobby anklicken, bis die passende IPv4 angezeigt wird.
+   Bei Hamachi die virtuelle IPv4 verwenden. Adresse mit den Gästen teilen.
+3. Gäste wählen Koop, tragen Name, Host-IP und ggf. Passwort ein und
+   klicken auf Beitreten. Das Spiel verwendet UDP-Port 24567.
+4. Host wählt Karte, Schwierigkeit und Tageszeit. Alle klicken auf Bereit.
+   Der Host klickt auf Partie starten. Änderungen setzen die Bereitschaft zurück.
+
+Nur mit vertrauten Spielern verwenden. Keine öffentliche Spielersuche.
+Türen und Strom gelten für alle. Geld, Waffen, Perks und Marken sind persönlich.
+Eine Vorlage bringt 40 Punkte. Die Mystery Box gehört jeweils dem Käufer.
+Zum Retten innerhalb von 30 Sekunden nahe herangehen und 3 Sekunden lang
+Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
+Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
+Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
+Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
+Keine laufenden Partien betreten. Beim Ausstieg des Hosts endet die Partie.
 
 FROSTWACHT
 Du startest im Burghof. Die Rampe unter dem goldenen Stern führt zum Torhaus.

@@ -13,6 +13,10 @@ var cuff_node: MeshInstance3D
 func build(y):
 	add_child(grip)
 	add_child(wrist)
+	add_edge(grip)
+	build_handle(y)
+
+static func add_edge(grip):
 	var steel=StandardMaterial3D.new()
 	steel.vertex_color_use_as_albedo=true
 	steel.cull_mode=BaseMaterial3D.CULL_DISABLED
@@ -50,6 +54,8 @@ func build(y):
 	var blade=MeshInstance3D.new()
 	blade.mesh=surface.commit()
 	grip.add_child(blade)
+
+func build_handle(y):
 	A.part(y,grip,Vector3(0,0.101,0),Vector3(0.147,0.017,0.056),"323d40")
 	A.part(y,grip,Vector3(0,0.083,0),Vector3(0.074,0.018,0.052),BRASS)
 	A.part(y,grip,Vector3(-0.011,0.252,0),Vector3(0.009,0.166,0.022),"3a494e")

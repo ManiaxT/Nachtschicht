@@ -207,8 +207,10 @@ void fragment() {
 		vec2 uv=local.xy+local.z*vec2(.48,-.86);
 		float nap=texture(wear,uv*84.).r;
 		float micro=texture(wear,uv*210.).r;
-		float stitch=smoothstep(.88,.98,abs(sin(uv.x*220.+uv.y*120.+cloud*2.)));
-		ALBEDO=dye*(.76+.26*nap+.12*(micro-.5)+.09*stitch+.08*edge);
+		float detail=1.-smoothstep(.00045,.0019,length(fwidth(uv)));
+		float stitch=detail*sin(uv.x*1750.+uv.y*780.)*sin(uv.y*1900.-uv.x*780.);
+		float pores=detail*smoothstep(.59,.80,micro);
+		ALBEDO=dye*(.73+.34*nap+.16*(micro-.5)+.11*stitch+.09*edge-.25*pores);
 		EMISSION=dye*.075+rim*vec3(.042,.038,.032);
 		METALLIC=0.;
 		ROUGHNESS=.68+.14*nap;
@@ -219,12 +221,12 @@ void fragment() {
 		vec2 uv=local.xz+local.y*vec2(.65,-.59);
 		float island=texture(wear,uv*2.35).r;
 		float fleck=texture(wear,uv*vec2(8.,13.)).r;
-		float rip=sin(uv.x*420.)*sin(uv.y*420.);
+		float rip=(1.-smoothstep(.0008,.004,length(fwidth(uv))))*max(pow(abs(cos(uv.x*421.)),14.),pow(abs(cos(uv.y*421.)),14.));
 		float tone=.62*island+.28*fleck+.10*grit;
 		vec3 cloth=mix(dye*.44,dye,smoothstep(.415,.458,tone));
 		cloth=mix(cloth,vec3(.215,.158,.094),smoothstep(.532,.562,tone));
 		cloth=mix(cloth,vec3(.042,.045,.033),smoothstep(.612,.652,tone));
-		ALBEDO=cloth*(.72+.36*grit+.14*cloud+.045*rip);
+		ALBEDO=cloth*(.72+.36*grit+.14*cloud-.17*rip);
 		EMISSION=cloth*.062+rim*vec3(.028,.026,.020);
 		ROUGHNESS=.84;
 		METALLIC=0.;

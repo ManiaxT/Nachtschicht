@@ -15,7 +15,7 @@ const S=H.SIDE
 const D="11151a"
 const A="e4ac59"
 const B="1c2429"
-const GRIP="504c3c"
+const GRIP="564f3e"
 const GLASS=preload("res://lens.gdshader")
 
 static func pivot(parent):
@@ -170,9 +170,9 @@ static func timepiece(m,wrist,b):
 # Arm geometry is built relative to the contact point, not the muzzle.
 # X runs across the grip, +Y up, -Z along the barrel.
 static var mounts={}
-const PAD="252825"
+const PAD="292f30"
 const SEAM="101619"
-const SHELL="786a50"
+const SHELL="84775b"
 const THREAD="b8aa84"
 
 static func _organic_ring(center,rx,ry,b,cols=24,flat_side=0.0):
@@ -194,7 +194,7 @@ static func sleeve(m,wrist,left,compact=false):
 
 static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
 	# Smooth-lofted combat sleeve with natural forearm anatomy and gentle cloth folds.
-	var rows=32
+	var rows=42
 	var cols=28
 	var rings=[]
 	for j in range(rows,-1,-1):
@@ -208,15 +208,24 @@ static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
 			var a=k*TAU/cols
 			var wave=sin(4.4*t*TAU+1.55*sin(a+.65)+t*cos(2.*a))
 			var fold=(.0034*wave+.0026*sin(2.*a-6.4*t)+.0014*cos(5.*a+3.2*t))*smoothstep(0.,.11,t)
-			var r=rad+fold
+			var gather=.0045*sin(37.*t+2.*cos(a))*exp(-pow((t-.18)*6.,2.))
+			var crease=.003*sin(33.*t+2.*sin(a*2.))*smoothstep(.42,.91,t)
+			var r=rad+fold+gather+crease+.0028*sin(3.*a+1.4*t)*sin(t*PI)
 			ring.append(wrist+b*Vector3(cos(a)*r,sin(a)*r*.92,distance))
 		rings.append(ring)
 	m.ink("605f49",H.FATIGUES)
 	m.smooth_loft(rings)
 	# Subtle tailored double-stitched sleeve seams flush with the fabric.
 	for j in range(rings.size()-1):
-		for k in [5,19]:
-			m.rod(rings[j][k],rings[j+1][k],.00105,"484532",H.CLOTH,6)
+		for k in [4,10,19]:
+			var normal=b.x*cos(k*TAU/cols)+b.y*sin(k*TAU/cols)
+			var start=rings[j][k]+normal*.00045
+			var stop=rings[j+1][k]+normal*.00045
+			m.rod(start,stop,.0015,"464536",H.CLOTH,6)
+			m.rod(start+normal*.0014,start.lerp(stop,.57)+normal*.0014,.00049,"ac986a",H.CLOTH,5)
+	# Rib-knit hem and the separate webbing band below the sleeve.
+	for j in 5:
+		m.ring(wrist+b.z*(.071+.003*j),.0464+j*.00092,.042,.0024,"494535",H.CLOTH,b,24)
 	if with_cuff:
 		cuff_band(m,wrist,b,watch)
 
@@ -233,7 +242,18 @@ static func cuff_band(m,wrist,b,watch):
 		m.ring(wrist+b.z*along,.0442,.0405,.0026,PAD,H.CLOTH,b,28)
 	# Molded rubber Velcro wrist closure tab hugging the outside of the cuff.
 	m.smooth_ellipsoid(wrist+b.z*.042+b.y*.042,Vector3(.016,.0042,.011),PAD,H.RUBBER,b,16,6)
+	for i in 32:
+		var rot=b*Basis(Z,i*TAU/32.)
+		for z in [.031,.052]:
+			m.box(wrist+b.z*z+rot.y*.0429,Vector3(.0044,.0008,.00065),THREAD,H.CLOTH,0.,rot)
 	if watch: timepiece(m,wrist,b)
+	else:
+		var rot=b*Basis(Z,.43)
+		var tab=wrist+rot.y*.042+b.z*.042
+		m.box(tab,Vector3(.035,.007,.024),SHELL,H.GLOVE,.003,rot,.001)
+		m.box(tab+rot.y*.004,Vector3(.028,.003,.018),PAD,H.RUBBER,.001,rot)
+		for j in [-1,0,1]:
+			m.box(tab+rot.y*.006+rot.x*j*.006,Vector3(.002,.001,.012),"938361",H.CLOTH,0.,rot)
 
 static func digit(m,points,r):
 	# Smooth-lofted anatomical gloved finger with subdivided Catmull-Rom curvature and rounded dome tip.
@@ -273,8 +293,9 @@ static func digit(m,points,r):
 			if tan_dir.length_squared()>1e-8:
 				b=Basis(Quaternion(axis,tan_dir))*b
 				axis=tan_dir
-		var rx=rads[i]*1.03
-		var ry=rads[i]*.93
+		var flex=1.-.084*pow(absf(cos(PI*i/sub)),6.)
+		var rx=rads[i]*1.02*flex
+		var ry=rads[i]*.92*flex
 		var ring=PackedVector3Array()
 		for k in cols:
 			var a=TAU*k/cols
@@ -303,7 +324,14 @@ static func digit(m,points,r):
 		jb=Basis(Quaternion(prev_a,jt))*jb
 		prev_a=jt
 		var jr=r*(1.-.062*i)
-		m.ring(points[i],jr*1.045,jr*.96,.0012,SEAM,H.RUBBER,jb,16)
+		m.ring(points[i],jr*.997,jr*.88,.0014,"302e27",H.GLOVE,jb,16)
+	# Reinforced curved finger gussets, with stitching on either edge.
+	for j in range(2,rings.size()-2):
+		for k in [2,10]:
+			var a=rings[j][k]
+			var end=rings[j+1][k]
+			m.rod(a,end,.00053,PAD,H.GLOVE,5)
+			if j%2==0: m.rod(a,a.lerp(end,.53),.00059,"9c896a",H.CLOTH,5)
 
 # Contoured carbon-fiber knuckle shell with 4 individually domed ergonomic guards.
 static func knuckle_panel(m,p,b,width):
@@ -314,20 +342,21 @@ static func knuckle_panel(m,p,b,width):
 		var t=float(i)-1.5
 		var arch=.0026-.0018*t*t
 		var q=p+b.x*step*t+b.z*(.0048+arch)+b.y*(-.0014*t*t)
-		m.smooth_ellipsoid(q,Vector3(step*.48,.0115,.0078),PAD,H.RUBBER,b,16,8)
-		# Subtle dark molded rib accent across the knuckle crest.
-		m.smooth_ellipsoid(q+b.z*.0056,Vector3(step*.30,.0026,.0022),"3c4039",H.RUBBER,b,10,4)
+		var shell=b*Basis(Z,-.09*t)
+		m.box(q,Vector3(step*.91,.022,.012),PAD,H.RUBBER,.005,shell,.003)
+		for k in [-1,0,1]:
+			m.box(q+shell.z*.006+shell.y*k*.004,Vector3(step*.58,.0019,.0019),"535347",H.RUBBER,.0008,shell)
 	for j in range(10):
 		m.box(p+b.x*((j-4.5)*width*.076)-b.y*.0135+b.z*.0042,Vector3(width*.036,.0008,.0008),THREAD,H.CLOTH,.0003,b)
 
-static func firing_hand(parent,g):
+static func firing_hand(parent,g,full_arm=true):
 	var classic=g.style in ["pump","double_barrel","kar98"]
 	var pdw=g.style=="p90"
-	var key="grip/"+("pdw" if pdw else ("sidearm" if g.group==0 else "standard"))
+	var key=("grip/" if full_arm else "glove/")+("pdw" if pdw else ("sidearm" if g.group==0 else "standard"))
 	var m=H.new()
 	if not H.cache.has(key):
 		var wrist=Vector3(.033,-.099,.07)
-		sleeve(m,wrist,false)
+		if full_arm: sleeve(m,wrist,false)
 		# Smooth-lofted anatomical palm & backhand transitioning seamlessly from cuff to knuckles.
 		var palm_rings=[]
 		for a in [
@@ -370,18 +399,19 @@ static func firing_hand(parent,g):
 	if pdw: node.position=Vector3(0,-.009,-.114)
 	elif classic: node.position=Vector3(0,.006,.014)
 	elif g.group==0: node.position=Z*.006
+	return node.position+Vector3(.033,-.099,.07)
 
-static func support_hand(parent,g,mount,under):
+static func support_hand(parent,g,mount,under,full_arm=true):
 	var sidearm=g.group==0
 	var vertical=not sidearm and under==2
 	var angled=not sidearm and under==1
-	var key="support/"+("sidearm" if sidearm else g.style+"/"+str(under))
+	var key=("support/" if full_arm else "palm/")+("sidearm" if sidearm else str(mount.x)+"/"+str(under))
 	var m=H.new()
 	if not H.cache.has(key):
 		if sidearm or vertical:
 			var radius=.030 if sidearm else .016
 			var wrist=Vector3(-radius-.013,-.064,.047)
-			sleeve(m,wrist,true,sidearm)
+			if full_arm: sleeve(m,wrist,true,sidearm)
 			# Smooth-lofted support palm wrapping naturally around the grip.
 			var p_rings=[]
 			for a in [
@@ -399,15 +429,21 @@ static func support_hand(parent,g,mount,under):
 			m.smooth_ellipsoid(Vector3(-radius-.026,-.052,.016),Vector3(.014,.034,.028),GRIP,H.GLOVE,I,16,8)
 			knuckle_panel(m,Vector3(-radius-.038,-.050,.006),Basis(U,-1.47)*Basis(Z,-PI*.5),.075)
 			for i in 4:
-				var y=-.023-i*.020
-				var z=-radius-.009+i*.002
+				var y=-.024-i*.020
+				var z=-radius-.009+i*.0025
 				digit(m,[Vector3(-radius-.013,y,.006),Vector3(-radius-.005,y,z+.006),Vector3(.005,y,z),Vector3(radius*.82,y,z+.009)],.0105)
 				m.smooth_ellipsoid(Vector3(-radius-.020,y,z+.008),Vector3(.0065,.0075,.010),PAD,H.RUBBER,I,12,6)
-			digit(m,[Vector3(-radius-.011,-.032,.027),Vector3(-radius-.009,-.008,-.005),Vector3(-radius-.006,-.003,-.032),Vector3(-radius-.001,-.005,-.054 if sidearm else -.028)],.012)
+			digit(m,[Vector3(-radius-.013,-.032,.027),Vector3(-radius-.010,-.014,-.002),Vector3(-radius-.006,-.007,-.032),Vector3(-radius-.002,-.006,-.063 if sidearm else -.028)],.012)
+			# Dorsal panel follows the heel of the palm. Keep the thumb clear of the slide.
+			var rot=Basis(U,-.79)*Basis(X,.43)
+			var back=Vector3(-radius-.029,-.04,.037)
+			m.box(back,Vector3(.037,.045,.009),GRIP,H.GLOVE,.009,rot,.003)
+			for i in 4:
+				m.box(back+rot.z*.005+rot.y*(i-1.5)*.008,Vector3(.029-absf(i-1.5)*.003,.004,.004),PAD,H.RUBBER,.0018,rot,.001)
 		else:
 			var w=mount.x
 			var wrist=Vector3(-w-.039,-.041,.062)
-			sleeve(m,wrist,true)
+			if full_arm: sleeve(m,wrist,true)
 			# Smooth-lofted cupped rifle-forend palm flowing seamlessly from wrist to knuckles.
 			var r_rings=[]
 			for a in [
@@ -434,6 +470,8 @@ static func support_hand(parent,g,mount,under):
 	var hand=m.attach(parent,key)
 	hand.name="SupportHand"
 	hand.position=Vector3(0,-.058,.002) if sidearm else Vector3(0,mount.y-(.024 if angled else 0.),mount.z)
+	if sidearm or vertical: return hand.position+Vector3(-.043 if sidearm else -.029,-.064,.047)
+	return hand.position+Vector3(-mount.x-.039,-.041,.062)
 
 static func hip_position(g):
 	match g.group:

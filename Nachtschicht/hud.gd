@@ -1,4 +1,5 @@
 extends Control
+const Party=preload("res://coop_ui.gd")
 const R=preload("res://rules.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Dispenser=preload("res://dispenser.gd")
@@ -217,6 +218,10 @@ func click(p,step=1):
 	for item in buttons:
 		if not item[0].has_point(p): continue
 		var act=item[1]
+		if act is String and act.begins_with("net/"):
+			Party.action(g.coop,act.trim_prefix("net/"))
+			buttons=[]
+			return true
 		if g.state=="career":
 			if act=="back":
 				g.change(g.career_from)
@@ -289,7 +294,9 @@ func click(p,step=1):
 			"career":
 				g.career_from=g.state
 				g.change("career")
-			"retire": g.end_run()
+			"retire":
+				if g.coop.playing: g.coop.leave()
+				else: g.end_run()
 			"editor": g.open_editor()
 			"menu": g.menu()
 			"help": g.change("help")
@@ -408,7 +415,7 @@ func menu(g):
 		rect(i*8,0,8,720,Color(.018,.035,.05,.97*(1.0-smoothstep(42.,99.,float(i)))))
 	header(52,49,t)
 	txt(51,134,"NACHTSCHICHT",76,t.text,heading)
-	menu_row(56,174,424,64,"ENDLOS STARTEN","Beste Runde   %02d"%g.records.get(g.key_id(),0),"endless",t,true)
+	menu_row(56,174,252,64,"SOLO STARTEN","Beste Runde   %02d"%g.records.get(g.key_id(),0),"endless",t,true)
 	txt(56,288,"EINSATZ",15,t.accent,mono)
 	rect(132,282,348,1,t.border_dim)
 	menu_row(56,304,208,56,"KARTE",g.LOCATIONS[g.location],"location",t)
@@ -426,6 +433,7 @@ func menu(g):
 	txt(56,550,"OPTIONEN",15,t.accent,mono)
 	rect(142,544,338,1,t.border_dim)
 	txt(56,692,"↑ ↓  Auswählen      ← →  Ändern      Enter  Öffnen",15,t.text,font)
+	menu_row(320,174,160,64,"KOOP","LAN   /   2–4","net/party",t,true)
 	# Bottom-right custom MP3 music bar widget (keeps left column & zombie clear).
 	styled_panel(816,634,438,68,t,false,t.border,9.0)
 	var mtitle="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Eigene MP3 in music/menu & music/game")
@@ -763,7 +771,7 @@ func ability_bar(x,y,w,fill,kind,col,flash,t):
 
 func wave_plate(g,t):
 	var place=g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen"
-	var count=g.enemies.size()+g.spawn_list.size()
+	var count=g.enemies.size()+(g.coop.remaining if g.coop.playing and not g.coop.host else g.spawn_list.size())
 	instrument(46,21,181,60,t,t.accent)
 	var p=Vector2(51,51)
 	draw_circle(p,34,INK)
@@ -1161,7 +1169,7 @@ func draw_draft(g,t):
 		txt(bx+bw*0.5,cy+bh-15,"TASTE %d   ·   AUSWÄHLEN"%(i+1),13,DARK if hover else t.text,mono,0.5)
 		buttons.append([hit,i])
 	styled_panel(412,626,456,36,t,false,t.border_dim,7.0)
-	txt(640,649,"1  2  3   ·   KARTE WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
+	txt(640,649,"1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "1  2  3   ·   KARTE WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
 
 func draw_career(g,t):
 	var book=g.career
@@ -1251,8 +1259,20 @@ func _draw():
 	var t=theme(g)
 	if g.state=="menu": menu(g); draw_fps_badge(g,t); return
 	if g.state=="editor": draw_editor(g); draw_fps_badge(g,t); return
-	if g.state=="fight": gameplay(g); draw_fps_badge(g,t); return
+	if g.state=="lobby":
+		Party.lobby(self,g.coop,t)
+		return
+	if g.state=="fight":
+		if not g.coop.playing or g.coop.alive(g.coop.me): gameplay(g)
+		if g.coop.playing: Party.overlay(self,g.coop,t)
+		draw_fps_badge(g,t)
+		return
 	rect(0,0,1280,720,t.overlay)
+	if g.state in ["waiting","loading"]:
+		var title="Warte auf das Team   ·   %d s"%maxi(0,ceili(g.coop.draft_left)) if g.state=="waiting" else "Einsatz wird vorbereitet …"
+		txt(640,345,title,36,t.text,heading,.5)
+		txt(640,394,"Esc   /   Partie verlassen",16,t.muted,mono,.5)
+		return
 	if g.state=="career": draw_career(g,t); draw_fps_badge(g,t); return
 	if g.state=="controls":
 		bindings(g)
@@ -1278,29 +1298,33 @@ func _draw():
 			btn(84,605,275,51,"Zurück","menu")
 		"pause":
 			styled_panel(56,110,452,548,t,false,t.border,14.0)
-			txt(80,174,"PAUSE",56,t.text,heading)
+			txt(80,174,"KOOP LÄUFT" if g.coop.playing else "PAUSE",56,t.text,heading)
 			rect(80,186,400,3,t.accent)
 			btn(80,214,400,50,"Weiterspielen","resume",true)
 			btn(80,276,400,46,"Steuerung & Maus","controls")
 			btn(80,334,194,46,"SFX   %d %%"%roundi(g.loudness*100),"laut")
 			btn(286,334,194,46,"Musik   %d %%"%roundi(g.music_volume*100),"music_vol")
 			btn(80,392,130,46,"Grafik "+("Hoch" if g.high_detail else "Low"),"detail")
-			btn(215,392,130,46,g.TOD_NAMES[g.time_of_day],"tod")
+			if not g.coop.playing: btn(215,392,130,46,g.TOD_NAMES[g.time_of_day],"tod")
 			btn(350,392,130,46,"FPS "+("An" if g.show_fps else "Aus"),"fps")
 			btn(80,450,194,46,"Musik-Ordner","music_dir")
 			btn(286,450,194,46,"Neu laden","music_reload")
-			btn(80,508,194,46,"Testmodus  "+("An" if g.sandbox_mode else "Aus"),"sandbox")
-			btn(286,508,194,46,"Abrechnen","retire")
+			if not g.coop.playing: btn(80,508,194,46,"Testmodus  "+("An" if g.sandbox_mode else "Aus"),"sandbox")
+			if g.coop.playing: btn(80,508,400,46,"Für alle beenden" if g.coop.host else "Partie verlassen","retire")
+			else: btn(286,508,194,46,"Abrechnen","retire")
 			var pt="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Keine MP3 geladen")
 			txt(80,582,pt,fit_size(pt,400,13,11,mono),t.accent2 if g.audio.current_track!="" else t.muted,mono)
-			txt(80,616,"Esc  Weiter   ·   F3  FPS   ·   F4  Testmodus",14,t.muted,mono)
+			txt(80,616,"Das Spiel läuft weiter. Du bist verwundbar." if g.coop.playing else "Esc  Weiter   ·   F3  FPS   ·   F4  Testmodus",14,t.muted,mono)
 		"dead":
 			styled_panel(56,142,1168,382,t,true,t.danger,14.0)
 			txt(80,224,"SCHICHTENDE",70,t.text,heading)
 			txt(81,287,"RUNDEN   %d        ABSCHÜSSE   %d        REKORD   %d"%[g.cleared,g.kills,maxi(g.high,g.cleared)],22,t.accent2,mono)
 			txt(81,348,"+%d MARKEN"%g.career.reward,32,t.accent,dial)
 			txt(81,381,"%d für Runden   ·   %d für Abschüsse     /     Guthaben   %d Marken"%[2*g.cleared,floori(g.kills/10.),g.career.balance],17,t.muted,dial)
-			btn(80,421,325,59,"Neue Partie","restart",true)
+			if g.coop.last_result:
+				txt(81,255,"KOOP    ·    %d Vorlagen     %s"%[g.coop.assists,g.coop.note],16,t.muted,mono)
+				btn(80,421,325,59,"Neue Lobby","net/party",true)
+			else: btn(80,421,325,59,"Neue Partie","restart",true)
 			btn(424,421,286,59,"Hauptmenü","menu")
 			btn(730,421,334,59,"Dauerhafte Upgrades","career")
 	draw_fps_badge(g,t)
