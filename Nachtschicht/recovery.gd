@@ -70,7 +70,7 @@ func deliver(n,event):
 	if event[0]=="reward": n.pay(event)
 	elif event[0]=="sale" and event[1]==n.me:
 		n.g.money-=event[3]
-		if event[4]>=0: n.g.acquire_weapon(event[4])
+		if event[4]>=0: n.g.acquire_weapon(event[4],event[6])
 
 func lost(n):
 	if n.link:
@@ -135,7 +135,7 @@ func accept(n,peer,msg):
 		team[key]=[a.pos,a.hp,a.maxhp,a.down,a.out,a.help,a.kills,a.damage,a.revives,a.fx]
 	n.send(id,["resumed",{"wave":g.wave,"size":n.wave_size,"phase":n.phase,"left":n.draft_left,
 		"cleared":g.cleared,"remaining":g.spawn_list.size(),"boss":g.boss,"doors":doors,"power":g.yard.power,
-		"box":[b.phase,b.age,b.sequence,n.box_owner],"team":team}])
+		"box":[b.phase,b.age,b.sequence,n.box_owner,b.quality],"team":team}])
 	for event in outstanding[id]: n.send(id,["missed",event])
 	for key in n.actors:
 		if key==id: continue
@@ -160,6 +160,7 @@ func restore(n,s):
 	n.draft_left=s.left
 	n.selected=personal.phase=="draft" and personal.wave==s.wave and personal.selected
 	g.wave=s.wave
+	g.buffs=n.R.buff_ranks(s.wave,g.game_seed)
 	g.boss=s.boss
 	g.cleared=s.cleared
 	g.records[g.key_id()]=maxi(g.records.get(g.key_id(),0),g.cleared)
@@ -191,9 +192,10 @@ func restore(n,s):
 	if not personal.alive and personal.wave<g.wave: g.hp=g.max_hp
 	# Match the regular timeout rule for drafts that ended during the outage.
 	for completed in range(personal.wave,g.wave):
-		if completed==personal.wave and personal.phase=="draft":
-			if not personal.selected: g.apply_card(g.picks[0])
-		else: g.apply_card(n.R.offer(g.levels)[0])
+		var same_draft=completed==personal.wave and personal.phase=="draft"
+		if not same_draft: g.roll_cards(completed)
+		if not same_draft or not personal.selected: g.apply_card(g.picks[0],g.qualities[0])
+		g.augments.on_wave(g)
 	if not n.alive(n.me): g.hp=0.
 	elif g.hp<=0: g.hp=maxf(1.,p.hp)
 	g.cam.position=Vector3.UP*(.56 if p.down>0 else 1.63)
@@ -210,7 +212,7 @@ func restore(n,s):
 	n.last_loadout=[]
 	g.equip()
 	if n.phase=="draft":
-		if personal.phase!="draft" or personal.wave!=g.wave: g.picks=n.R.offer(g.levels)
+		if personal.phase!="draft" or personal.wave!=g.wave: g.roll_cards(g.wave)
 		g.change("waiting" if n.selected else "draft")
 		if n.selected: n.send(1,["picked",g.wave])
 	else: g.change("fight")
@@ -235,5 +237,6 @@ func restore_stations(n,s):
 		b.start([],g.yard.stations,key)
 		b.sequence=s.box[2]
 		b.offer=b.sequence.back()
+		b.quality=s.box[4]
 		if s.box[0]==b.READY: b.advance(b.DURATION,g.audio,key)
 		b.advance(s.box[1],g.audio,key)

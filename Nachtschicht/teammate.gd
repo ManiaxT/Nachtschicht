@@ -273,7 +273,7 @@ func build(slot,nick,look=Vector3i.ZERO):
 	badge.visibility_range_end=45.
 
 func equip(w):
-	var key=[w.id,w.level,w.infusion,w.atts]
+	var key=[w.id,w.level,w.infusion,w.atts,w.camo]
 	if kit==key: return
 	kit=key
 	kick=0.

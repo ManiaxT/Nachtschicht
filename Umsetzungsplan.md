@@ -6,7 +6,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 ## Aktueller Stand
 
-**Die Funktionen der Phasen 1 bis 3 sind umgesetzt.** Koop-Protokoll 6 bringt die Teamübersicht und den automatischen Wiedereinstieg. Die lokalen Tests liefen mit bis zu vier Instanzen. Für die Abnahme von Phase 3 fehlen noch die Partien auf getrennten PCs im LAN und über Hamachi.
+**Die Funktionen der Phasen 1 bis 4 sind umgesetzt.** Koop-Protokoll 8 stellt sicher, dass alle Spieler dieselben Regeln für Heilung und Zombie-Boni verwenden. Die lokalen Tests liefen mit bis zu vier Instanzen. Für die Abnahme von Phase 3 fehlen noch die Partien auf getrennten PCs im LAN und über Hamachi.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -14,7 +14,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 | Karten | Frostwacht, Nuketown und Hafen mit freischaltbaren Wegen, Wandkäufen, Munitionsstationen, Mystery Box und sechs Perkautomaten |
 | Bewegung und Kampf | Unbegrenzter Sprint, Slide mit Abklingzeit, Slide-Jump, begrenzter Sprungbonus, Dash, Schockwelle und Messer |
 | Waffen | 32 Waffen, fünf Akimbo-Varianten, dreh- und zoombare Vorschau, sechs Aufsatzplätze, 100 Waffenlevel, Inspektion und klassenspezifischer Rückstoß |
-| Fortschritt | Karten pro Welle, 20 Schmiedestufen, fünf Elemente und dauerhafte Verbesserungen für Waffenklassen, Perks und Elemente über Marken |
+| Fortschritt | Vier Seltenheiten für Augmente und Waffen, fünf Elemente, 20 Schmiedestufen, 22 dauerhafte Verbesserungen, Aufträge, Erfolge, Tarnungen und Prestige I |
 | Bedienung | Frei belegbare Tasten, Maus- und Zielempfindlichkeit, kompaktes HUD mit Perks und Fähigkeiten, Übersichtskarte und direkte Käufe |
 
 ### Geprüft für dieses Update
@@ -148,15 +148,34 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 
 ## 4. Roguelike und langfristiger Fortschritt
 
-- [ ] Seltenheitsstufen für Waffen entwerfen. Sie sollen die Fundqualität bestimmen und mit den 20 Schmiedestufen, Aufsätzen und permanenten Klassenboni zusammenspielen.
-- [ ] Synergien zwischen Elementen, Fähigkeiten und Karten ergänzen. Flächenschaden, Kontrolle und Auslösehäufigkeit gegen dieselben Gegnergruppen vergleichen.
-- [ ] Besondere Ereignisse alle fünf bis zehn Wellen einbauen. Den direkten Wellenwechsel ohne erzwungene Wartezeit erhalten.
-- [ ] Weitere permanente Verbesserungen über die vorhandene Währung anbieten. Kosten, aktuelle Stufe und nächsten Bonus vor dem Kauf anzeigen.
-- [ ] Tägliche und wöchentliche Aufgaben, Erfolge, persönliche Rekorde und freischaltbare Tarnungen ergänzen.
-- [ ] Freiwilliges Prestige mit klarer Vorschau der erhaltenen und zurückgesetzten Werte einführen. Vor Änderungen am Speicherformat ältere Profile sichern und übernehmen.
+- [x] Gewöhnliche, seltene, epische und legendäre Waffen mit 0, 10, 20 und 35 % zusätzlichem Schaden. Der Bonus wirkt mit Aufsätzen, allen 20 Schmiedestufen und permanenten Klassenboni.
+- [x] [Augmente](output/Augmente.png) in vier Seltenheitsstufen mit 18 eigenständigen Zusatzeffekten und drei Sofortboni. Der Grundrang steigt bei jeder Wahl um eins. Die Pause zeigt aktive Zusätze.
+- [x] Elementkarten verstärken die Schockwelle und beschleunigen das Aufladen passender Schmiedeeffekte. Flächenschaden, Kontrolle und Abklingzeit gegen dieselbe Gruppe verglichen.
+- [x] Alle fünf Runden einen weiteren [Zombie-Bonus](output/Gefahr.png) hinzufügen. Alle Stufen von Panzerhaut, Jagdtrieb, Blutrausch und Raserei bleiben bis zum Ende der Partie aktiv. Ab Runde 80 sind beide Tempoboni ausgereizt. Danach erhöhen sich Leben und Schaden abwechselnd.
+- [x] Abschussheilung auf insgesamt 6 LP pro Sekunde begrenzen. Die Regeneration beginnt nach 4 Sekunden. Normale Nahkampftreffer verursachen 22 LP Schaden, Boss-Schläge 32 LP. Das kürzere Ausholen folgt dem neuen Trefferzeitpunkt.
+- [x] Startpunkte, Startleben, Reserve und Dash über Marken verbessern. Kosten, aktuelle Stufe und nächsten Bonus vor dem Kauf anzeigen.
+- [x] Je zwei tägliche und wöchentliche [Aufgaben](output/Karriere.png), persönliche Bestwerte und Erfolge mit drei freischaltbaren Tarnungen.
+- [x] Einmaliges freiwilliges [Prestige I](output/Prestige.png) ab zehn gekauften Rängen. Vor der Bestätigung zeigt das Spiel den Verlust der Ränge und die erhaltenen Werte an. Die erste Übernahme sichert ältere Profile zusätzlich als `profil.cfg.vor-phase4`.
 
 **Abnahme**
-Ein bestehendes und ein neues Profil durch Kauf, Rundenende, Neustart und Prestige führen. Aufgaben dürfen nur einmal auszahlen. Für frühe, mittlere und späte Wellen Schaden, Überlebenszeit und Belohnungen bei gleicher Ausgangslage vergleichen.
+
+- [x] Der [Phase-4-Test](tests/phase4.gd) prüft ein neues Testprofil und ein Testprofil im alten Format mit 18 Rängen, Waffen-EP und Rekord. Er umfasst Sicherung, Käufe, Abrechnung, erneutes Laden, Tages- und Wochenwechsel sowie Prestige. Jede Aufgabe zahlt pro Zeitraum einmal aus.
+- [x] Alle 32 Waffen in vier Qualitäten, 27 Kartenangebote, 18 Zusatzeffekte, die vier Gefahren und 8.000 Übergänge mit verschiedenen Startwerten geprüft. Neuer Lauf setzt die temporären Boni zurück.
+- [x] Bei zwei gleich platzierten Infizierten mit je einer epischen Elementkarte verursachte die Schockwelle bei Feuer 56 Schaden in zwei Sekunden, Blitz 45 sofort und Metall 25 sofort je Gegner. Frost erhöhte die Verlangsamung von 1,8 auf 2,60 Sekunden. Druck erhöhte den Rückstoß beim ersten Ziel von 16,66 auf 24,99. Passende Infusionen luden insgesamt 35 % schneller.
+- [x] Mit zwei lokalen Instanzen die Wellenwechsel bis Welle 11 beschleunigt geprüft. Beide Instanzen erhielten dieselben Gefahren und Gegnerwerte in Welle 5 und 10. Separate Tests prüften die Qualität aus der Mystery Box, das Gastinventar, die Zusatzeffekte und den Wiedereinstieg. Der Aktionstest lief auch mit vier lokalen Instanzen.
+- [x] Windows-Export mit eingebauten Spieltests gestartet und neue Anzeigen bei 1280 × 720 im Godot-Projekt geprüft.
+
+**Vergleich auf Nuketown** mit Startwert 104, normaler Schwierigkeit und einer ungeschmiedeten Glock ohne Aufsätze oder Boni. Die Schusszahlen beziehen sich auf Körpertreffer mit 44 bzw. 59,4 Schaden. Für die Überlebenszeit stand die Figur mit 100 LP still, ein normaler Infizierter startete drei Meter entfernt mit derselben Grundgeschwindigkeit. Die Marken sind eine getrennte Abrechnung für 100 Abschüsse, die angegebene Zahl überlebter Wellen und ein frisches Aufgabenkonto.
+
+| Welle | Aktive Boni | Gegner-LP | Schüsse gewöhnlich / legendär | Überlebt | Marken |
+|---|---|---:|---:|---:|---:|
+| 1 | Keine | 86 | 2 / 2 | 4,62 s | 18 |
+| 15 | Panzerhaut, Jagdtrieb, Blutrausch | 229,10 | 6 / 4 | 4,35 s | 46 |
+| 40 | Alle vier auf Stufe 2 | 929,49 | 22 / 16 | 2,93 s | 116 |
+
+Bei 60 Hz sank der gemessene Abstand zwischen zwei Treffern von 0,92 s in Welle 1 über 0,83 s und 0,77 s in den Wellen 20 und 40 auf 0,65 s in Welle 80. Der Kampftest prüft die benötigten Treffer, die Zeit bis zum ersten Angriff und den Schlagabstand.
+
+Der Vergleich misst einzelne Mechaniken. Wie sich ein vollständiger Lauf mit verschiedenen Kombinationen spielt, bleibt Gegenstand weiterer Spieltests.
 
 ## 5. Grafik, Umgebung und Klang
 
@@ -175,7 +194,7 @@ Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die
 - [ ] Animiertes 3D-Hauptmenü mit dem eigenen Charakter und der gewählten Ausrüstung erstellen.
 - [ ] Alle verbundenen Spieler in der Lobby mit Modell, Name und Bereitschaft anzeigen. Kartenwahl und Verbindungsstatus sichtbar halten.
 - [x] Alle 32 Waffen im Gunsmith dreh- und zoombar darstellen und die Aufsätze in der Vorschau zeigen.
-- [ ] Die Vorschau um freischaltbare Tarnungen und eine Auswahl der Schmiedeeffekte erweitern.
+- [x] Die Vorschau um freischaltbare [Tarnungen](output/Goldader.png) und eine Auswahl der Schmiedeeffekte erweitern.
 - [ ] Nach der Partie Schaden, Abschüsse, Wiederbelebungen, Währung, Waffenfortschritt und neue Freischaltungen übersichtlich zusammenfassen.
 
 **Abnahme**

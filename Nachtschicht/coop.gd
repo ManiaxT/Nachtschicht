@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=6
+const VERSION=8
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -262,7 +262,7 @@ func close_party(reason=""):
 		g.sandbox_mode=original[3]
 		original=[]
 	if match_was_running:
-		g.career.settle(g.cleared,g.kills)
+		g.settle_run()
 		last_result=true
 		g.change("dead")
 		g.save()
@@ -523,9 +523,9 @@ func receive_client(peer,m):
 		"ping":
 			if m.size()==4 and m[1]==g.wave: g.pings.resolve(g,id,m[2],m[3])
 		"pulse":
-			if phase=="fight" and alive(id) and clock>=p.pulse:
+			if phase=="fight" and alive(id) and p.gear and clock>=p.pulse:
 				p.pulse=clock+4.8
-				g.pulse_at(p.pos)
+				g.pulse_at(p.pos,false,id)
 		"buy":
 			if m.size()==5 and m[1] is int and m[2] is int and m[3] is Array and m[4] is int:
 				resolve_purchase(id,m[1],m[2],m[3],m[4])
@@ -635,6 +635,7 @@ func receive_host(m):
 			purchase=-1
 			g.audio.play_sfx("ui_deny")
 		"effect":
+			if m[4]==me: g.flux_wait=m[5]
 			if undead.has(m[1]):
 				var z=undead[m[1]]
 				g.puff(z.node.position+Vector3.UP*z.scale,"!"+R.TINT[m[2]],9)
@@ -732,14 +733,15 @@ func receive_action(id,event):
 func sync_gear():
 	if not playing or not actors.has(me): return
 	var w=g.gun()
-	var data=[w.id,w.level,w.infusion,w.atts.duplicate(),g.levels.duplicate(),g.element,g.career.ranks.duplicate()]
+	var data=[w.id,w.level,w.infusion,w.atts.duplicate(),g.levels.duplicate(),g.element,g.career.ranks.duplicate(),
+		w.quality,w.camo,g.augments.counts.duplicate()]
 	if last_loadout==data: return
 	last_loadout=data
 	if host: broadcast(["gear",me,data])
 	else: send(1,["gear",data])
 
 func set_gear(id,data):
-	if not data is Array or data.size()!=7 or not data[3] is Dictionary: return
+	if not data is Array or data.size()!=10 or not data[3] is Dictionary: return
 	for i in [0,1,2,5]:
 		if not data[i] is int: return
 	if data[0]<0 or data[0]>=R.NAMES.size() or data[1]<0 or data[1]>R.FORGE_MAX or data[5]<0 or data[5]>4: return
@@ -748,7 +750,13 @@ func set_gear(id,data):
 		if not data[i] is Array or data[i].size()!=(24 if i==4 else Career.COUNT): return
 		for n in data[i]:
 			if not n is int or n<0 or n>5: return
-	var w=R.gun(data[0],data[3])
+	if not data[7] is int or data[7]<0 or data[7]>=R.Augments.NAMES.size(): return
+	if not data[8] is int or data[8]<0 or data[8]>=Career.CAMOS.size() or not data[9] is Array: return
+	var bonuses=R.Augments.new()
+	bonuses.counts=data[9]
+	if not bonuses.valid_for(data[4]): return
+	var w=R.gun(data[0],data[3],data[7])
+	w.camo=data[8]
 	w.level=data[1]
 	w.infusion=data[2]
 	var career=Career.new()
@@ -758,9 +766,9 @@ func set_gear(id,data):
 	if p.gear and p.gear.weapon.id!=w.id:
 		p.action.clear()
 		p.flags&=~Actions.WEAPON_BITS
-	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career}
+	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career,"augments":bonuses}
 	p.model.equip(w)
-	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6]]
+	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6],w.quality,w.camo,bonuses.counts]
 	if host: broadcast(["gear",id,p.loadout])
 
 func tick_models(dt):
@@ -912,7 +920,7 @@ func reward(z):
 	var helpers=[]
 	for id in z.get("contributors",{}):
 		if id!=winner and clock-z.contributors[id]<12.: helpers.append(id)
-	var event=["reward",z.net_id,winner,helpers,z.get("last_gun",-1),z.get("last_head",false),z.kind,z.boss,z.get("impact_zone",1),z.get("impact_dir",z.node.global_basis.z)]
+	var event=["reward",z.net_id,winner,helpers,z.get("last_gun",-1),z.get("last_head",false),z.kind,z.boss,z.get("impact_zone",1),z.get("impact_dir",z.node.global_basis.z),z.get("last_melee",false)]
 	recovery.record(event,helpers+[winner])
 	broadcast(event)
 	pay(event)
@@ -920,7 +928,7 @@ func reward(z):
 
 func pay(m):
 	if me==m[2]:
-		g.kill_reward(m[4],m[5],m[6],m[7])
+		g.kill_reward(m[4],m[5],m[6],m[7],m[10])
 		if m[5]: g.money+=25+g.levels[6]*20
 	elif me in m[3]:
 		assists+=1
@@ -961,11 +969,11 @@ func resolve_purchase(id,index,cash,owned,offer):
 			for n in owned:
 				if not n is int: return deny(id)
 				weapons.append({"id":n})
-			if not box.start(weapons,g.yard.stations,g.controls.label("use")): return deny(id)
+			if not box.start(weapons,g.yard.stations,g.controls.label("use"),g.wave): return deny(id)
 			sequence=box.sequence.duplicate()
 			box_owner=id
 	if cash<price: return deny(id)
-	var msg=["sale",id,index,price,offer,sequence]
+	var msg=["sale",id,index,price,offer,sequence,st.box.quality if st.kind=="mystery" else 0]
 	recovery.record(msg,[id])
 	broadcast(msg)
 	apply_purchase(msg)
@@ -984,7 +992,7 @@ func apply_purchase(m):
 		"power": g.activate_power(st)
 		"mystery":
 			if m[4]>=0:
-				if m[1]==me: g.acquire_weapon(m[4])
+				if m[1]==me: g.acquire_weapon(m[4],m[6])
 				if st.box.phase!=st.box.IDLE: st.box.close()
 				box_owner=0
 			elif not host:
@@ -992,6 +1000,7 @@ func apply_purchase(m):
 				st.box.start([],g.yard.stations,g.controls.label("use"))
 				st.box.sequence=m[5]
 				st.box.offer=m[5].back()
+				st.box.quality=m[6]
 	g.refresh_prices()
 
 func alive(id):

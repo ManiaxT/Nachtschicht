@@ -1,5 +1,6 @@
 extends Node3D
 const R=preload("res://rules.gd")
+const Aug=preload("res://augments.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 const Town=preload("res://town.gd")
@@ -29,6 +30,11 @@ var wave=0
 var cleared=0
 var high=0
 var kills=0
+var head_kills=0
+var boss_kills=0
+var buffs=R.buff_ranks(0,0)
+var augments=Aug.new()
+var qualities=[0,0,0]
 var money=500
 var hp=100.0
 var max_hp=100
@@ -123,6 +129,7 @@ var slide_speed=0.0
 var hit_time=0.0
 var hit_head=false
 var hurt_time=0.0
+var hurt_flash=0.
 var safe=0.0
 var time=0.0
 var bob=0.0
@@ -145,6 +152,7 @@ var aimlight=OmniLight3D.new()
 var career=preload("res://career.gd").new()
 var career_tab=0
 var career_from="menu"
+var confirm_prestige=false
 var flux_wait=0.
 var left_rig
 var left_parts=[]
@@ -183,6 +191,7 @@ var editor_rig=Node3D.new()
 var editor_pivot=Node3D.new()
 var editor_preview=null
 var profile_ready=false
+var restored_backup=false
 var coop=preload("res://coop.gd").new()
 var pings=preload("res://pings.gd").new()
 
@@ -191,13 +200,20 @@ func _ready():
 	var cargs=OS.get_cmdline_args()
 	testing=uargs.has("--verify") or uargs.has("--capture") or cargs.has("--script") or cargs.has("-s")
 	if not testing:
-		var loaded_ok=profile.load("user://profil.cfg")==OK
-		if not loaded_ok and FileAccess.file_exists("user://profil.cfg.bak"):
-			loaded_ok=profile.load("user://profil.cfg.bak")==OK
+		var path="user://profil.cfg"
+		var source=path
+		var loaded_ok=profile.load(path)==OK
+		if not loaded_ok and FileAccess.file_exists(path+".bak"):
+			source=path+".bak"
+			loaded_ok=profile.load(source)==OK
+			restored_backup=loaded_ok
+		profile_ready=not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak")
 		if loaded_ok:
+			profile_ready=career.backup_legacy(profile,path,source)
 			coop.restore_outfit(profile)
 			career.restore(profile)
 			records=profile.get_value("profil","rekorde",{})
+			for value in records.values(): career.best[2]=maxi(career.best[2],value)
 			controls.restore(profile)
 			loudness=profile.get_value("option","lautstaerke",0.6)
 			music_volume=profile.get_value("option","musik",0.5)
@@ -212,7 +228,7 @@ func _ready():
 			var restored=Arsenal.restore_from(profile)
 			weapon_xp=restored.xp
 			weapon_loadouts=restored.loadouts
-		profile_ready=true
+		if not profile_ready: push_error("Profil konnte nicht geladen oder gesichert werden. Speichern deaktiviert.")
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
@@ -267,7 +283,7 @@ func _ready():
 
 func save():
 	if testing or not profile_ready: return
-	if FileAccess.file_exists("user://profil.cfg"):
+	if not restored_backup and FileAccess.file_exists("user://profil.cfg"):
 		var raw=FileAccess.get_file_as_bytes("user://profil.cfg")
 		if raw.size()>32:
 			var bak=FileAccess.open("user://profil.cfg.bak",FileAccess.WRITE)
@@ -287,7 +303,11 @@ func save():
 	profile.set_value("option","karte",coop.original[0] if coop.playing else location)
 	career.write_to(profile)
 	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
-	profile.save("user://profil.cfg")
+	if profile.save("user://profil.cfg")==OK:
+		restored_backup=false
+	else:
+		profile_ready=false
+		push_error("Das Profil konnte nicht gespeichert werden.")
 
 func map_music_key():
 	return "nuketown" if town else ("frostwacht" if winter else "hafen")
@@ -477,6 +497,7 @@ func rebuild_editor_preview():
 		editor_preview.free()
 		editor_preview=null
 	var g=R.gun(editor_weapon,weapon_loadout(editor_weapon))
+	g.camo=career.camo
 	if editor_element>=0:
 		g.level=R.FORGE_MAX
 		g.infusion=editor_element
@@ -531,9 +552,12 @@ func unlocked():
 
 func end_run():
 	if state not in ["fight","pause"]: return
-	career.settle(cleared,kills)
+	settle_run()
 	save()
 	change("dead")
+
+func settle_run():
+	career.settle(cleared,kills,head_kills,boss_kills)
 
 func clear_zombies():
 	remains.reset()
@@ -558,7 +582,7 @@ func toggle_sandbox():
 		feedback="TESTMODUS AUS  ·  Welle startet"
 		info_time=2.4
 		if enemies.is_empty() and spawn_list.is_empty():
-			var plan=R.wave(maxi(1,wave),difficulty)
+			var plan=R.wave(maxi(1,wave),difficulty,game_seed)
 			boss=plan.boss; scale_hp=plan.scale; spawn_list=plan.queue
 			yard.arrivals.next_warning=yard.arrivals.clock+0.8
 	save()
@@ -568,16 +592,24 @@ func start(seed_value=0):
 	coop.last_result=false
 	view_model.visible=true
 	career.begin_run()
+	head_kills=0
+	boss_kills=0
+	buffs=R.buff_ranks(0,0)
+	augments=Aug.new()
+	qualities=[0,0,0]
 	flux_wait=0.
 	editor_rig.visible=false
 	weapon_toast=""
 	weapon_toast_time=0.0
 	new_map(seed_value if seed_value else randi_range(1,999999))
 	yard.mystery.loadouts=weapon_loadouts
-	wave=0; cleared=0; kills=0; money=999999 if (sandbox_mode and not testing) else 500; hp=100; max_hp=100
+	wave=0; cleared=0; kills=0
+	money=999999 if (sandbox_mode and not testing) else 500+50*career.ranks[career.START_MONEY]
+	max_hp=100+5*career.ranks[career.START_HP]
+	hp=max_hp
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
-	fire_time=0; reload_time=0; hit_time=0; safe=0; hurt_time=0; kick=0; knife_time=0
+	fire_time=0; reload_time=0; hit_time=0; safe=0; hurt_time=0; hurt_flash=0.; kick=0; knife_time=0
 	starter=clampi(starter,0,unlocked()-1)
 	weapons=[loaded(starter)]; slot=0
 	equip()
@@ -586,6 +618,8 @@ func start(seed_value=0):
 
 func next_wave():
 	wave+=1
+	buffs=R.buff_ranks(wave,game_seed)
+	augments.on_wave(self)
 	if sandbox_mode and not testing:
 		boss=""; scale_hp=1.0
 		spawn_list=[]
@@ -594,7 +628,7 @@ func next_wave():
 		change("fight")
 		audio.play_sfx("start")
 		return
-	var plan=R.wave(wave,difficulty)
+	var plan=R.wave(wave,difficulty,game_seed)
 	if coop.playing: coop.scale_wave(plan)
 	boss=plan.boss; scale_hp=plan.scale
 	spawn_list=plan.queue
@@ -614,19 +648,26 @@ func finish_wave():
 	if not sandbox_mode:
 		records[key_id()]=maxi(records.get(key_id(),0),cleared)
 	save()
-	picks=R.offer(levels)
+	roll_cards(wave)
 	change("draft")
 	audio.play_sfx("reward")
+
+func roll_cards(completed):
+	picks=R.offer(levels)
+	qualities=Aug.draft(completed)
 
 func choice(index):
 	if index<0 or index>2: return
 	if state=="draft":
-		apply_card(picks[index])
+		apply_card(picks[index],qualities[index])
 		if coop.playing: coop.picked()
 		else: next_wave()
 
-func apply_card(id):
-	if id<24: levels[id]+=1
+func apply_card(id,tier=Aug.COMMON):
+	if id<24:
+		if levels[id]>=5: return
+		levels[id]+=1
+	augments.grant(self,id,tier)
 	if id==4 or id==26:
 		max_hp+=15 if id==4 else 5
 		hp=max_hp
@@ -634,8 +675,9 @@ func apply_card(id):
 		for w in weapons: w.reserve=capacity(w)
 	if id==25: money+=500
 
-func loaded(id):
-	var g=R.gun(id,weapon_loadout(id))
+func loaded(id,quality=Aug.COMMON):
+	var g=R.gun(id,weapon_loadout(id),quality)
+	g.camo=career.camo
 	g.mods.dmg_mul*=career.damage_multiplier(g.group)
 	fill_gun(g)
 	g.reserve=capacity(g)
@@ -647,7 +689,7 @@ func side_mag(g,left=false):
 	if not g.akimbo: return total
 	var r=total>>1
 	return (total-r) if left else r
-func capacity(g): return R.reserve_size(g,levels[10])
+func capacity(g): return R.reserve_size(g,levels[10],career.ranks[career.RESERVE])
 func gun(): return weapons[slot]
 
 func fill_gun(g):
@@ -842,8 +884,8 @@ func refresh_prices():
 				st.label.pixel_size=.00425
 				st.label.text="MUNITION   /   "+str(cost(st))+" P"
 
-func acquire_weapon(id):
-	var purchased=loaded(id)
+func acquire_weapon(id,quality=Aug.COMMON):
+	var purchased=loaded(id,quality)
 	if weapons.size()<2:
 		slot=weapons.size()
 		weapons.append(purchased)
@@ -905,12 +947,12 @@ func use():
 						if g.reserve>=capacity(g): audio.play_sfx("ui_deny"); return
 						g.reserve=capacity(g)
 			else:
-				acquire_weapon(st.id)
+				acquire_weapon(st.id,Aug.wall_quality(game_seed,st.id))
 		"mystery":
 			if st.box.phase==st.box.READY:
-				acquire_weapon(st.box.offer)
+				acquire_weapon(st.box.offer,st.box.quality)
 				st.box.close()
-			elif not st.box.start(weapons,yard.stations,controls.label("use")): return
+			elif not st.box.start(weapons,yard.stations,controls.label("use"),wave): return
 
 	money-=price
 	refresh_prices()
@@ -1052,7 +1094,8 @@ func _input(e):
 					return
 				KEY_LEFT,KEY_RIGHT:
 					if state=="career":
-						career_tab=posmod(career_tab+(1 if e.keycode==KEY_RIGHT else -1),3)
+						confirm_prestige=false
+						career_tab=posmod(career_tab+(1 if e.keycode==KEY_RIGHT else -1),career.CATEGORIES.size())
 						pad_index=career_tab
 						hud.buttons.clear()
 						return
@@ -1107,7 +1150,9 @@ func _input(e):
 	if k==KEY_ESCAPE:
 		if active: previous=state; change("pause")
 		elif state=="pause": change(previous)
-		elif state=="career": change(career_from)
+		elif state=="career":
+			if confirm_prestige: confirm_prestige=false
+			else: change(career_from)
 		elif state in ["dead","help"]: menu()
 		return
 	if state=="draft":
@@ -1499,9 +1544,13 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 	var active_gun=remote.gear.weapon if remote else gun()
 	var cards=remote.gear.levels if remote else levels
 	var affinity=remote.gear.element if remote else element
+	var bonuses=remote.gear.augments if remote else augments
 	var attacker=source if remote else coop.me
 	if coop.playing: coop.credit(z,attacker)
 	var head=zone==0
+	if z.hp<.35*z.max: damage*=1.+.25*bonuses.counts[Aug.EXECUTE]
+	if knife: z.slow=maxf(z.slow,2.*bonuses.counts[Aug.KNIFE_SLOW])
+	z.last_melee=knife
 	if z.rime>0.: damage*=Flux.FROST_BONUS
 	if head: damage*=(2+cards[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
 	if distance>10: damage*=(1+cards[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
@@ -1531,23 +1580,21 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 		1:
 			if z.fire>0 or z.ember>0: damage*=1+0.25*cards[21]
 			if n>0:
-				Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id)
-				z.card_owner=attacker
+				Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id,attacker)
 		2,4:
 			var multi=(n if affinity==2 else 0)+(cards[21] if head else 0)
 			if multi>0:
 				for other in enemies:
-					if other!=z and other.node.position.distance_to(z.node.position)<4:
-						coop.damage_done(attacker,other.hp,other.hp-damage*.28*multi)
-						other.hp-=damage*0.28*multi
-						if coop.playing: coop.credit(other,attacker)
+					if other!=z and other.hp>0 and other.node.position.distance_to(z.node.position)<4:
+						secondary_damage(other,damage*.28*multi,attacker,z.last_gun)
 						break
 			if affinity==4 and z.boss: damage*=1+0.35*cards[23]
 		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(cards[21] if head else 0))
 	var effect=not knife and active_gun.level>0 and (remote.flux if remote else flux_wait)<=0.
 	if effect:
-		if remote: remote.flux=Flux.COOLDOWN[active_gun.infusion]
-		else: flux_wait=Flux.COOLDOWN[active_gun.infusion]
+		var delay=bonuses.cooldown(Flux.COOLDOWN[active_gun.infusion],active_gun,affinity,cards)
+		if remote: remote.flux=delay
+		else: flux_wait=delay
 		var before=[]
 		if coop.playing:
 			for target in enemies: before.append([target,target.hp,target.ember])
@@ -1561,7 +1608,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 					if target.ember>row[2]: target.fire_owner=attacker
 					coop.credit(target,attacker)
 					arcs.append(target.net_id)
-			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs])
+			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs,attacker,delay])
 	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
 	z.hp-=damage
@@ -1604,11 +1651,24 @@ func tick_puffs(dt):
 		else:
 			p.node.position+=p.vel*dt
 
-func kill_reward(id,head,kind,boss_kill):
+func secondary_damage(target,amount,attacker,weapon_id=-1):
+	if target.hp<=0 or amount<=0: return
+	if coop.playing:
+		coop.damage_done(attacker,target.hp,target.hp-amount)
+		coop.credit(target,attacker)
+	target.hp-=amount
+	target.hurt=.16
+	target.last_head=false
+	target.last_melee=false
+	target.last_gun=weapon_id
+
+func kill_reward(id,head,kind,boss_kill,melee=false):
 	kills+=1
+	if head: head_kills+=1
+	if boss_kill: boss_kills+=1
+	augments.on_kill(self,head,melee)
 	audio.play_sfx("kill",1.08 if head else .96,.56)
 	money+=100+levels[16]*10
-	if hp>0: hp=minf(max_hp,hp+levels[11]*3)
 	if id>=0: award_weapon_xp(id,Arsenal.kill_xp(kind,head,boss_kill))
 
 func corpse(z):
@@ -1623,29 +1683,35 @@ func eliminate(z):
 	var attacker=z.get("attacker",coop.me)
 	var remote=coop.actors.get(attacker) if attacker!=coop.me else null
 	if coop.playing: coop.reward(z)
-	else: kill_reward(int(z.get("last_gun",-1)),bool(z.get("last_head",false)),z.kind,z.boss)
+	else: kill_reward(int(z.get("last_gun",-1)),bool(z.get("last_head",false)),z.kind,z.boss,z.get("last_melee",false))
 	var cards=remote.gear.levels if remote and remote.gear else levels
 	var affinity=remote.gear.element if remote and remote.gear else element
+	var perks_on_kill=(remote.gear.augments if remote and remote.gear else augments).counts
+	var splash=50*perks_on_kill[Aug.RUPTURE] if z.get("last_head",false) else 0
+	if z.get("last_melee",false): splash+=95*perks_on_kill[Aug.KNIFE_BLAST]
+	if splash:
+		puff(Flux.chest(z),"!ffb454",14)
+		for other in Flux.blast_targets(self,z,4.,7):
+			if other!=z: secondary_damage(other,splash,attacker,z.get("last_gun",-1))
 	if cards[22]:
 		for other in enemies:
+			if other.hp<=0: continue
 			var offset=other.node.position-z.node.position
 			if offset.length()<4:
-				if coop.playing and affinity in [1,2,4]: coop.credit(other,attacker)
 				match affinity:
 					0: other.slow=maxf(other.slow,cards[22]*2)
 					1:
-						Flux.ignite_card(other,cards[22]*1.3,22.+8.*cards[22],-1)
-						other.card_owner=attacker
+						Flux.ignite_card(other,cards[22]*1.3,22.+8.*cards[22],-1,attacker)
 					2,4:
-						coop.damage_done(attacker,other.hp,other.hp-cards[22]*34)
-						other.hp-=cards[22]*34
+						secondary_damage(other,cards[22]*34,attacker)
 					3: other.push=offset.normalized()*cards[22]*8
 
 func damage(amount):
 	if safe>0 or (state!="fight" and not coop.playing) or (coop.playing and not coop.alive(coop.me)): return
 	hp-=amount*(1-levels[14]*0.08)
-	hurt_time=3.6
-	safe=0.42
+	hurt_time=4.
+	hurt_flash=.8
+	safe=.34
 	audio.play_sfx("pain")
 	if hp<=0:
 		if 5 in perks:
@@ -1729,6 +1795,7 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 	dir=dir.normalized()
 	# Close long gaps briskly, then ease down to pursuit pace near the player.
 	var speed=(z.speed+minf(1.2,0.065*wave))*(1.45+0.36*smoothstep(9.,24.,dist))
+	speed*=R.buff_factor(buffs,R.FAST)
 	if z.kind=="Läufer": speed*=1.62
 	if z.slow>0: speed*=0.48
 	if z.crawl: speed*=0.46
@@ -1767,10 +1834,10 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 		z.wind-=dt
 		if z.wind<=0:
 			if dist<2.08*z.scale and exposed:
-				hurt_target(id,(28 if z.boss else 18)*(0.68 if z.arm else 1))
-			z.delay=0.88
+				hurt_target(id,(32 if z.boss else 22)*(0.68 if z.arm else 1))
+			z.delay=R.MELEE_INTERVAL/R.buff_factor(buffs,R.FRENZY)-R.WINDUP
 	elif dist<1.4*z.scale and z.delay<=0 and exposed:
-		z.wind=0.32
+		z.wind=R.WINDUP
 	if dist<1.02 and z.rush<=0 and exposed: speed=0
 	var change_pos=(dir*speed+sep+z.push)*dt
 	change_pos.y=0
@@ -1788,6 +1855,7 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 		z.lost=0
 
 func hurt_target(id,amount):
+	amount*=R.buff_factor(buffs,R.BRUTAL)
 	if coop.playing: coop.hurt(id,amount)
 	else: damage(amount)
 
@@ -1830,19 +1898,26 @@ func special_warning(z):
 		tween.tween_callback(beam.queue_free)
 
 func ability_delay(seconds):
-	return seconds*(.70-.03*career.perk(2) if 2 in perks else 1.)
+	var factor=1.-.04*career.ranks[career.DASH] if seconds==2.4 else 1.
+	return seconds*factor*(.70-.03*career.perk(2) if 2 in perks else 1.)
 
 func cast_pulse():
 	if pulse_cooldown>0: return
 	pulse_cooldown=ability_delay(9.0)
+	hp=minf(max_hp,hp+mini(20,8*augments.counts[Aug.PULSE_HEAL]))
 	audio.play_sfx("pulse")
 	if coop.playing:
 		coop.local_fx+=1
 		if not coop.host: coop.send(1,["pulse"])
 	pulse_at(body.position,coop.playing and not coop.host)
 
-func pulse_at(pos,visual_only=false):
+func pulse_at(pos,visual_only=false,source=0):
 	var origin=pos+Vector3.UP*.85
+	var gear=coop.actors[source].gear if source else null
+	var bonuses=(gear.augments if gear else augments).counts
+	var affinity=gear.element if gear else element
+	var rank=0 if visual_only else Aug.element_rank(gear.levels if gear else levels)
+	var owner=source if source else coop.me
 	for z in ([] if visual_only else enemies):
 		if z.rising>0 or z.hp<=0: continue
 		var point=z.node.position+Vector3.UP*.85
@@ -1853,7 +1928,19 @@ func pulse_at(pos,visual_only=false):
 		delta.y=0
 		var strength=1.-.4*delta.length()/PULSE_RADIUS
 		z.push=delta.normalized()*strength*(6. if z.boss else 19.)
-		z.slow=maxf(z.slow,.65 if z.boss else 1.8)
+		z.slow=maxf(z.slow,(.65 if z.boss else 1.8)+bonuses[Aug.PULSE_SLOW])
+		var impact=80.*bonuses[Aug.PULSE_DAMAGE]
+		if rank:
+			var power=1.+.1*(rank-1)
+			match affinity:
+				0: Flux.freeze(z,1,2.2*power)
+				1:
+					Flux.ignite_card(z,2.,28.*power,-1,owner)
+				2: impact+=45.*power
+				3: z.push*=1.5*power
+				4: impact+=(100. if z.boss else 25.)*power
+			puff(point,"!"+R.TINT[affinity],4)
+		secondary_damage(z,impact,owner)
 		if not z.boss:
 			Actor.interrupt_attack(z)
 			z.rush=0.
@@ -1870,7 +1957,7 @@ func pulse_at(pos,visual_only=false):
 		var mat=StandardMaterial3D.new()
 		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color=Color(.32,.89,1.,.82)
+		mat.albedo_color=Color(Color(R.TINT[affinity]),.82) if rank else Color(.32,.89,1.,.82)
 		mesh.material=mat
 		ring.mesh=mesh
 		ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1900,6 +1987,7 @@ func move_player(input,sprint_key,dt):
 		dash_dir=direction.normalized() if direction.length()>.2 else -body.basis.z
 		dash_time=DASH_DURATION
 		dash_cooldown=ability_delay(2.4)
+		augments.on_dash(self)
 		slide_time=0
 		slide_request=0
 		hop_window=0
@@ -2059,6 +2147,8 @@ func step(dt):
 	impacts.tick(dt)
 	if yard.mystery.phase!=yard.mystery.IDLE: yard.mystery.advance(dt,audio,controls.label("use"))
 	hurt_time=maxf(0,hurt_time-dt); safe-=dt
+	hurt_flash=maxf(0.,hurt_flash-dt)
+	augments.tick(dt)
 	if coop.playing and (state!="fight" or not coop.alive(coop.me)):
 		world_step(dt)
 		return
@@ -2073,7 +2163,7 @@ func step(dt):
 	if testing:
 		weapon_motion.recover(cam,dt)
 		muzzle_sway*=exp(-11.*dt)
-	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9+2*career.perk(3) if 3 in perks else 0)+2.5*levels[15]))
+	if hurt_time<=0: hp=minf(max_hp,hp+dt*(8+(5+career.perk(3) if 3 in perks else 0)+2*levels[15]))
 	var g=gun()
 	if coop.playing: coop.action_time+=dt
 	var was_reloading=reload_time>0.
@@ -3763,8 +3853,8 @@ func check_progression():
 	record.begin_run()
 	record.settle(8,241)
 	record.settle(8,241)
-	if record.balance!=40 or not record.buy(0) or not record.buy(7) or not record.buy(13): return false
-	if record.balance!=22 or not record.buy(0) or record.buy(0): return false
+	if record.balance!=46 or not record.buy(0) or not record.buy(7) or not record.buy(13): return false
+	if record.balance!=28 or not record.buy(0) or record.buy(0): return false
 	var cfg=ConfigFile.new()
 	record.write_to(cfg)
 	Arsenal.write_to(cfg,{0:Arsenal.threshold(100)},{0:{"stock":4,"ammo":5}})
@@ -3772,7 +3862,7 @@ func check_progression():
 	if copy.parse(cfg.encode_to_text())!=OK: return false
 	var restored=preload("res://career.gd").new()
 	restored.restore(copy)
-	if restored.balance!=8 or restored.ranks!=record.ranks: return false
+	if restored.balance!=14 or restored.ranks!=record.ranks: return false
 	if restored.damage_multiplier(0)!=1.08 or restored.perk(0)!=1 or restored.power(0)!=1.1: return false
 	if Arsenal.restore_from(copy).loadouts[0].ammo!=5: return false
 	record.balance=10000
@@ -3821,7 +3911,7 @@ func check_progression():
 	weapons[0]=loaded(16)
 	equip()
 	if left_rig or not held.visible: return false
-	print("PASS: 100 weapon levels, 5 dual pistols, 32 muzzle models, 18 permanent tracks, payout and save round trip")
+	print("PASS: 100 weapon levels, 5 dual pistols, 32 muzzle models, 22 permanent tracks, payout and save round trip")
 	return true
 
 func check_gunsmith(take_pictures):

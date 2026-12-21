@@ -3,6 +3,7 @@ render_mode specular_schlick_ggx;
 uniform sampler2D wear : repeat_enable, filter_linear_mipmap_anisotropic;
 instance uniform float current = 1.0;
 instance uniform float grade=0.;
+instance uniform float camo=0.;
 instance uniform float fracture=0.;
 instance uniform float element=0.;
 instance uniform vec3 resonance=vec3(0.);
@@ -127,6 +128,22 @@ void fragment() {
 		METALLIC=.075;
 		SPECULAR=.09;
 		EMISSION=dye*.085+.01*light;
+	}
+	// Field finishes stay in object space and leave sights and controls clear.
+	if (camo>0. && grade==0. && (k<=5. || k==9.)) {
+		vec2 q=local.zy+local.x*vec2(.45,.7);
+		vec2 cell=floor(q*92.)/92.;
+		float pattern=texture(wear,cell*5.).r+.16*sin(47.*cell.x+93.*cell.y);
+		vec3 light_tone=camo<1.5 ? vec3(.52,.73,.8) : vec3(.83,.12,.028);
+		vec3 dark_tone=camo<1.5 ? vec3(.045,.15,.23) : vec3(.2,.028,.018);
+		vec3 paint=mix(dark_tone,light_tone,step(.57,pattern));
+		if (camo>2.5) {
+			float vein=abs(sin(q.x*70.+q.y*38.+4.*cloud+1.2*m));
+			paint=mix(vec3(.026,.034,.048),vec3(.98,.55,.09),smoothstep(.72,.79,vein));
+			METALLIC=.82;
+			ROUGHNESS=.29;
+		}
+		ALBEDO=mix(ALBEDO,paint*(.88+.20*grain),.8*smoothstep(.22,.31,pattern));
 	}
 	// Dark Matter / Cosmic Nebula Pack-a-Punch camo on weapon body and all attachments.
 	if (grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {

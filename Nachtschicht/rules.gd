@@ -2,6 +2,46 @@ extends RefCounted
 
 const ReloadPlan=preload("res://reload_plan.gd")
 const Arsenal = preload("res://arsenal.gd")
+const Augments=preload("res://augments.gd")
+# Every fifth wave adds one permanent rank. Rebuild the totals from the seed
+# and wave so a reconnect or restart of the same wave cannot award it twice.
+enum { TOUGH, FAST, BRUTAL, FRENZY }
+const THREATS=[
+	["Panzerhaut","Leben",20],
+	["Jagdtrieb","Lauftempo",8],
+	["Blutrausch","Schaden",12],
+	["Raserei","Schlagtempo",10]]
+const SPEED_RANKS=4
+const MELEE_INTERVAL=.90
+const WINDUP=.26
+
+static func threat(n,run_seed):
+	if n<5: return -1
+	var index=floori(n/5.)-1
+	# Preserve a dodge window in endless games. Once both speed bonuses
+	# reach their limit, alternate additional health and damage indefinitely.
+	if index>=SPEED_RANKS*THREATS.size():
+		return TOUGH if (index+run_seed)%2==0 else BRUTAL
+	var direction=1 if run_seed%8<4 else -1
+	return posmod(run_seed+direction*index,THREATS.size())
+
+static func buff_ranks(n,run_seed):
+	var total=floori(n/5.)
+	var cycles=mini(SPEED_RANKS,floori(total/4.))
+	var ranks=[cycles,cycles,cycles,cycles]
+	var rest=total-4*cycles
+	if cycles==SPEED_RANKS:
+		ranks[TOUGH]+=floori(rest/2.)
+		ranks[BRUTAL]+=floori(rest/2.)
+		rest%=2
+	for i in rest: ranks[threat(n-5*i,run_seed)]+=1
+	return ranks
+
+static func buff_factor(ranks,id):
+	return 1.+.01*THREATS[id][2]*ranks[id]
+
+static func buff_label(id,rank=1):
+	return "+%d %% %s"%[THREATS[id][2]*rank,THREATS[id][1]]
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const FORGE_MAX = 20
 const REINFUSE_PRICE = 2500
@@ -63,7 +103,7 @@ const CARDS = [
 	["Erste Hilfe","+15 maximales Leben und Heilung"],["Nachschub","+15 % Magazingröße"],
 	["Kopfgeld","+20 Punkte je Kopfschuss-Kill"],["Klingenstahl","+45 % Messerschaden"],
 	["Dauerfeuer","+8 % Feuerrate"],["Präzision","+25 % Kopfschaden"],
-	["Vorrat","+25 % Munitionsreserve"],["Adrenalin","3 Leben je Abschuss"],
+	["Vorrat","+25 % Munitionsreserve"],["Adrenalin","1 LP je Abschuss"],
 	["Fernwirkung","+20 % Schaden ab 10 Metern"],["Nahbereich","+15 % Schaden bis 5 Meter"],
 	["Schutzweste","8 % weniger erlittener Schaden"],["Wundheilung","25 % schnellere Regeneration"],
 	["Hafenlohn","+10 Punkte je Abschuss"],["Durchbruch","+1 durchschlagenes Ziel"],
@@ -76,7 +116,7 @@ const ECARDS = [
 	[["Panzerkern","Schüsse treffen ein Ziel mehr"],["Splitter","Kopftreffer verletzen Nachbarn"],["Schrapnell","Splitterring bei Abschuss"],["Schneide","Mehr Schaden gegen Bosse"]]]
 const FALLBACK = [["Patronengurt","Volle Reserve für beide Waffen"],["Schichtzulage","+500 Punkte"],["Medikament","Volle Heilung und +5 Leben"]]
 
-static func gun(id, loadout = {}):
+static func gun(id, loadout = {},quality=Augments.COMMON):
 	var group = 0
 	for k in [5,11,16,22,26,29]:
 		if id >= k: group += 1
@@ -88,6 +128,8 @@ static func gun(id, loadout = {}):
 	if id == 31:
 		g.mag=4; g.dmg=70; g.pellets=6; g.spread=0.06
 	g.atts = Arsenal.normalized_loadout(id, loadout)
+	g.quality=quality
+	g.camo=0
 	g.mods = Arsenal.aggregate(id, g.atts)
 	g.akimbo = group==0 and g.atts.stock==4
 	g.style = Arsenal.spec(id).style
@@ -125,12 +167,12 @@ static func magazine_size(g,bonus):
 	var base=g.mag*g.mods.mag_mul
 	return maxi(1,roundi(base*(1.+.15*bonus)+maxf(1.,base*.10)*g.level))
 
-static func reserve_size(g,bonus):
+static func reserve_size(g,bonus,belt=0):
 	var base=g.mag*g.mods.mag_mul*g.mods.reserve_mul*(6 if g.group!=5 else 3)
-	return maxi(1,roundi(base*(1.+.25*bonus+.10*g.level)))
+	return maxi(1,roundi(base*(1.+.25*bonus+.10*g.level+.05*belt)))
 
 static func damage(g,bonus):
-	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.12*bonus)
+	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.12*bonus)*(1.+.01*Augments.WEAPON_DAMAGE[g.quality])
 
 static func shot_delay(g,bonus):
 	return g.delay/(g.mods.rpm_mul*(1.+.04*g.level+.08*bonus))
@@ -138,7 +180,7 @@ static func shot_delay(g,bonus):
 static func pierce_count(g,charged=true):
 	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if charged and g.infusion==4 else 0)
 
-static func wave(n, difficulty):
+static func wave(n, difficulty,run_seed=0):
 	var boss = ("Taucher" if n%20==10 else "Lotsin") if n%10==0 else ""
 	if n%30==0: boss="Echogeber"
 	var base = 9+6*(n-1) if n<=20 else mini(207,123+3*(n-20))
@@ -158,7 +200,9 @@ static func wave(n, difficulty):
 			queue.append(focus if focus!="" else kinds[(j+n)%unlocked])
 			j+=1
 		else: queue.append("Infizierter")
-	return {"queue":queue,"boss":boss,"scale":1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)}
+	var scale=1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)
+	scale*=buff_factor(buff_ranks(n,run_seed),TOUGH)
+	return {"queue":queue,"boss":boss,"scale":scale}
 
 static func offer(levels):
 	var pool = []

@@ -1,5 +1,7 @@
 extends RefCounted
 
+const ATTACK_RATE=.32/preload("res://rules.gd").WINDUP
+
 static func part(y,parent,pos,sz,code,angle=0.0):
 	y.box(parent,pos,sz,code)
 	var piece=parent.get_child(-1)
@@ -803,7 +805,7 @@ static func animate(z,dt,pace=-1.0):
 	elif phase<.32:
 		# On peers the wind-up bit may clear early after an interrupt.
 		phase=.66 if phase<.24 else .32
-	z.attack_time=phase+dt
+	z.attack_time=phase+dt*ATTACK_RATE
 	var load_up=smoothstep(0.,.16,phase)*(1.-smoothstep(.16,.3,phase))
 	var strike=smoothstep(.15,.32,phase)*(1.-smoothstep(.34,.66,phase))
 	var twist=lead*(-.32*load_up+.24*strike)

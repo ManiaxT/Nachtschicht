@@ -2,6 +2,7 @@ extends Control
 const Party=preload("res://coop_ui.gd")
 const PingUI=preload("res://ping_ui.gd")
 const R=preload("res://rules.gd")
+const Aug=preload("res://augments.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Dispenser=preload("res://dispenser.gd")
 const LIGHT=Color("f3eddc")
@@ -229,9 +230,27 @@ func click(p,step=1):
 			return true
 		if g.state=="career":
 			if act=="back":
+				g.confirm_prestige=false
 				g.change(g.career_from)
 			elif act.begins_with("category/"):
+				g.confirm_prestige=false
 				g.career_tab=int(act.get_slice("/",1))
+			elif act.begins_with("camo/"):
+				var index=int(act.get_slice("/",1))
+				if g.career.unlocked(index):
+					g.career.camo=index
+					g.save()
+					g.audio.play_sfx("draw")
+				else: g.audio.play_sfx("ui_deny")
+			elif act=="prestige":
+				g.confirm_prestige=true
+			elif act=="cancel_prestige":
+				g.confirm_prestige=false
+			elif act=="confirm_prestige" and g.confirm_prestige:
+				g.confirm_prestige=false
+				if g.career.promote():
+					g.save()
+					g.audio.play_sfx("reward")
 			elif act.begins_with("rank/"):
 				if g.career.buy(int(act.get_slice("/",1))):
 					g.save()
@@ -257,6 +276,16 @@ func click(p,step=1):
 			return true
 		if g.state=="editor":
 			if act=="ed_close": g.close_editor()
+			elif act=="ed_camo":
+				var book=g.career
+				for i in range(1,book.CAMOS.size()+1):
+					var index=(book.camo+i)%book.CAMOS.size()
+					if book.unlocked(index):
+						book.camo=index
+						break
+				g.editor_element=-1
+				g.rebuild_editor_preview()
+				g.save()
 			elif act=="ed_all_finishes":
 				g.apply_finish_to_all()
 			elif act=="ed_galaxy" or act=="ed_cracks":
@@ -309,6 +338,8 @@ func click(p,step=1):
 				g.menu()
 			"endless": g.start()
 			"career":
+				g.career.refresh()
+				g.confirm_prestige=false
 				g.career_from=g.state
 				g.change("career")
 			"retire":
@@ -440,7 +471,9 @@ func menu(g):
 	menu_row(56,369,208,56,"STARTWAFFE",R.NAMES[g.starter],"starter",t)
 	menu_row(272,369,208,56,"ELEMENT",R.ELEMENTS[g.element],"element",t)
 	btn(56,435,424,41,"Waffen-Editor","editor")
-	btn(56,483,424,41,"Upgrades    ·    %d Marken"%g.career.balance,"career")
+	btn(56,483,424,41,"Karriere & Upgrades    ·    %d Marken"%g.career.balance,"career")
+	if not g.testing and not g.profile_ready:
+		ink(1248,44,"Profil nicht gesichert   ·   Speichern deaktiviert",16,t.danger,dial,1)
 	btn(56,562,208,43,"Steuerung & Maus","controls")
 	btn(272,562,208,43,"Zeit   "+g.TOD_NAMES[g.time_of_day],"tod")
 	btn(56,614,102,43,"FPS "+("An" if g.show_fps else "Aus"),"fps")
@@ -533,7 +566,7 @@ func draw_editor(g):
 	rect(sx+sw-176,sy+52,160,5,t.bar_bg)
 	var xp_ratio=1.0 if w_prog.maxed else clampf(float(w_prog.cur)/maxf(1.0,float(w_prog.need)),0.0,1.0)
 	rect(sx+sw-176,sy+52,160*xp_ratio,5,t.accent)
-	ink(sx+16,sy+sh-12,"Ziehen: Drehen  ·  Mausrad: Zoom  ·  R: Reset  ·  Esc: Zurück",11,t.muted,mono)
+	ink(sx+16,sy+sh-12,"Ziehen zum Drehen · Mausrad Zoom · R Reset · Esc Zurück",11,t.muted,mono)
 	var applied=Time.get_ticks_msec()<g.finish_applied_until
 	tab_btn(694,447,220,27,"ALLE %d WAFFEN AKTUALISIERT"%R.NAMES.size() if applied else "FÜR ALLE ÜBERNEHMEN","ed_all_finishes",applied,"",t)
 	var active_load=g.weapon_loadout(w_id)
@@ -541,6 +574,7 @@ func draw_editor(g):
 	ink(632,402,"VORSCHAU",13,t.accent2,mono)
 	tab_btn(306,410,142,32,"GALAXY","ed_galaxy",not active_load.fracture,"",t)
 	tab_btn(454,410,154,32,"ENERGIERISSE","ed_cracks",active_load.fracture,"",t)
+	tab_btn(306,358,201,27,"TARNUNG  ·  "+g.career.CAMOS[g.career.camo].to_upper()+"   ›","ed_camo",g.career.camo>0,"",t)
 	var preview=g.editor_element
 	var label="ELEMENT  ›" if preview<0 else R.ELEMENTS[preview].to_upper()+"  ›"
 	tab_btn(632,410,144,32,label,"ed_element",preview>=0,"",t)
@@ -828,6 +862,17 @@ func wave_plate(g,t):
 	txt(93,56,place,fit_size(place,122,19,12,face),t.text,face)
 	draw_circle(Vector2(97,68),2.5,t.accent2)
 	txt(105,73,"TESTMODUS" if g.sandbox_mode else ("1 Infizierter" if count==1 else "%d Infizierte"%count),13,t.accent if g.sandbox_mode else t.accent2,dial)
+	if g.wave>=5 and not g.sandbox_mode:
+		instrument(235,21,235,60,t,t.danger)
+		var active=0
+		for i in g.buffs.size():
+			if not g.buffs[i]: continue
+			var label=R.buff_label(i,g.buffs[i])
+			var x=247+(active%2)*110
+			var y=45+floori(active/2.)*22
+			txt(x,y,label,fit_size(label,104,14,10,dial),t.danger.lightened(.25),dial)
+			active+=1
+		if active==1: txt(247,67,"BIS SCHICHTENDE",12,t.muted,mono)
 
 func perk_badge(p,id):
 	var col=Color(Dispenser.GLOW[id])
@@ -907,7 +952,8 @@ func weapon_plate(g,w,t):
 		txt(1249,647,"%02d/20"%w.level,14,tint,dial,1)
 		txt(1063,664,R.NAMES[w.id],fit_size(R.NAMES[w.id],59,12,10,dial),t.muted,dial)
 		txt(1063,678,R.ELEMENTS[w.infusion].to_upper(),12,tint,dial)
-		var ready=clampf(1.-g.flux_wait/preload("res://element_effects.gd").COOLDOWN[w.infusion],0.,1.)
+		var delay=g.augments.cooldown(preload("res://element_effects.gd").COOLDOWN[w.infusion],w,g.element,g.levels)
+		var ready=clampf(1.-g.flux_wait/delay,0.,1.)
 		rect(1063,681,52,2,t.border_dim)
 		rect(1063,681,52*ready,2,tint)
 	else:
@@ -975,13 +1021,21 @@ func weapon_plate(g,w,t):
 			elif rr and not rl: hint="RECHTS NACHLADEN …"
 		elif w.needs_cycle and (g.reload_time<=0 or g.reload_step>=g.reload_count):
 			hint="DURCHLADEN …" if g.reload_time>0 else "["+c.label("reload").to_upper()+"] DURCHLADEN"
-		ink(1258,614,hint,15,ammo_col if low else tint,dial,1)
+		ink(1258,587,hint,15,ammo_col if low else tint,dial,1)
 
 func counters(g,w):
 	var t=theme(g)
 	wave_plate(g,t)
 	status_plate(g,t)
 	weapon_plate(g,w,t)
+	if not g.knife_out and g.knife_time<=0:
+		quality_label(w.quality,1156,610)
+
+func quality_label(index,x,y):
+	var label=Aug.NAMES[index].to_upper()+"   +%d %% SCHADEN"%Aug.WEAPON_DAMAGE[index]
+	rect(x-101,y-15,202,22,INK)
+	rect(x-101,y-15,3,22,Color(Aug.COLORS[index]))
+	txt(x,y+1,label,13,Color(Aug.COLORS[index]),mono,.5)
 
 func gameplay(g):
 	var t=theme(g)
@@ -989,7 +1043,7 @@ func gameplay(g):
 		rect(0,0,1280,720,Color("020809bb"))
 		draw_map(g)
 		return
-	if g.hurt_time>2.8:
+	if g.hurt_flash>0:
 		for i in 14:
 			draw_rect(Rect2(i*5,i*5,1280-10*i,720-10*i),Color(0.82,0.08,0.02,(14-i)*0.041*(g.hurt_time-2.8)),false,5)
 	var w=g.gun()
@@ -1025,8 +1079,14 @@ func gameplay(g):
 			var pcol=t.danger if near else Color(t.accent.r,t.accent.g,t.accent.b,0.72)
 			draw_polyline(PackedVector2Array([tip-d.rotated(0.58)*11,tip,tip-d.rotated(-0.58)*11]),INK,4.5,true)
 			draw_polyline(PackedVector2Array([tip-d.rotated(0.58)*11,tip,tip-d.rotated(-0.58)*11]),pcol,2.4,true)
-	if g.title_time>0 and (g.boss!="" or g.wave>=15 and g.wave%10==5):
+	if g.title_time>0 and g.wave>=5 and g.wave%5==0 and not g.sandbox_mode:
+		var added=R.threat(g.wave,g.game_seed)
 		ink(640,188,g.banner,30,t.accent,serif,0.5)
+		ink(640,218,"Zombies   ·   "+R.buff_label(added)+" bis Schichtende",21,t.danger,dial,.5)
+	if g.interact!=null and g.interact.kind=="gun" and g.cost(g.interact)!=200:
+		quality_label(Aug.wall_quality(g.game_seed,g.interact.id),640,611)
+	if g.interact!=null and g.interact.kind=="mystery" and g.interact.box.phase==g.interact.box.READY:
+		quality_label(g.interact.box.quality,640,611)
 	if g.weapon_toast_time>0:
 		var alpha=clampf(g.weapon_toast_time/0.6,0.0,1.0)
 		var tw=clampf(mono.get_string_size(g.weapon_toast,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+48.0,260.0,1000.0)
@@ -1178,11 +1238,18 @@ func draw_draft(g,t):
 		for sy in range(0,720,16):
 			rect(0,sy,1280,1,Color(t.accent2.r,t.accent2.g,t.accent2.b,0.032))
 	header(80,74,t)
-	ink(80,136,"WÄHLE EINE VERBESSERUNG",50,t.text,heading)
+	ink(80,136,"WÄHLE EIN AUGMENT",50,t.text,heading)
 	var el_col=Color(R.TINT[g.element])
 	styled_panel(80,152,368,36,t,false,el_col,7.0)
 	diamond(Vector2(100,170),5.5,el_col)
-	ink(116,176,"RUNDE  %02d   ·   ELEMENT:  %s"%[g.wave,R.ELEMENTS[g.element].to_upper()],14,el_col,mono)
+	ink(116,176,"RUNDE  %02d   ·   ELEMENT  %s"%[g.wave,R.ELEMENTS[g.element].to_upper()],14,el_col,mono)
+	var next_buff=5*(floori(g.wave/5.)+1)
+	var upcoming=R.threat(next_buff,g.game_seed)
+	if g.wave>=4:
+		var danger=R.THREATS[upcoming]
+		styled_panel(475,152,729,36,t,false,t.danger,7.)
+		txt(494,176,"AB RUNDE %02d   /   "%next_buff+danger[0].to_upper(),14,t.danger,mono)
+		txt(1186,176,"Zombies   "+R.buff_label(upcoming)+" bis Schichtende",16,t.text,dial,1)
 	var pulse=0.55+0.45*sin(Time.get_ticks_msec()*0.007)
 	var mouse=get_local_mouse_position()
 	for i in 3:
@@ -1197,7 +1264,8 @@ func draw_draft(g,t):
 		var card_id=g.picks[i]
 		var data=R.card(card_id,g.element)
 		var meta=card_meta(card_id,g.element,t)
-		var col=meta.col
+		var tier=g.qualities[i]
+		var col=Color(Aug.COLORS[tier])
 		if hover:
 			for gl in range(1,4):
 				var gp=chamfer_poly(bx-gl*3,cy-gl*3,bw+gl*6,bh+gl*6,14.0+gl*2)
@@ -1206,6 +1274,7 @@ func draw_draft(g,t):
 		rect(bx+10,cy+1,bw-20,5,col)
 		# Top bar: Keycap badge left + category pill right.
 		keycap(bx+20,cy+20,str(i+1),t,hover,18.0)
+		txt(bx+65,cy+36,Aug.NAMES[tier].to_upper(),15,col,dial)
 		var cat_w=mono.get_string_size(meta.cat,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+18.0
 		var cat_p=chamfer_poly(bx+bw-20-cat_w,cy+20,cat_w,22,4.0)
 		draw_colored_polygon(cat_p,Color(col.r,col.g,col.b,0.18))
@@ -1218,7 +1287,11 @@ func draw_draft(g,t):
 		ink(bx+bw*0.5,cy+198,title_s,fit_size(title_s,bw-36,27,19,heading),t.text,heading,0.5)
 		draw_line(Vector2(bx+56,cy+212),Vector2(bx+bw-56,cy+212),Color(col.r,col.g,col.b,0.45),1.2,true)
 		diamond(Vector2(bx+bw*0.5,cy+212),3.5,col)
-		draw_multiline_string(font,Vector2(bx+24,cy+238),data[1],HORIZONTAL_ALIGNMENT_CENTER,bw-48,16,-1,t.text)
+		txt(bx+bw*.5,cy+238,data[1],fit_size(data[1],bw-28,17,13,font),t.text,font,.5)
+		var extra=Aug.description(card_id,tier)
+		if extra!="":
+			rect(bx+16,cy+249,bw-32,28,Color(col,.10))
+			txt(bx+bw*.5,cy+269,extra,fit_size(extra,bw-42,16,12,dial),col,dial,.5)
 		# 5-step rank progression pips (or instant bonus tag for fallback cards).
 		if card_id<24:
 			var cur=int(g.levels[card_id])
@@ -1244,21 +1317,30 @@ func draw_draft(g,t):
 		draw_colored_polygon(foot,col if hover else Color(col.r,col.g,col.b,0.14))
 		txt(bx+bw*0.5,cy+bh-15,"TASTE %d   ·   AUSWÄHLEN"%(i+1),13,DARK if hover else t.text,mono,0.5)
 		buttons.append([hit,i])
-	styled_panel(412,626,456,36,t,false,t.border_dim,7.0)
-	txt(640,649,"1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "1  2  3   ·   KARTE WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
+	if g.picks.any(func(id): return id>=20 and id<24) or Aug.element_rank(g.levels)>0:
+		var effect=["Frost macht verwundbar","Feuer entzündet Gegner","Blitz trifft die Gruppe","Druck stößt stärker zurück","Metall trifft Bosse härter"][g.element]
+		txt(640,629,"Mit Elementkarte   /   Schockwelle   ·   "+effect+"     /     Passende Infusion lädt 15 % schneller",16,el_col,dial,.5)
+	styled_panel(412,650,456,36,t,false,t.border_dim,7.0)
+	txt(640,673,"1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "1  2  3   ·   WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
 
 func draw_career(g,t):
 	var book=g.career
 	var tab=g.career_tab
 	var coins=book.balance
-	var tips=["Gilt für alle Waffen dieser Klasse, auch für Startwaffen und Waffen aus der Truhe.","Verstärkt das jeweilige Getränk, sobald du es im Spiel am Automaten kaufst.","Verstärkt die Wirkung an der Schmiede. Die Abklingzeit bleibt gleich."]
+	var tips=["Gilt auch für Startwaffen und Funde. Seltenheit und Aufsätze wirken zusätzlich.","Verstärkt das jeweilige Getränk, sobald du es im Spiel am Automaten kaufst.","Verstärkt die Wirkung an der Schmiede. Die Abklingzeit bleibt gleich.","Gilt ab der nächsten Partie in Solo und Koop."]
 	styled_panel(54,34,1172,652,t,false,t.border,14.)
-	txt(83,103,"DAUERHAFTE UPGRADES",50,t.text,heading)
+	txt(83,103,"KARRIERE"+("    /    PRESTIGE I" if book.prestige else ""),50,t.text,heading)
 	txt(1191,96,"%d   MARKEN"%coins,28,t.accent,dial,1)
 	txt(85,131,"Verdienst pro Partie     +2 je überlebter Runde     ·     +1 je 10 Abschüsse",16,t.muted,dial)
-	for i in 3:
-		tab_btn(84+i*275,154,266,42,book.CATEGORIES[i].to_upper(),"category/"+str(i),tab==i,"",t)
-	tab_btn(999,154,195,42,"ZURÜCK","back",false,"",t)
+	for i in book.CATEGORIES.size():
+		tab_btn(84+i*158,154,152,42,book.CATEGORIES[i].to_upper(),"category/"+str(i),tab==i,"",t)
+	tab_btn(1045,154,149,42,"ZURÜCK","back",false,"",t)
+	if tab==4:
+		draw_tasks(book,t)
+		return
+	if tab==5:
+		draw_prestige(g,book,t)
+		return
 	txt(85,226,tips[tab],17,t.accent2,dial)
 	for pair in [[100,"BEREICH"],[334,"WIRKUNG"],[650,"RANG"],[790,"AKTIV    /    NÄCHSTER RANG"],[1041,"PREIS"]]:
 		txt(pair[0],262,pair[1],13,t.muted,mono)
@@ -1275,6 +1357,7 @@ func draw_career(g,t):
 		rect(84,y,1110,46,t.bg_hi if focus or i%2==0 else t.bg)
 		match tab:
 			0: title=R.CLASS_NAMES[i]
+			3: title=book.FIELD_NAMES[i]
 			1:
 				title=R.PERKS[i]
 				col=Color(Dispenser.GLOW[i])
@@ -1285,7 +1368,7 @@ func draw_career(g,t):
 				diamond(Vector2(111,y+23),9,col)
 				diamond(Vector2(111,y+23),5,t.bg)
 		rect(84,y+7,3,32,col)
-		txt(100 if tab==0 else 138,y+30,title,19,t.text,dial)
+		txt(100 if tab in [0,3] else 138,y+30,title,19,t.text,dial)
 		txt(334,y+29,book.description(id),17,t.text,font)
 		for j in book.COSTS.size():
 			rect(650+j*20,y+18,16,10,col if j<rank else t.border_dim)
@@ -1300,6 +1383,51 @@ func draw_career(g,t):
 		txt(1101,y+28,label,15,INK if lit else (rim if enough or price==0 else t.muted),dial,.5)
 		buttons.append([b,"rank/"+str(id)])
 	txt(86,663,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",15,t.muted,font)
+
+func draw_tasks(book,t):
+	txt(85,240,"AUFTRÄGE",26,t.text,heading)
+	txt(690,240,"ERFOLGE & TARNUNGEN",26,t.text,heading)
+	for i in book.TASKS.size():
+		var y=258+i*70
+		var task=book.TASKS[i]
+		var done=book.progress[i]>=task[1]
+		rect(85,y,555,62,t.bg_hi if i%2==0 else t.bg)
+		txt(99,y+23,"TÄGLICH" if i<2 else "WÖCHENTLICH",12,t.accent,mono)
+		txt(99,y+46,task[0],18,t.text,dial)
+		txt(416,y+44,"%d / %d"%[book.progress[i],task[1]],16,t.text,mono,1)
+		txt(623,y+44,"AUSGEZAHLT" if done else "+%d MARKEN"%task[2],14,t.accent if done else t.accent2,mono,1)
+		rect(85,y+59,555,3,t.border_dim)
+		rect(85,y+59,555.*minf(1.,float(book.progress[i])/task[1]),3,t.accent)
+		if i>0: txt(690,y+34,book.FEATS[i-1],17,t.text,dial)
+		else: txt(690,y+34,"Standardausrüstung",17,t.text,dial)
+		var name=book.CAMOS[i].to_upper() if book.unlocked(i) else "GESPERRT"
+		tab_btn(987,y+5,204,44,name,"camo/"+str(i),book.camo==i,"AKTIV" if book.camo==i else ("" if book.unlocked(i) else book.CAMOS[i]),t)
+	txt(85,570,"REKORDE PRO PARTIE",18,t.accent2,heading)
+	for i in 4:
+		txt(85+i*277,607,["Abschüsse","Kopf-Kills","Runden","Bosse"][i]+"   "+str(book.best[i]),19,t.text,dial)
+	txt(85,658,"Auszahlung bei Schichtende. Neue Aufträge um 00 Uhr UTC, Wochenwechsel am Montag. Tarnungen gelten bis zum Schmieden.",15,t.muted,font)
+
+func draw_prestige(g,book,t):
+	var count=book.rank_count()
+	txt(85,260,"PRESTIGE I    /    GOLDADER",33,t.accent,heading)
+	if book.prestige:
+		txt(85,321,"Prestige I erreicht. Die Tarnung Goldader ist unter Aufgaben und im Waffen-Editor verfügbar.",20,t.text,dial)
+		return
+	txt(85,300,"Einmalig ab %d gekauften Rängen   ·   Aktuell %d"%[book.PRESTIGE_RANKS,count],19,t.text,dial)
+	for i in 4:
+		var y=355+i*53
+		txt(85,y,["DU ERHÄLTST","ZURÜCKGESETZT","DU BEHÄLTST","EBENFALLS ERHALTEN"][i],15,t.danger if i==1 else t.accent2,mono)
+		txt(320,y,["Prestige I im Profil und die Waffentarnung Goldader","Alle %d gekauften Ränge auf 0, ohne Rückzahlung"%count,
+			"%d Marken, Waffen-EP, Aufsätze, Startwaffen und Einstellungen"%book.balance,
+			"Aufträge, Erfolge, Tarnungen und alle persönlichen Rekorde"][i],19,t.text,dial)
+	if count<book.PRESTIGE_RANKS or (not g.testing and not g.profile_ready):
+		txt(85,602,"Noch %d Ränge bis Prestige"%(book.PRESTIGE_RANKS-count) if count<book.PRESTIGE_RANKS else "Speichern nicht möglich",19,t.muted,dial)
+	elif g.confirm_prestige:
+		txt(85,560,"Das Zurücksetzen ist endgültig.",19,t.danger,dial)
+		tab_btn(85,585,228,48,"ABBRECHEN","cancel_prestige",false,"",t)
+		tab_btn(340,585,380,48,"RÄNGE ZURÜCKSETZEN & PRESTIGE I","confirm_prestige",true,"",t)
+	else:
+		tab_btn(85,585,305,48,"PRESTIGE VORBEREITEN","prestige",false,"",t)
 
 func draw_fps_badge(g,t):
 	if not g: return
@@ -1381,10 +1509,11 @@ func _draw():
 				txt(86,201+i*28,rows[i][0],17,t.accent2,mono)
 				txt(430,201+i*28,rows[i][1],18,t.text)
 			txt(86,522,"Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",18,t.text)
-			txt(86,554,"Halte die Kartentaste, um offene Wege, Strom und Stationen zu finden.",17,t.muted)
+			txt(86,554,"Alle fünf Runden erhalten Zombies einen weiteren Bonus. Alle Boni bleiben bis Schichtende aktiv.",17,t.muted)
 			txt(86,583,"Pistolen erhalten Akimbo ab Level 12. Nach der Partie kaufst du mit Marken dauerhafte Upgrades.",17,t.accent2)
 			btn(84,605,275,51,"Zurück","menu")
 		"pause":
+			draw_active_bonuses(g,t)
 			styled_panel(56,110,452,548,t,false,t.border,14.0)
 			txt(80,174,"KOOP LÄUFT" if g.coop.playing else "PAUSE",56,t.text,heading)
 			rect(80,186,400,3,t.accent)
@@ -1408,11 +1537,36 @@ func _draw():
 			txt(80,224,"SCHICHTENDE",70,t.text,heading)
 			txt(81,287,"RUNDEN   %d        ABSCHÜSSE   %d        REKORD   %d"%[g.cleared,g.kills,maxi(g.high,g.cleared)],22,t.accent2,mono)
 			txt(81,348,"+%d MARKEN"%g.career.reward,32,t.accent,dial)
-			txt(81,381,"%d für Runden   ·   %d für Abschüsse     /     Guthaben   %d Marken"%[2*g.cleared,floori(g.kills/10.),g.career.balance],17,t.muted,dial)
+			txt(81,381,"%d für Runden   ·   %d für Abschüsse   ·   %d für Aufträge     /     Guthaben   %d Marken"%[2*g.cleared,floori(g.kills/10.),g.career.extra,g.career.balance],17,t.muted,dial)
+			if g.career.news.size(): txt(81,406,"Tarnung freigeschaltet    /    "+", ".join(g.career.news),16,t.accent2,dial)
 			if g.coop.last_result:
 				txt(81,255,"KOOP    ·    %d Vorlagen     %s"%[g.coop.assists,g.coop.note],16,t.muted,mono)
 				btn(80,421,325,59,"Neue Lobby","net/party",true)
 			else: btn(80,421,325,59,"Neue Partie","restart",true)
 			btn(424,421,286,59,"Hauptmenü","menu")
-			btn(730,421,334,59,"Dauerhafte Upgrades","career")
+			btn(730,421,334,59,"Karriere & Upgrades","career")
 	draw_fps_badge(g,t)
+
+func draw_active_bonuses(g,t):
+	var list=g.augments.counts
+	var rows=0
+	for value in list:
+		if value>0: rows+=1
+	if rows==0 and g.wave<5 and not g.levels[11]: return
+	styled_panel(545,110,670,175+rows*21,t,false,t.border,14.)
+	txt(570,143,"ZOMBIE-BONI   /   BIS SCHICHTENDE",17,t.danger,mono)
+	if g.wave<5: txt(570,175,"Der erste Bonus beginnt in Runde 5.",17,t.text,dial)
+	for id in g.buffs.size():
+		if not g.buffs[id]: continue
+		var label=R.THREATS[id][0]+"   "+R.buff_label(id,g.buffs[id])
+		txt(570+(id%2)*315,169+floori(id/2.)*22,label,16,t.text,dial)
+	txt(570,225,"AKTIVE ZUSATZEFFEKTE",19,t.accent,heading)
+	var y=250
+	for i in list.size():
+		if not list[i]: continue
+		var tier=i%3+1
+		txt(570,y,Aug.NAMES[tier].to_upper(),14,Color(Aug.COLORS[tier]),mono)
+		txt(691,y,Aug.EFFECTS[i],16,t.text,dial)
+		txt(1186,y,"×%d"%list[i],15,t.accent2,dial,1)
+		y+=21
+	txt(570,y+9,"Abschüsse heilen zusammen höchstens %d LP pro Sekunde."%Aug.KILL_HEAL_LIMIT,15,t.muted,dial)

@@ -591,6 +591,9 @@ static func model(parent,g,display=false,fabric="605f49"):
 		metal.append(stock)
 		# Shorten the shoulder end in first person so it clears the camera when aiming.
 		if not display and not spec.bullpup and spec.style!="aa12": stock.scale.z=.82
+	if g.camo>0 and g.level==0:
+		for piece in metal:
+			if piece: piece.set_instance_shader_parameter("camo",float(g.camo))
 	if g.level>0:
 		# Never recolor shared meshes, attachments on other weapons or gloves.
 		var color=Color(R.TINT[g.infusion]).srgb_to_linear()

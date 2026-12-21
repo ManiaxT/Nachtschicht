@@ -33,6 +33,9 @@ class Sample:
 		timeout_test=args.has("timers")
 		var actions=args.has("actions")
 		var reconnect=args.has("reconnect")
+		var phase4=args.has("phase4")
+		var check_wave=0
+		var wave_age=0.
 		var outfits=[Vector3i(1,2,1),Vector3i(2,1,3),Vector3i(0,0,4),Vector3i(1,1,2)]
 		coop.outfit=outfits[idx] if idx!=1 else Vector3i.ZERO
 		coop.lobby()
@@ -101,6 +104,25 @@ class Sample:
 					safe=1000.
 					toggle_sandbox()
 					if sandbox_mode: return fail("Sandbox")
+				if phase4:
+					if wave!=check_wave:
+						check_wave=wave
+						wave_age=0.
+						if buffs!=R.buff_ranks(wave,coop.build_seed) or levels[20]!=mini(wave-1,5): return fail("wave and card")
+						if wave in [5,10]:
+							if buffs.count(1)!=floori(wave/5.): return fail("missing permanent buff")
+							print("PASS wave ",wave," / ",buffs," / ",scale_hp)
+					yard.arrivals.next_warning=999.
+					wave_age+=1./60.
+					if wave_age>.45:
+						for id in coop.actors:
+							if id==coop.me: continue
+							var gear=coop.actors[id].gear
+							if not gear or gear.augments.counts[Aug.PULSE_DAMAGE]!=mini(wave-1,5): return fail("remote bonus")
+						if wave==11:
+							if idx==0 and wave_age>1.: coop.leave()
+						elif idx==0: spawn_list.clear()
+					continue
 				if reconnect:
 					probe_reconnect(age)
 					continue
@@ -174,11 +196,16 @@ class Sample:
 					if idx==0 and age>9.: coop.leave()
 			if coop.phase=="draft" and selected_wave!=wave:
 				selected_wave=wave
-				if timeout_test: coop.draft_left=.6
+				if phase4:
+					picks[0]=20 if wave<=5 else 0
+					qualities[0]=Aug.LEGENDARY
+					choice(0)
+				elif timeout_test: coop.draft_left=.6
 				else: choice(0)
 			if state=="dead":
 				if reconnect and not verified_box: return fail("missing reconnect")
-				if cleared!=1 or career.reward<2 or wave!=2: return fail("settlement")
+				var expected=10 if phase4 else 1
+				if cleared!=expected or career.reward<2*expected or wave!=expected+1: return fail("settlement")
 				if timeout_test and (not proved or not coop.note.contains("gefallen")): return fail("defeat")
 				print("PASS DISCONNECT & PAYOUT ",idx," ",career.reward)
 				for i in 20:
@@ -360,6 +387,9 @@ class Sample:
 		if age>1.3 and idx==1 and not fired and enemies.size()>0:
 			var z=enemies[0]
 			if z.get("impact_zone",-1)!=4: return fail("replicated arm hit")
+			apply_card(20,Aug.LEGENDARY)
+			gun().quality=Aug.EPIC
+			gun().camo=1
 			for i in 10: R.forge(gun(),2)
 			equip()
 			cam.look_at(z.node.position+Vector3.UP*1.16)
@@ -372,6 +402,11 @@ class Sample:
 			if idx==1 and (kills!=1 or weapon_xp.is_empty()): return fail("guest shots")
 			if idx==1 and (coop.actors[coop.me].kills!=1 or coop.actors[coop.me].damage<=0): return fail("team stats")
 			if idx==0 and coop.assists!=1: return fail("host assist")
+			if idx==0:
+				var guest=coop.actors.values().filter(func(a): return a.model!=null)[0]
+				if guest.gear.weapon.quality!=Aug.EPIC or guest.gear.weapon.camo!=1 or guest.gear.augments.counts[Aug.PULSE_DAMAGE]!=1:
+					return fail("guest quality, camo and augment")
+				print("PASS guest quality, camo and augment")
 			if idx==1:
 				# A replayed reward must not grant a second kill or payout.
 				var before=money
@@ -410,6 +445,10 @@ class Sample:
 			collected=true
 		if age>8.6:
 			if weapons.size()!=(1 if idx==0 else 2) or yard.mystery.phase==yard.mystery.READY: return fail("box claim")
+			if idx==1 and gun().quality!=yard.mystery.quality: return fail("box quality")
+			if idx==0:
+				var guest=coop.actors.values().filter(func(a): return a.model!=null)[0]
+				if guest.gear.weapon.quality!=yard.mystery.quality: return fail("box quality on host")
 			if not verified_box: print("PASS door + power + shared box ",idx," ",money)
 			verified_box=true
 			if idx==0 and age>9.: spawn_list.clear()

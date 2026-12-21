@@ -25,6 +25,10 @@ static func tick(z,dt,coop=null):
 		if z.hp<=0:
 			z.last_gun=z.burn_source if forged>=card else z.get("card_source",-1)
 			z.last_head=false
+			z.last_melee=false
+			if coop:
+				var owner=z.get("fire_owner" if forged>=card else "card_owner",z.get("attacker",0))
+				if coop.playing and coop.actors.has(owner): coop.credit(z,owner)
 	if z.rime>0.:
 		z.rime=maxf(0.,z.rime-dt)
 		if z.rime<=0.: z.ice.visible=false
@@ -68,15 +72,16 @@ static func _ensure_flames(z):
 static func effect_damage(game,g,gear=null):
 	return R.damage(g,(gear.levels if gear else game.levels)[0])*sqrt(60.*.14*g.pellets/(g.delay*g.dmg))
 
-static func ignite_card(z,dur,dps=18.,source=-1):
+static func ignite_card(z,dur,dps=18.,source=-1,owner=0):
 	_ensure_flames(z)
 	if z.fire<=0. or dps>=z.get("card_dps",0.):
 		z.card_dps=dps
 		z.card_source=source
+		z.card_owner=owner
 	z.fire=maxf(z.fire,dur)
 
 static func freeze(z,level,power):
-	z.rime=(1.15+.03*level)*power
+	z.rime=maxf(z.rime,(1.15+.03*level)*power)
 	z.slow=maxf(z.slow,z.rime)
 	if not z.has("ice"):
 		var m=H.new()
@@ -171,6 +176,7 @@ static func discharge(game,g,z,gear=null):
 		nearest.hurt=.16
 		nearest.last_gun=g.id
 		nearest.last_head=false
+		nearest.last_melee=false
 		arc(game.yard,origin,chest(nearest))
 		origin=chest(nearest)
 
@@ -193,6 +199,7 @@ static func repel(game,g,z,dir,gear=null):
 			other.hurt=.16
 			other.last_gun=g.id
 			other.last_head=false
+			other.last_melee=false
 		var force=dir if other==z else offset.normalized()
 		var hdir=Vector3(force.x,0,force.z)
 		if hdir.length_squared()>.0001: hdir=hdir.normalized()

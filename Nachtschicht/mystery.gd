@@ -24,6 +24,7 @@ var age=0.
 var lid=Node3D.new()
 var stage=Node3D.new()
 var offer=-1
+var quality=0
 var candidate=-1
 var label
 var instruction
@@ -215,7 +216,7 @@ func pose(open):
 	sparks.emitting=open>.65
 	lamp.light_energy=.36+open*(1.9+.32*cos(age*8.))
 
-func start(weapons,stations,key):
+func start(weapons,stations,key,wave=1):
 	if phase!=IDLE: return false
 	var pool=[]
 	for id in range(5,32): pool.append(id)
@@ -227,6 +228,7 @@ func start(weapons,stations,key):
 	for i in mini(9,pool.size()):
 		sequence.append(pool.pop_at(random.randi_range(0,pool.size()-1)))
 	offer=sequence.back()
+	quality=R.Augments.roll(random.randi_range(0,99),5+mini(6,floori(wave/5.)))
 	age=0.
 	phase=ROLLING
 	key_name=key
@@ -291,7 +293,7 @@ func advance(dt,audio,key):
 			readout=seconds
 			countdown.text=str(seconds)
 			countdown.pixel_size=.00268 if seconds>=10 else .00341
-			instruction.text="["+key+"]  NEHMEN"
+			instruction.text="["+key+"]  NEHMEN  ·  "+R.Augments.NAMES[quality].to_upper()
 			instruction.pixel_size=minf(.00123,.957/instruction.font.get_string_size(instruction.text,HORIZONTAL_ALIGNMENT_LEFT,-1,84).x)
 		if age>=OFFER: close()
 	elif phase==CLOSING:

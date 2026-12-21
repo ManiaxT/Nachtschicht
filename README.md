@@ -16,7 +16,7 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion. Diese Version verwendet Koop-Protokoll 6. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 8**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 
@@ -70,6 +70,8 @@ Die Solo-Regeln für Schaden, Waffen, Karten und Gegner gelten auch im Koop. In 
 
 Der [Koop-Test](tests/coop.gd) startet pro Prozess eine Instanz mit Testprofil. Im Projektstamm für zwei Spieler zunächst `godot --headless --path Nachtschicht --script ../tests/coop.gd -- 0 2 1` und dann in einem zweiten Terminal denselben Aufruf mit `1 2 1` am Ende starten. Die drei Zahlen geben Spielerindex, Gruppengröße und Karte an. Hängt in allen Aufrufen `scenario` für Käufe und Treffer oder `actions` für Waffenwechsel, Nachladeabbrüche, Messer und Akimbo an. Mit zwei Instanzen prüft `reconnect` zwei Verbindungsabbrüche und die [Wiederherstellung](Nachtschicht/recovery.gd) im Kampf und über einen Wellenwechsel hinweg.
 
+Für den Test der neuen Regeln fügt ihr bei beiden Instanzen `phase4` ans Ende an. Der Test beschleunigt den Wechsel bis Welle 11 und prüft, ob die Zusatzeffekte für beide Spieler ankommen. Der [Solo-Test](tests/phase4.gd) benutzt ein neues und ein älteres Testprofil. Ohne `--headless` speichert er Vergleichsbilder im lokalen Ordner `tmp`.
+
 ## Neue Features & Bedienung
 
 ### Kompaktes HUD & Fähigkeiten
@@ -84,12 +86,37 @@ Im [Hauptmenü](output/Nuketown-Menue.png) wählst du mit ↑ und ↓ oder Tab e
 - **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `M` öffnet die Übersichtskarte. `Tab` zeigt im Koop die Teamübersicht. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
 
-### Level-Up-Karten im Stil jeder Karte
-Nach jeder abgeschlossenen Runde wählst du mit `1`, `2` oder `3` eine Verbesserung, woraufhin sofort die nächste Welle startet. Die Karten passen ihr Design, ihre Embleme und den Hintergrund exakt an die jeweilige Map an und zeigen Kategorie, Vektor-Icon und 5-Stufen-Fortschritt (`STUFE X → Y / 5`).
+### Augmente und Gefahren
 
-| Nuketown (Atom-Retro) | Frostwacht (Messing & Aurora) | Hafen (Marine-Radar) |
-|---|---|---|
-| ![Level-Up Nuketown](output/Level-Up-Nuketown.png) | ![Level-Up Frostwacht](output/Level-Up-Frostwacht.png) | ![Level-Up Hafen](output/Level-Up-Hafen.png) |
+Nach jeder Runde wählst du mit `1`, `2` oder `3` ein Augment. Jede Wahl erhöht den Grundeffekt um einen Rang bis maximal fünf. Die Seltenheit wird pro Angebot neu bestimmt. Zusatzeffekte bleiben bis zum Ende der Partie aktiv und lassen sich kombinieren. Unter **Esc** siehst du die gesammelten Zusatzeffekte und ihre Anzahl.
+
+| Seltenheit | Grundchance | Beispiel für Hartkern | Schaden einer gefundenen Waffe |
+|---|---:|---|---:|
+| Gewöhnlich | 55 % | +12 % Grundschaden | +0 % |
+| Selten | 30 % | Zusätzlich 2 Schuss Reserve je Kopf-Kill | +10 % |
+| Episch | 12 % | Zusätzlich 25 % Schaden gegen Ziele unter 35 % Leben | +20 % |
+| Legendär | 3 % | Kopf-Kills verursachen zusätzlich 50 Schaden im Umkreis von 4 m | +35 % |
+
+Nach Runde 1 und jeder fünften Runde ist mindestens ein Angebot selten oder besser. Pro fünf geschafften Runden wandert ein Prozentpunkt von gewöhnlich zu legendär, bis höchstens 9 % legendär erreicht sind. Es gibt 18 Zusatzeffekte. Bei ausgeschöpften Rängen bieten Versorgungskarten sofortige Boni.
+
+![Augmente vor dem Beginn der fünften Welle](output/Augmente.png)
+
+**Alle fünf Wellen erhalten Zombies und Bosse einen weiteren Bonus bis zum Ende der Partie.** In der Auswahl siehst du den nächsten Bonus. [Neben der Rundenzahl](output/Gefahr.png) und im Pausenmenü stehen die bisherigen Gesamtwerte. Im Koop sind sie für das ganze Team gleich, auch nach einem Wiedereinstieg.
+
+| Zombie-Bonus | Pro Stufe |
+|---|---|
+| Panzerhaut | +20 % Leben |
+| Jagdtrieb | +8 % Lauftempo |
+| Blutrausch | +12 % Schaden |
+| Raserei | +10 % Schlagtempo |
+
+Die Reihenfolge hängt von der Partie ab. In Welle 20 ist jeder Bonus einmal aktiv, in Welle 40 zweimal. Gleiche Boni addieren sich. Nach Welle 80 bleiben Lauftempo und Schlagtempo bei +32 % und +40 %. Alle fünf Wellen steigen dann abwechselnd Leben und Schaden.
+
+Ein normaler Nahkampftreffer kostet anfangs **22 LP**, ein Boss-Schlag 32 LP. Der Schlagabstand beträgt anfangs rund 0,9 Sekunden. Nach einem Treffer schützt dich das Spiel 0,34 Sekunden vor weiterem Schaden. Ohne Perks und Karten setzt die Regeneration nach vier Sekunden ein und heilt 8 LP pro Sekunde.
+
+**Abschüsse heilen zusammen höchstens 6 LP pro Sekunde.** Pro Rang bringt Adrenalin 1 LP je Abschuss. Der passende Zusatzeffekt heilt bei einem Kopf-Kill 2 LP oder bei einem Messerkill 4 LP. Heilung durch Dash und Schockwelle zählt separat. Pro Aktivierung gibt es mit den entsprechenden Augmenten 3 LP je Dash-Rang (maximal 8) oder 8 LP je Schockwellen-Rang (maximal 20).
+
+Die erste Elementkarte verstärkt deine Schockwelle. Frost macht Gegner verwundbar, Feuer setzt sie in Brand, Blitz trifft die ganze Gruppe, Druck stößt stärker zurück und Metall ist besonders wirksam gegen Bosse. Weitere Elementränge verstärken diese Wirkung. Stimmt das Schmiedeelement mit deinem gewählten Element überein, lädt die Infusion mit Elementkarte 15 % schneller.
 
 ### Waffen-Editor (Gunsmith) & Waffen-Levelsystem
 Im **Waffen-Editor** kannst du alle 32 Waffen drehen und zoomen. Abschüsse geben der verwendeten Waffe dauerhaft XP bis **Level 100**. Alte XP und Freischaltungen bleiben erhalten. Es gibt sechs Plätze für Visier, Mündung, Unterlauf, Magazin, Griff oder Schaft und Munition.
@@ -109,6 +136,13 @@ Eine Niederlage oder **Pause → Partie abrechnen** zahlt zwei Marken je überle
 - **Waffenklassen** erhalten pro Rang 4 % mehr Schaden.
 - **Perks** erhalten individuelle Verbesserungen. Sie wirken, sobald du das jeweilige Getränk in einer Partie kaufst.
 - **Elemente** werden pro Rang 10 % stärker. Die Verbesserung wirkt mit der entsprechenden Schmiedeinfusion.
+- **Einsatz** bietet vier Verbesserungen. Jeder Rang bringt je nach Auswahl 50 zusätzliche Startpunkte, 5 Start-LP, 5 % mehr Munitionsreserve oder 4 % kürzere Dash-Abklingzeit.
+
+Unter **Karriere & Upgrades → Aufgaben** siehst du [Rekorde, Erfolge und Tarnungen](output/Karriere.png). Für 50 Abschüsse und 15 Kopf-Kills gibt es täglich 6 und 4 Marken. Für 30 überlebte Wellen und zwei eigene Bossabschüsse gibt es wöchentlich 20 und 12 Marken. Es zählt die Abrechnung bei Schichtende. Jede Aufgabe zahlt einmal pro Zeitraum aus. Der Tag wechselt um 00 Uhr UTC, die Woche am Montag.
+
+50 Abschüsse in einer Partie schalten **Gletscher** frei, ein Bossabschuss **Glut**. Du kannst im Waffen-Editor die Tarnung aller ungeschmiedeten Waffen wechseln. Beim Schmieden übernimmt der gewählte Pack-a-Punch-Skin.
+
+**Prestige I** ist freiwillig und einmalig ab zehn gekauften Rängen möglich. Die [Vorschau](output/Prestige.png) zeigt vor der Bestätigung, was sich ändert. Du erhältst die Tarnung **Goldader** und setzt alle gekauften Ränge ohne Rückzahlung zurück. Übrige Marken, Waffen-EP, Aufsätze, Startwaffen, Erfolge, Aufgaben, Einstellungen und Rekorde bleiben erhalten. Vor der ersten Übernahme eines älteren Profils legt das Spiel eine separate Kopie `profil.cfg.vor-phase4` an.
 
 Frost und Feuer breiten sich vom Einschlag aus, auch bei einem tödlichen Treffer. Wände blockieren die Ausbreitung. Die Zahlen in der Tabelle gelten für die Schmiedestufen 1, 10 und 20.
 
@@ -120,9 +154,9 @@ Frost und Feuer breiten sich vom Einschlag aus, auch bei einem tödlichen Treffe
 | Druck | Alle im Radius | Unterbricht reguläre Nahkampfangriffe und verursacht Flächenschaden an Nachbarn. |
 | Metall | 1 / 2 / 3 weitere | Durchschlägt Gegner in einer Linie. |
 
-Die Schmiedeeffekte teilen sich eine Abklingzeit. Nach einem Treffer beträgt sie für Frost und Metall 2 Sekunden, für Feuer 2,5, für Blitz 3 und für Druck 3,5 Sekunden. Der Balken unter dem Element zeigt die Bereitschaft an. Waffenwechsel setzen die Wartezeit nicht zurück. Die Elementkarten der laufenden Partie wirken unabhängig davon.
+Die Schmiedeeffekte teilen sich eine Abklingzeit. Ohne Augmente beträgt sie für Frost und Metall 2 Sekunden, für Feuer 2,5, für Blitz 3 und für Druck 3,5 Sekunden. Der Balken unter dem Element zeigt die Bereitschaft an. Waffenwechsel setzen die Wartezeit nicht zurück.
 
-![Dauerhafte Verbesserungen](output/Marken.png)
+![Aufgaben, Tarnungen und Bestwerte](output/Karriere.png)
 
 ### Eigene Musik (MP3-Player)
 Du kannst im Hauptmenü und im Spiel deine **eigenen `.mp3`-Dateien** abspielen — einfach neben `Nachtschicht.exe` in `music/` ablegen (Ordner und `LIESMICH.txt` werden automatisch angelegt):
@@ -191,6 +225,8 @@ Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin 
 
 ## Waffen und Mystery Box
 
+Die Startwaffe ist gewöhnlich. Bei Wandwaffen bleibt die Seltenheit für die ganze Partie gleich. Die Mystery Box würfelt sie bei jeder Ziehung neu und bietet bessere Chancen auf legendäre Waffen. Die Anzeige zeigt vor der Übernahme die Qualität und den Schadensbonus. Der Bonus multipliziert den Waffenschaden inklusive Aufsätzen, Klassenbonus und Schmiedestufen. Beim Schmieden und Wechseln der Infusion bleibt er erhalten.
+
 Die [Mystery Box](output/Mystery-Box.png) steht in Nuketown in der Feuerwache (08), in Frostwacht und im Hafen in Raum 14. Eine Ziehung kostet 950 Punkte (auch ohne Strom). `E` öffnet die Truhe; die gezogene Waffe schwebt 12 Sekunden darüber und kann mit `E` übernommen werden. Sie zieht aus den Langwaffen, die in dieser Partie an keiner Wand hängen und die du noch nicht trägst.
 
 [Wandkauf](output/Wandkauf.png) · [Getränkeautomat](output/Getraenkeautomat.png) · [Schrotflinte](output/Schrotflinte.png) · [Sturmgewehr](output/Sturmgewehr.png) · [Zielfernrohr](output/Zielfernrohr.png) · [Einstieg](output/Einstieg.png)
@@ -201,7 +237,8 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 
 | Datei | Aufgabe |
 |---|---|
-| career.gd | Marken, Upgraderänge, Abrechnung und Speicherung |
+| career.gd | Marken, Upgraderänge, Aufgaben, Rekorde, Prestige und Profilsicherung |
+| augments.gd | Seltenheiten von Waffen und Karten, Zusatzeffekte und Elementboni |
 | game.gd | Eingaben, Kampf, Rundenwechsel, Waffen-EP, Musik-Sync, Profil und Integrationstest |
 | controls.gd | Konfigurierbare Tastatur- und Maustasten, Empfindlichkeit und Zielfaktor |
 | rules.gd | Waffenwerte, Schmiedestufen, Karten, Elemente, Runden und Bosse |
@@ -240,7 +277,7 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 
 ```powershell
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht -- --verify
-foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3') {
+foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3', 'phase4') {
     & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --script "../tests/$test.gd" -- --verify
     if ($LASTEXITCODE -ne 0) { throw "$test fehlgeschlagen" }
 }

@@ -32,7 +32,7 @@ Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
 Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
 Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
 Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
-Alle Spieler brauchen Koop-Protokoll 6. Beim Ausstieg des Hosts endet die Partie.
+Alle Spieler brauchen Koop-Protokoll 8. Beim Ausstieg des Hosts endet die Partie.
 Verbindung verloren? Lass das Spiel offen. Im Kampf und bei der Kartenwahl
 versucht es bis zu 60 Sekunden, dich wieder mit deiner Gruppe zu verbinden.
 Waffen, Munition, Perks und Punkte bleiben erhalten. Die Gruppe spielt weiter.
@@ -198,6 +198,46 @@ DIE ERSTEN RUNDEN
 5. Jede überlebte Runde bringt eine von drei Karten. Nach deiner Wahl
    startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.
 
+AUGMENTE UND GEFAHREN
+Jedes Augment erhöht den Grundeffekt um einen Rang bis höchstens fünf.
+Seltene, epische und legendäre Karten bringen zusätzlich einen eigenen
+Effekt. Bei Hartkern geben seltene Karten zum Beispiel Reservemunition
+für Kopf-Kills. Epische erhöhen den Schaden gegen angeschlagene Gegner,
+legendäre lassen Kopf-Kills weitere Gegner im Umkreis treffen.
+Esc zeigt alle aktiven Zusatzeffekte. Nach Runde 1 und jeder fünften
+Runde erscheint mindestens eine seltene oder bessere Karte.
+
+Alle fünf Runden erhalten Zombies und Bosse einen zusätzlichen Bonus.
+Alle Boni bleiben bis Schichtende aktiv. Gleiche Boni addieren sich.
+Die Kartenwahl kündigt den nächsten Bonus an. Esc zeigt die Gesamtwerte.
+Panzerhaut      +20 % Leben
+Jagdtrieb       +8 % Lauftempo
+Blutrausch      +12 % Schaden
+Raserei         +10 % Schlagtempo
+In Runde 20 ist jeder Bonus einmal aktiv, in Runde 40 zweimal.
+Ab Runde 80 sind beide Tempoboni auf vier Stufen begrenzt. Danach
+steigen alle fünf Runden abwechselnd Leben und Schaden.
+
+Ein normaler Schlag kostet anfangs 22 LP, ein Boss-Schlag 32 LP.
+Zwischen zwei Schlägen liegen anfangs rund 0,9 Sekunden.
+Die natürliche Heilung beginnt nach vier Sekunden mit 8 LP pro Sekunde.
+Adrenalin heilt 1 LP pro Rang und Abschuss. Mit den passenden Augmenten
+heilt ein Kopf-Kill 2 LP und ein Messerkill 4 LP je Rang. Zusammen heilen
+alle Abschüsse maximal 6 LP pro Sekunde. Dash heilt mit Augment 3 LP je
+Rang (maximal 8), die Schockwelle 8 LP je Rang (maximal 20).
+
+Eine Elementkarte verstärkt deine Schockwelle. Frost macht verwundbar,
+Feuer entzündet, Blitz trifft die Gruppe, Druck stößt stärker zurück
+und Metall trifft Bosse besonders hart. Mit passender Infusion lädt
+der Schmiedeeffekt 15 % schneller.
+
+WAFFENFUNDE
+Die Startwaffe ist gewöhnlich. Seltene Waffen verursachen 10 % mehr
+Schaden, epische 20 % und legendäre 35 %. Die Anzeige zeigt den Bonus
+vor der Übernahme. Die Qualität jeder Wandwaffe bleibt pro Partie fest.
+Die Mystery Box würfelt bei jeder Ziehung neu. Die Qualität bleibt beim
+Schmieden erhalten und wirkt zusammen mit Aufsätzen und Klassenboni.
+
 WAFFEN-EDITOR
 Abschüsse geben der Waffe XP bis Level 100. Wähle im Editor eine Waffe und
 dann einen der sechs Aufsatzplätze. Deine Auswahl bleibt gespeichert.
@@ -215,13 +255,31 @@ und Meisterladung (100).
 MARKEN UND UPGRADES
 Bei einer Niederlage oder über Pause → Partie abrechnen erhältst du
 2 Marken pro überlebter Runde und 1 Marke je 10 Abschüsse. Du kannst sie
-direkt nach der Partie oder im Hauptmenü unter Upgrades ausgeben.
-Jeder der 18 Bereiche hat fünf dauerhafte Ränge. Sie kosten nacheinander
+direkt nach der Partie oder im Hauptmenü unter Karriere & Upgrades ausgeben.
+Jeder der 22 Bereiche hat fünf dauerhafte Ränge. Sie kosten nacheinander
 6, 14, 28, 45 und 75 Marken. Wähle den Preis, um einen Rang zu kaufen.
 
 Für Waffenklassen gibt es 4 % mehr Schaden pro Rang. Verbesserungen für
 Perks wirken, sobald du das Getränk in der Partie kaufst. Elementränge
 verstärken den jeweiligen Schmiedeeffekt um 10 % pro Rang.
+Unter Einsatz verbesserst du Startpunkte, Leben, Reserve und Dash.
+
+AUFGABEN, TARNUNGEN UND PRESTIGE
+Unter Karriere & Upgrades → Aufgaben siehst du deine Rekorde und Ziele.
+Täglich gibt es 6 Marken für 50 Abschüsse und 4 für 15 Kopf-Kills.
+Wöchentlich gibt es 20 Marken für 30 überlebte Runden und 12 für zwei
+Bossabschüsse. Die Abrechnung erfolgt bei Schichtende. Jeder Auftrag
+zahlt einmal je Zeitraum. Der Tag wechselt um 00 Uhr UTC, die Woche
+am Montag. 50 Abschüsse in einer Partie schalten Gletscher frei,
+ein Bossabschuss Glut. Wechsle die Tarnung unter Aufgaben oder im
+Waffen-Editor. Geschmiedete Waffen verwenden ihren Pack-a-Punch-Skin.
+
+Prestige I ist ab zehn gekauften Rängen einmalig möglich. Nach der
+Bestätigung werden alle Upgraderänge ohne Rückzahlung auf null gesetzt.
+Du erhältst die Tarnung Goldader. Übrige Marken, Waffen-EP, Aufsätze,
+Startwaffen, Erfolge, Tarnungen, Aufträge, Einstellungen und Rekorde
+bleiben erhalten. Die erste Übernahme eines älteren Profils legt eine
+separate Sicherung unter profil.cfg.vor-phase4 an.
 
 RESONANZSCHMIEDE
 T zeigt das nächste Element an. Mit E kaufst du die angezeigte Stufe und
