@@ -1,5 +1,6 @@
 extends Control
 const Party=preload("res://coop_ui.gd")
+const PingUI=preload("res://ping_ui.gd")
 const R=preload("res://rules.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Dispenser=preload("res://dispenser.gd")
@@ -374,16 +375,16 @@ func bindings(g):
 	slider(663,"aim","Faktor beim Zielen",ctrl.aim,1.5,t)
 	for i in ctrl.DEFAULTS.size():
 		var action=ctrl.DEFAULTS.keys()[i]
-		var x=80+583*int(i>=12)
-		var y=192+(i%12)*32
-		var r=Rect2(x,y,501,31)
+		var x=80+583*int(i>=13)
+		var y=192+(i%13)*30
+		var r=Rect2(x,y,501,29)
 		var focus=buttons.size()==g.pad_index if g.pad_index>=0 else r.has_point(get_local_mouse_position())
 		var capture=ctrl.capture==action
-		if capture or focus: rect(x,y,501,31,t.bg_hi)
-		rect(x,y+31,501,1,t.border_dim)
-		txt(x+10,y+23,ctrl.NAMES[action],17,t.text)
+		if capture or focus: rect(x,y,501,29,t.bg_hi)
+		rect(x,y+29,501,1,t.border_dim)
+		txt(x+10,y+21,ctrl.NAMES[action],17,t.text)
 		var label="Taste drücken …" if capture else ctrl.label(action)
-		txt(x+485,y+23,label,16,t.accent2 if capture else t.accent,mono,1)
+		txt(x+485,y+21,label,16,t.accent2 if capture else t.accent,mono,1)
 		buttons.append([r,"bind/"+action])
 	txt(80,605,"Esc bricht die Eingabe ab" if ctrl.capture!="" else (ctrl.note if ctrl.note!="" else "Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht."),16,t.muted)
 	btn(80,622,237,48,"Zurück","return",true)
@@ -668,6 +669,7 @@ func draw_map(g):
 			if yard.gates.has(key):
 				draw_circle(p,7,INK)
 				draw_circle(p,4.7,t.accent if g.winter and key in yard.LIFTS else t.muted)
+	PingUI.draw(self,g,true)
 	var actor=projected(Vector2(g.body.position.x,g.body.position.z))
 	var forward=Vector2(-sin(g.body.rotation.y),-cos(g.body.rotation.y))
 	draw_circle(actor,9,INK)
@@ -992,6 +994,7 @@ func gameplay(g):
 			draw_rect(Rect2(i*5,i*5,1280-10*i,720-10*i),Color(0.82,0.08,0.02,(14-i)*0.041*(g.hurt_time-2.8)),false,5)
 	var w=g.gun()
 	counters(g,w)
+	PingUI.draw(self,g)
 	for h in g.yard.arrivals.hatches:
 		if not h.reserved or h.room!=g.last_room: continue
 		var local=g.body.to_local(h.p)
@@ -1336,11 +1339,21 @@ func _draw():
 		Party.lobby(self,g.coop,t)
 		return
 	if g.state=="fight":
-		if not g.coop.playing or g.coop.alive(g.coop.me): gameplay(g)
+		if g.coop.playing and (g.controls.held("team") or g.coop.test_board):
+			Party.scoreboard(self,g.coop,t)
+			return
+		if not g.coop.playing or g.coop.alive(g.coop.me):
+			gameplay(g)
+			if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map: return
 		if g.coop.playing: Party.overlay(self,g.coop,t)
 		draw_fps_badge(g,t)
 		return
 	rect(0,0,1280,720,t.overlay)
+	if g.state=="reconnect":
+		txt(640,319,"VERBINDUNG UNTERBROCHEN",42,t.text,heading,.5)
+		txt(640,366,"Erneuter Verbindungsversuch   ·   %d s"%maxi(0,ceili(g.coop.recovery.until-g.coop.clock)),20,t.accent,mono,.5)
+		txt(640,415,"Esc   /   Versuch abbrechen und abrechnen",17,t.muted,mono,.5)
+		return
 	if g.state in ["waiting","loading"]:
 		var title="Warte auf das Team   ·   %d s"%maxi(0,ceili(g.coop.draft_left)) if g.state=="waiting" else "Einsatz wird vorbereitet …"
 		txt(640,345,title,36,t.text,heading,.5)
@@ -1362,9 +1375,11 @@ func _draw():
 			txt(84,158,"DIE NACHT ÜBERLEBEN",52,t.text,heading)
 			var c=g.controls
 			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint einmal drücken, 1,15 s bis zum nächsten Slide"],[c.label("dash")+"  /  "+c.label("pulse"),"Dash in Laufrichtung, Schockwelle gegen nahe Gegner"],[c.label("jump"),"Slide-Jump im Rutschen, für Hops bei Landung neu drücken"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Element an der Schmiede wählen, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc / "+c.label("fullscreen")+" / F3 / F4","Pause, Vollbild, FPS-Anzeige, Testmodus"]]
+			rows.insert(8,[c.label("ping")+"  /  Steuerkreuz rechts","Ziel markieren, erneut markieren zum Entfernen"])
+			rows.insert(9,[c.label("team"),"Im Koop für Teamübersicht und Ping halten"])
 			for i in rows.size():
-				txt(86,201+i*31,rows[i][0],17,t.accent2,mono)
-				txt(430,201+i*31,rows[i][1],18,t.text)
+				txt(86,201+i*28,rows[i][0],17,t.accent2,mono)
+				txt(430,201+i*28,rows[i][1],18,t.text)
 			txt(86,522,"Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",18,t.text)
 			txt(86,554,"Halte die Kartentaste, um offene Wege, Strom und Stationen zu finden.",17,t.muted)
 			txt(86,583,"Pistolen erhalten Akimbo ab Level 12. Nach der Partie kaufst du mit Marken dauerhafte Upgrades.",17,t.accent2)

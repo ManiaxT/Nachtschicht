@@ -164,15 +164,15 @@ const THREAD="b8aa84"
 
 # A rigid forearm baked into a glove swings through the camera when a gun
 # rolls. Keep the elbow below the viewport and rotate at the wrist instead.
-static func joint_sleeve(hand,wrist,left):
-	var key="wrist sleeve/"+str(left)
+static func joint_sleeve(hand,wrist,left,fabric):
+	var key="wrist sleeve/"+str(left)+fabric
 	var m=H.new()
-	if not H.cache.has(key): tactical_cuff(m,Vector3.ZERO,I,.72,left)
+	if not H.cache.has(key): tactical_cuff(m,Vector3.ZERO,I,.72,left,true,fabric)
 	var sleeve_node=m.attach(hand,key)
 	sleeve_node.name="Forearm"
 	sleeve_node.position=wrist
 
-static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
+static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true,fabric="605f49"):
 	# Smooth-lofted combat sleeve with natural forearm anatomy and gentle cloth folds.
 	var rows=42
 	var cols=28
@@ -193,7 +193,7 @@ static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true):
 			var r=rad+fold+gather+crease+.0028*sin(3.*a+1.4*t)*sin(t*PI)
 			ring.append(wrist+b*Vector3(cos(a)*r,sin(a)*r*.92,distance))
 		rings.append(ring)
-	m.ink("605f49",H.FATIGUES)
+	m.ink(fabric,H.FATIGUES)
 	m.smooth_loft(rings)
 	# Subtle tailored double-stitched sleeve seams flush with the fabric.
 	for j in range(rings.size()-1):
@@ -378,7 +378,7 @@ static func knuckle_panel(m,p,b,width):
 	for j in range(10):
 		m.box(p+b.x*((j-4.5)*width*.076)-b.y*.0135+b.z*.0042,Vector3(width*.036,.0008,.0008),THREAD,H.CLOTH,.0003,b)
 
-static func firing_hand(parent,g,full_arm=true):
+static func firing_hand(parent,g,full_arm=true,fabric="605f49"):
 	var classic=g.style in ["pump","double_barrel","kar98"]
 	var pdw=g.style=="p90"
 	var key=("grip/" if full_arm else "glove/")+("pdw" if pdw else ("sidearm" if g.group==0 else "standard"))
@@ -408,7 +408,7 @@ static func firing_hand(parent,g,full_arm=true):
 		digit(m,[Vector3(.016,-.087,.057),Vector3(.001,-.070,.044),Vector3(-.015,-.057,.029),Vector3(-.024,-.054,.008),Vector3(-.030,-.060,-.011)],.0135,[.024,.022,.017,.013,.011],rig)
 	var node=rig.attach(m,parent,key) if rig else m.attach(parent,key)
 	node.name="TriggerHand"
-	if full_arm: joint_sleeve(node,Vector3(.033,-.099,.07),false)
+	if full_arm: joint_sleeve(node,Vector3(.033,-.099,.07),false,fabric)
 	if pdw: node.position=Vector3(0,-.009,-.114)
 	elif classic: node.position=Vector3(0,.006,.014)
 	elif g.group==0: node.position=Pistol.GRIP
@@ -440,7 +440,7 @@ static func support_contact(g,mount,under):
 		"railgun": p.y=-.014
 	return p
 
-static func support_hand(parent,g,mount,under,full_arm=true):
+static func support_hand(parent,g,mount,under,full_arm=true,fabric="605f49"):
 	var sidearm=g.group==0
 	var vertical=not sidearm and under==2
 	var angled=not sidearm and under==1
@@ -511,7 +511,7 @@ static func support_hand(parent,g,mount,under,full_arm=true):
 	hand.position=Pistol.SUPPORT if sidearm else Vector3(0,contact.y,contact.z)
 	hand.set_meta("grip_radius",contact.x)
 	var joint=Vector3(-.043 if sidearm else -.032,-.064,.047) if sidearm or vertical else Vector3(-contact.x-.039,-.041,.062)
-	if full_arm: joint_sleeve(hand,joint,not sidearm)
+	if full_arm: joint_sleeve(hand,joint,not sidearm,fabric)
 	return hand.position+joint
 
 static func hip_position(g):
@@ -531,7 +531,7 @@ static func base_hip(g):
 		5: return Vector3(.217,-.164,-.339)
 		_: return Vector3(.214,-.16,-.33)
 
-static func model(parent,g,display=false):
+static func model(parent,g,display=false,fabric="605f49"):
 	var root=pivot(parent)
 	var bolt=pivot(root)
 	var pump=pivot(root)
@@ -602,7 +602,7 @@ static func model(parent,g,display=false):
 			piece.set_instance_shader_parameter("resonance",Vector3(color.r,color.g,color.b))
 	if display: return root
 	var ub_id=int(atts.get("underbarrel",0))
-	firing_hand(root,g)
+	firing_hand(root,g,true,fabric)
 	if g.group==0:
 		var f_bot=-.038 if spec.style=="deagle" else -.034
 		var p_ub_z=(-.106+(-g.length+.010))*.5
@@ -613,11 +613,11 @@ static func model(parent,g,display=false):
 		if spec.style!="revolver":
 			var sx=-.0206 if spec.style=="deagle" else (-.0156 if spec.style=="m1911" else -.0176)
 			H.lettering(bolt,Vector3(sx,.006,-g.length*.52),g.name.to_upper()+" / N-%02d"%(g.id+1),"c5bca4",.000090,"mono",Basis(U,-PI/2))
-		if not g.akimbo: support_hand(root,g,Vector3.ZERO,ub_id)
+		if not g.akimbo: support_hand(root,g,Vector3.ZERO,ub_id,true,fabric)
 	else:
 		var mount=mounts[g.id]
 		var forward=pump if spec.style in ["pump","ksg","double_barrel"] else root
-		support_hand(forward,g,mount,ub_id)
+		support_hand(forward,g,mount,ub_id,true,fabric)
 		if ub_id==3: laser_beam(pump if spec.style=="double_barrel" else root,Vector3(mount.x+.012,.016,mount.z-.04),5.5)
 		var serial=H.lettering(root,Vector3(-.0245,-.016,-.156),g.name.to_upper()+" • %03d"%(g.id+1),"c3b699",.000105,"mono",Basis(U,-PI/2))
 		serial.visibility_range_end=1.

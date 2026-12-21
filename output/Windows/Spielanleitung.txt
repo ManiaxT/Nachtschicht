@@ -32,7 +32,22 @@ Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
 Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
 Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
 Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
-Keine laufenden Partien betreten. Beim Ausstieg des Hosts endet die Partie.
+Alle Spieler brauchen Koop-Protokoll 6. Beim Ausstieg des Hosts endet die Partie.
+Verbindung verloren? Lass das Spiel offen. Im Kampf und bei der Kartenwahl
+versucht es bis zu 60 Sekunden, dich wieder mit deiner Gruppe zu verbinden.
+Waffen, Munition, Perks und Punkte bleiben erhalten. Die Gruppe spielt weiter.
+Esc bricht den Versuch ab und rechnet die Partie ab. Nach einem Neustart
+oder freiwilligen Ausstieg kannst du erst in der nächsten Partie mitspielen.
+Die Zahl der Gegner und die Bossleben passen sich zu Beginn jeder Welle an
+die Zahl der verbundenen Spieler an.
+
+ZIELE MARKIEREN
+Ziele auf einen Gegner, einen Wandkauf, einen Automaten oder einen Ort und
+drücke die mittlere Maustaste. Im Koop sehen alle Ziel, Entfernung und
+Absender. Die Markierung erscheint auch auf der Karte. Gegner-Pings folgen
+dem Ziel und verschwinden bei seinem Tod. Ein Ping bleibt maximal sechs
+Sekunden. Nach einer Sekunde kannst du ein neues Ziel wählen oder dasselbe
+erneut markieren, um deinen Ping zu entfernen.
 
 FROSTWACHT
 Du startest im Burghof. Die Rampe unter dem goldenen Stern führt zum Torhaus.
@@ -43,7 +58,7 @@ Seiten des Brunnens und die breiten Brücken, um Verfolger abzuschütteln.
 Bei Strom öffnen sich zwei Netztore zwischen Galerie und Ostturm sowie
 zwischen Gruft und Eiskeller. Der Plan zeigt Netztore in Orange und
 käufliche Tore in Grau. Der Pfeil zeigt deinen Standort und die Blickrichtung.
-Tab zeigt Wege und Stationsnamen.
+M zeigt Wege und Stationsnamen.
 Frostwacht.png zeigt den Festungsplan, Anlagenplan.png ein Hafenbeispiel.
 
 NUKETOWN
@@ -54,7 +69,7 @@ die Mystery Box. Für jedes dieser beiden Tore brauchst du 950 Punkte.
 Beide Häuser haben eine Innentreppe im hinteren Teil des Erdgeschosses.
 Oben kannst du aus den offenen Fenstern springen oder über die Außentreppe
 in den Garten laufen. Spring hinten oder seitlich auf die Ladefläche des
-roten Lasters. Auch Zombies können hinaufklettern. Tab zeigt den
+roten Lasters. Auch Zombies können hinaufklettern. M zeigt den
 Lageplan mit den Treppen in Gelb. Du findest ihn auch in Nuketown.png.
 
 STEUERUNG ANPASSEN
@@ -73,6 +88,7 @@ C oder Strg        Während des Sprints rutschen
 Maus               Umsehen
 Linke Maustaste    Schießen oder Messerhieb
 Rechte Maustaste   Zielen oder Messerstich
+Mittlere Maustaste Ziel markieren oder eigene Markierung entfernen
 R                  Nachladen
 I                  Waffe inspizieren oder die Inspektion beenden
 F                  Schneller Messerhieb, anschließend zurück zur Waffe
@@ -82,7 +98,8 @@ G                  Schockwelle
 X oder Mausrad     Waffe wechseln
 1 und 2            Waffenplatz wählen
 E                  Schott öffnen, kaufen oder Gerät benutzen
-Tab halten         Plan der Anlage, das Spiel läuft weiter
+M halten           Plan der Anlage, das Spiel läuft weiter
+Tab halten         Koop-Teamübersicht mit Abschüssen, Schaden, Rettungen und Ping
 T                  Element an der Resonanzschmiede wählen
 1, 2 und 3         Karte nach einer Runde wählen
 Esc                Pause, Grafik-, Maus- und Tonoptionen oder Auswahl abbrechen
@@ -93,7 +110,7 @@ Linker und rechter Stick für Bewegung und Blickrichtung. RT feuert, LT zielt.
 LB sprintet, B im Sprint löst den Rutscher aus. RB löst einen schnellen Hieb aus.
 Drücke den linken Stick für jeden Sprung einmal.
 Drücke den rechten Stick für den Dash, Steuerkreuz oben für die Schockwelle.
-Steuerkreuz links inspiziert die Waffe.
+Steuerkreuz links inspiziert die Waffe. Steuerkreuz rechts markiert ein Ziel.
 Steuerkreuz unten zieht das Messer. RT schlägt zu, LT sticht zu.
 X lädt nach, Y wechselt die Waffe. A benutzt Geräte und kauft direkt.
 An der Schmiede wählst du mit Steuerkreuz rechts das Element. A kauft die Stufe.
@@ -153,12 +170,12 @@ DIE ERSTEN RUNDEN
    Die HK MP5 kostet im Startraum 10 genau 750 Punkte. Die Remington 870 für 1.000 Punkte
    hängt in Nuketown in Gebiet 07, sonst in Raum 13. Sechs weitere Waffen wechseln
    je Partie. Jeder Wandkauf liegt in einem anderen Raum. Die sechs Automaten
-   findest du in Räumen ohne Waffenwand. Tab zeigt dir die Verteilung.
+   findest du in Räumen ohne Waffenwand. M zeigt dir die Verteilung.
    Halte die linke Maustaste für Dauerfeuer gedrückt.
    Die passende Waffenwand füllt die Reserve für 200 Punkte auf. Die beiden
    Munitionskisten stehen in Nuketown im West- und Ostgarten, sonst in Raum
    08 und 09. Pistolenmunition kostet 200 Punkte, andere Munition 400.
-   Mit Tab findest du Waffen und Kisten auf dem Plan.
+   Mit M findest du Waffen und Kisten auf dem Plan.
    Die Mystery Box steht in Nuketown in der Feuerwache (08), sonst in Raum 14.
    Öffne sie für 950 Punkte mit E. Sie funktioniert auch ohne Strom und
    zieht eine Langwaffe, die du noch nicht hast und die in dieser Partie
@@ -176,7 +193,7 @@ DIE ERSTEN RUNDEN
    Die Pulslinie zeigt Regeneration, das Kreuz Vitalität und der Pfeil
    nach oben Selbstrettung an.
 4. Nach dem Einschalten des Stroms kannst du an der Resonanzschmiede deine
-   aktive Waffe aufwerten. Halte Tab gedrückt und suche nach „Schmiede“. In
+   aktive Waffe aufwerten. Halte M gedrückt und suche nach „Schmiede“. In
    Frostwacht stehen die beiden Geräte in der Schmiede und in der Zisterne.
 5. Jede überlebte Runde bringt eine von drei Karten. Nach deiner Wahl
    startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.

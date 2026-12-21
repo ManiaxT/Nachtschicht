@@ -186,6 +186,7 @@ func build(y,face):
 	var shape=CollisionShape3D.new()
 	shape.shape=BoxShape3D.new()
 	shape.shape.size=Vector3(2.455,1.18,1.144)
+	shape.set_meta("ping",["station","Mystery Box"])
 	shape.transform=transform*Transform3D(I,U*.59)
 	y.solid_body.add_child(shape)
 	var m=H.new()

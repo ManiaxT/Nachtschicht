@@ -6,7 +6,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 ## Aktueller Stand
 
-**Phase 1 und 2 sind abgeschlossen.** Alle 32 Waffen haben Nachladeprofile und eine Inspektion. Die Infizierten reagieren auf Treffer an einzelnen Gliedmaßen. Zünder und Echogeber kündigen ihre Angriffe mit einem Warnkreis an. Als Nächstes folgt die Verbindungsstabilität im Koop.
+**Die Funktionen der Phasen 1 bis 3 sind umgesetzt.** Koop-Protokoll 6 bringt die Teamübersicht und den automatischen Wiedereinstieg. Die lokalen Tests liefen mit bis zu vier Instanzen. Für die Abnahme von Phase 3 fehlen noch die Partien auf getrennten PCs im LAN und über Hamachi.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -127,15 +127,24 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 ## 3. Koop und Verbindungsstabilität
 
 - [x] Nachladefortschritt, eingesetztes Magazin, leere Waffe, Sprint und Inspektion an das Mitspielermodell übertragen.
-- [ ] Nachladen, Waffenwechsel, Messer und Schüsse für Mitspieler mit Startzeit, Waffe und Abbruch synchronisieren. Der Host entscheidet über spielrelevante Ergebnisse.
-- [ ] Helm, Kleidung und Ausrüstungsfarben pro Profil wählbar machen. Teamfarben und Namensschilder lesbar halten.
-- [ ] Kontextabhängige Markierungen für Gegner, Waffen, Automaten und Orte mit kurzer Lebensdauer und begrenzter Wiederholrate ergänzen.
-- [ ] Über die frei belegbare Taste Tab eine kompakte Übersicht mit Abschüssen, Schaden, Wiederbelebungen und Verbindungsqualität zeigen.
-- [ ] Getrennte Gäste wieder in die laufende Sitzung aufnehmen. Der Host stellt Ausrüstung, Punkte und Zustand wieder her. Beim Beenden durch den Host die Runde sauber abrechnen.
-- [ ] Gegnerzahl, gleichzeitig aktive Zombies und Bossleben für ein bis vier Spieler abstimmen. Änderungen der Gruppengröße zur nächsten Welle berücksichtigen.
+- [x] Nachladen, Waffenwechsel, Messer und Schüsse für Mitspieler mit Startzeit, Waffe und Abbruch synchronisieren. Der Host prüft Treffer und berechnet Schaden und Abschüsse.
+- [x] Unter **Koop → Mein Outfit** drei Helme, drei Anzüge und fünf Ausrüstungsfarben pro Profil anbieten. Die Ärmel in der Ego-Perspektive passen zur Kleidung. Teamfarben und Namensschilder bleiben unabhängig vom Outfit.
+- [x] Gegner, Waffen, Automaten und Orte per mittlerer Maustaste oder Steuerkreuz rechts markieren. Pro Spieler bleibt ein Ping maximal sechs Sekunden sichtbar. Nach einer Sekunde kann der Spieler ihn ersetzen oder entfernen. Der Host prüft Ziel und Wiederholrate.
+- [x] Über die frei belegbare Taste Tab eine kompakte Übersicht mit Abschüssen, Schaden, Wiederbelebungen und Verbindungsqualität zeigen.
+- [x] Getrennte Gäste wieder in die laufende Sitzung aufnehmen. Der Gast behält sein Inventar und seine Punkte. Der Host stellt den Spielerplatz und die Spielwelt wieder her und liefert fehlende Transaktionen nach. Beim Beenden durch den Host die Runde sauber abrechnen.
+- [x] Gegnerzahl, gleichzeitig aktive Zombies und Bossleben für ein bis vier Spieler abstimmen. Änderungen der Gruppengröße zur nächsten Welle berücksichtigen.
 
 **Abnahme**
-Partien mit zwei, drei und vier Instanzen testen. Einen Gast während des Kampfes trennen und erneut verbinden. Inventar und Belohnungen dürfen sich nicht verdoppeln. Zusätzlich je eine Partie auf getrennten PCs im LAN und über Hamachi durchführen und Ergebnisse getrennt festhalten.
+
+- [x] Zwei lokale Instanzen auf Nuketown mit Gasttreffer, Abschuss, Vorlage, Tür, Strom, Mystery Box und Abrechnung geprüft.
+- [x] Mit drei und vier lokalen Instanzen jeweils bis zur zweiten Welle gespielt. Jede Instanz hat die Aktionen aller anderen geprüft, darunter Nachladeabbrüche durch Messerstich und Waffenwechsel sowie einhändiges Nachladen und Schüsse mit beiden Akimbo-Pistolen.
+- [x] Der [Einzeltest für Koop-Aktionen](tests/coop_actions.gd) prüft unter anderem die Treffergrenzen pro Schrotkugel, abgelaufene Schüsse und mehrfache Meldungen für dasselbe Ziel.
+- [x] Der [Ping-Test](tests/pings.gd) hat 59 Waffen- und Stationsziele auf drei Karten geprüft. Im [Koop-Test](tests/coop.gd) verschwand der Gegner-Ping des Gasts beim Abschuss auf beiden Instanzen. Vier lokale Instanzen erhielten jeweils alle vier gleichzeitig gesetzten Ortsmarkierungen.
+- [x] Im [Outfit-Test](tests/outfit.gd) die Vorschau, Speichern und Laden im Testprofil, ungültige Werte, Abbruch, Standardausstattung und die Ärmel an Waffe und Messer geprüft. Vier lokale Instanzen haben unterschiedliche Outfits einschließlich einer Änderung durch einen Gast in der Lobby korrekt übernommen.
+- [x] Im [Koop-Test](tests/coop.gd) den Gast zweimal getrennt. Beim ersten Wiedereinstieg waren Waffe, Munition, Perks, Tür, Strom, Mystery Box und Gegner korrekt. Der Gast erhielt die ausstehenden 100 Punkte einmal. Beim zweiten Wiedereinstieg nach dem Wellenwechsel blieben Geld und Inventar erhalten. Der Gast erhielt eine Karte.
+- [x] Der [Phase-3-Test](tests/phase3.gd) prüft 24 Wellenpläne, Bossleben, Paketgröße, Tastenübernahme und das Freigeben getrennter Plätze. [Teamübersicht](output/Teamuebersicht.png) und [Steuerung](output/Steuerung.png) im Spiel geprüft.
+- [ ] LAN auf getrennten PCs prüfen. Bisher nur lokale Instanzen auf einem Rechner.
+- [ ] Hamachi auf getrennten PCs prüfen. Bisher kein Test über ein virtuelles Netzwerk.
 
 ## 4. Roguelike und langfristiger Fortschritt
 

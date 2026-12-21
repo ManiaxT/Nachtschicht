@@ -300,13 +300,14 @@ func tick(g,dt):
 			g.spawn_from(h)
 		if age>=RELEASE: close(h)
 	if g.coop.playing and not g.coop.host: return
-	if clock<next_warning or g.spawn_list.size()<=waiting or g.enemies.size()+waiting>=MAX_ACTIVE: return
+	var limit=g.coop.ACTIVE[g.coop.wave_size-1] if g.coop.playing else MAX_ACTIVE
+	if clock<next_warning or g.spawn_list.size()<=waiting or g.enemies.size()+waiting>=limit: return
 	var hatch=select_hatch(g,forward)
 	if hatch==null:
 		next_warning=clock+0.15
 		return
 	warn(hatch,g)
-	next_warning=clock+maxf(0.23,0.64-0.032*g.wave)/(sqrt(g.coop.actors.size()) if g.coop.playing else 1.)
+	next_warning=clock+maxf(0.23,0.64-0.032*g.wave)/(sqrt(g.coop.wave_size) if g.coop.playing else 1.)
 
 func emerge(z,dt):
 	z.rising=maxf(0,z.rising-dt)

@@ -7,11 +7,14 @@ static var fire_mesh
 const BURN_TIME=1.8
 const FROST_BONUS=1.15
 
-static func tick(z,dt):
+static func tick(z,dt,coop=null):
 	# A card can refresh its own burn without extending the forge damage.
 	if z.ember>0. or z.fire>0.:
 		var forged=minf(dt,z.ember)*z.burn_dps
 		var card=minf(dt,z.fire)*z.get("card_dps",0.)
+		if coop:
+			coop.damage_done(z.get("fire_owner",z.get("attacker",0)),z.hp,z.hp-forged)
+			coop.damage_done(z.get("card_owner",z.get("attacker",0)),z.hp-forged,z.hp-forged-card)
 		z.hp-=forged+card
 		z.ember=maxf(0.,z.ember-dt)
 		z.fire=maxf(0.,z.fire-dt)

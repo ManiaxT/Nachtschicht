@@ -33,6 +33,7 @@ static func _dur(kind:String) -> float:
 		"headshot": return 0.19
 		"kill": return 0.15
 		"box_tick": return 0.08
+		"ping": return .27
 		"ui_deny": return 0.24
 		"draw": return 0.22
 		"case_wood","case_metal","case_stone","case_soft": return .19
@@ -103,7 +104,7 @@ func _ready():
 		"start","pain","buy","bottle","reward","level_up","power",
 		"mag_out","mag_in","rack","shell_in","knife","roar","step","groan","impact","slide",
 		"case_wood","case_metal","case_stone","case_soft",
-		"draw","box_tick","ui_deny","hatch","dash","pulse","forge"
+		"draw","box_tick","ui_deny","hatch","dash","pulse","forge","ping"
 	]
 	for kind in kinds:
 		bank[kind]=_synth(kind)
@@ -467,6 +468,9 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=sin(TAU*880.0*t)*0.34*exp(-t*14.0)
 				if t>0.075: v+=sin(TAU*1318.5*u)*0.38*exp(-u*9.0)+sin(TAU*2637.0*u)*0.16*exp(-u*16.0)
 				v=_sat(v,1.2)*0.82
+			"ping":
+				var u=maxf(0.,t-.058)
+				v=.29*sin(TAU*932.*t)*exp(-t*28.)+.32*sin(TAU*1397.*u)*exp(-u*17.)
 			"ui_deny":
 				var b1=sin(TAU*155.0*t)*0.45*exp(-t*28.0)
 				var b2=sin(TAU*122.0*maxf(0.0,t-0.095))*0.48*exp(-absf(t-0.095)*28.0)

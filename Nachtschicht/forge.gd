@@ -66,6 +66,7 @@ func build(y,p,normal):
 	var shape=CollisionShape3D.new()
 	shape.shape=BoxShape3D.new()
 	shape.shape.size=Vector3(2.12,2.22,1.155)
+	shape.set_meta("ping",["station","Resonanzschmiede"])
 	shape.transform=transform*Transform3D(I,Vector3(0,1.11,.05))
 	y.solid_body.add_child(shape)
 	var m=H.new()

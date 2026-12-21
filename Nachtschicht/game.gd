@@ -184,6 +184,7 @@ var editor_pivot=Node3D.new()
 var editor_preview=null
 var profile_ready=false
 var coop=preload("res://coop.gd").new()
+var pings=preload("res://pings.gd").new()
 
 func _ready():
 	var uargs=OS.get_cmdline_user_args()
@@ -194,6 +195,7 @@ func _ready():
 		if not loaded_ok and FileAccess.file_exists("user://profil.cfg.bak"):
 			loaded_ok=profile.load("user://profil.cfg.bak")==OK
 		if loaded_ok:
+			coop.restore_outfit(profile)
 			career.restore(profile)
 			records=profile.get_value("profil","rekorde",{})
 			controls.restore(profile)
@@ -271,6 +273,7 @@ func save():
 			var bak=FileAccess.open("user://profil.cfg.bak",FileAccess.WRITE)
 			if bak: bak.store_buffer(raw)
 	profile.set_value("profil","rekorde",records)
+	coop.write_outfit(profile)
 	controls.write_to(profile)
 	profile.set_value("option","lautstaerke",loudness)
 	profile.set_value("option","musik",music_volume)
@@ -323,6 +326,7 @@ func clear_puffs():
 	puffs.clear()
 
 func new_map(value):
+	pings.clear()
 	remains.reset()
 	impacts.reset()
 	casings.reset()
@@ -343,6 +347,7 @@ func new_map(value):
 	yard.apply_time_of_day(0 if testing else time_of_day)
 	yard.set_detail(high_detail)
 	if not blade.get_child_count(): blade.build(yard)
+	blade.set_fabric(coop.Avatar.FABRICS[coop.outfit.y])
 	blade.visible=false
 	knife_out=false
 	blade_switch=0.
@@ -602,6 +607,7 @@ func next_wave():
 	audio.play_sfx("start")
 
 func finish_wave():
+	pings.clear()
 	for h in yard.arrivals.hatches:
 		if h.alarm!=null: yard.arrivals.close(h)
 	cleared=wave
@@ -615,16 +621,18 @@ func finish_wave():
 func choice(index):
 	if index<0 or index>2: return
 	if state=="draft":
-		var id=picks[index]
-		if id<24: levels[id]+=1
-		if id==4 or id==26:
-			max_hp+=15 if id==4 else 5
-			hp=max_hp
-		if id==24:
-			for g in weapons: g.reserve=capacity(g)
-		if id==25: money+=500
+		apply_card(picks[index])
 		if coop.playing: coop.picked()
 		else: next_wave()
+
+func apply_card(id):
+	if id<24: levels[id]+=1
+	if id==4 or id==26:
+		max_hp+=15 if id==4 else 5
+		hp=max_hp
+	if id==24:
+		for w in weapons: w.reserve=capacity(w)
+	if id==25: money+=500
 
 func loaded(id):
 	var g=R.gun(id,weapon_loadout(id))
@@ -691,13 +699,14 @@ func equip():
 	clear_dual_reload()
 	sync_akimbo_ammo(gun())
 	reload_rig=null
-	var parts=Actor.weapon(yard,view_model,gun())
+	var fabric=coop.Avatar.FABRICS[coop.outfit.y]
+	var parts=Actor.weapon(yard,view_model,gun(),fabric)
 	held=parts[0]; flash=parts[1]
 	if gun().akimbo:
 		left_rig=Node3D.new()
 		view_model.add_child(left_rig)
 		left_rig.scale.x=-1.
-		left_parts=Actor.weapon(yard,left_rig,gun())
+		left_parts=Actor.weapon(yard,left_rig,gun(),fabric)
 		# Undo the reflection on slide lettering only.
 		for label in left_parts[2].get_children():
 			if label is Label3D: label.scale.x=-1.
@@ -711,6 +720,7 @@ func equip():
 	reload_time=0
 	fire_time=.10-.01*career.perk(0) if 0 in perks else .28
 	dual_fire=[fire_time,fire_time]
+	if coop.playing: coop.action("equip")
 	position_gun()
 
 func position_gun():
@@ -909,6 +919,7 @@ func use():
 	else: audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
 
 func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and coop.playing: coop.leave()
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and state=="fight" and not testing:
 		previous=state
 		change("pause")
@@ -931,6 +942,7 @@ func action_pressed(action):
 	if action in ["fire","aim","reload","strike","blade","swap","first","second","slide","slide2","dash","use","map"]:
 		weapon_motion.inspect_time=0.
 	match action:
+		"ping": pings.request(self)
 		"inspect":
 			if not knife_out and knife_time<=0 and reload_time<=0 and not zoom and slide_time<=0 and dash_time<=0 and not sprinting:
 				weapon_motion.toggle()
@@ -960,10 +972,13 @@ func _input(e):
 	var key=e is InputEventKey and e.pressed and not e.echo
 	var mouse=e is InputEventMouseButton and e.pressed
 	if state=="lobby":
-		if key and e.keycode==KEY_ESCAPE: coop.leave()
+		if coop.preview:
+			if key and e.keycode==KEY_ESCAPE: coop.close_outfit()
+			elif not coop.preview.handle(e) and mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
+		elif key and e.keycode==KEY_ESCAPE: coop.leave()
 		elif mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
 		return
-	if state in ["waiting","loading"]:
+	if state in ["waiting","loading","reconnect"]:
 		if key and e.keycode==KEY_ESCAPE: coop.leave()
 		return
 	if active and coop.playing and not coop.alive(coop.me):
@@ -1058,7 +1073,8 @@ func _input(e):
 				return
 		if active and b!=JOY_BUTTON_START:
 			var pad={JOY_BUTTON_DPAD_LEFT:"inspect",JOY_BUTTON_RIGHT_STICK:"dash",JOY_BUTTON_DPAD_UP:"pulse",JOY_BUTTON_LEFT_STICK:"jump",JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_RIGHT:"mod"}
-			if pad.has(b): action_pressed(pad[b])
+			if b==JOY_BUTTON_DPAD_RIGHT and (not interact or interact.kind!="bench"): action_pressed("ping")
+			elif pad.has(b): action_pressed(pad[b])
 		elif b in [JOY_BUTTON_START,JOY_BUTTON_B]:
 			var ev=InputEventKey.new()
 			ev.keycode=KEY_ESCAPE
@@ -1171,6 +1187,7 @@ func reload_weapon(hand=-1):
 		if was_idle or span>reload_total: reload_total=span
 		reload_time=span
 		reload_empty=dual_rel_empty[0] or dual_rel_empty[1]
+		if coop.playing: coop.action("reload")
 		return
 	if reload_time>0: return
 	if g.needs_cycle and g.ammo>0:
@@ -1182,6 +1199,7 @@ func reload_weapon(hand=-1):
 		reload_step=0
 		reload_amount=0
 		reload_time=reload_total
+		if coop.playing: coop.action("reload")
 		return
 	if g.ammo>=mag(g) or g.reserve<=0: return
 	reload_from=0.
@@ -1191,6 +1209,7 @@ func reload_weapon(hand=-1):
 	reload_count=R.ReloadPlan.steps(g,reload_amount)
 	reload_step=0
 	reload_time=reload_total
+	if coop.playing: coop.action("reload")
 
 func reload_progress():
 	return clampf(1.-(1.-reload_from)*reload_time/maxf(reload_total,.001),0.,1.) if reload_time>0 else 0.
@@ -1276,6 +1295,7 @@ func toggle_blade():
 	clear_dual_reload()
 	zoom=false
 	fire_time=0.16
+	if coop.playing: coop.action("draw")
 	audio.play_sfx("draw",1.0 if knife_out else 0.8)
 	position_gun()
 
@@ -1293,6 +1313,7 @@ func begin_knife(stab=false):
 	zoom=false
 	kick=0
 	fire_time=knife_duration
+	if coop.playing: coop.action("knife",knife_side*(2 if stab else 1))
 	audio.play_sfx("knife",0.86 if stab else 1.08)
 
 # Sweep a short arc over the active part of the animation. All contacts
@@ -1371,6 +1392,7 @@ func trigger_hand(pressed,left,dt):
 		dual_rel_delay[h]=0.
 		dual_rel_time[h]=0.
 		reload_time=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
+		if coop.playing: coop.action("reload" if reload_time>0 else "idle")
 	if hand_reloading(h): return
 	var carry=dt-remaining
 	while true:
@@ -1420,7 +1442,6 @@ func shoot(left=false):
 		var ammo_h=g.ammo_l if left else g.ammo_r
 		var cycle_h=g.cycle_l if left else g.cycle_r
 		if ammo_h<=0 or cycle_h: reload_weapon(h); return
-		if coop.playing: coop.local_action+=1
 		if left: g.ammo_l-=1
 		else: g.ammo_r-=1
 		g.ammo=g.ammo_r+g.ammo_l
@@ -1432,11 +1453,11 @@ func shoot(left=false):
 	else:
 		if reload_time>0: return
 		if g.ammo<=0 or g.needs_cycle: reload_weapon(); return
-		if coop.playing: coop.local_action+=1
 		g.ammo-=1
 		other_age=shot_age
 		shot_left=false
 		fire_time=R.shot_delay(g,levels[8])
+	if coop.playing: coop.action("shot",int(shot_left))
 	casings.shot(self,g,shot_left)
 	var muzzle_flash=left_parts[1] if shot_left else flash
 	muzzle_flash.get_node("Plume").mesh.material.set_shader_parameter("seed",randf()*TAU)
@@ -1465,14 +1486,14 @@ func shoot(left=false):
 			var hit=hits[j]
 			var amount=R.damage(g,levels[0])
 			if charged and g.infusion==4 and j>0: amount*=career.power(4)
-			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false,0,charged and j>0)
+			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false,0,charged and j>0,pellet)
 		if wall and hits.size()<max_targets: impacts.wall(self,wall)
 	weapon_motion.shot(g,aim_fraction,shot_left)
 
-func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
+func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,pellet=0):
 	if z.hp<=0.: return
 	if coop.playing and not coop.host:
-		coop.report_hit(z,zone,point,knife,secondary)
+		coop.report_hit(z,zone,point,knife,secondary,pellet)
 		return
 	var remote=coop.actors[source] if source!=0 else null
 	var active_gun=remote.gear.weapon if remote else gun()
@@ -1509,12 +1530,15 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
 			if n>0: z.slow=maxf(z.slow,1.1*n)
 		1:
 			if z.fire>0 or z.ember>0: damage*=1+0.25*cards[21]
-			if n>0: Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id)
+			if n>0:
+				Flux.ignite_card(z,1.2*n,22.+8.*n,-1 if knife else active_gun.id)
+				z.card_owner=attacker
 		2,4:
 			var multi=(n if affinity==2 else 0)+(cards[21] if head else 0)
 			if multi>0:
 				for other in enemies:
 					if other!=z and other.node.position.distance_to(z.node.position)<4:
+						coop.damage_done(attacker,other.hp,other.hp-damage*.28*multi)
 						other.hp-=damage*0.28*multi
 						if coop.playing: coop.credit(other,attacker)
 						break
@@ -1533,10 +1557,13 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false):
 			for row in before:
 				var target=row[0]
 				if target.hp<row[1] or target.ember>row[2]:
+					coop.damage_done(attacker,row[1],target.hp)
+					if target.ember>row[2]: target.fire_owner=attacker
 					coop.credit(target,attacker)
 					arcs.append(target.net_id)
 			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs])
 	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
+	if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
 	z.hp-=damage
 	z.hurt=0.18
 	if head and z.hp<=0 and not coop.playing: money+=25+cards[6]*20
@@ -1606,8 +1633,12 @@ func eliminate(z):
 				if coop.playing and affinity in [1,2,4]: coop.credit(other,attacker)
 				match affinity:
 					0: other.slow=maxf(other.slow,cards[22]*2)
-					1: Flux.ignite_card(other,cards[22]*1.3,22.+8.*cards[22],-1)
-					2,4: other.hp-=cards[22]*34
+					1:
+						Flux.ignite_card(other,cards[22]*1.3,22.+8.*cards[22],-1)
+						other.card_owner=attacker
+					2,4:
+						coop.damage_done(attacker,other.hp,other.hp-cards[22]*34)
+						other.hp-=cards[22]*34
 					3: other.push=offset.normalized()*cards[22]*8
 
 func damage(amount):
@@ -1671,7 +1702,7 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.slow-=dt
-	Flux.tick(z,dt)
+	Flux.tick(z,dt,coop if coop.playing else null)
 	if z.hp<=0: return
 	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
@@ -2009,6 +2040,7 @@ func find_station():
 
 func step(dt):
 	coop.process_net(dt)
+	if state=="fight" or (coop.playing and coop.phase=="fight"): pings.tick(self,dt)
 	time+=dt
 	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
 	if state=="menu":
@@ -2043,7 +2075,10 @@ func step(dt):
 		muzzle_sway*=exp(-11.*dt)
 	if hurt_time<=0: hp=minf(max_hp,hp+dt*(10+(9+2*career.perk(3) if 3 in perks else 0)+2.5*levels[15]))
 	var g=gun()
+	if coop.playing: coop.action_time+=dt
+	var was_reloading=reload_time>0.
 	advance_reload(dt)
+	if coop.playing and was_reloading and reload_time<=0.: coop.action("idle")
 	var input=Vector3(float(controls.held("right"))-float(controls.held("left")),0,float(controls.held("back"))-float(controls.held("forward"))).normalized()
 	var stick=Vector2(Input.get_joy_axis(0,JOY_AXIS_LEFT_X),Input.get_joy_axis(0,JOY_AXIS_LEFT_Y))
 	if stick.length()>0.2: input=Vector3(stick.x,0,stick.y).limit_length(1)
@@ -2083,6 +2118,7 @@ func step(dt):
 	# Only a fresh press interrupts shell loading, never sustained auto-fire.
 	if primary and not fire_held and reload_time>0 and R.ReloadPlan.tube(g) and g.ammo>0 and reload_count>0:
 		reload_time=0
+		if coop.playing: coop.action("idle")
 		if g.needs_cycle: reload_weapon()
 		fire_time=maxf(.12,fire_time)
 	var busy=primary or secondary or knife_out or knife_time>0 or reload_time>0
@@ -2097,6 +2133,7 @@ func step(dt):
 		contact_time-=pause_time
 		knife_time=maxf(0,knife_time-dt+pause_time)
 		sweep_blade(old_t,1-knife_time/knife_duration)
+		if coop.playing and knife_time<=0.: coop.action("idle")
 	var can_shoot=not knife_out and knife_time<=0 and old_knife<=0 and blade_switch<=0.
 	if g.akimbo:
 		# Dual triggers tick their own timers, but the knife still uses the shared one.

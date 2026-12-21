@@ -67,6 +67,7 @@ static func mount(y,room,face,id,cost):
 	var sh=BoxShape3D.new()
 	sh.size=Vector3(2.74,1.42,.34)
 	cs.shape=sh
+	cs.set_meta("ping",["gun",R.NAMES[id]])
 	cs.position=Vector3(0,0,-.02)
 	sb.add_child(cs)
 	rack.add_child(sb)
@@ -84,6 +85,7 @@ static func mount(y,room,face,id,cost):
 
 static func supply(y,p):
 	y.box(y,p+Vector3.UP*0.45,Vector3(1.52,0.9,0.93),"3e5040",true)
+	y.solid_body.get_child(-1).set_meta("ping",["station","Munition"])
 	y.box(y,p+Vector3.UP*0.93,Vector3(1.62,0.16,1.02),"64704c")
 	y.box(y,p+Vector3.UP*0.83,Vector3(1.61,0.041,1.01),"!e8a747")
 	for s in [-1,1]:

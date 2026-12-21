@@ -294,8 +294,11 @@ void fragment() {
 		float rip=(1.-smoothstep(.0008,.004,length(fwidth(uv))))*max(pow(abs(cos(uv.x*421.)),14.),pow(abs(cos(uv.y*421.)),14.));
 		float tone=.62*island+.28*fleck+.10*grit;
 		vec3 cloth=mix(dye*.44,dye,smoothstep(.415,.458,tone));
-		cloth=mix(cloth,vec3(.215,.158,.094),smoothstep(.532,.562,tone));
-		cloth=mix(cloth,vec3(.042,.045,.033),smoothstep(.612,.652,tone));
+		// Winter and urban uniforms use cool highlights and slate flecks.
+		float cool=smoothstep(.005,.04,dye.b-dye.r);
+		vec3 patch=mix(vec3(.215,.158,.094),vec3(.13,.185,.23)+.16*dye,cool);
+		cloth=mix(cloth,patch,smoothstep(.532,.562,tone));
+		cloth=mix(cloth,mix(vec3(.042,.045,.033),vec3(.026,.039,.061),cool),smoothstep(.612,.652,tone));
 		ALBEDO=cloth*(.72+.36*grit+.14*cloud-.17*rip);
 		EMISSION=cloth*.062+rim*vec3(.028,.026,.020);
 		ROUGHNESS=.84;

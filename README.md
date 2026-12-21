@@ -16,7 +16,25 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion. Die neuen Trefferzonen und Angriffe benötigen Koop-Protokoll 2. Ältere Versionen sind damit inkompatibel. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion. Diese Version verwendet Koop-Protokoll 6. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+
+### Ziele markieren
+
+Ziele auf einen Gegner, einen Wandkauf, eine Station oder einen Ort und drücke die **mittlere Maustaste**. Auf dem Controller markierst du mit **Steuerkreuz rechts**. Im Bedienbereich der Schmiede wählst du damit weiterhin das Element. Die Maus- oder Tastaturbelegung änderst du unter **Steuerung & Maus → Ziel markieren**.
+
+Im Koop sehen alle den Namen des Spielers, das Ziel und die Entfernung. Ein Pfeil am Bildschirmrand weist dir die Richtung. Auch auf der Übersichtskarte und im Solospiel sind die Markierungen sichtbar. [Gegner-Pings](output/Ping-Gegner.png) wandern mit dem Gegner und enden bei seinem Tod. Bei einem [Wandkauf](output/Ping-Waffe.png) bleibt der Preis lesbar.
+
+Pro Spieler bleibt ein Ping bis zu sechs Sekunden aktiv. Nach einer Sekunde kannst du ihn durch einen neuen ersetzen oder durch erneutes Markieren desselben Ziels entfernen.
+
+### Mein Outfit
+
+Öffne **Koop → Mein Outfit** vor dem Beitritt oder in der Lobby, solange du noch nicht bereit bist. Wähle einen von drei Helmen, einen Feld-, Winter- oder Urban-Anzug und eine von fünf Ausrüstungsfarben. Ziehe die Figur mit der linken Maustaste, um sie zu drehen. Das Mausrad zoomt.
+
+**Übernehmen** speichert deine Auswahl im lokalen Profil. **Zurück** oder **Esc** verwirft Änderungen. **Standard** setzt die Vorschau auf die Grundausstattung zurück. Die Ärmel an Waffen und Messer folgen der Kleidungsfarbe. Armbinde und Namensschild zeigen weiterhin die vom Spiel zugewiesene Teamfarbe.
+
+[Ganzkörperansicht](output/Outfit-Winter.png) · [Helm mit Visier](output/Outfit-Visier.png)
+
+### Lobby und Spielstart
 
 1. Verbindet euch mit demselben lokalen Netzwerk oder tretet demselben Hamachi-Netz bei. Wählt eure Startwaffe und das Element im Hauptmenü.
 2. Der Host öffnet **Koop**, trägt einen Namen und bei Bedarf ein Passwort ein und klickt auf **Erstellen**. Das Feld für die Host-IP bleibt leer.
@@ -29,13 +47,28 @@ Gespielt wird über ENet mit UDP-Port 24567. Prüft bei Verbindungsproblemen die
 - **Gemeinsamer Fortschritt** umfasst Türen, Strom, Gegner und Wellen. Die Box ist während der Verlosung für die kaufende Person reserviert. Waffen, Perks, Geld, Karten und Marken gehören jedem Spieler einzeln. Eine Vorlage bringt 40 Punkte.
 - **Rettung** funktioniert 30 Sekunden lang. Geh nahe an den Mitspieler und halte die Benutzen-Taste für drei Sekunden. Verblutete Spieler schauen bis zur nächsten Welle zu und wechseln mit der Leertaste die Perspektive. Liegen alle am Boden, endet die Partie.
 - **Kartenwahl** dauert höchstens 20 Sekunden. Wer keine Karte wählt, erhält die erste. Sobald alle gewählt haben, geht es direkt weiter.
-- **Esc** öffnet im Kampf das persönliche Menü. Die Partie läuft weiter. Der Testmodus ist im Koop deaktiviert. Ein Beitritt nach dem Start oder ein Hostwechsel ist nicht möglich. Verlässt der Host die Partie, endet sie für alle.
+- **Tab halten** zeigt in der [Teamübersicht](output/Teamuebersicht.png) Abschüsse, Schaden, Rettungen und die Latenz zum Host. **M** öffnet die Karte. Beide Tasten lassen sich ändern.
+- **Verbindung verloren?** Lass das Spiel geöffnet. Während Kampf oder Kartenwahl versucht es bis zu 60 Sekunden lang, deinen Platz wiederzuerlangen. Der Host spielt weiter. Deine Waffen, Munition, Perks und Punkte bleiben erhalten. Verpasste Belohnungen und abgeschlossene Kartenwahlen werden nachgeholt.
+- **Esc** öffnet im Kampf das persönliche Menü. Während der Wiederverbindung beendet Esc den Versuch und rechnet die Partie ab. Nach einem Neustart oder freiwilligen Ausstieg ist kein Wiedereinstieg möglich. Verlässt der Host die Partie, endet sie für alle. Der Testmodus ist im Koop deaktiviert.
+
+### Gruppengröße
+
+Die Anzahl verbundener Spieler zu Beginn einer Welle bestimmt deren Stärke. Die Faktoren gelten relativ zur gleichen Solowelle. Ein Boss erscheint weiterhin nur einmal.
+
+| Spieler | Normale Gegner | Gleichzeitig aktiv | Gegnerleben | Bossleben |
+|---|---:|---:|---:|---:|
+| 1 | ×1,00 | 42 | ×1,00 | ×1,00 |
+| 2 | ×1,75 | 45 | ×1,10 | ×1,80 |
+| 3 | ×2,40 | 48 | ×1,20 | ×2,50 |
+| 4 | ×3,10 | 51 | ×1,30 | ×3,30 |
 
 ### Weiterentwicklung
 
 Die Solo-Regeln für Schaden, Waffen, Karten und Gegner gelten auch im Koop. In [coop.gd](Nachtschicht/coop.gd) stehen Netzablauf, Teamgrößenfaktoren und Rettungszeiten. Die eigene Spielfigur bleibt lokal steuerbar. [teammate.gd](Nachtschicht/teammate.gd) zeichnet die anderen Spieler und [coop_ui.gd](Nachtschicht/coop_ui.gd) die Lobby. Bei inkompatiblen Änderungen am Nachrichtenformat muss die Protokollversion erhöht werden.
 
-Der [Koop-Test](tests/coop.gd) startet pro Prozess eine Instanz mit Testprofil. Im Projektstamm für zwei Spieler zunächst `godot --headless --path Nachtschicht --script ../tests/coop.gd -- 0 2 1` und dann in einem zweiten Terminal denselben Aufruf mit `1 2 1` am Ende starten. Die drei Zahlen geben Spielerindex, Gruppengröße und Karte an. Für den Kauf- und Treffertest auf Nuketown in beiden Aufrufen zusätzlich `scenario` anhängen.
+[Waffenaktionen](Nachtschicht/coop_actions.gd) laufen über zuverlässige Meldungen mit Waffe, laufender Nummer und Startzeit. Der Host prüft, zu welchem Schuss oder Messerangriff ein Treffer gehört. Bei Akimbo sieht die Gruppe, welche Hand schießt und welche nachlädt. Verspätete Bewegungspakete können ein abgebrochenes Nachladen nicht erneut starten.
+
+Der [Koop-Test](tests/coop.gd) startet pro Prozess eine Instanz mit Testprofil. Im Projektstamm für zwei Spieler zunächst `godot --headless --path Nachtschicht --script ../tests/coop.gd -- 0 2 1` und dann in einem zweiten Terminal denselben Aufruf mit `1 2 1` am Ende starten. Die drei Zahlen geben Spielerindex, Gruppengröße und Karte an. Hängt in allen Aufrufen `scenario` für Käufe und Treffer oder `actions` für Waffenwechsel, Nachladeabbrüche, Messer und Akimbo an. Mit zwei Instanzen prüft `reconnect` zwei Verbindungsabbrüche und die [Wiederherstellung](Nachtschicht/recovery.gd) im Kampf und über einen Wellenwechsel hinweg.
 
 ## Neue Features & Bedienung
 
@@ -48,7 +81,7 @@ Im [Hauptmenü](output/Nuketown-Menue.png) wählst du mit ↑ und ↓ oder Tab e
 - **Fähigkeiten** – Unter der Lebensleiste siehst du von links nach rechts den Ladebalken für den Dash (`Q`), die Schockwelle (`G`) und den Slide (`C` oder `Strg`). Ein voller Balken zeigt an, dass die Fähigkeit bereit ist. Der Taktgeber verkürzt die Abklingzeit von Dash und Schockwelle um 30 %.
 - **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung.
 - **Waffeninspektion** · Mit `I` oder Steuerkreuz links betrachtest du deine Waffe. Erneutes Drücken, Schießen oder Zielen beendet die Animation sofort. Die Taste ist unter „Steuerung & Maus“ frei belegbar.
-- **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `Tab` öffnet die Übersichtskarte. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
+- **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `M` öffnet die Übersichtskarte. `Tab` zeigt im Koop die Teamübersicht. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
 
 ### Level-Up-Karten im Stil jeder Karte
@@ -136,7 +169,7 @@ Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870`
 
 ## Resonanzschmiede & Pack-a-Punch-Skins
 
-Schalte den Strom ein und suche auf der Karte (`Tab`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
+Schalte den Strom ein und suche auf der Karte (`M`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
 
 Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard) und **Energierisse**. Mit **Für alle übernehmen** überträgst du den gewählten Skin einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
 
@@ -207,7 +240,7 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 
 ```powershell
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht -- --verify
-foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall') {
+foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3') {
     & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --script "../tests/$test.gd" -- --verify
     if ($LASTEXITCODE -ne 0) { throw "$test fehlgeschlagen" }
 }

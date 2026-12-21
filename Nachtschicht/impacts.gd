@@ -16,6 +16,8 @@ func tick(dt):
 		marks.pop_front().node.queue_free()
 
 func stamp(yard,hit,kind):
+	# A ray starting inside a collider can return no surface direction.
+	if hit.normal.is_zero_approx(): return
 	if marks.size()>=CAP: marks.pop_front().node.queue_free()
 	var key="impact/"+kind
 	var m=H.new()

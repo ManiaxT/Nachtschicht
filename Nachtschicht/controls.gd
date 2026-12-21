@@ -4,10 +4,10 @@ extends RefCounted
 const DEFAULTS={
 	"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,
 	"sprint":KEY_SHIFT,"jump":KEY_SPACE,"slide":KEY_C,"slide2":KEY_CTRL,"use":KEY_E,
-	"map":KEY_TAB,"dash":KEY_Q,"pulse":KEY_G,
+	"map":KEY_M,"dash":KEY_Q,"pulse":KEY_G,
 	"fire":-MOUSE_BUTTON_LEFT,"aim":-MOUSE_BUTTON_RIGHT,"reload":KEY_R,"inspect":KEY_I,
 	"strike":KEY_F,"blade":KEY_3,"swap":KEY_X,"first":KEY_1,"second":KEY_2,
-	"mod":KEY_T,"fullscreen":KEY_F11
+	"mod":KEY_T,"fullscreen":KEY_F11,"ping":-MOUSE_BUTTON_MIDDLE,"team":KEY_TAB
 }
 const NAMES={
 	"forward":"Vorwärts","back":"Rückwärts","left":"Links","right":"Rechts",
@@ -15,7 +15,8 @@ const NAMES={
 	"use":"Benutzen / Kaufen","map":"Karte halten","dash":"Dash","pulse":"Schockwelle",
 	"fire":"Feuern / Hieb","aim":"Zielen / Stich","reload":"Nachladen","inspect":"Waffe inspizieren",
 	"strike":"Schneller Hieb","blade":"Messer ziehen","swap":"Waffe wechseln",
-	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Schmiedeelement","fullscreen":"Vollbild"
+	"first":"Waffenplatz 1","second":"Waffenplatz 2","mod":"Schmiedeelement","fullscreen":"Vollbild",
+	"ping":"Ziel markieren","team":"Teamübersicht halten"
 }
 const SPECIAL={-1:"Maus links",-2:"Maus rechts",-3:"Maus Mitte",-8:"Maus 4",-9:"Maus 5",
 	KEY_SHIFT:"Umschalt",KEY_CTRL:"Strg",KEY_SPACE:"Leertaste",KEY_ENTER:"Enter",
@@ -34,6 +35,7 @@ func restore(config):
 	if not saved is Dictionary: return
 	for action in keys:
 		var code=saved.get(action,0)
+		if action=="map" and code==KEY_TAB and not saved.has("team") and not KEY_M in saved.values(): continue
 		# Migrate the former default Q binding, preserving custom keys.
 		if action=="swap" and code==KEY_Q and not saved.has("dash"): continue
 		if code is int and valid(code): bind(action,code)

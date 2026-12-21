@@ -7,8 +7,10 @@ const R=preload("res://rules.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Career=preload("res://career.gd")
 const Avatar=preload("res://teammate.gd")
+const Actions=preload("res://coop_actions.gd")
+const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=2
+const VERSION=6
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -16,6 +18,11 @@ const DRAFT=20.
 const COUNTS=[1.,1.75,2.4,3.1]
 const HEALTH=[1.,1.1,1.2,1.3]
 const BOSSES=[1.,1.8,2.5,3.3]
+const ACTIVE=[42,45,48,51]
+var wave_size=1
+var test_board=false
+const Recovery=preload("res://recovery.gd")
+var recovery=Recovery.new()
 const DEFAULT_NAMES=["Adler","Fuchs","Luchs","Rabe"]
 var g
 var link: ENetMultiplayerPeer
@@ -58,10 +65,43 @@ var packet_seq=0
 var world_seq=-1
 var poses_seq=-1
 var local_action=0
+var action_time=0.
 var local_fx=0
 var spawn_index=0
 var last_result=false
 var assists=0
+var outfit=Vector3i.ZERO
+var preview
+
+func restore_outfit(profile):
+	var saved=profile.get_value("profil","outfit",Vector3i.ZERO)
+	outfit=saved if Avatar.valid_outfit(saved) else Vector3i.ZERO
+
+func write_outfit(profile):
+	profile.set_value("profil","outfit",outfit)
+
+func edit_outfit():
+	if preview or phase not in ["setup","room"]: return
+	if phase=="room" and roster[me].ready: return
+	fields(false)
+	preview=Wardrobe.new()
+	add_child(preview)
+	preview.setup(outfit,roster[me].slot if phase=="room" else 0)
+
+func close_outfit(apply=false):
+	if not preview: return
+	if apply and preview.look!=outfit:
+		outfit=preview.look
+		g.save()
+		if phase=="room":
+			if host:
+				roster[me].outfit=outfit
+				publish()
+			else: send(1,["outfit",outfit])
+	preview.queue_free()
+	preview=null
+	fields(phase=="setup")
+	g.hud.buttons.clear()
 
 func setup(game):
 	g=game
@@ -120,7 +160,8 @@ func connect_party(server):
 	link=ENetMultiplayerPeer.new()
 	link.peer_connected.connect(on_join)
 	link.peer_disconnected.connect(on_leave)
-	var err=link.create_server(Port,MAX_PLAYERS-1) if host else link.create_client(address,Port)
+	# Leave a transport slot for a returning guest while the old link times out.
+	var err=link.create_server(Port,MAX_PLAYERS) if host else link.create_client(address,Port)
 	if err!=OK:
 		link=null
 		note="UDP-Port %d belegt oder nicht verfügbar."%Port if host else "Verbindung fehlgeschlagen."
@@ -130,9 +171,10 @@ func connect_party(server):
 	fields(false)
 	phase="room" if host else "connecting"
 	deadline=clock+12.
-	if host: add_member(me,nick)
+	if host: add_member(me,nick,outfit)
 
-func add_member(id,label):
+func add_member(id,label,look):
+	if id!=me: recovery.peers[id]=id
 	var slot=0
 	for i in MAX_PLAYERS:
 		if not roster.values().any(func(p): return p.slot==i):
@@ -140,7 +182,7 @@ func add_member(id,label):
 			break
 	var clean=label.strip_edges().replace("\n"," ").replace("\r"," ").left(15)
 	if clean=="": clean=DEFAULT_NAMES[slot]
-	roster[id]={"nick":clean,"slot":slot,"ready":false,"ping":0}
+	roster[id]={"nick":clean,"slot":slot,"ready":false,"ping":0,"outfit":look,"offline":false}
 	publish()
 
 func digest(challenge):
@@ -148,24 +190,28 @@ func digest(challenge):
 
 func on_join(id):
 	if not host: return
-	if phase!="room" or roster.size()>=MAX_PLAYERS:
+	if (phase=="room" and roster.size()>=MAX_PLAYERS) or phase not in ["room","fight","draft"]:
 		link.disconnect_peer(id)
 		return
 	nonce[id]=Crypto.new().generate_random_bytes(24)
 	pending[id]=clock+10.
-	send(id,["challenge",VERSION,nonce[id]])
+	send_raw(id,["challenge",VERSION,nonce[id]])
 
-func on_leave(id):
+func on_leave(peer):
 	if not host:
-		quitting=true
+		if peer==1: quitting=true
 		return
-	nonce.erase(id)
-	pending.erase(id)
-	if not roster.has(id): return
-	drop(id)
+	nonce.erase(peer)
+	pending.erase(peer)
+	var id=recovery.peers.find_key(peer)
+	if id==null: return
+	if phase in ["fight","draft"]: recovery.reserve(self,id)
+	else: drop(id)
 	publish()
 
 func drop(id):
+	recovery.forget(id)
+	g.pings.remove(id)
 	roster.erase(id)
 	if actors.has(id):
 		var a=actors[id]
@@ -175,6 +221,8 @@ func drop(id):
 	if spectate==id: spectate=0
 
 func close_party(reason=""):
+	g.pings.clear()
+	close_outfit()
 	var match_was_running=playing
 	if link:
 		link.peer_connected.disconnect(on_join)
@@ -187,6 +235,8 @@ func close_party(reason=""):
 			retire_at=clock+1.
 		else: link.close()
 		link=null
+	recovery=Recovery.new()
+	wave_size=1
 	quitting=false
 	host=false
 	playing=false
@@ -234,13 +284,20 @@ func retire(force=false):
 
 func leave():
 	if host and link:
-		broadcast(["end"])
+		broadcast(["end",g.cleared])
+		link.host.flush()
+	elif link and playing and phase!="reconnect" and link.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED:
+		send(1,["quit"])
 		link.host.flush()
 	close_party("Host hat die Partie beendet." if playing and host else "")
 
 # Reliable control events and an independent unreliable stream for movement.
 func send(id,msg,fast=false):
-	if not link or id==me or link.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return
+	if id==me: return
+	send_raw(recovery.peers.get(id,0) if host else id,msg,fast)
+
+func send_raw(id,msg,fast=false):
+	if not link or id==0 or link.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return
 	link.set_target_peer(id)
 	link.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if fast else MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	link.put_packet(var_to_bytes(msg))
@@ -263,13 +320,13 @@ func can_start():
 
 func launch():
 	if not can_start(): return
-	link.refuse_new_connections=true
 	build_seed=randi_range(1,999999)
 	broadcast(["load",build_seed])
 	link.host.flush()
 	phase="build"
 
 func load_world():
+	close_outfit()
 	phase="loading"
 	g.location=options[0]
 	g.difficulty=options[1]
@@ -285,6 +342,7 @@ func load_world():
 	remaining=0
 	sync_in=0.
 	local_action=0
+	action_time=0.
 	local_fx=0
 	selected=false
 	g.start(build_seed)
@@ -306,11 +364,12 @@ func load_world():
 		else:
 			model=Avatar.new()
 			g.yard.add_child(model)
-			model.build(slot,roster[id].nick)
+			model.build(slot,roster[id].nick,roster[id].outfit)
 			model.position=point
-		actors[id]={"pos":point,"yaw":0.,"pitch":0.,"vel":Vector3.ZERO,"flags":0,"hp":100.,"maxhp":100.,
+		if host and id!=me: recovery.issue(self,id)
+		actors[id]={"pos":point,"home":point,"yaw":0.,"pitch":0.,"vel":Vector3.ZERO,"flags":0,"hp":100.,"maxhp":100.,
 			"loaded":false,"down":0.,"out":false,"help":0.,"hold":false,"model":model,"picked":false,
-			"money":500,"gear":null,"flux":0.,"kills":0,"last":clock,"pulse":0.,"shot":0,"fx":0}
+			"money":500,"gear":null,"flux":0.,"kills":0,"damage":0.,"revives":0,"last":clock,"pulse":0.,"action":Actions.new(),"fx":0}
 	actors[me].loaded=true
 	deadline=clock+65.
 	if not host: send(1,["loaded"])
@@ -318,6 +377,7 @@ func load_world():
 
 func begin_wave():
 	phase="fight"
+	if host: wave_size=clampi(roster.values().filter(func(p): return not p.offline).size(),1,MAX_PLAYERS)
 	for id in actors:
 		var a=actors[id]
 		if a.down>0 or a.out: restore(id,true)
@@ -327,7 +387,7 @@ func begin_wave():
 	sync_gear()
 	if host:
 		remaining=g.spawn_list.size()
-		broadcast(["wave",g.wave,remaining])
+		broadcast(["wave",g.wave,remaining,wave_size])
 
 func finish_wave():
 	if host: broadcast(["draft",g.wave])
@@ -346,11 +406,9 @@ func picked():
 func process_net(dt):
 	clock+=dt
 	retire()
+	if phase=="reconnect": recovery.retry(self)
 	if not link: return
 	link.poll()
-	if quitting or (not host and link.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED):
-		close_party("Verbindung zum Host getrennt.")
-		return
 	for i in mini(256,link.get_available_packet_count()):
 		var id=link.get_packet_peer()
 		var bytes=link.get_packet()
@@ -360,6 +418,10 @@ func process_net(dt):
 		if host: receive_client(id,msg)
 		elif id==1: receive_host(msg)
 		if not link: return
+	if not host and (quitting or link.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED):
+		if phase in ["fight","draft","reconnect"] and not recovery.ticket.is_empty(): recovery.lost(self)
+		else: close_party("Verbindung zum Host getrennt.")
+		return
 	if phase=="connecting" and clock>deadline:
 		close_party("Keine Antwort. IP, Netzwerk und Firewall prüfen.")
 		return
@@ -367,6 +429,7 @@ func process_net(dt):
 		load_world()
 		return
 	if host:
+		recovery.expire(self)
 		for id in pending.keys():
 			if clock>pending[id]:
 				pending.erase(id)
@@ -377,8 +440,8 @@ func process_net(dt):
 		if ping_in<=0:
 			ping_in=1.5
 			for id in roster:
-				if id!=me:
-					var peer=link.get_peer(id)
+				if recovery.peers.has(id):
+					var peer=link.get_peer(recovery.peers[id])
 					if peer: roster[id].ping=roundi(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 			if phase=="room": publish()
 	if phase=="loading" and clock>deadline:
@@ -388,7 +451,7 @@ func process_net(dt):
 	if phase=="draft":
 		draft_left-=dt
 		if draft_left<=0. and not selected: g.choice(0)
-		if host and (actors.values().all(func(p): return p.picked) or draft_left<-.65): begin_wave()
+		if host and (actors.keys().all(func(id): return roster[id].offline or actors[id].picked) or draft_left<-.65): begin_wave()
 	if phase!="fight": return
 	for p in actors.values(): p.flux=maxf(0,p.flux-dt)
 	tick_rescue(dt)
@@ -402,22 +465,32 @@ func process_net(dt):
 			var poses=[]
 			for key in actors:
 				var p=actors[key]
-				poses.append([key,p.pos,p.yaw,p.pitch,p.flags,p.hp,p.maxhp,p.down,p.out,p.help,p.kills,roster[key].ping,p.shot,p.fx])
+				poses.append([key,p.pos,p.yaw,p.pitch,p.flags,p.hp,p.maxhp,p.down,p.out,p.help,p.kills,roster[key].ping,p.action.sequence,p.fx,p.action.cursor,p.damage,p.revives])
 			broadcast(["poses",g.wave,poses,g.spawn_list.size(),packet_seq],true)
 			world_snapshot()
 		else: send(1,["move",g.wave,move,packet_seq],true)
 	tick_models(dt)
 
-func receive_client(id,m):
-	if not roster.has(id):
-		if phase=="room" and nonce.has(id) and m.size()==4 and m[0]=="auth" and m[1]==VERSION and m[2] is String and m[3] is PackedByteArray:
+func receive_client(peer,m):
+	var id=recovery.peers.find_key(peer)
+	if id==null:
+		if phase in ["fight","draft"]:
+			recovery.accept(self,peer,m)
+			return
+		id=peer
+		if phase=="room" and nonce.has(id) and m.size()==5 and m[0]=="auth" and m[1]==VERSION and m[2] is String and m[3] is PackedByteArray and Avatar.valid_outfit(m[4]):
 			if digest(nonce[id])==m[3] and roster.size()<MAX_PLAYERS:
 				nonce.erase(id)
 				pending.erase(id)
-				add_member(id,m[2])
+				add_member(id,m[2],m[4])
 			else:
-				send(id,["reject","Passwort falsch oder Lobby voll."])
+				send_raw(id,["reject","Passwort falsch oder Lobby voll."])
 				pending[id]=clock+1.
+		return
+	if phase=="room" and m[0]=="outfit":
+		if m.size()==2 and Avatar.valid_outfit(m[1]) and not roster[id].ready:
+			roster[id].outfit=m[1]
+			publish()
 		return
 	if phase=="room" and m[0]=="ready":
 		roster[id].ready=not roster[id].ready
@@ -427,8 +500,16 @@ func receive_client(id,m):
 	var p=actors[id]
 	match m[0]:
 		"loaded": p.loaded=true
+		"quit":
+			drop(id)
+			publish()
+			link.disconnect_peer(peer)
+		"receipt":
+			if m.size()==2 and m[1] is int: recovery.confirm(id,m[1])
 		"gear":
 			if m.size()==2: set_gear(id,m[1])
+		"action":
+			if m.size()==3 and m[1]==g.wave: receive_action(id,m[2])
 		"picked":
 			if phase=="draft" and m.size()==2 and m[1]==g.wave: p.picked=true
 		"move":
@@ -439,6 +520,8 @@ func receive_client(id,m):
 			if phase=="fight" and m.size()==2 and m[1]==g.wave and alive(id): knock(id)
 		"hit":
 			if phase=="fight" and alive(id): receive_hit(id,m)
+		"ping":
+			if m.size()==4 and m[1]==g.wave: g.pings.resolve(g,id,m[2],m[3])
 		"pulse":
 			if phase=="fight" and alive(id) and clock>=p.pulse:
 				p.pulse=clock+4.8
@@ -453,9 +536,17 @@ func receive_host(m):
 			if m[1]!=VERSION:
 				close_party("Andere Spielversion. Bitte beide PCs aktualisieren.")
 				return
-			send(1,["auth",VERSION,nick,digest(m[2])])
+			if phase=="reconnect": send(1,["resume",me,recovery.proof(recovery.ticket,m[2])])
+			else: send(1,["auth",VERSION,nick,digest(m[2]),outfit])
+		"ticket": recovery.ticket=m[1]
+		"resumed":
+			if phase=="reconnect": recovery.restore(self,m[1])
+		"missed": recovery.deliver(self,m[1])
 		"reject": close_party(m[1])
-		"end": close_party("Host hat die Sitzung beendet.")
+		"end":
+			if playing: g.cleared=maxi(g.cleared,m[1])
+			close_party("Host hat die Sitzung beendet.")
+		"marker": g.pings.receive(g,m)
 		"defeat": close_party("Die ganze Gruppe ist gefallen.")
 		"room":
 			for id in roster.keys():
@@ -471,12 +562,15 @@ func receive_host(m):
 			if not playing: return
 			if phase=="draft" and not selected: g.choice(0)
 			g.wave=m[1]-1
+			wave_size=m[3]
 			begin_wave()
 			remaining=m[2]
 		"draft":
 			if phase=="fight" and m[1]==g.wave: finish_wave()
 		"gear":
 			if actors.has(m[1]) and m[1]!=me: set_gear(m[1],m[2])
+		"action":
+			if m[1]==g.wave and m[2]!=me: receive_action(m[2],m[3])
 		"poses":
 			if phase!="fight" or g.wave!=m[1] or m[4]<=poses_seq: return
 			poses_seq=m[4]
@@ -485,31 +579,35 @@ func receive_host(m):
 				if not actors.has(v[0]): continue
 				var p=actors[v[0]]
 				roster[v[0]].ping=v[11]
+				p.kills=v[10]
+				p.damage=v[15]
+				p.revives=v[16]
 				p.help=v[9]
 				if p.down>0 and v[7]>0: p.down=v[7]
 				if v[0]==me: continue
 				p.pos=v[1]
 				p.yaw=v[2]
 				p.pitch=v[3]
-				p.flags=v[4]
+				read_pose(p,v[4],v[12],v[14])
 				p.hp=v[5]
 				p.maxhp=v[6]
-				p.kills=v[10]
-				remote_actions(p,v[12],v[13])
+				if v[13]>p.fx: g.pulse_at(p.pos,true)
+				p.fx=maxi(p.fx,v[13])
 		"world":
 			if phase=="fight" and m[1]==g.wave and m[3]>world_seq:
 				world_seq=m[3]
 				read_world(m[2])
 		"spawn":
 			var z=Actor.zombie(g.yard,m[2],m[3],m[4],m[1])
-			z.rising=g.yard.arrivals.RISE
-			z.node.position.y-=1.98*z.scale
+			if m.size()==5:
+				z.rising=g.yard.arrivals.RISE
+				z.node.position.y-=1.98*z.scale
 			z.net_id=m[1]
 			z.dest=z.node.position
 			z.angle=0.
 			undead[z.net_id]=z
 			g.enemies.append(z)
-			if z.boss or z.kind=="Läufer": g.audio.play_sfx("roar",.82 if z.boss else 1.55)
+			if m.size()==5 and (z.boss or z.kind=="Läufer"): g.audio.play_sfx("roar",.82 if z.boss else 1.55)
 		"warning":
 			var h=g.yard.arrivals.hatches[m[1]]
 			if h.alarm==null: g.yard.arrivals.warn(h,g)
@@ -525,13 +623,14 @@ func receive_host(m):
 			g.enemies.erase(z)
 			g.corpse(z)
 			undead.erase(m[1])
-			pay(m)
+			recovery.deliver(self,m)
 		"damage":
 			if phase=="fight" and m[1]==g.wave and alive(me): g.damage(m[2])
 		"down": knock(m[1])
 		"out": bleed_out(m[1])
 		"revive": restore(m[1],false)
-		"sale": apply_purchase(m)
+		"sale":
+			if recovery.received(self,m): apply_purchase(m)
 		"deny":
 			purchase=-1
 			g.audio.play_sfx("ui_deny")
@@ -547,36 +646,40 @@ func receive_host(m):
 				undead[m[1]].blast=m[2]
 				g.special_warning(undead[m[1]])
 
-func local_move():
-	var p=actors[me]
-	var holding=g.state=="fight" and (g.controls.held("use") or Input.is_joy_button_pressed(0,JOY_BUTTON_A))
-	var flags=int(g.slide_time>0)+2*int(g.dash_time>0)+4*int(g.reload_time>0)+8*int(g.knife_time>0 or g.knife_out)+16*int(holding)+32*int(g.zoom)+64*int(g.knife_time>0)
-	p.pos=g.body.position
-	p.yaw=g.body.rotation.y+g.weapon_motion.offset.y
-	p.pitch=g.cam.rotation.x
-	p.vel=g.body.velocity
+func weapon_flags():
+	var flags=4*int(g.reload_time>0)+8*int(g.knife_time>0 or g.knife_out)+64*int(g.knife_time>0)
 	flags|=g.gun().mag_set<<20
-	flags|=int(g.weapon_motion.run>.5)<<23
-	flags|=roundi(g.weapon_motion.inspect_phase()*127.)<<24
 	if g.reload_time>0 or g.gun().group==0:
 		# High bits carry the normalized reload pose without an extra message.
 		flags|=roundi(g.reload_progress()*255.)<<8
 		if g.reload_time>0: flags|=g.reload_count<<16
 		if (g.reload_empty if g.reload_time>0 else (g.gun().ammo==0 or g.gun().needs_cycle)): flags|=128
 	if g.gun().ammo>0: flags|=1<<22
+	return flags
+
+func local_move():
+	var p=actors[me]
+	var holding=g.state=="fight" and (g.controls.held("use") or Input.is_joy_button_pressed(0,JOY_BUTTON_A))
+	var flags=int(g.slide_time>0)+2*int(g.dash_time>0)+16*int(holding)+32*int(g.zoom)+weapon_flags()
+	p.pos=g.body.position
+	p.yaw=g.body.rotation.y+g.weapon_motion.offset.y
+	p.pitch=g.cam.rotation.x
+	p.vel=g.body.velocity
+	flags|=int(g.weapon_motion.run>.5)<<23
+	flags|=roundi(g.weapon_motion.inspect_phase()*127.)<<24
 	p.flags=flags
 	p.hp=g.hp
 	p.maxhp=g.max_hp
-	p.kills=g.kills
 	p.hold=holding
-	p.shot=local_action
+	p.action.sequence=local_action
+	p.action.cursor=action_time
 	p.fx=local_fx
 	p.money=g.money
-	return [p.pos,p.yaw,p.pitch,flags,p.hp,p.maxhp,g.money,g.kills,local_action,local_fx]
+	return [p.pos,p.yaw,p.pitch,flags,p.hp,p.maxhp,g.money,g.kills,local_action,local_fx,action_time]
 
 func accept_move(p,v):
-	if not v is Array or v.size()!=10 or not v[0] is Vector3 or not v[0].is_finite() or v[0].length()>300: return
-	for i in range(1,10):
+	if not v is Array or v.size()!=11 or not v[0] is Vector3 or not v[0].is_finite() or v[0].length()>300: return
+	for i in range(1,11):
 		if not (v[i] is float or v[i] is int) or not is_finite(v[i]): return
 	if p.down<=0 and not p.out:
 		var dt=clampf(clock-p.last,.016,2.)
@@ -588,20 +691,43 @@ func accept_move(p,v):
 		p.maxhp=clampf(v[5],1,500)
 	p.yaw=v[1]
 	p.pitch=clampf(v[2],-1.42,1.42)
-	p.flags=int(v[3])
+	read_pose(p,int(v[3]),int(v[8]),v[10])
 	p.hold=bool(p.flags&16)
 	p.money=clampi(v[6],0,1000000000)
-	p.kills=clampi(v[7],0,10000000)
-	remote_actions(p,int(v[8]),int(v[9]))
+	p.fx=maxi(p.fx,int(v[9]))
 
-func remote_actions(p,shot,fx):
-	if shot>p.shot and p.gear:
-		p.model.fire()
-		var gain=clampf(1.-g.body.position.distance_to(p.pos)/33.,0.,1.)*.37
-		if gain>.01: g.audio.play_sfx(g.weapon_sfx(p.gear.weapon),1.,gain)
-	if fx>p.fx and not host: g.pulse_at(p.pos,true)
-	p.shot=maxi(p.shot,shot)
-	p.fx=maxi(p.fx,fx)
+func read_pose(p,flags,seq,stamp):
+	# A delayed movement packet must never restart an interrupted reload.
+	p.flags=(flags&~Actions.WEAPON_BITS)|(p.flags&Actions.WEAPON_BITS)
+	if p.down>0 or p.out or seq!=p.action.sequence: return
+	p.flags=flags
+	p.action.cursor=clampf(stamp,p.action.stamp,1e8)
+
+func action(kind,arg=0):
+	if not playing or phase!="fight" or not alive(me): return
+	local_action+=1
+	var tracks=Actions.reload_tracks(g) if kind=="reload" else []
+	var event=[local_action,g.gun().id,action_time,kind,arg,tracks,weapon_flags()]
+	if host: broadcast(["action",g.wave,me,event])
+	else: send(1,["action",g.wave,event])
+
+func receive_action(id,event):
+	if phase!="fight" or not alive(id) or id==me: return
+	var p=actors[id]
+	if not p.gear or not p.action.accept(event,p.gear.weapon,clock): return
+	p.flags=(p.flags&~Actions.WEAPON_BITS)|(event[6]&Actions.WEAPON_BITS)
+	if host:
+		for peer in actors:
+			if peer!=me and peer!=id: send(peer,["action",g.wave,id,event])
+	var gain=clampf(1.-g.body.position.distance_to(p.pos)/33.,0.,1.)*.37
+	match p.action.kind:
+		"shot":
+			p.model.fire(p.action.detail==1)
+			if gain>.01: g.audio.play_sfx(g.weapon_sfx(p.gear.weapon),1.,gain)
+		"knife":
+			if gain>.01: g.audio.play_sfx("knife",.86 if abs(p.action.detail)==2 else 1.08,gain)
+		"equip","draw":
+			if gain>.01: g.audio.play_sfx("draw",1.,gain)
 
 func sync_gear():
 	if not playing or not actors.has(me): return
@@ -629,13 +755,19 @@ func set_gear(id,data):
 	career.ranks=data[6]
 	w.mods.dmg_mul*=career.damage_multiplier(w.group)
 	var p=actors[id]
+	if p.gear and p.gear.weapon.id!=w.id:
+		p.action.clear()
+		p.flags&=~Actions.WEAPON_BITS
 	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career}
 	p.model.equip(w)
-	if host: broadcast(["gear",id,[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6]]])
+	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6]]
+	if host: broadcast(["gear",id,p.loadout])
 
 func tick_models(dt):
 	for id in actors:
-		if id!=me: actors[id].model.tick(actors[id],dt)
+		if id==me: continue
+		if roster[id].offline: actors[id].model.hide()
+		else: actors[id].model.tick(actors[id],dt)
 	if not host:
 		for z in g.enemies:
 			var n=z.node
@@ -646,8 +778,8 @@ func tick_models(dt):
 			n.position=pos
 	if actors[me].out: follow()
 
-# Six floats per zombie keep 42 active enemies below a typical ENet MTU.
-func world_snapshot():
+# Six floats per zombie keep 51 active enemies below a typical ENet MTU.
+func world_snapshot(recipient=0):
 	var data=PackedFloat32Array()
 	for z in g.enemies:
 		var n=z.node
@@ -655,7 +787,9 @@ func world_snapshot():
 		# Bits 18..21 fit exactly into a float32 alongside flags and HP.
 		bits|=(z.get("impact_zone",1)<<18)|(z.get("missing",1)<<21)
 		data.append_array(PackedFloat32Array([z.net_id,n.position.x,n.position.y,n.position.z,n.rotation.y,bits]))
-	broadcast(["world",g.wave,data,packet_seq],true)
+	var msg=["world",g.wave,data,packet_seq]
+	if recipient: send(recipient,msg)
+	else: broadcast(msg,true)
 
 func read_world(data):
 	for i in range(0,data.size(),6):
@@ -686,6 +820,7 @@ func read_world(data):
 func spawned(z,point,scale_hp):
 	next_id+=1
 	z.net_id=next_id
+	z.spawn_scale=scale_hp
 	undead[next_id]=z
 	broadcast(["spawn",next_id,z.kind,point,scale_hp])
 
@@ -711,7 +846,7 @@ func hurt(id,amount):
 	elif alive(id): send(id,["damage",g.wave,amount])
 
 func scale_wave(plan):
-	var index=clampi(actors.size()-1,0,3)
+	var index=wave_size-1
 	var queue=plan.queue
 	var first=int(plan.boss!="")
 	var base=queue.size()-first
@@ -719,13 +854,13 @@ func scale_wave(plan):
 	plan.scale*=HEALTH[index]
 
 func boss_factor():
-	var i=clampi(actors.size()-1,0,3)
+	var i=wave_size-1
 	return BOSSES[i]/HEALTH[i]
 
 # Weapons and hit detection respond locally. The host checks target, distance
 # and line of sight, then computes damage with the normal solo combat rules.
-func report_hit(z,zone,point,knife,weak):
-	send(1,["hit",g.wave,z.net_id,zone,point,knife,g.knife_stab,weak])
+func report_hit(z,zone,point,knife,weak,pellet):
+	send(1,["hit",g.wave,z.net_id,zone,point,knife,g.knife_stab,weak,local_action,pellet])
 	g.hit_time=.135
 	g.hit_head=zone==0 or zone==Actor.CORE
 	if zone!=Actor.CORE: g.impacts.blood(g,point,g.cam.global_position.direction_to(point))
@@ -733,7 +868,8 @@ func report_hit(z,zone,point,knife,weak):
 	g.puff(point,"!ff9b59" if zone==0 else "8c2f26",4)
 
 func receive_hit(id,m):
-	if m.size()!=8 or m[1]!=g.wave or not m[2] is int or not undead.has(m[2]): return
+	if m.size()!=10 or m[1]!=g.wave or not m[2] is int or not undead.has(m[2]): return
+	if not m[8] is int or not m[9] is int: return
 	if not m[3] is int or m[3]<0 or m[3]>Actor.CORE or not m[4] is Vector3 or not m[4].is_finite(): return
 	if not m[5] is bool or not m[6] is bool or not m[7] is bool: return
 	var z=undead[m[2]]
@@ -747,16 +883,21 @@ func receive_hit(id,m):
 	if dist>(4.5 if m[5] else 76.) or point.distance_to(z.node.position)>3.5*z.scale: return
 	var ray=PhysicsRayQueryParameters3D.create(origin,point,1)
 	if not g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return
+	if not p.action.take_hit(m[8],m[2],m[5],m[6],m[9],gear,clock): return
 	var dir=origin.direction_to(point)
 	var amount=R.damage(gear.weapon,gear.levels[0])
 	if m[5]:
-		amount=(165 if m[6] else 110)*(1.+gear.levels[7]*.45)*(.72 if m[7] else 1.)
+		amount=(165 if m[6] else 110)*(1.+gear.levels[7]*.45)*(.72 if p.action.contacts.size()>1 else 1.)
 		if not z.boss:
 			Actor.interrupt_attack(z)
 			z.delay=maxf(z.delay,.28)
 			z.push+=dir*2.6
 	elif m[7] and gear.weapon.infusion==4: amount*=gear.career.power(4)
 	g.apply_hit(z,m[3],amount,dist,dir,point,m[5],id)
+
+func damage_done(id,before,after):
+	if host and actors.has(id):
+		actors[id].damage+=maxf(0.,before-maxf(0.,after))
 
 func credit(z,id):
 	z.attacker=id
@@ -767,10 +908,12 @@ func credit(z,id):
 func reward(z):
 	if not undead.has(z.net_id): return
 	var winner=z.get("attacker",me)
+	if actors.has(winner): actors[winner].kills+=1
 	var helpers=[]
 	for id in z.get("contributors",{}):
 		if id!=winner and clock-z.contributors[id]<12.: helpers.append(id)
 	var event=["reward",z.net_id,winner,helpers,z.get("last_gun",-1),z.get("last_head",false),z.kind,z.boss,z.get("impact_zone",1),z.get("impact_dir",z.node.global_basis.z)]
+	recovery.record(event,helpers+[winner])
 	broadcast(event)
 	pay(event)
 	undead.erase(z.net_id)
@@ -823,6 +966,7 @@ func resolve_purchase(id,index,cash,owned,offer):
 			box_owner=id
 	if cash<price: return deny(id)
 	var msg=["sale",id,index,price,offer,sequence]
+	recovery.record(msg,[id])
 	broadcast(msg)
 	apply_purchase(msg)
 
@@ -851,15 +995,23 @@ func apply_purchase(m):
 	g.refresh_prices()
 
 func alive(id):
-	return actors.has(id) and actors[id].down<=0 and not actors[id].out
+	return actors.has(id) and not roster[id].offline and actors[id].down<=0 and not actors[id].out
 
 func knock(id):
 	if not alive(id): return
 	var p=actors[id]
 	p.down=BLEED
+	p.action.clear()
+	p.flags&=~Actions.WEAPON_BITS
 	p.hp=0.
 	p.help=0.
 	if id==me:
+		g.reload_time=0.
+		g.clear_dual_reload()
+		g.knife_time=0.
+		g.knife_out=false
+		g.contact_time=0.
+		g.blade_switch=0.
 		g.hp=0.
 		g.body.velocity=Vector3.ZERO
 		g.view_model.visible=false
@@ -885,7 +1037,8 @@ func restore(id,new_wave):
 	p.down=0.
 	p.out=false
 	p.help=0.
-	p.hp=p.maxhp*.6
+	p.hp=p.maxhp*(1. if new_wave else .6)
+	if new_wave: p.pos=p.home
 	if id==me:
 		spectate=0
 		g.cam.position=Vector3.UP*1.63
@@ -910,7 +1063,7 @@ func rescue_target(id):
 	var a=actors[id].pos+Vector3.UP*.8
 	for other in actors:
 		var b=actors[other]
-		if b.down<=0 or a.distance_to(b.pos+Vector3.UP*.8)>2.35: continue
+		if roster[other].offline or b.down<=0 or a.distance_to(b.pos+Vector3.UP*.8)>2.35: continue
 		var ray=PhysicsRayQueryParameters3D.create(a,b.pos+Vector3.UP*.55,1)
 		if g.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return other
 	return 0
@@ -922,7 +1075,9 @@ func tick_rescue(dt):
 	for id in actors:
 		if alive(id):
 			any_alive=true
-			if actors[id].hold and (id==me or clock-actors[id].last<.4): rescuing[rescue_target(id)]=true
+			if actors[id].hold and (id==me or clock-actors[id].last<.4):
+				var target_id=rescue_target(id)
+				if target_id and not rescuing.has(target_id): rescuing[target_id]=id
 	if not any_alive:
 		broadcast(["defeat"])
 		link.host.flush()
@@ -933,7 +1088,9 @@ func tick_rescue(dt):
 		if p.down<=0: continue
 		p.down-=dt
 		p.help=p.help+dt if rescuing.has(id) else 0.
-		if p.help>=REVIVE: restore(id,false)
+		if p.help>=REVIVE:
+			actors[rescuing[id]].revives+=1
+			restore(id,false)
 		elif p.down<=0: bleed_out(id)
 
 func follow():

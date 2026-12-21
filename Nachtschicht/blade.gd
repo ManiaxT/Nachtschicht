@@ -9,6 +9,7 @@ const REST_ROT=Vector3(-0.46,0.19,0.59)
 var grip=Node3D.new()
 var wrist=Node3D.new()
 var cuff_node: MeshInstance3D
+var sleeve: MeshInstance3D
 
 func build(y):
 	add_child(grip)
@@ -87,12 +88,20 @@ func build_handle(y):
 	cuff_node=cuff.attach(grip,"knife cuff")
 	cuff_node.position=Vector3(.062,-.045,.065)
 	cuff_node.scale=Vector3.ONE*1.22
-	var arm=H.new()
-	if not H.cache.has("knife sleeve"):
-		guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false,false)
-	arm.attach(wrist,"knife sleeve")
 	wrist.scale=Vector3.ONE*1.22
 	visible=false
+
+func set_fabric(fabric):
+	var key="knife sleeve/"+fabric
+	if not H.cache.has(key):
+		var arm=H.new()
+		A.Guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false,false,fabric)
+		arm.finish_mesh(key)
+	if not sleeve:
+		sleeve=MeshInstance3D.new()
+		sleeve.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wrist.add_child(sleeve)
+	sleeve.mesh=H.cache[key]
 
 func pose(t,side,stab,bob,slide):
 	var home=REST+Vector3(cos(bob*0.5)*0.009,sin(bob)*0.014-slide*0.038,0)

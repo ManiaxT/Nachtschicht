@@ -673,6 +673,7 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 	var color="!ff6843"
 	var b=Basis(Vector3.UP,atan2(normal.x,normal.z))
 	angled(p+b*Vector3.UP*0.65,Vector3(1.43,1.3,0.65),DARK,b,true)
+	solid_body.get_child(-1).set_meta("ping",["station","Strom"])
 	angled(p+b*Vector3.UP*0.21,Vector3(1.56,0.42,0.74),STEEL,b)
 	angled(p+b*Vector3.UP*1.21,Vector3(1.49,0.075,0.71),color,b)
 	angled(p+b*Vector3.UP*0.78,Vector3(0.9,0.38,0.68),STEEL,b)
