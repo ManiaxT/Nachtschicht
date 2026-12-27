@@ -43,4 +43,19 @@ func check():
 	if a.take_hit(4,3,true,false,0,gear,11.3): return "melee limit"
 	a.clear()
 	if a.take_hit(4,1,true,false,0,gear,11.4): return "down"
+	var dual=R.gun(0,{"stock":4})
+	gear.weapon=dual
+	var cap=R.magazine_size(dual,0)
+	var empty=[Vector4.ZERO,Vector4(0,2,0,1)]
+	var seq=10
+	for i in cap-(cap>>1):
+		seq+=1
+		if not a.accept([seq,0,5.,"shot",1,[],0],dual,12.): return "akimbo shot"
+		a.reload_fraction(gear)
+	if not a.accept([seq+1,0,6.,"reload",0,[Vector4.ZERO,Vector4(0,.5,.705,1)],4],dual,13.): return "rack"
+	if a.reload_fraction(gear)!=0.: return "chamber shock"
+	if not a.accept([seq+2,0,7.,"reload",0,empty,4],dual,14.): return "empty left magazine"
+	if a.reload_fraction(gear)!=1.: return "left full discharge"
+	if a.reload_fraction(gear)!=0.: return "same shots reused"
+	if a.accept([seq+2,0,7.,"reload",0,empty,4],dual,14.): return "duplicate reload"
 	return ""

@@ -1,9 +1,9 @@
 extends Node3D
 const R=preload("res://rules.gd")
 const H=preload("res://workshop.gd")
-const ENAMEL=["ba3824","087760","d88b21","186099","a31d42","673ba0"]
-const GLOW=["ff7838","39f6bb","ffcf52","58d5ff","ff5368","d69cff"]
-const EFFECT=["Schneller ziehen","Schneller nachladen","30 % kürzere Abklingzeit","Schneller heilen","+65 Leben","Einmal aufstehen"]
+const ENAMEL=["ba3824","087760","d88b21","186099","a31d42","673ba0","8e155c"]
+const GLOW=["ff7838","39f6bb","ffcf52","58d5ff","ff5368","d69cff","ff5ce6"]
+const EFFECT=["Schneller ziehen","Schneller nachladen","30 % kürzere Abklingzeit","Schneller heilen","+65 Leben","Einmal aufstehen","Nachlade-Schock & Element"]
 const CREAM="f1d59d"
 const CHROME="c3cdd0"
 const GOLD="d19243"
@@ -19,7 +19,8 @@ const SYMBOLS=[
 	[[.069,.161,-.091,.002,.013,.002,-.067,-.152,.107,.041,-.00,.041,.069,.161]],
 	[[-.176,.0,-.101,.0,-.047,.118,.023,-.113,.086,.0,.175,.0]],
 	[[0.,.125,0.,-.125],[-.125,0.,.125,0.]],
-	[[-.144,-.027,-.123,.062,-.06,.127,0.,.141,.064,.125,.116,.067,.145,-.027],[0.,-.137,0.,.06],[-.055,.0,0.,.06,.055,.0]]
+	[[-.144,-.027,-.123,.062,-.06,.127,0.,.141,.064,.125,.116,.067,.145,-.027],[0.,-.137,0.,.06],[-.055,.0,0.,.06,.055,.0]],
+	[[0.,.132,.076,0.,0.,-.132,-.076,0.,0.,.132],[-.155,0.,-.095,0.],[.095,0.,.155,0.],[-.122,.122,-.066,.066],[.066,-.066,.122,-.122],[-.122,-.122,-.066,-.066],[.066,.066,.122,.122]]
 ]
 const V=H.VERTICAL
 var index
@@ -57,6 +58,18 @@ func crest(m,p):
 			var q=p+Vector3(side*(width*.5+.246),-.043-i*.055,.006)
 			m.box(q,Vector3(width,.042,.062),CHROME,H.CHROME,.017,FRONT,.006)
 			m.box(q+FACE*.032,Vector3(width-.024,.01,.004),glow,H.SWITCH,.004)
+	if index==6:
+		# Twin brass-and-plasma Tesla coil finials crowning the Funkenschlag dispenser!
+		for side in [-1,1]:
+			var base=p+Vector3(side*.46,-.01,-.18)
+			m.cyl(base+UP*.09,.042,.18,INK,H.STEEL,V,16)
+			for ring_i in 3:
+				m.ring(base+UP*(.07+ring_i*.055),.072,.048,.014,"68f0ff" if ring_i==1 else GOLD,H.SWITCH if ring_i==1 else H.BRASS,V,20)
+			m.cyl(base+UP*.22,.056,.052,CHROME,H.CHROME,V,16,.02)
+		var top_coil=p+UP*.31
+		m.cyl(top_coil+UP*.07,.048,.14,INK,H.STEEL,V,18)
+		m.ring(top_coil+UP*.10,.095,.068,.018,"68f0ff",H.SWITCH,V,24)
+		m.cyl(top_coil+UP*.18,.068,.064,GOLD,H.BRASS,V,20,.028)
 
 func soda(m,p):
 	# Slender returnable bottles with a shoulder, neck seal, crimped cap and enamel label.

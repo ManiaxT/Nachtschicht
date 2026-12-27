@@ -802,8 +802,8 @@ func menu(g):
 		rect(left_edge,vp_size.y-ui_offset.y-(vi+1)*8.0,vp_size.x,8.0,Color(.006,.010,.018,va))
 	# Top-left circular sector emblem & wide-tracked sector tag.
 	_draw_sector_badge(mx+22.0,52.0,t)
-	var sec_names=["FROSTWACHT  /  SEKTOR 12","NUKETOWN  /  NEVADA 1957","HAFEN  /  SEKTOR 07"]
-	_tracked_txt(mx+56.0,58.0,sec_names[clampi(g.location,0,2)],14,Color("c8d8e6"),mono,3.4)
+	var sec_names=["FROSTWACHT  /  SEKTOR 12","NUKETOWN  /  NEVADA 1957","HAFEN  /  SEKTOR 07","FROSTWACHT V2  /  FESTUNG  ·  SOLO"]
+	_tracked_txt(mx+56.0,58.0,sec_names[g.location],14,Color("c8d8e6"),mono,3.4)
 	# Heavy condensed NACHTSCHICHT main title + short amber accent bar.
 	ink(mx-3.0,174.0,"NACHTSCHICHT",112,Color("f4f1ea"),heading)
 	rect(mx,192.0,192.0,3.5,t.accent)
@@ -833,9 +833,9 @@ func menu(g):
 	rect(sx0,sy,total_w,1.2,Color(1.0,1.0,1.0,0.36))
 	rect(sx0+col_w,sy+14.0,1.0,50.0,Color(1.0,1.0,1.0,0.26))
 	rect(sx0+col_w*2.0,sy+14.0,1.0,50.0,Color(1.0,1.0,1.0,0.26))
-	var map_labels=["Frostwacht","Nuketown","Hafen"]
+	var map_labels=["Frostwacht","Nuketown","Hafen","Frostwacht V2"]
 	var diff_labels=["Leicht","Normal","Schwer"]
-	_menu_selector_col(sx0,sy+4.0,col_w,68.0,"KARTE",map_labels[clampi(g.location,0,2)],"location",t)
+	_menu_selector_col(sx0,sy+4.0,col_w,68.0,"KARTE",map_labels[g.location],"location",t)
 	_menu_selector_col(sx0+col_w,sy+4.0,col_w,68.0,"SCHWIERIGKEIT",diff_labels[clampi(g.difficulty,0,2)],"difficulty",t)
 	_menu_selector_col(sx0+col_w*2.0,sy+4.0,col_w,68.0,"ELEMENT",R.ELEMENTS[clampi(g.element,0,R.ELEMENTS.size()-1)],"element",t)
 
@@ -1537,8 +1537,10 @@ func draw_map(g):
 	var mx=left_edge+44.0
 	var rx_end=right_edge-44.0
 	fill_screen(Color(0.007,0.012,0.020,0.90))
-	var extent=plan.courts.bounds[0]
-	for bounds in plan.courts.bounds: extent=extent.merge(bounds)
+	var extent=yard.OUTLINE.grow(2) if g.fortress else Rect2()
+	if not g.fortress:
+		extent=plan.courts.bounds[0]
+		for bounds in plan.courts.bounds: extent=extent.merge(bounds)
 	var div_x=lerpf(mx,rx_end,0.505)
 	var map_box_w=maxf(460.0,(div_x-24.0)-mx)
 	var map_box_h=496.0
@@ -1549,7 +1551,10 @@ func draw_map(g):
 	var floor_closed=Color("15212c")
 	# Top header matching Main Menu & Waffen-Editor visual identity.
 	_draw_sector_badge(mx+20.0,46.0,t)
-	_tracked_txt(mx+52.0,51.0,"TAKTIKKARTE  /  SEKTORÜBERSICHT",13,Color("b8cad8"),mono,2.8)
+	var level_name="SEKTORÜBERSICHT"
+	if g.fortress:
+		level_name="UNTERGRUND" if here in [12,13] else "OBERBURG" if g.body.position.y>3 else ("ZUGBRÜCKE & BRÜCKENKOPF" if here==15 else "BURGHOF UND MAUERN")
+	_tracked_txt(mx+52.0,51.0,"TAKTIKKARTE  /  "+level_name,13,Color("b8cad8"),mono,2.8)
 	ink(mx-2.0,106.0,g.LOCATIONS[g.location].to_upper(),46,Color("f4f1ea"),heading)
 	rect(mx,114.0,116.0,3.0,t.accent)
 	# Crisp power status badge on the map column's right edge.
@@ -1567,7 +1572,7 @@ func draw_map(g):
 		rect(c[0]+(0 if c[2]>0 else -18),c[1],18,1.5,Color(1,1,1,0.28))
 		rect(c[0]+(0 if c[2]>0 else -1.5),c[1]+(0 if c[3]>0 else -18),1.5,18,Color(1,1,1,0.28))
 	rect(div_x,40.0,1.0,596.0,Color(1,1,1,0.22))
-	if g.town:
+	if g.town or g.fortress:
 		yard.draw_plan(self,here)
 	else:
 		for key in plan.spans:
@@ -1635,7 +1640,7 @@ func draw_map(g):
 		elif i%2==0:
 			rect(tx0,ry-6.0,tw,31.0,Color(1,1,1,0.035))
 		txt(tx0+10.0,ry+14.0,"%02d"%(i+1),13,t.accent if i==here else (t.accent2 if i in yard.opened else Color("6e808c")),mono)
-		var rname=yard.NAMES[i] if g.winter or g.town else "Sektor %02d"%(i+1)
+		var rname=yard.ZONES[i] if g.fortress else yard.NAMES[i] if g.winter or g.town else "Sektor %02d"%(i+1)
 		txt(tx0+38.0,ry+14.0,rname,fit_size(rname,col_gun-tx0-46.0,14,11,font),Color("f4f1ea") if (i in yard.opened or i==here) else Color("788a96"),font)
 		var gtxt="—" if gear[i].is_empty() else gear[i][0]
 		txt(col_gun,ry+14.0,gtxt,fit_size(gtxt,col_srv-col_gun-12.0,13,10,font),Color("6e808c") if gear[i].is_empty() else t.accent2,font)
@@ -1648,15 +1653,16 @@ func draw_map(g):
 	draw_colored_polygon(PackedVector2Array([Vector2(lx+5.0,ly-6.0),Vector2(lx+10.0,ly+4.0),Vector2(lx,ly+4.0)]),t.accent)
 	txt(lx+16.0,ly+4.0,"Du",13,Color("c8d6e0"),font)
 	lx+=52.0
-	var path_col=Color("f0c44c") if g.town else t.accent2
+	var path_col=Color("f0c44c") if g.town or g.fortress else t.accent2
 	rect(lx,ly-1.5,14.0,3.0,path_col)
-	var path_lbl="Gelb: Treppen" if g.town else "Helle Wege: Offen"
+	var path_lbl="Treppen" if g.fortress else "Gelb: Treppen" if g.town else "Helle Wege: Offen"
 	txt(lx+20.0,ly+4.0,path_lbl,13,Color("b4c4d0"),font)
 	lx+=20.0+font.get_string_size(path_lbl,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+22.0
-	draw_circle(Vector2(lx+4.0,ly),5.5,INK)
-	draw_circle(Vector2(lx+4.0,ly),3.8,t.muted)
-	txt(lx+15.0,ly+4.0,"Kauftor",13,Color("b4c4d0"),font)
-	if g.winter:
+	if not g.fortress or (here not in [12,13] and not yard.gates.is_empty()):
+		draw_circle(Vector2(lx+4.0,ly),5.5,INK)
+		draw_circle(Vector2(lx+4.0,ly),3.8,Color("cf6550") if g.fortress else t.muted)
+		txt(lx+15.0,ly+4.0,"Kauftor",13,Color("b4c4d0"),font)
+	if g.winter and not g.fortress:
 		lx+=84.0
 		draw_circle(Vector2(lx+4.0,ly),5.5,INK)
 		draw_circle(Vector2(lx+4.0,ly),3.8,t.accent)
@@ -1772,7 +1778,7 @@ func ability_bar(x,y,w,fill,kind,col,flash,t):
 func wave_plate(g,t):
 	var left_edge=-ui_offset.x
 	var mx=left_edge+24.0
-	var place=(g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen").to_upper()
+	var place=(g.yard.place(g.body.position) if g.fortress else g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen").to_upper()
 	var count=g.enemies.size()+(g.coop.remaining if g.coop.playing and not g.coop.host else g.spawn_list.size())
 	# Sleek dark frosted tactical ribbon anchored top-left with circular wave emblem.
 	var bx=mx+44.0
@@ -1800,18 +1806,22 @@ func wave_plate(g,t):
 	for i in g.buffs.size():
 		if g.buffs[i]: active_buffs.append([i,g.buffs[i]])
 	if g.wave>=5 and not g.sandbox_mode and not active_buffs.is_empty():
-		var zx=bx+bw+10.0
-		var zw=238.0
-		rect(zx,by,zw,bh,Color(0.024,0.014,0.018,0.84))
-		rect(zx,by,zw,1.0,Color(t.danger.r,t.danger.g,t.danger.b,0.45))
-		rect(zx,by+bh-1.0,zw,1.0,Color(1,1,1,0.12))
-		rect(zx,by,3.0,bh,t.danger)
+		# Stack cleanly below the wave plate so the centered boss bar (x=462..818) never overlaps at any aspect ratio.
+		var zx=mx
+		var zy=by+bh+8.0
+		var zw=242.0
+		var rows=ceili(active_buffs.size()/2.0)
+		var zh=32.0 if rows<=1 else 52.0
+		rect(zx,zy,zw,zh,Color(0.024,0.014,0.018,0.86))
+		rect(zx,zy,zw,1.0,Color(t.danger.r,t.danger.g,t.danger.b,0.48))
+		rect(zx,zy+zh-1.0,zw,1.0,Color(1,1,1,0.12))
+		rect(zx,zy,3.5,zh,t.danger)
 		for bi in active_buffs.size():
 			var label=R.buff_label(active_buffs[bi][0],active_buffs[bi][1])
-			var tx=zx+12.0+(bi%2)*112.0
-			var ty=by+23.0+floori(bi/2.0)*22.0
-			txt(tx,ty,label,fit_size(label,106.0,12,9,mono),t.danger.lightened(0.24),mono)
-		if active_buffs.size()==1: txt(zx+12.0,by+46.0,"BIS SCHICHTENDE",10,Color("8ea0ae"),mono)
+			var tx=zx+12.0+(bi%2)*114.0
+			var ty=zy+20.5+floori(bi/2.0)*20.0
+			txt(tx,ty,label,fit_size(label,108.0,11,9,mono),t.danger.lightened(0.24),mono)
+		if active_buffs.size()==1: txt(zx+zw-10.0,zy+20.5,"BIS SCHICHTENDE",9,Color("8ea0ae"),mono,1.0)
 
 func perk_badge(p,id):
 	var col=Color(Dispenser.GLOW[id])
@@ -1825,13 +1835,13 @@ func perk_badge(p,id):
 		var points=PackedVector2Array()
 		for j in range(0,line.size(),2):
 			points.append(p+Vector2(line[j],-line[j+1])*46.)
-		if id==2:
-			# Fill the lightning bolt so its narrow strokes survive downscaling.
+		if id==2 or (id==6 and line==Dispenser.SYMBOLS[6][0]):
+			# Fill the lightning bolt / central volt spark so narrow strokes survive downscaling.
 			points.resize(points.size()-1)
 			draw_colored_polygon(points,light)
 			draw_polyline(closed_poly(points),light,1.1,true)
 		else:
-			draw_polyline(points,light,3.8 if id==4 else 2.,true)
+			draw_polyline(points,light,3.8 if id==4 else (1.7 if id==6 else 2.),true)
 
 func status_plate(g,t):
 	var left_edge=-ui_offset.x
@@ -1909,7 +1919,7 @@ func weapon_plate(g,w,t):
 		txt(rx-14.0,py+25.0,"%02d/20"%w.level,13,tint,mono,1)
 		txt(px+14.0,py+44.0,R.NAMES[w.id],fit_size(R.NAMES[w.id],76.0,11,9,mono),Color("8ea0ae"),mono)
 		txt(px+14.0,py+58.0,R.ELEMENTS[w.infusion].to_upper(),11,tint,mono)
-		var delay=g.augments.cooldown(preload("res://element_effects.gd").COOLDOWN[w.infusion],w,g.element,g.levels)
+		var delay=g.elemental_delay(preload("res://element_effects.gd").COOLDOWN[w.infusion],w,g.element,g.levels,g.augments,6 in g.perks,g.career.perk(6))
 		var ready=clampf(1.0-g.flux_wait/delay,0.0,1.0)
 		rect(px+14.0,py+62.0,58.0,2.5,Color(1,1,1,0.16))
 		rect(px+14.0,py+62.0,58.0*ready,2.5,tint)
@@ -2338,8 +2348,9 @@ func draw_career(g,t):
 	_tracked_txt(col_cur,254.0,"AKTIV  /  NÄCHSTER",11,Color("9fb2c0"),mono,2.0)
 	_tracked_txt(col_price,254.0,"PREIS",11,Color("9fb2c0"),mono,2.0)
 	rect(mx,262.0,span_w,1.0,Color(1,1,1,0.18))
-	for id in range(book.LIMITS[tab],book.LIMITS[tab+1]):
-		var i=id-book.LIMITS[tab]
+	var tab_rows=book.tab_ids(tab)
+	for i in tab_rows.size():
+		var id=tab_rows[i]
 		var y=272.0+i*54.0
 		var rank=book.ranks[id]
 		var price=book.cost(id)
@@ -2367,7 +2378,7 @@ func draw_career(g,t):
 		txt(col_eff,y+28.0,book.description(id),fit_size(book.description(id),col_rank-col_eff-14.0,15,11,font),Color("cdd8e0"),font)
 		for j in book.COSTS.size():
 			rect(col_rank+j*20.0,y+19.0,15.0,8.0,col if j<rank else Color(1,1,1,0.14))
-		txt(col_cur,y+28.0,book.bonus(id,rank) if rank else "—",14,col if rank else Color("788a96"),mono)
+		txt(col_cur,y+28.0,book.bonus(id,rank) if rank or id==book.VOLT_PERK else "—",14,col if rank else Color("788a96"),mono)
 		if price>0:
 			txt(col_cur+78.0,y+28.0,"→  "+book.bonus(id,rank+1),14,Color("f4f1ea"),mono)
 		var label="MAXIMUM" if price==0 else ("FREISCHALTEN" if book.infinite_marks else "%d MARKEN"%price)
@@ -2378,7 +2389,10 @@ func draw_career(g,t):
 		txt(b.position.x+b.size.x*0.5,y+28.0,label,13,DARK if lit else (rim if (enough or price==0) else Color("7c8f9c")),mono,0.5)
 		buttons.append([b,"rank/"+str(id)])
 	rect(mx,664.0,span_w,1.0,Color(1,1,1,0.22))
-	txt(mx,692.0,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",13,Color("8ea0ae"),font)
+	var tip="Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert."
+	if tab==1:
+		tip="Funkenschlag pro Rang bei leerem Magazin  +12 Schaden · +0,25 m Radius · −0,3 s Abklingzeit. Elementchance je Einzelschuss +2,5 Prozentpunkte."
+	txt(mx,692.0,tip,fit_size(tip,span_w-170.,13,10,font),Color("8ea0ae"),font)
 	_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 
 func draw_tasks(book,t,mx,rx_end):

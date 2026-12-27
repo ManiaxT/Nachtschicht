@@ -60,6 +60,22 @@ class Sample:
 			await sample("lowres",2)
 			yard.hide()
 			await sample("no_map",2)
+		if fortress and args.has("arena"):
+			start(9214)
+			body.position=Vector3(0,5.02,-50)
+			body.reset_physics_interpolation()
+			last_room=yard.room(body.position)
+			yard.repath(last_room)
+			max_hp=10000
+			hp=max_hp
+			wave=9
+			next_wave()
+			for i in 300: step(1.0/60)
+			await sample("arena")
+			if state!="fight" or wave!=10 or not enemies.any(func(z): return z.boss):
+				push_error("Discard arena sample, expected boss wave 10")
+				get_tree().quit(1)
+				return
 		get_tree().quit()
 
 func _initialize():

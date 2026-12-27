@@ -390,11 +390,16 @@ static func overlay(h,n,t):
 	var g=n.g
 	var a=n.actors[n.me]
 	var mx=-h.ui_offset.x+24.0
+	var active_buffs=0
+	if g.wave>=5 and not g.sandbox_mode:
+		for bv in g.buffs:
+			if bv: active_buffs+=1
+	var team_y0=92.0+(0.0 if active_buffs==0 else (40.0 if active_buffs<=2 else 60.0))
 	var row=0
 	for id in n.actors:
 		if id==n.me: continue
 		var p=n.actors[id]
-		var y=92.0+row*44.0
+		var y=team_y0+row*44.0
 		var who=n.roster[id]
 		h.rect(mx,y,212.0,38.0,Color(0.012,0.020,0.030,0.82))
 		h.rect(mx,y,212.0,1.0,Color(1,1,1,0.18))
@@ -409,7 +414,7 @@ static func overlay(h,n,t):
 		else: h.txt(mx+12.0,y+32.0,"ZUSCHAUER" if p.out else "HILFE  %d s"%ceili(p.down),11,t.danger,h.mono)
 		row+=1
 	if not n.host:
-		h.txt(mx+2.0,104.0+row*44.0,"%d ms"%n.roster[n.me].ping,11,Color("9fb2c0"),h.mono)
+		h.txt(mx+2.0,team_y0+12.0+row*44.0,"%d ms"%n.roster[n.me].ping,11,Color("9fb2c0"),h.mono)
 	var msg=""
 	var amount=0.
 	if a.out:

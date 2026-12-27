@@ -91,7 +91,7 @@ func draw_group(yard,mat,index,instances):
 	yard.add_child(draw)
 
 # Rings extend below the parapets so the valley is closed from every balcony.
-func build_range():
+func build_range(segments=SEGMENTS,steps=STEPS):
 	var sectors=[]
 	var noise=FastNoiseLite.new()
 	noise.seed=7052
@@ -99,17 +99,17 @@ func build_range():
 	noise.fractal_octaves=5
 	noise.fractal_gain=0.54
 	var center=Vector3(14,0,21)
-	var per_sector=SEGMENTS/8
+	var per_sector=segments/8
 	for sec in 8:
 		var ridges=SurfaceTool.new()
 		ridges.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var stride=STEPS+1
+		var stride=steps+1
 		var start_seg=sec*per_sector
 		for tier in 3:
 			var tbase=tier*(per_sector+1)*stride
 			for k in per_sector+1:
-				var n=(start_seg+k)%SEGMENTS
-				var a=n*TAU/SEGMENTS
+				var n=(start_seg+k)%segments
+				var a=n*TAU/segments
 				var dir=Vector3(cos(a),0,sin(a))
 				# Asymmetric summits, separated by saddles. Keep the foothills below the peaks.
 				var point=dir*(188.+tier*106.)
@@ -122,14 +122,14 @@ func build_range():
 				var profile=noise.get_noise_2d(point.x,point.z)
 				var h=[21.,39.,75.][tier]+[20.,60.,87.][tier]*summit+profile*(12.+tier*10.)
 				for i in stride:
-					var f=i/float(STEPS)
+					var f=i/float(steps)
 					var shear=noise.get_noise_3d(point.x,point.z,f*47.)
 					var fold=noise.get_noise_3d(point.z*3.6,point.x*3.6,f*66.)
 					var dist=174.+87.*tier+(46.+tier*19.)*f+shear*30.+fold*9.
 					var alt=lerpf(-20.,h,f)+fold*6.+shear*5.+profile*7.
 					ridges.set_uv(Vector2(f,tier*.5))
 					ridges.add_vertex(center+dir*dist+UP*alt)
-					if k==per_sector or i==STEPS: continue
+					if k==per_sector or i==steps: continue
 					var b=tbase+k*stride+i
 					var c=tbase+(k+1)*stride+i
 					for v in [b,c,b+1,c,c+1,b+1]: ridges.add_index(v)

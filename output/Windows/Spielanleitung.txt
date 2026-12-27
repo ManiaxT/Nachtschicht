@@ -33,7 +33,7 @@ Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
 Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
 Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
 Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
-Alle Spieler brauchen Koop-Protokoll 8. Beim Ausstieg des Hosts endet die Partie.
+Alle Spieler brauchen Koop-Protokoll 9. Beim Ausstieg des Hosts endet die Partie.
 Verbindung verloren? Lass das Spiel offen. Im Kampf und bei der Kartenwahl
 versucht es bis zu 60 Sekunden, dich wieder mit deiner Gruppe zu verbinden.
 Waffen, Munition, Perks und Punkte bleiben erhalten. Die Gruppe spielt weiter.
@@ -170,8 +170,8 @@ DIE ERSTEN RUNDEN
    E kauft sofort. Sind beide Plätze belegt, ersetzt du die aktive Waffe.
    Die HK MP5 kostet im Startraum 10 genau 750 Punkte. Die Remington 870 für 1.000 Punkte
    hängt in Nuketown in Gebiet 07, sonst in Raum 13. Sechs weitere Waffen wechseln
-   je Partie. Jeder Wandkauf liegt in einem anderen Raum. Die sechs Automaten
-   findest du in Räumen ohne Waffenwand. M zeigt dir die Verteilung.
+   je Partie. Jeder Wandkauf liegt in einem anderen Raum. M zeigt dir die
+   Verteilung der sieben Automaten.
    Halte die linke Maustaste für Dauerfeuer gedrückt.
    Die passende Waffenwand füllt die Reserve für 200 Punkte auf. Die beiden
    Munitionskisten stehen in Nuketown im West- und Ostgarten, sonst in Raum
@@ -192,7 +192,9 @@ DIE ERSTEN RUNDEN
    die gleichen Symbole wie auf den Automaten. Der Doppelpfeil steht für
    Schnellzug, der Kreispfeil für Ladehilfe und der Blitz für Taktgeber.
    Die Pulslinie zeigt Regeneration, das Kreuz Vitalität und der Pfeil
-   nach oben Selbstrettung an.
+   nach oben Selbstrettung an. Funkenschlag kostet 2.500 Punkte. Beim Nachladen
+   schockst du Gegner in der Nähe. Je leerer das Magazin, desto stärker der
+   Schock. Außerdem laden Elemente schneller auf.
 4. Nach dem Einschalten des Stroms kannst du an der Resonanzschmiede deine
    aktive Waffe aufwerten. Halte M gedrückt und suche nach „Schmiede“. In
    Frostwacht stehen die beiden Geräte in der Schmiede und in der Zisterne.

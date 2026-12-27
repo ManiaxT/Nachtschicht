@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=8
+const VERSION=9
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -189,6 +189,11 @@ func lobby():
 	kit_sent=false
 	original=[g.location,g.difficulty,g.time_of_day,g.sandbox_mode]
 	options=original.slice(0,3)
+	# Prototype is solo only. Keep the existing three-map protocol.
+	if g.fortress:
+		options[0]=0
+		g.location=0
+		g.menu_background()
 	fields(true)
 	g.change("lobby")
 	g.stage.sync(g,0.)
@@ -212,6 +217,7 @@ func connect_party(server):
 		note="Bitte die IPv4-Adresse des Hosts eingeben."
 		return
 	link=ENetMultiplayerPeer.new()
+	if server and g.testing: link.set_bind_ip("127.0.0.1")
 	link.peer_connected.connect(on_join)
 	link.peer_disconnected.connect(on_leave)
 	# Leave a transport slot for a returning guest while the old link times out.
@@ -430,7 +436,7 @@ func load_world():
 	station_list=g.yard.stations.duplicate()
 	for index in station_list.size():
 		var st=station_list[index]
-		if st.kind in ["door","power","mystery"]: st.net_id=index
+		if shared_purchase(st): st.net_id=index
 	var home=g.body.position
 	for id in roster:
 		var slot=roster[id].slot
@@ -448,7 +454,7 @@ func load_world():
 		if host and id!=me: recovery.issue(self,id)
 		actors[id]={"pos":point,"home":point,"yaw":0.,"pitch":0.,"vel":Vector3.ZERO,"flags":0,"hp":100.,"maxhp":100.,
 			"loaded":false,"down":0.,"out":false,"help":0.,"hold":false,"model":model,"picked":false,
-			"money":500,"gear":null,"flux":0.,"kills":0,"damage":0.,"revives":0,"last":clock,"pulse":0.,"action":Actions.new(),"fx":0}
+			"money":500,"gear":null,"flux":0.,"pop":0.,"cherry":0.,"volt":false,"kills":0,"damage":0.,"revives":0,"last":clock,"pulse":0.,"action":Actions.new(),"fx":0}
 	actors[me].loaded=true
 	deadline=clock+65.
 	if not host: send(1,["loaded"])
@@ -532,7 +538,9 @@ func process_net(dt):
 		if draft_left<=0. and not selected: g.choice(0)
 		if host and (actors.keys().all(func(id): return roster[id].offline or actors[id].picked) or draft_left<-.65): begin_wave()
 	if phase!="fight": return
-	for p in actors.values(): p.flux=maxf(0,p.flux-dt)
+	for p in actors.values():
+		p.flux=maxf(0,p.flux-dt)
+		p.pop=maxf(0,p.pop-dt)
 	tick_rescue(dt)
 	if not playing: return
 	sync_in-=dt
@@ -725,13 +733,16 @@ func receive_host(m):
 			purchase=-1
 			g.audio.play_sfx("ui_deny")
 		"effect":
-			if m[4]==me: g.flux_wait=m[5]
+			if m[4]==me and m[5]>0.: g.flux_wait=m[5]
 			if undead.has(m[1]):
 				var z=undead[m[1]]
 				g.puff(z.node.position+Vector3.UP*z.scale,"!"+R.TINT[m[2]],9)
 				if m[2]==2:
 					for other in m[3]:
 						if undead.has(other): g.Flux.arc(g.yard,g.Flux.chest(z),g.Flux.chest(undead[other]))
+		"shock_fx":
+			if m.size()==4 and m[1]!=me:
+				g.shock_reload_at(m[2],float(m[3]),true,0)
 		"signal":
 			if undead.has(m[1]):
 				undead[m[1]].blast=m[2]
@@ -808,6 +819,10 @@ func receive_action(id,event):
 	if not p.gear or not p.action.accept(event,p.gear.weapon,clock): return
 	p.flags=(p.flags&~Actions.WEAPON_BITS)|(event[6]&Actions.WEAPON_BITS)
 	if host:
+		var fraction=p.action.reload_fraction(p.gear)
+		if fraction>0. and p.volt and clock>=p.cherry:
+			p.cherry=clock+R.shock_cooldown(p.gear.career.perk(6))
+			g.shock_reload_at(p.pos,fraction,false,id)
 		for peer in actors:
 			if peer!=me and peer!=id: send(peer,["action",g.wave,id,event])
 	var gain=clampf(1.-g.body.position.distance_to(p.pos)/33.,0.,1.)*.37
@@ -827,14 +842,14 @@ func sync_gear():
 	if not playing or not actors.has(me): return
 	var w=g.gun()
 	var data=[w.id,w.level,w.infusion,w.atts.duplicate(),g.levels.duplicate(),g.element,g.career.ranks.duplicate(),
-		w.quality,w.camo,g.augments.counts.duplicate()]
+		w.quality,w.camo,g.augments.counts.duplicate(),int(6 in g.perks)]
 	if last_loadout==data: return
 	last_loadout=data
 	if host: broadcast(["gear",me,data])
 	else: send(1,["gear",data])
 
 func set_gear(id,data):
-	if not data is Array or data.size()!=10 or not data[3] is Dictionary: return
+	if not data is Array or data.size()!=11 or not data[3] is Dictionary: return
 	for i in [0,1,2,5]:
 		if not data[i] is int: return
 	if data[0]<0 or data[0]>=R.NAMES.size() or data[1]<0 or data[1]>R.FORGE_MAX or data[5]<0 or data[5]>4: return
@@ -845,6 +860,9 @@ func set_gear(id,data):
 			if not n is int or n<0 or n>5: return
 	if not data[7] is int or data[7]<0 or data[7]>=R.Augments.NAMES.size(): return
 	if not data[8] is int or data[8]<0 or data[8]>=Arsenal.CAMOS.size() or not data[9] is Array: return
+	if not data[10] is int or data[10] not in [0,1]: return
+	# On the host, only a confirmed machine purchase grants the perk.
+	var has_volt=actors[id].volt if host else data[10]==1
 	var bonuses=R.Augments.new()
 	bonuses.counts=data[9]
 	if not bonuses.valid_for(data[4]): return
@@ -859,9 +877,9 @@ func set_gear(id,data):
 	if p.gear and p.gear.weapon.id!=w.id:
 		p.action.clear()
 		p.flags&=~Actions.WEAPON_BITS
-	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career,"augments":bonuses}
+	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career,"augments":bonuses,"volt":has_volt}
 	p.model.equip(w)
-	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6],w.quality,w.camo,bonuses.counts]
+	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6],w.quality,w.camo,bonuses.counts,int(has_volt)]
 	if host: broadcast(["gear",id,p.loadout])
 
 func tick_models(dt):
@@ -1027,6 +1045,9 @@ func pay(m):
 		assists+=1
 		g.money+=40
 
+func shared_purchase(st):
+	return st.kind in ["door","power","mystery"] or (st.kind=="perk" and st.id==6)
+
 func buy(st):
 	if purchase!=-1 or not st.has("net_id"): return
 	purchase=st.net_id
@@ -1048,6 +1069,8 @@ func resolve_purchase(id,index,cash,owned,offer):
 	if not st.has("net_id") or not st in g.yard.stations: return deny(id)
 	var pos=g.body.position if id==me else actors[id].pos
 	if pos.distance_to(st.p)>4.8 or (st.kind=="power" and g.yard.power): return deny(id)
+	if st.kind=="perk":
+		if not g.yard.power or actors[id].volt or st.id!=6: return deny(id)
 	var price=st.price
 	var sequence=[]
 	if st.kind=="mystery":
@@ -1066,6 +1089,10 @@ func resolve_purchase(id,index,cash,owned,offer):
 			sequence=box.sequence.duplicate()
 			box_owner=id
 	if cash<price: return deny(id)
+	if st.kind=="perk":
+		actors[id].volt=true
+		if actors[id].gear: actors[id].gear.volt=true
+		if actors[id].has("loadout"): actors[id].loadout[10]=1
 	var msg=["sale",id,index,price,offer,sequence,st.box.quality if st.kind=="mystery" else 0]
 	recovery.record(msg,[id])
 	broadcast(msg)
@@ -1076,12 +1103,14 @@ func apply_purchase(m):
 	if m[1]==me:
 		purchase=-1
 		g.money-=m[3]
-		g.audio.play_sfx("power" if st.kind=="power" else "buy")
+		g.audio.play_sfx("power" if st.kind=="power" else ("bottle" if st.kind=="perk" else "buy"))
 	match st.kind:
 		"door":
 			g.yard.unlock(st)
 			g.yard.repath(g.last_room)
 			if g.interact==st: g.interact=null
+		"perk":
+			if m[1]==me: g.receive_perk(st)
 		"power": g.activate_power(st)
 		"mystery":
 			if m[4]>=0:

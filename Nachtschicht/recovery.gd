@@ -70,7 +70,9 @@ func deliver(n,event):
 	if event[0]=="reward": n.pay(event)
 	elif event[0]=="sale" and event[1]==n.me:
 		n.g.money-=event[3]
-		if event[4]>=0: n.g.acquire_weapon(event[4],event[6])
+		var st=n.station_list[event[2]]
+		if st.kind=="perk": n.g.receive_perk(st)
+		elif event[4]>=0: n.g.acquire_weapon(event[4],event[6])
 
 func lost(n):
 	if n.link:

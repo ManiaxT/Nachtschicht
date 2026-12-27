@@ -217,19 +217,33 @@ class Sample:
 
 	func probe_reconnect(age):
 		yard.arrivals.next_warning=999.
+		var machine=yard.stations.filter(func(s): return s.kind=="perk" and s.id==6)[0]
 		if seat==0:
+			activate_power(yard.stations.filter(func(s): return s.kind=="power")[0])
 			seat=coop.roster.keys().filter(func(id): return id!=1)[0]
+			coop.actors[seat].pos=machine.p+Vector3.UP*.15
 			if idx==1:
-				money=7777
+				money=7777+machine.price
 				acquire_weapon(16)
-				gun().ammo=7
+				gun().ammo=8
 				max_hp=175.
 				hp=175.
 				perks=[1,4]
 		if wave==1 and coop.wave_size!=2: return fail("size changed mid-wave")
 		if idx==1:
 			if coop.me!=seat: return fail("seat replaced")
-			if coop.link.get_unique_id()==seat: return
+			if coop.link.get_unique_id()==seat:
+				body.position=machine.p+Vector3.UP*.15
+				if age>.55 and not bought:
+					interact=machine
+					use()
+					bought=true
+				if 6 in perks and not fired:
+					shoot()
+					reload_weapon()
+					if cherry_cooldown<=0. or money!=7777: return fail("local shock purchase")
+					fired=true
+				return
 			if wave==1 and kills==1 and interrupts_ok():
 				if enemies.size()!=1 or yard.mystery.phase==yard.mystery.IDLE or not yard.power: return fail("world restore")
 				if coop.station_list.filter(func(st): return st.kind=="door" and st not in yard.stations).is_empty(): return fail("gate restore")
@@ -256,19 +270,25 @@ class Sample:
 						eliminate(z)
 				var door=yard.stations.filter(func(s): return s.kind=="door")[0]
 				yard.unlock(door)
-				activate_power(yard.stations.filter(func(s): return s.kind=="power")[0])
 				yard.mystery.start([],yard.stations,controls.label("use"))
 				coop.box_owner=1
 			elif interruptions==2 and wave==1:
 				for z in enemies.duplicate(): eliminate(z)
 				spawn_list.clear()
 			return
-		if interruptions==0 and age>1.5 and not fired:
+		if interruptions==0 and not fired:
+			var guest=coop.actors[seat]
+			if guest.cherry<=0.:
+				if age>6.: return fail("missing reload shock")
+				return
+			if not guest.volt or not guest.gear.volt: return fail("unconfirmed perk")
+			print("PASS verified guest purchase and reload shock")
 			fired=true
 			coop.link.disconnect_peer(seat)
 		if interruptions==1:
 			if resumed_at==0.: resumed_at=age
 			if age>resumed_at+1.:
+				if not coop.actors[seat].gear.volt: return fail("lost perk after reconnect")
 				if coop.actors[seat].money!=7877 or not coop.recovery.outstanding[seat].is_empty(): return fail("acknowledgement")
 				interruptions=2
 				coop.link.disconnect_peer(coop.recovery.peers[seat])
@@ -281,7 +301,7 @@ class Sample:
 			if age>resumed_at+.8: coop.leave()
 
 	func interrupts_ok():
-		return money==7877 and weapons.size()==2 and gun().id==16 and gun().ammo==7 and perks==[1,4] and hp==max_hp and max_hp>=175. and kills==1 and not career.paid
+		return money==7877 and weapons.size()==2 and gun().id==16 and gun().ammo==7 and perks==[1,4,6] and hp==max_hp and max_hp>=175. and kills==1 and not career.paid
 
 	func probe_actions(age):
 		yard.arrivals.next_warning=999.
@@ -459,4 +479,7 @@ class Sample:
 			for p in coop.actors.values(): p.pos=body.position
 
 func _initialize():
-	root.add_child(Sample.new())
+	# Build the selected lobby before opening the connection, even on slower devices.
+	var sample=Sample.new()
+	sample.location=int(OS.get_cmdline_user_args()[2])
+	root.add_child(sample)

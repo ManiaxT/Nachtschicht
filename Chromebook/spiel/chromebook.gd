@@ -20,28 +20,104 @@ func _fit_render_size():
 
 func menu_background():
 	super.menu_background()
-	# The menu camera stays at spawn. Keep distant lamps out of OpenGL's
-	# per-object light budget so the stage lights reach the courtyard.
-	var center = yard.center(9)
+	# The menu camera stays near the start area. Keep distant lamps out of OpenGL's
+	# per-object light budget so the foreground & gatehouse lights stay active.
+	var center = body.position
+	var radius_sq = 12.0 * 12.0
 	for lamp in yard.find_children("*", "OmniLight3D", true, false):
-		if lamp.global_position.distance_squared_to(center) > 12.0 * 12.0:
+		# The bridge already has its own stage lights.
+		if fortress or lamp.global_position.distance_squared_to(center) > radius_sq:
 			lamp.hide()
 
 func new_map(value):
 	if winter and AlpineScene.branches.is_empty():
 		_prepare_firs()
+	if winter and AlpineScene.panorama.is_empty():
+		AlpineScene.panorama = AlpineScene.new().build_range(240, 8)
 	super.new_map(value)
 	for sun in yard.find_children("*", "DirectionalLight3D", true, false):
 		sun.shadow_enabled = false
 
+	get_viewport().use_occlusion_culling = fortress
 	yard.environment.ambient_light_energy = 0.78
+	if fortress:
+		for lamp in yard.find_children("*", "OmniLight3D", true, false):
+			lamp.distance_fade_enabled = true
+			lamp.distance_fade_begin = clampf(lamp.omni_range, 7.0, 13.0)
+			lamp.distance_fade_length = 4.0
 	for gate in yard.gates.values():
 		_batch_hardware(gate.node)
 	for hatch in yard.arrivals.hatches:
 		_batch_hardware(hatch.root)
-	for draw in yard.get_children():
-		if draw is MultiMeshInstance3D:
-			_simplify_batch(draw.multimesh)
+	# Only static scenery. Do not touch weapon models or actor meshes.
+	for draw in yard.find_children("*", "MultiMeshInstance3D", true, false):
+		var batch = draw.multimesh
+		if not batch: continue
+		_simplify_mesh(batch.mesh)
+		if fortress and draw.get_parent() == yard and batch.mesh is BoxMesh and batch.mesh.material == yard.material(yard.STONE):
+			_occlude_walls(batch)
+		if fortress and draw.get_parent() == yard and batch.instance_count >= 100:
+			_split_detail(draw, batch)
+	for draw in yard.find_children("*", "MeshInstance3D", true, false):
+		_simplify_mesh(draw.mesh)
+		if fortress and draw.mesh:
+			var size = (draw.global_transform * draw.get_aabb()).get_longest_axis_size()
+			if size < 0.6 and draw.visibility_range_end == 0.0:
+				draw.visibility_range_end = 29.0
+				draw.visibility_range_end_margin = 2.0
+
+# Only actual, opaque stone blocks count. Each occluder is inset, leaving
+# doorways and arches clear, even when a gate opens during the fight.
+func _occlude_walls(batch):
+	for i in batch.instance_count:
+		var xf = batch.get_instance_transform(i)
+		var size = xf.basis.get_scale().abs() * batch.mesh.size
+		if size.y < 3. or maxf(size.x, size.z) < 6. or minf(size.x, size.z) < 0.35: continue
+		var wall = OccluderInstance3D.new()
+		wall.occluder = BoxOccluder3D.new()
+		wall.occluder.size = size - Vector3.ONE * 0.12
+		wall.transform = xf.orthonormalized()
+		yard.add_child(wall)
+
+# World-spanning batches include hundreds of tiny bolts, bars and icicles.
+# Keep structural pieces at every distance. Cull the fittings in local groups.
+func _split_detail(draw, batch):
+	var mesh = batch.mesh
+	if not (mesh is CylinderMesh or mesh is BoxMesh): return
+	var detail = {}
+	var structure = []
+	var bounds = mesh.get_aabb()
+	for i in batch.instance_count:
+		var xf = batch.get_instance_transform(i)
+		var size = (xf * bounds).get_longest_axis_size()
+		if size > 1.4:
+			structure.append(xf)
+		else:
+			var cell = Vector2i(floori((xf.origin.x + 16.) / 32.), floori(xf.origin.z / 24.))
+			if not detail.has(cell): detail[cell] = []
+			detail[cell].append(xf)
+	if batch.instance_count - structure.size() < 80: return
+	var small = mesh
+	if mesh is CylinderMesh:
+		small = mesh.duplicate()
+		small.radial_segments = 6
+	for group in detail.values():
+		var piece = MultiMeshInstance3D.new()
+		piece.multimesh = _instances(small, group)
+		piece.cast_shadow = draw.cast_shadow
+		piece.visibility_range_end = 42.0
+		piece.visibility_range_end_margin = 3.0
+		yard.add_child(piece)
+	if structure.is_empty(): draw.free()
+	else: draw.multimesh = _instances(mesh, structure)
+
+func _instances(mesh, transforms):
+	var batch = MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = transforms.size()
+	for i in transforms.size(): batch.set_instance_transform(i, transforms[i])
+	return batch
 
 # Only combine identical, fixed fittings on the same parent. Doors and hatch
 # leaves still move independently. Collision bodies, labels and lamps stay put.
@@ -70,11 +146,18 @@ func _batch_hardware(parent):
 		draw.multimesh = batch
 		parent.add_child(draw)
 
-func _simplify_batch(batch):
-	var mesh = batch.mesh
-	if mesh is CylinderMesh:
+func _simplify_mesh(mesh):
+	if mesh is SphereMesh:
+		mesh.radial_segments = mini(mesh.radial_segments, 12)
+		mesh.rings = mini(mesh.rings, 6)
+	elif mesh is TorusMesh:
+		mesh.rings = mini(mesh.rings, 16)
+		mesh.ring_segments = mini(mesh.ring_segments, 6)
+	elif mesh is CylinderMesh:
 		# Straight pipes and cones need no intermediate ring along their axis.
 		mesh.rings = 0
+		if mesh.radial_segments > 10:
+			mesh.radial_segments = 10
 	elif mesh is QuadMesh and mesh.subdivide_width == 29 and mesh.subdivide_depth == 17:
 		# Wind-animated banners only.
 		mesh.subdivide_width = 13

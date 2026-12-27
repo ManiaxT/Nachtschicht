@@ -4,12 +4,15 @@ const Aug=preload("res://augments.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 const Town=preload("res://town.gd")
-const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN"]
+const Fortress=preload("res://frost_v2.gd")
+const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN","FROSTWACHT V2"]
+var fortress: bool:
+	get: return location==3
 const TOD_NAMES=["Standard","Tag","Abend","Nacht"]
 var location=0
 var time_of_day=0
 var winter: bool:
-	get: return location==0
+	get: return location==0 or fortress
 	set(value): location=0 if value else 2
 var town: bool:
 	get: return location==1
@@ -154,6 +157,8 @@ var career_tab=0
 var career_from="menu"
 var confirm_prestige=false
 var flux_wait=0.
+var cherry_cooldown=0.
+var pop_wait=0.
 var left_rig
 var left_parts=[]
 var shot_left=false
@@ -291,6 +296,7 @@ func _ready():
 	if not testing:
 		load_account_choice()
 		load_profile_file()
+		if uargs.has("--frost-v2"): location=LOCATIONS.find("FROSTWACHT V2")
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
@@ -425,7 +431,7 @@ func new_map(value):
 	inspect_station=0.
 	info_time=0
 	game_seed=value
-	yard=Town.new() if town else (Frost.new() if winter else Yard.new())
+	yard=Fortress.new() if fortress else Town.new() if town else (Frost.new() if winter else Yard.new())
 	add_child(yard)
 	yard.build(value)
 	yard.apply_time_of_day(0 if testing else time_of_day)
@@ -461,7 +467,7 @@ func new_map(value):
 	zoom=false
 	aimlight.light_energy=0
 	aimlight.visible=false
-	body.position=yard.center(9)+Vector3(0,0.06,2)
+	body.position=yard.start_spawn()
 	body.rotation=Vector3.ZERO
 	cam.rotation=Vector3.ZERO
 	cam_eye_y=1.63
@@ -469,7 +475,7 @@ func new_map(value):
 	cam.fov=75
 	body.reset_physics_interpolation()
 	cam.reset_physics_interpolation()
-	last_room=9
+	last_room=yard.start_room()
 
 func menu_background():
 	view_model.visible=true
@@ -479,8 +485,9 @@ func menu_background():
 		if st.kind=="door": st.back.visible=false
 		elif st.kind=="bench": st.machine.hide_readout()
 		elif st.kind=="gun" and st.label.get_parent(): st.label.get_parent().visible=false
-	body.position=yard.center(9)+Vector3(-2.4,2.2,5.8)
-	cam.rotation_degrees=Vector3(-4.0,-19.0,0)
+	var view=yard.menu_camera()
+	body.position=view.pos
+	cam.rotation_degrees=view.rot
 	cam_eye_y=0.0
 	cam.position=Vector3.ZERO
 	body.reset_physics_interpolation()
@@ -691,6 +698,7 @@ func close_editor():
 # Keep the original endless record keys for existing profiles.
 func key_id():
 	if coop.playing: return "coop-%d-%d"%[location,difficulty]
+	if fortress: return "frost-v2-"+str(difficulty)
 	return ("town-" if town else ("frost-" if winter else ""))+"1-"+str(difficulty)
 
 func unlocked():
@@ -815,6 +823,8 @@ func start(seed_value=0):
 	augments=Aug.new()
 	qualities=[0,0,0]
 	flux_wait=0.
+	cherry_cooldown=0.
+	pop_wait=0.
 	editor_rig.visible=false
 	weapon_toast=""
 	weapon_toast_time=0.0
@@ -1115,6 +1125,14 @@ func activate_power(st):
 	if winter: yard.lift_grilles(last_room)
 	st.label.text="NETZ AKTIV"
 
+func receive_perk(st):
+	if st.id in perks: return
+	perks.append(st.id)
+	st.machine.dispense()
+	if st.id==4: max_hp+=65+8*career.perk(4); hp=max_hp
+	if st.id==6: coop.sync_gear()
+	refresh_prices()
+
 func use():
 	if coop.playing and (coop.purchase!=-1 or coop.rescue_target(coop.me)!=0): return
 	if interact==null: return
@@ -1128,7 +1146,10 @@ func use():
 	if money<price:
 		audio.play_sfx("ui_deny")
 		return
-	if coop.playing and k in ["door","power","mystery"]:
+	if k=="perk":
+		if st.id in perks: return
+		if perks.size()>=4: audio.play_sfx("ui_deny"); return
+	if coop.playing and coop.shared_purchase(st):
 		coop.buy(st)
 		return
 	match k:
@@ -1142,12 +1163,7 @@ func use():
 		"ammo":
 			if gun().reserve>=capacity(gun()): audio.play_sfx("ui_deny"); return
 			gun().reserve=capacity(gun())
-		"perk":
-			if st.id in perks: return
-			if perks.size()>=4: audio.play_sfx("ui_deny"); return
-			perks.append(st.id)
-			st.machine.dispense()
-			if st.id==4: max_hp+=65+8*career.perk(4); hp=max_hp
+		"perk": receive_perk(st)
 		"bench":
 			var current=gun()
 			var was_full=current.level>=R.FORGE_MAX
@@ -1514,25 +1530,42 @@ func reload_weapon(hand=-1):
 	if g.akimbo:
 		sync_akimbo_ammo(g)
 		var was_idle=reload_time<=0.
+		var missing=0
+		var cap_total=0
 		var started=false
 		if hand in [0,1]:
+			var side_c=side_mag(g,hand==1)
+			var cur_h=g.ammo_l if hand==1 else g.ammo_r
 			started=start_dual_hand(g,hand,0.)
+			if started and not dual_rel_done[hand] and cur_h<side_c:
+				missing=side_c-cur_h
+				cap_total=side_c
 		else:
 			var need_r=(not hand_reloading(0)) and ((g.cycle_r and g.ammo_r>0) or (g.ammo_r<side_mag(g,false) and g.reserve>0))
 			var need_l=(not hand_reloading(1)) and ((g.cycle_l and g.ammo_l>0) or (g.ammo_l<side_mag(g,true) and g.reserve>0))
+			var miss_r=maxi(0,side_mag(g,false)-g.ammo_r)
+			var miss_l=maxi(0,side_mag(g,true)-g.ammo_l)
 			if need_r and need_l:
 				var ok0=start_dual_hand(g,0,0.)
 				var stagger=(dual_rel_total[0]/.61)*.39 if (ok0 and not dual_rel_done[0]) else 0.
 				var ok1=start_dual_hand(g,1,stagger)
 				started=ok0 or ok1
-			elif need_r: started=start_dual_hand(g,0,0.)
-			elif need_l: started=start_dual_hand(g,1,0.)
+				if ok0 and not dual_rel_done[0]: missing+=miss_r; cap_total+=side_mag(g,false)
+				if ok1 and not dual_rel_done[1]: missing+=miss_l; cap_total+=side_mag(g,true)
+			elif need_r:
+				started=start_dual_hand(g,0,0.)
+				if started and not dual_rel_done[0]: missing=miss_r; cap_total=side_mag(g,false)
+			elif need_l:
+				started=start_dual_hand(g,1,0.)
+				if started and not dual_rel_done[1]: missing=miss_l; cap_total=side_mag(g,true)
 		if not started: return
 		var span=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
 		reload_from=0.
 		if was_idle or span>reload_total: reload_total=span
 		reload_time=span
 		reload_empty=dual_rel_empty[0] or dual_rel_empty[1]
+		if missing>0 and 6 in perks and cherry_cooldown<=0.:
+			trigger_reload_shock(float(missing)/maxf(1.,float(cap_total)))
 		if coop.playing: coop.action("reload")
 		return
 	if reload_time>0: return
@@ -1548,13 +1581,16 @@ func reload_weapon(hand=-1):
 		if coop.playing: coop.action("reload")
 		return
 	if g.ammo>=mag(g) or g.reserve<=0: return
+	var missing_rounds=mag(g)-g.ammo
 	reload_from=0.
 	reload_total=reload_duration(g)
 	reload_empty=g.ammo==0
-	reload_amount=mini(g.reserve,mag(g)-g.ammo)
+	reload_amount=mini(g.reserve,missing_rounds)
 	reload_count=R.ReloadPlan.steps(g,reload_amount)
 	reload_step=0
 	reload_time=reload_total
+	if missing_rounds>0 and 6 in perks and cherry_cooldown<=0.:
+		trigger_reload_shock(float(missing_rounds)/maxf(1.,float(mag(g))))
 	if coop.playing: coop.action("reload")
 
 func reload_progress():
@@ -1838,6 +1874,10 @@ func shoot(left=false):
 		if wall and hits.size()<max_targets: impacts.wall(self,wall)
 	weapon_motion.shot(g,aim_fraction,shot_left)
 
+func elemental_delay(base,active_gun,affinity,cards,bonuses,has_volt=false,volt_rank=0):
+	var d=bonuses.cooldown(base,active_gun,affinity,cards)
+	return d/(1.30+.04*volt_rank) if has_volt else d
+
 func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,pellet=0):
 	if z.hp<=0.: return
 	if coop.playing and not coop.host:
@@ -1893,9 +1933,12 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 						break
 			if affinity==4 and z.boss: damage*=1+0.35*cards[23]
 		3: z.push+=Vector3(dir.x,0,dir.z)*3*(n+(cards[21] if head else 0))
+	var has_volt=remote.gear.get("volt",false) if remote else (6 in perks)
+	var volt_rank=(remote.gear.career if remote else career).perk(6)
 	var effect=not knife and active_gun.level>0 and (remote.flux if remote else flux_wait)<=0.
+	var popped=false
 	if effect:
-		var delay=bonuses.cooldown(Flux.COOLDOWN[active_gun.infusion],active_gun,affinity,cards)
+		var delay=elemental_delay(Flux.COOLDOWN[active_gun.infusion],active_gun,affinity,cards,bonuses,has_volt,volt_rank)
 		if remote: remote.flux=delay
 		else: flux_wait=delay
 		var before=[]
@@ -1912,6 +1955,34 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 					coop.credit(target,attacker)
 					arcs.append(target.net_id)
 			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs,attacker,delay])
+	elif not knife and has_volt and (remote.pop if remote else pop_wait)<=0.:
+		var chance=(.16+.025*volt_rank)/sqrt(float(maxi(1,active_gun.pellets)))
+		if randf()<chance:
+			popped=true
+			var pop_cd=maxf(.95,1.65-.10*volt_rank)
+			if remote: remote.pop=pop_cd
+			else: pop_wait=pop_cd
+			var pop_elem=randi()%R.ELEMENTS.size()
+			var pop_gun=active_gun.duplicate()
+			pop_gun.infusion=pop_elem
+			pop_gun.level=maxi(1,active_gun.level)
+			var before_pop=[]
+			if coop.playing:
+				for target in enemies: before_pop.append([target,target.hp,target.ember])
+			Flux.inflict(self,pop_gun,z,dir,point,remote.gear if remote else null)
+			if pop_elem==4:
+				secondary_damage(z,Flux.effect_damage(self,pop_gun,remote.gear if remote else null)*.45,attacker,active_gun.id)
+			if not remote: audio.play_sfx("pop_elem",1.,0.72)
+			if coop.playing:
+				var pop_arcs=[]
+				for row in before_pop:
+					var target=row[0]
+					if target.hp<row[1] or target.ember>row[2]:
+						coop.damage_done(attacker,row[1],target.hp)
+						if target.ember>row[2]: target.fire_owner=attacker
+						coop.credit(target,attacker)
+						pop_arcs.append(target.net_id)
+				coop.broadcast(["effect",z.net_id,pop_elem,pop_arcs,attacker,-1.])
 	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
 	else: add_run_damage(z.hp,z.hp-damage)
@@ -1924,7 +1995,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 		elif not knife: audio.play_sfx("hit",1.0,0.54)
 	if knife or active_gun.level==0 or head:
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
-	elif not effect:
+	elif not effect and not popped:
 		puff(point,"8c2f26",3)
 	if knife:
 		var cut=Actor.pivot(yard,point)
@@ -1973,7 +2044,7 @@ func kill_reward(id,head,kind,boss_kill,melee=false):
 	if boss_kill: boss_kills+=1
 	augments.on_kill(self,head,melee)
 	audio.play_sfx("kill",1.08 if head else .96,.56)
-	money+=100+levels[16]*10
+	money+=R.kill_points(difficulty,boss_kill,levels[16])
 	if id>=0:
 		award_weapon_xp(id,Arsenal.kill_xp(kind,head,boss_kill))
 		var is_pap=false
@@ -2168,7 +2239,7 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 		z.lost=0
 
 func hurt_target(id,amount):
-	amount*=R.buff_factor(buffs,R.BRUTAL)
+	amount*=R.INCOMING_DAMAGE[difficulty]*R.buff_factor(buffs,R.BRUTAL)
 	if coop.playing: coop.hurt(id,amount)
 	else: damage(amount)
 
@@ -2282,6 +2353,76 @@ func pulse_at(pos,visual_only=false,source=0):
 		tween.tween_interval(i*.07)
 		tween.tween_property(ring,"scale",Vector3(PULSE_RADIUS,1.,PULSE_RADIUS),.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.parallel().tween_property(mat,"albedo_color:a",0.,.36)
+		tween.tween_callback(ring.queue_free)
+
+func trigger_reload_shock(spent):
+	var rank=career.perk(6)
+	cherry_cooldown=R.shock_cooldown(rank)
+	audio.play_sfx("shock")
+	if coop.playing: coop.local_fx+=1
+	shock_reload_at(body.position,spent,coop.playing and not coop.host)
+
+func shock_reload_at(pos,spent,visual_only=false,source=0):
+	var ratio=clampf(spent,.15,1.)
+	var gear=coop.actors[source].gear if source else null
+	var rank=(gear.career if gear else career).perk(6)
+	var radius=lerpf(2.8,4.8+0.25*rank,ratio)
+	var origin=pos+Vector3.UP*.95
+	var owner=source if source else coop.me
+	var gun_id=gear.weapon.id if gear else gun().id
+	var dmg=(55.0+12.0*rank+7.5*wave)*lerpf(0.45,1.0,ratio)
+	var struck=0
+	for z in ([] if visual_only else enemies):
+		if z.rising>0 or z.hp<=0: continue
+		var point=Flux.chest(z)
+		var delta=point-origin
+		if delta.length_squared()>radius*radius: continue
+		var trace=PhysicsRayQueryParameters3D.create(origin,point,1)
+		if not get_world_3d().direct_space_state.intersect_ray(trace).is_empty(): continue
+		struck+=1
+		secondary_damage(z,dmg*(0.5 if z.boss else 1.0),owner,gun_id)
+		var hdir=Vector3(delta.x,0,delta.z)
+		if hdir.length_squared()>.0001: hdir=hdir.normalized()
+		z.push+=hdir*(4.5 if z.boss else 10.5)*lerpf(0.5,1.0,ratio)
+		z.push=z.push.limit_length(18.)
+		z.slow=maxf(z.slow,0.55 if z.boss else lerpf(1.4,2.8,ratio))
+		if not z.boss:
+			Actor.interrupt_attack(z)
+			z.rush=0.
+			if is_instance_valid(z.get("warning")): z.warning.queue_free()
+			z.delay=maxf(z.delay,lerpf(0.75,1.65+0.12*rank,ratio))
+		Flux.arc(yard,origin,point)
+		puff(point,"!ff5ce6",5)
+	if coop.playing and coop.host and not visual_only:
+		coop.broadcast(["shock_fx",owner,pos,ratio])
+	# Electric Cherry plasma discharge rings + ambient crackling arcs around the reloader.
+	var base_y=yard.ground(pos)
+	for k in 4:
+		var ang=k*PI*0.5+0.4
+		var tip=pos+Vector3(cos(ang),0,sin(ang))*minf(radius*0.72,2.6)+Vector3.UP*(0.35+0.25*(k%2))
+		Flux.arc(yard,origin,tip)
+	var cols=[Color("ff5ce6"),Color("68f0ff")]
+	for i in 2:
+		var ring=MeshInstance3D.new()
+		var mesh=TorusMesh.new()
+		mesh.inner_radius=.945
+		mesh.outer_radius=1.
+		mesh.rings=48
+		mesh.ring_segments=6
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color=Color(cols[i],.92)
+		mesh.material=mat
+		ring.mesh=mesh
+		ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		yard.add_child(ring)
+		ring.position=Vector3(pos.x,base_y+.18+i*.34,pos.z)
+		ring.scale=Vector3(.18,1.,.18)
+		var tween=ring.create_tween()
+		tween.tween_interval(i*.05)
+		tween.tween_property(ring,"scale",Vector3(radius,1.,radius),.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.parallel().tween_property(mat,"albedo_color:a",0.,.28)
 		tween.tween_callback(ring.queue_free)
 
 func move_player(input,sprint_key,dt):
@@ -2426,14 +2567,14 @@ func find_station():
 	var closest=2.85
 	interact=null
 	for st in yard.stations:
-		if not town:
+		if not town and not fortress:
 			if st.kind=="door" and last_room not in st.pair: continue
 			if st.kind!="door" and yard.room(st.p)!=last_room: continue
 		if st.kind in ["gun","mystery","bench"] and (body.position-st.p).dot(st.normal)<0: continue
 		var vector=st.p+Vector3.UP*(1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35))-cam.global_position
 		var d=vector.length()
 		if d<closest and (-cam.global_basis.z).dot(vector.normalized())>0.45:
-			if town:
+			if town or fortress:
 				var end=cam.global_position+vector.normalized()*maxf(.01,d-.86)
 				var trace=PhysicsRayQueryParameters3D.create(cam.global_position,end,1)
 				if not get_world_3d().direct_space_state.intersect_ray(trace).is_empty(): continue
@@ -2475,6 +2616,8 @@ func step(dt):
 	right_age+=dt
 	left_age+=dt
 	flux_wait=maxf(0.,flux_wait-dt)
+	cherry_cooldown=maxf(0.,cherry_cooldown-dt)
+	pop_wait=maxf(0.,pop_wait-dt)
 	kick=maxf(0,kick-dt*(17 if gun().group==1 else 10))
 	if testing:
 		weapon_motion.recover(cam,dt)
@@ -2505,7 +2648,7 @@ func step(dt):
 	for z in enemies:
 		if z.rising>0: continue
 		var offset=body.position-z.node.position
-		if town and absf(offset.y)>1.65: continue
+		if (town or fortress) and absf(offset.y)>1.65: continue
 		offset.y=0
 		if offset.length()<0.82: body.velocity+=offset.normalized()*(0.82-offset.length())*13
 	var vertical_speed=body.velocity.y
@@ -3012,7 +3155,7 @@ func verify():
 	if not await check_forge(take_pictures): return fail("forge")
 	if not await check_town(take_pictures): return fail("Nuketown")
 	await get_tree().process_frame
-	print("PASS NACHTSCHICHT: 1000 waves, 3 locations, hits, instant next wave, 6 dispensers, upgrades, endless bosses, loss")
+	print("PASS NACHTSCHICHT: 1000 waves, 3 locations, hits, instant next wave, 7 dispensers, upgrades, endless bosses, loss")
 	get_tree().quit()
 
 func check_controls(take_pictures):
@@ -3119,7 +3262,7 @@ func check_layout(report):
 		for other in stops: spacing=minf(spacing,st.p.distance_to(other))
 		stops.append(st.p)
 	if report: print("PASS layout: ",roundi(min_area),"–",roundi(max_area)," m2, nearest weapon/perk pair ",snappedf(spacing,.1)," m")
-	return spacing>18. and seen.size()==14 and supplies==[8,7] and guns.size()==8 and guns.get(5)==9 and guns.get(11)==12
+	return spacing>18. and seen.size()==8+R.PERKS.size() and supplies==[8,7] and guns.size()==8 and guns.get(5)==9 and guns.get(11)==12
 
 func movement_tick(direction,run):
 	var dt=1.0/Engine.physics_ticks_per_second
@@ -3388,7 +3531,7 @@ func check_frost(take_pictures):
 			if not st.machine.owned or info_time>0 or money!=wallet-R.PRICES[1]: return false
 			use()
 			if money!=wallet-R.PRICES[1]: return false
-	if dispensers!=6: return false
+	if dispensers!=R.PERKS.size(): return false
 	for pair in yard.LIFTS:
 		if pair.y not in yard.linked[pair.x]: return false
 	cam.rotation=Vector3.ZERO
@@ -4252,7 +4395,7 @@ func check_progression():
 	weapons[0]=loaded(16)
 	equip()
 	if left_rig or not held.visible: return false
-	print("PASS: 100 weapon levels, 5 dual pistols, 32 muzzle models, 22 permanent tracks, payout and save round trip")
+	print("PASS: 100 weapon levels, 5 dual pistols, 32 muzzle models, 23 permanent tracks, payout and save round trip")
 	return true
 
 func check_gunsmith(take_pictures):
@@ -4453,6 +4596,8 @@ func check_forge(take_pictures):
 		gun().reserve=capacity(gun())
 		equip()
 		flux_wait=0.
+		cherry_cooldown=0.
+		pop_wait=0.
 		var point=Flux.chest(z)
 		if which==4: near.node.position=z.node.position+Vector3.FORWARD*.95
 		cam.look_at(point+Vector3.UP*.1)
@@ -4517,7 +4662,41 @@ func check_forge(take_pictures):
 		if which==4 and R.pierce_count(gun(),false)!=1: return false
 		for target in enemies: target.node.free()
 		enemies.clear()
-	print("PASS: group frost, vulnerability, area burn, card stacking, walls, range and target caps, chain arcs, interrupt, penetration")
+	# Verify Funkenschlag (Perk 6): reload AoE shock field + faster/bonus Elemental Pop proc chance.
+	perks=[6]
+	cherry_cooldown=0.
+	pop_wait=0.
+	var base_gun=loaded(16)
+	weapons[slot]=base_gun
+	equip()
+	var d_plain=elemental_delay(Flux.COOLDOWN[0],base_gun,element,levels,augments,false,0)
+	var d_volt=elemental_delay(Flux.COOLDOWN[0],base_gun,element,levels,augments,true,0)
+	if not is_equal_approx(d_volt,d_plain/1.30): return false
+	var shock_a=Actor.zombie(yard,"Infizierter",body.position+Vector3.FORWARD*2.4,1.,21)
+	var shock_b=Actor.zombie(yard,"Infizierter",body.position+Vector3.RIGHT*2.2,1.,22)
+	shock_a.max=500.; shock_a.hp=500.
+	shock_b.max=500.; shock_b.hp=500.
+	enemies=[shock_a,shock_b]
+	gun().ammo=mag(gun())-4
+	gun().reserve=capacity(gun())
+	reload_weapon()
+	if cherry_cooldown<=0. or shock_a.hp>=500. or shock_b.hp>=500. or shock_a.delay<.75 or shock_a.slow<=0.: return false
+	var popped_once=false
+	for trial in 50:
+		pop_wait=0.
+		shock_a.hp=500.
+		apply_hit(shock_a,1,5.,2.4,Vector3.FORWARD,Flux.chest(shock_a),false)
+		if pop_wait>0.:
+			popped_once=true
+			break
+	if not popped_once: return false
+	perks.clear()
+	cherry_cooldown=0.
+	pop_wait=0.
+	reload_time=0.
+	for target in enemies: target.node.free()
+	enemies.clear()
+	print("PASS: group frost, vulnerability, area burn, card stacking, walls, range and target caps, chain arcs, interrupt, penetration, Funkenschlag reload shock & Elemental Pop")
 	return true
 
 func check_town_shortcuts():

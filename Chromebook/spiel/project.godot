@@ -20,6 +20,7 @@ window/stretch/aspect="expand"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 scaling_3d/scale=0.85
+limits/opengl/max_lights_per_object=3
 anti_aliasing/quality/screen_space_aa=0
 anti_aliasing/quality/use_taa=false
 environment/defaults/default_clear_color=Color(0.055, 0.09, 0.135, 1)

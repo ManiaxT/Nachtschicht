@@ -13,6 +13,29 @@ var tracks=[]
 var reload_start=0.
 var contacts={}
 var expires=0.
+# Per weapon and hand. A reload can only discharge shots the host actually saw.
+var spent={}
+
+func reload_fraction(gear):
+	var w=gear.weapon
+	var cap=Rules.magazine_size(w,gear.levels[5])
+	if not spent.has(w.id): spent[w.id]=[0,0]
+	var rounds=spent[w.id]
+	if kind=="shot":
+		rounds[detail]=mini(cap,rounds[detail]+1)
+		return 0.
+	if kind!="reload": return 0.
+	var missing=0
+	var capacity=0
+	for hand in tracks.size():
+		var track=tracks[hand]
+		# Skip inactive hands, ongoing reloads and chambering-only strokes.
+		if track.y<=0. or track.z>0. or rounds[hand]==0: continue
+		var size=cap if not w.akimbo else (cap>>1 if hand==0 else cap-(cap>>1))
+		missing+=mini(rounds[hand],size)
+		capacity+=size
+		rounds[hand]=0
+	return float(missing)/capacity if capacity>0 else 0.
 
 static func reload_tracks(g):
 	# Delay, time left, starting phase, empty chamber. Akimbo can reload

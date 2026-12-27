@@ -296,9 +296,10 @@ class Sample:
 
 	func check_field_upgrades():
 		career=Career.new()
-		career.balance=24
-		for i in range(career.FIELD,career.COUNT):
+		career.balance=30
+		for i in career.tab_ids(3):
 			if not career.buy(i): return false
+		if not career.buy(career.VOLT_PERK) or career.perk(6)!=1: return false
 		apply_card(3,Aug.LEGENDARY)
 		start(104)
 		if augments.counts.max()!=0 or buffs.max()!=0 or levels.max()!=0: return false

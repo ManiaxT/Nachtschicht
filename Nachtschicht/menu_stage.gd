@@ -152,7 +152,15 @@ func _build_menu_lights(g):
 	_clear_menu_lights()
 	lights_built_loc=g.location
 	var anchor=g.yard.center(9)
-	if g.location==0:
+	if g.fortress:
+		# FROSTWACHT V2: bridge outpost & SEKTOR 12 gatehouse vista with right-foreground fire barrel, checkpoint flood & red gate beacons.
+		_add_flicker_light(Vector3(5.6,2.1,46.2),"ff7628",6.2,14.5,"fire",0.4,0.0)
+		_add_flicker_light(Vector3(-4.8,3.4,44.8),"64d8ff",4.2,14.0,"fault",1.9,0.0)
+		_add_flicker_light(Vector3(-2.4,7.0,27.8),"ff3124",5.8,16.5,"beacon",0.8,0.0)
+		_add_flicker_light(Vector3(2.4,7.0,27.8),"ff3124",5.8,16.5,"beacon",3.9,0.0)
+		_add_flicker_light(Vector3(0.0,3.2,29.5),"ffaa4c",4.6,15.0,"fire",2.2,0.0)
+		_add_flicker_light(Vector3(0.0,3.4,19.0),"5aaeff",4.8,18.0,"breath",1.1,0.0)
+	elif g.winter:
 		# FROSTWACHT: flickering torchlight at the stone archway, stuttering cold security flood,
 		# distant parapet red alarm beacon & eerie icy glow behind the battlements.
 		_add_flicker_light(anchor+Vector3(-3.8,2.9,-4.2),"ff8538",5.2,13.5,"fire",0.4,0.0)
@@ -195,7 +203,9 @@ func _tick_menu_lights(t):
 
 func _vista_pose(g):
 	var anchor=g.yard.center(9)
-	if g.location==0:
+	if g.fortress:
+		return {"pos":Vector3(-0.4,2.15,55.8),"yaw":0.10,"pitch":2.8,"fov":62.0}
+	if g.winter:
 		return {"pos":anchor+Vector3(-2.6,2.15,6.0),"yaw":-0.34,"pitch":-3.8,"fov":52.0}
 	elif g.location==1:
 		return {"pos":anchor+Vector3(-2.0,2.25,5.6),"yaw":-0.24,"pitch":-5.0,"fov":50.0}
@@ -241,10 +251,10 @@ func _apply_menu_mood(g):
 			if sun:
 				sun.light_color=Color("7ea4d8")
 				sun.light_energy=0.40
-		elif g.location==0:
+		elif g.winter:
 			# Frostwacht: deep midnight arctic mist beneath the northern lights.
 			env.ambient_light_color=Color("426596")
-			env.ambient_light_energy=0.13
+			env.ambient_light_energy=.42 if g.fortress and RenderingServer.get_current_rendering_method()=="gl_compatibility" else .13
 			env.fog_enabled=true
 			env.fog_density=0.025
 			env.fog_light_color=Color("0e1b30")

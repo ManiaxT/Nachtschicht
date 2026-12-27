@@ -28,6 +28,7 @@ var rng=RandomNumberGenerator.new()
 const YARD_SHADER=preload("res://shipyard.gdshader")
 const SKY_SHADER=preload("res://sky.gdshader")
 static var paint
+static var cracks
 var pipe_batches={}
 var environment: Environment
 var rain_emitters=[]
@@ -54,6 +55,9 @@ func guard_edge(mid,frame,length,width,height=2.4):
 func ground(p): return layout.ground(p)
 func center(i): return layout.center(i)
 func room(p): return layout.room(p,gates)
+func start_room(): return START
+func start_spawn(): return center(start_room())+Vector3(0,0.06,2)
+func menu_camera(): return {"pos":center(start_room())+Vector3(-2.4,2.2,5.8),"rot":Vector3(-4.0,-19.0,0.0)}
 
 func walk_surface(loc,next):
 	var result=lanes.slide(loc,next)
@@ -152,7 +156,7 @@ func bake():
 	for color in pipe_batches:
 		var mesh=CylinderMesh.new()
 		mesh.top_radius=1.0; mesh.bottom_radius=1.0; mesh.height=1.0
-		mesh.radial_segments=10; mesh.rings=1
+		mesh.radial_segments=18; mesh.rings=1
 		mesh.material=material(color)
 		var m=MultiMesh.new()
 		m.transform_format=MultiMesh.TRANSFORM_3D
@@ -208,11 +212,21 @@ func atmosphere():
 	var sky=Sky.new()
 	if paint==null:
 		var noise=FastNoiseLite.new()
-		noise.frequency=0.021
-		noise.fractal_octaves=5
-		var img=noise.get_seamless_image(512,512)
+		noise.frequency=0.0105
+		noise.fractal_octaves=6
+		noise.fractal_gain=0.54
+		var img=noise.get_seamless_image(1024,1024)
 		img.generate_mipmaps()
 		paint=ImageTexture.create_from_image(img)
+	if cracks==null:
+		var cell=FastNoiseLite.new()
+		cell.noise_type=FastNoiseLite.TYPE_CELLULAR
+		cell.cellular_return_type=FastNoiseLite.RETURN_DISTANCE2_SUB
+		cell.frequency=0.018
+		cell.fractal_octaves=2
+		var cimg=cell.get_seamless_image(1024,1024)
+		cimg.generate_mipmaps()
+		cracks=ImageTexture.create_from_image(cimg)
 	preload("res://workshop.gd").pattern=paint
 	var sk=ShaderMaterial.new()
 	sk.shader=SKY_SHADER
@@ -418,8 +432,8 @@ func build(value):
 	storm=rng.randf()<0.33
 	add_child(solid_body)
 	atmosphere()
-	rooms=shuffled([2,4,6,8,11,14])
-	rooms.append_array(shuffled([0,1,3,7,12,15]))
+	rooms=shuffled([1,2,4,6,8,11,14])
+	rooms.append_array(shuffled([0,3,7,12,15]))
 	for i in 16: linked[i]=[]
 	layout.build(self)
 	for i in 16:
@@ -471,7 +485,7 @@ func supplies(power_room):
 			var id=roster[slot]
 			var price=750 if slot==0 else (1000 if slot==1 else 900+100*mini(16,id-5))
 			Armory.mount(self,i,face,id,price)
-		elif f>=0 and f<6:
+		elif f>=0 and f<R.PERKS.size():
 			station(face.p+face.normal*.89,"perk",f,R.PRICES[f],face.normal)
 		var other=pads[2-side]
 		var a=other.p+other.normal*1.52

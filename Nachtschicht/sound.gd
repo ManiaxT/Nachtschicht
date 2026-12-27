@@ -73,6 +73,8 @@ static func _dur(kind:String) -> float:
 		"power": return 1.15
 		"dash": return 0.34
 		"pulse": return 0.82
+		"shock": return 0.58
+		"pop_elem": return 0.26
 		"slide": return 0.72
 		"hatch": return 0.62
 		"knife": return 0.28
@@ -107,7 +109,7 @@ func _ready():
 		"hit","headshot","kill",
 		"start","pain","buy","bottle","reward","level_up","power",
 		"knife","roar","step","groan","impact","slide",
-		"draw","box_tick","ui_deny","hatch","dash","pulse","forge","ping"
+		"draw","box_tick","ui_deny","hatch","dash","pulse","shock","pop_elem","forge","ping"
 	]
 	for kind in kinds:
 		bank[kind]=_synth(kind)
@@ -364,6 +366,20 @@ func _synth(kind:String) -> AudioStreamWAV:
 			"pulse":
 				phase1+=TAU*(lerpf(160.0,36.0,1.0-exp(-t*18.0)))/RATE
 				v=_sat((sin(phase1)*0.88+lp2*1.18)*exp(-t*5.6)+sin(TAU*520.0*t)*0.12*exp(-t*9.5),1.7)
+			"shock":
+				# Electric Cherry reload shockwave: high-voltage snap + crackling Tesla arcs + plasma sub-boom.
+				phase1+=TAU*(lerpf(1450.0,115.0,1.0-exp(-t*16.0)))/RATE
+				phase2+=TAU*(lerpf(280.0,52.0,1.0-exp(-t*14.0)))/RATE
+				var crackle=(hp_prev*0.85+n*0.52)*(0.55+0.45*sin(TAU*95.0*t))*exp(-t*8.5)
+				var arc_tone=(sin(phase1)*0.55+sin(phase1*1.498)*0.24)*exp(-t*10.5)
+				var boom=(sin(phase2)*0.92+lp2*1.05)*exp(-t*7.2)
+				v=_sat(crackle+arc_tone+boom,1.75)*0.92
+			"pop_elem":
+				# Elemental Pop proc chime + bright spark snap.
+				phase1+=TAU*(lerpf(1180.0,520.0,1.0-exp(-t*22.0)))/RATE
+				var zap=(hp_prev*0.48+sin(phase1)*0.42)*exp(-t*22.0)
+				var glint=(sin(TAU*1320.0*t)*0.26+sin(TAU*1980.0*t)*0.18)*exp(-t*13.0)
+				v=_sat(zap+glint,1.35)*0.78
 			"slide":
 				v=_sat((lp1*0.82+hp_prev*0.22+sin(TAU*64.0*t)*0.16)*exp(-t*2.6)*(0.84+0.16*sin(110.0*t)),1.3)*0.8
 			"hatch":

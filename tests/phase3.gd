@@ -33,6 +33,8 @@ class Sample:
 		for i in 4: coop.add_member(i+1,coop.DEFAULT_NAMES[i],Vector3i.ZERO)
 		coop.load_world()
 		coop.begin_wave()
+		if not check_shock(): return fail("protocol or Funkenschlag")
+		print("PASS protocol 9, perk ownership, spent rounds, cooldown, repeated actions")
 		for i in 4:
 			var p=coop.actors[i+1]
 			p.kills=[23,19,17,8][i]
@@ -58,6 +60,47 @@ class Sample:
 		print("PASS seat expiry and next wave")
 		coop.leave()
 		get_tree().quit()
+
+	func check_shock():
+		var p=coop.actors[2]
+		var current=coop.last_loadout.duplicate(true)
+		if coop.VERSION!=9 or current.size()!=11: return false
+		var previous=current.slice(0,10,1,true)
+		previous[6].pop_back()
+		coop.set_gear(2,previous)
+		if p.gear: return false
+		current[10]="1"
+		coop.set_gear(2,current)
+		if p.gear: return false
+		current[10]=1
+		current[6][career.VOLT_PERK]=3
+		coop.set_gear(2,current)
+		if not p.gear or p.gear.volt: return false
+		var w=p.gear.weapon
+		var tracks=[Vector4(0.,2.,0.,0.)]
+		coop.receive_action(2,[1,w.id,1.,"shot",0,[],0])
+		coop.receive_action(2,[2,w.id,2.,"reload",0,tracks,4])
+		if p.cherry!=0.: return false
+		var st=yard.stations.filter(func(s): return s.kind=="perk" and s.id==6)[0]
+		p.pos=st.p
+		coop.resolve_purchase(2,st.net_id,st.price,[], -1)
+		if p.volt: return false
+		yard.power=true
+		coop.resolve_purchase(2,st.net_id,st.price,[], -1)
+		if not p.volt or not p.gear.volt: return false
+		coop.receive_action(2,[3,w.id,3.,"reload",0,tracks,4])
+		if p.cherry!=0.: return false
+		coop.receive_action(2,[4,w.id,4.,"shot",0,[],0])
+		coop.receive_action(2,[5,w.id,5.,"reload",0,tracks,4])
+		var until=p.cherry
+		if not is_equal_approx(until,coop.clock+3.1): return false
+		coop.clock+=.5
+		coop.receive_action(2,[6,w.id,6.,"shot",0,[],0])
+		coop.receive_action(2,[7,w.id,7.,"reload",0,tracks,4])
+		coop.clock=until+1.
+		coop.receive_action(2,[7,w.id,7.,"reload",0,tracks,4])
+		coop.receive_action(2,[8,w.id,8.,"reload",0,tracks,4])
+		return p.cherry==until
 
 func _initialize():
 	root.add_child(Sample.new())

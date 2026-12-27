@@ -1084,6 +1084,7 @@ func services():
 		Armory.supply(self,at(s,40.7,-6.3))
 	station(at(-1,32.96,-7),"power",0,0,-frame(-1).x)
 	station(at(1,32.85,-7),"bench",0,R.forge_price(0),-frame(1).x)
+	station(Vector3(4.6,0,-25.02),"perk",6,R.PRICES[6],Z)
 	add_child(mystery)
 	mystery.build(self,{"p":Vector3(0,0,-26.42),"normal":Z})
 

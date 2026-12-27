@@ -58,17 +58,27 @@ func globe(at,r,c):
 	add_child(b)
 	return b
 
+func court_origin(): return Vector2.ZERO
+
 func material(code):
-	if not code in [STONE,TRIM,SHALE,PAVE,TILE,TIMBER,BRASS,IRON]: return super.material(code)
+	if not code in [STONE,TRIM,SHALE,PAVE,TILE,TIMBER,BRASS,IRON,ICE,RED,"344254","447773"]: return super.material(code)
 	if materials.has(code): return materials[code]
 	var m=ShaderMaterial.new()
 	m.shader=MASON
 	m.set_shader_parameter("tint",Color(code))
 	m.set_shader_parameter("patina",paint)
+	m.set_shader_parameter("cracks",cracks)
+	m.set_shader_parameter("court_center",court_origin())
 	m.set_shader_parameter("outside",code==PAVE)
 	m.set_shader_parameter("paving",code in [PAVE,TILE])
 	m.set_shader_parameter("planks",code==TIMBER)
 	m.set_shader_parameter("forging",code==BRASS or code==IRON)
+	var kind=0
+	if code=="344254": kind=1
+	elif code=="447773": kind=2
+	elif code==ICE: kind=3
+	elif code==RED: kind=4
+	m.set_shader_parameter("surface_kind",kind)
 	materials[code]=m
 	return m
 
@@ -99,8 +109,8 @@ func build(value):
 			node.basis=Basis.looking_at(Vector3(.72,-.67,1.).normalized(),U)
 			node.light_energy=1.35
 			node.light_color=Color("a3c8ff")
-	# Place relays, upgrade benches and perks in consistent locations.
-	rooms=[4,8,2,11,14,6,0,7,12,3,10,15,13,1,5]
+	# Place relays, upgrade benches and perks in consistent locations (room 1 holds Funkenschlag).
+	rooms=[4,8,2,11,14,6,1,7,12,3,10,15,13,0,5]
 	for i in 16: linked[i]=[]
 	layout.build(self)
 	for i in 16: room_details(i)
@@ -114,7 +124,7 @@ func build(value):
 			mesh.top_radius=0.0
 			mesh.bottom_radius=1.0
 			mesh.height=1.0
-			mesh.radial_segments=12
+			mesh.radial_segments=18
 			mesh.rings=1
 			mesh.material=material(code)
 			var m=MultiMesh.new()
@@ -350,7 +360,7 @@ func dial(pos,r):
 			pipe(point,pos+(frame.y+frame.x*k)*0.141*r+Z*0.057,0.024,BRASS)
 	pipe(pos,pos+Z*0.096,r*0.158,"!71ebef")
 
-func arch(origin,axis,side,r,b,span):
+func arch(origin,axis,side,r,b,span,snow_cap=true):
 	for n in 17:
 		var a=(n+0.5)*PI/17.0
 		var up=U*sin(a)+side*cos(a)
@@ -363,7 +373,7 @@ func arch(origin,axis,side,r,b,span):
 				angled(jewel,Vector3(.108,.108,.051),BRASS,frame*Basis(Z,PI*.25))
 				angled(jewel+axis*depth*.035,Vector3(.057,.057,.032),IRON,frame*Basis(Z,PI*.25))
 		angled(pos,Vector3((r+0.15)*0.187,b if n!=8 else b*1.5,span),TRIM if n%2==0 else STONE,frame)
-		angled(pos+up*(b*0.55+0.04),Vector3((r+b)*0.188,0.105,span*1.03),ICE if n>2 and n<14 else SHALE,frame)
+		angled(pos+up*(b*0.55+0.04),Vector3((r+b)*0.188,0.105,span*1.03),ICE if (snow_cap and n>2 and n<14) else SHALE,frame)
 
 func rose(at,axis,side,r):
 	for n in 24:
@@ -445,7 +455,14 @@ func snow(p):
 	rain_emitters.append(flakes)
 	add_child(flakes)
 
-func turret(p,r,h):
+func turret(p,r,h,solid=false):
+	if solid:
+		var col=CollisionShape3D.new()
+		col.shape=CylinderShape3D.new()
+		col.shape.radius=r
+		col.shape.height=h
+		col.position=p+U*h*0.5
+		solid_body.add_child(col)
 	pipe(p,p+U*h,r,STONE)
 	for level in [0.26,0.63,0.9,0.95]:
 		pipe(p+U*level*h,p+U*(level*h+0.25),r*1.065,TRIM)
@@ -463,21 +480,21 @@ func turret(p,r,h):
 				angled(q+U*k*h*.069+face*.095,Vector3(.421,.071,.19),TRIM,frame)
 				angled(q+U*k*h*.037+face*.126,Vector3(.283,.048,.045),IRON,frame)
 	pipe(p+U*h,p+U*(h+0.22),r*1.29,TIMBER)
-	cone(p+U*(h+0.22),r*1.33,4*r,"243048")
-	cone(p+U*(h+0.56),r*1.26,3.98*r,"8295af")
-	var tip=p+U*(h+4*r)
-	pipe(tip,tip+U*2.7,0.055,BRASS)
-	cone(tip+U*2.7,0.133,0.36,BRASS)
-	pennons.append(Transform3D(Basis.IDENTITY,tip+U*2.04))
+	cone(p+U*(h+0.22),r*1.34,4.0*r,"344254")
+	cone(p+U*(h+0.92),r*1.12,3.34*r,ICE)
+	var tip=p+U*(h+4.22*r)
+	pipe(tip,tip+U*2.5,0.055,BRASS)
+	cone(tip+U*2.5,0.133,0.36,BRASS)
+	pennons.append(Transform3D(Basis.IDENTITY,tip+U*1.86))
 	for j in 10:
 		var frame=Basis(U,j*TAU/10.)
-		var eave=p+U*(h+.52)+frame.z*r*1.273
-		pipe(eave,tip+U*.42,.042,IRON)
+		var eave=p+U*(h+.42)+frame.z*r*1.30
+		pipe(eave,tip+U*.06,.042,IRON)
 		angled(p+U*(h-.26)+frame.z*r*1.026,Vector3(r*.26,.65,.37),SHALE,frame)
 		angled(p+U*(h-.092)+frame.z*r*1.077,Vector3(r*.324,.14,.42),BRASS,frame)
 	for y in [.29,.66]:
-		var at=p+U*(h+.56+y*r*3.98)
-		pipe(at,at+U*.122,r*1.29*(1.-y),SHALE)
+		var at=p+U*(h+.56+y*r*3.66)
+		pipe(at,at+U*.122,r*1.28*(1.-y),SHALE)
 
 func vaulted(i,p):
 	var height=ceiling(i)
@@ -537,23 +554,26 @@ func lancet(p,normal,size,amber):
 		glass[amber]=pane
 	var window=MeshInstance3D.new()
 	window.mesh=glass[amber]
-	window.transform=Transform3D(basis.scaled(Vector3.ONE*size),p+U*.89*size+normal*.018)
+	# Scale glass offset with window size so the SHALE backing box never buries tall Gothic lancets.
+	var glass_off=.015*size+.012
+	var bar_off=.034*size+.014
+	window.transform=Transform3D(basis.scaled(Vector3.ONE*size),p+U*.89*size+normal*glass_off)
 	add_child(window)
-	angled(p+U*size*.89,Vector3(1.12,1.82,.024)*size,SHALE,basis)
-	angled(p+U*size*.555+normal*.05,Vector3(.044,1.11,.093)*size,IRON,basis)
-	angled(p-U*.04*size+normal*.057,Vector3(1.41,.138,.31)*size,TRIM,basis)
+	angled(p+U*size*.89,Vector3(1.12,1.82,.020)*size,SHALE,basis)
+	angled(p+U*size*.555+normal*(bar_off+.012*size),Vector3(.044,1.11,.085)*size,IRON,basis)
+	angled(p-U*.04*size+normal*.057*size,Vector3(1.41,.138,.31)*size,TRIM,basis)
 	angled(p+U*1.831*size,Vector3(1.35,.122,.27)*size,TRIM,basis)
-	angled(p+U*1.756*size+normal*.034,Vector3(1.22,.058,.182)*size,BRASS,basis)
+	angled(p+U*1.756*size+normal*.034*size,Vector3(1.22,.058,.182)*size,BRASS,basis)
 	for s in [-1,1]:
 		var edge=p+side*.543*s*size
 		angled(edge+U*.9*size,Vector3(.103,1.74,.19)*size,TRIM,basis)
 		angled(edge-U*.167*size,Vector3(.162,.143,.24)*size,SHALE,basis)
 		angled(edge+U*1.61*size,Vector3(.15,.168,.251)*size,SHALE,basis)
-		var peak=p+(U*1.668+side*s*.195)*size+normal*.04
-		var knee=p+(U*1.34+side*s*.459)*size+normal*.04
+		var peak=p+(U*1.668+side*s*.195)*size+normal*bar_off
+		var knee=p+(U*1.34+side*s*.459)*size+normal*bar_off
 		pipe(knee,peak,.033*size,BRASS)
-		pipe(peak,p+U*1.36*size+normal*.04,.028*size,BRASS)
-		pipe(knee,edge+U*.1*size+normal*.04-side*s*.084*size,.023*size,BRASS)
+		pipe(peak,p+U*1.36*size+normal*bar_off,.028*size,BRASS)
+		pipe(knee,edge+U*.1*size+normal*bar_off-side*s*.084*size,.023*size,BRASS)
 
 func beacon(p):
 	pipe(p,p+U*.07,.203,IRON)

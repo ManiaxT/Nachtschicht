@@ -6,17 +6,17 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 ## Aktueller Stand
 
-Die Phasen 1 bis 4 und die Kernfunktionen von Phase 6 sind spielbar. Die bisherige Frostwacht bleibt aktiv. **Frostwacht V2 ist ein Entwurf.** Phase 5 ist teilweise umgesetzt. Der Android-Port ist offen.
+Die Phasen 1 bis 4 und die Kernfunktionen von Phase 6 sind spielbar. Die bisherige Frostwacht bleibt aktiv. **[Frostwacht V2](#5a-frostwacht-v2) ist als vierte Karte im Solo-Menü spielbar.** Phase 5 ist teilweise umgesetzt. Der Android-Port ist offen.
 
-Für Koop gilt Protokoll 8. Der gemeinsame Spieltest auf getrennten PCs mit einem Mitspieler ist abgeschlossen. Für den neuen Stand sind gezielte Prüfungen der Lobby und der Fortschrittsspeicherung vorgesehen.
+Für Koop gilt Protokoll 9. Der frühere Spieltest auf zwei getrennten PCs bleibt dokumentiert. Für Protokoll 9 haben zwei lokale Godot-Instanzen den Kauf von Funkenschlag, den Nachladeschock und zwei Wiederverbindungen einschließlich Wellenwechsel und Abrechnung geprüft. Beide Spieler benötigen dieselbe Spielversion.
 
 | Bereich | Bereits spielbar |
 |---|---|
 | Partien | Solo und privater Koop für bis zu vier Spieler über LAN oder Hamachi, Endlosmodus, Bosswellen und direkter Wellenwechsel nach der Kartenwahl |
-| Karten | Frostwacht, Nuketown und Hafen mit freischaltbaren Wegen, Wandkäufen, Munitionsstationen, Mystery Box und sechs Perkautomaten |
+| Karten | Frostwacht, Nuketown und Hafen mit freischaltbaren Wegen, Wandkäufen, Munitionsstationen, Mystery Box und sieben Perkautomaten |
 | Bewegung und Kampf | Unbegrenzter Sprint, Slide mit Abklingzeit, Slide-Jump, begrenzter Sprungbonus, Dash, Schockwelle und Messer |
 | Waffen | 32 Waffen, fünf Akimbo-Varianten, dreh- und zoombare Vorschau, sechs Aufsatzplätze, 100 Waffenlevel, Inspektion und klassenspezifischer Rückstoß |
-| Fortschritt | Vier Seltenheiten für Augmente und Waffen, fünf Elemente, 20 Schmiedestufen, 22 dauerhafte Verbesserungen, Aufträge, Erfolge, Tarnungen und Prestige I |
+| Fortschritt | Vier Seltenheiten für Augmente und Waffen, fünf Elemente, 20 Schmiedestufen, 23 dauerhafte Verbesserungen, Aufträge, Erfolge, Tarnungen und Prestige I |
 | Bedienung | Frei belegbare Tasten, Maus- und Zielempfindlichkeit, kompaktes HUD mit Perks und Fähigkeiten, Übersichtskarte und direkte Käufe |
 
 ### Prüfung dieses Quellstands
@@ -162,7 +162,7 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 - [x] [Augmente](output/Augmente.png) in vier Seltenheitsstufen mit 18 eigenständigen Zusatzeffekten und drei Sofortboni. Der Grundrang steigt bei jeder Wahl um eins. Die Pause zeigt aktive Zusätze.
 - [x] Elementkarten verstärken die Schockwelle und beschleunigen das Aufladen passender Schmiedeeffekte. Flächenschaden, Kontrolle und Abklingzeit gegen dieselbe Gruppe verglichen.
 - [x] Alle fünf Runden einen weiteren [Zombie-Bonus](output/Gefahr.png) hinzufügen. Alle Stufen von Panzerhaut, Jagdtrieb, Blutrausch und Raserei bleiben bis zum Ende der Partie aktiv. Ab Runde 80 sind beide Tempoboni ausgereizt. Danach erhöhen sich Leben und Schaden abwechselnd.
-- [x] Abschussheilung auf insgesamt 6 LP pro Sekunde begrenzen. Die Regeneration beginnt nach 4 Sekunden. Normale Nahkampftreffer verursachen 22 LP Schaden, Boss-Schläge 32 LP. Das kürzere Ausholen folgt dem neuen Trefferzeitpunkt.
+- [x] Abschussheilung auf insgesamt 6 LP pro Sekunde begrenzen. Die Regeneration beginnt nach 4 Sekunden. Auf Normal verursachen Nahkampftreffer anfangs 22 LP Schaden, Boss-Schläge 32 LP. Das kürzere Ausholen folgt dem neuen Trefferzeitpunkt.
 - [x] Startpunkte, Startleben, Reserve und Dash über Marken verbessern. Kosten, aktuelle Stufe und nächsten Bonus vor dem Kauf anzeigen.
 - [x] Je zwei tägliche und wöchentliche [Aufgaben](output/Karriere.png), persönliche Bestwerte und Erfolge mit drei freischaltbaren Karrieretarnungen.
 - [x] Pro Waffe sechs zusätzliche Tarnungen über Abschüsse, Kopftreffer, Schmiede- und Bossabschüsse freischalten. Gold erfordert alle sechs auf dieser Waffe, Diamant erfordert Gold auf allen Waffen ihrer Klasse. Mit Standard gibt es zwölf Einträge.
@@ -183,11 +183,17 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 |---|---|---:|---:|---:|---:|
 | 1 | Keine | 120 | 4 / 3 | 4,62 s | 18 |
 | 15 | Panzerhaut, Jagdtrieb, Blutrausch | 428,78 | 12 / 9 | 3,43 s | 46 |
-| 40 | Alle vier auf Stufe 2 | 2.150,28 | 57 / 45 | 2,93 s | 116 |
+| 40 | Alle vier auf Stufe 2 | 1.887,03 | 50 / 39 | 2,93 s | 116 |
 
 Bei 60 Hz sank der gemessene Abstand zwischen zwei Treffern von 0,92 s in Welle 1 über 0,83 s und 0,77 s in den Wellen 20 und 40 auf 0,65 s in Welle 80. Der Kampftest prüft die benötigten Treffer, die Zeit bis zum ersten Angriff und den Schlagabstand.
 
-Der Vergleich misst einzelne Mechaniken. Wie sich ein vollständiger Lauf mit verschiedenen Kombinationen spielt, bleibt Gegenstand weiterer Spieltests.
+**Kartenübergreifende Balance.** Der [Balancetest](tests/balance.gd) prüft 32 Waffen, alle drei Schwierigkeitsgrade, die Vergütung und acht Reihen mit je 1.000 Wellen.
+
+- [x] Eigene Schadenswerte pro Modell. In den sechs regulären Klassen liegen die höchste und niedrigste theoretische Schadensrate innerhalb jeder Klasse höchstens 20 % auseinander. Der Vergleich gilt für gewöhnliche Grundwaffen, wenn alle Projektile ein Ziel treffen, ohne Nachladen. Die Spezialwaffen haben eigene Rollen.
+- [x] Auf Leicht 125 Basispunkte je Abschuss zum Ausgleich der geringeren Gegnerzahl. Bis einschließlich Welle 10 sind das solo 34.125 Basispunkte auf Leicht und 34.000 auf Normal. Auf Schwer bringen die zusätzlichen Gegner 40.700 Basispunkte. Wer den Boss besiegt, erhält zusätzlich 400 Punkte.
+- [x] Gegner verursachen auf Leicht 15 % weniger und auf Schwer 15 % mehr Schaden als auf Normal. Bei 100 LP ohne Heilung oder Boni reichen in Welle 1 sechs, fünf oder vier normale Treffer.
+- [x] Ab Welle 26 steigt das Grundleben linear weiter. Panzerhaut wirkt anschließend wie bisher. In Welle 80 sinkt das Leben eines normalen Infizierten solo von 10.412,64 auf 5.693,64 LP.
+- [ ] In längeren Solo- und Koop-Partien Munitionsbedarf, Zeitpunkt der ersten Schmiedestufe, starke Aufsatzkombinationen und Dauer der Bosskämpfe vergleichen.
 
 ## 5. Grafik, Umgebung und Klang
 
@@ -222,7 +228,15 @@ Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die
 
 ## 5a. Frostwacht V2
 
-**Frostwacht V2 ist ein Kartenentwurf.** Die neue Burg entsteht zunächst als eigene Testkarte parallel zur bisherigen Frostwacht. Der Festungsplan zeigt die Lage der Bereiche. Laufdistanzen, Türpreise, die genaue Lage der Treppen und die Größe der Kampfzonen legen wir im spielbaren Rohbau fest.
+**Spielbarer Solo-Rohbau.** Im Hauptmenü unter „Karte“ Frostwacht V2 wählen und „Solo starten“. Die bisherige Frostwacht bleibt mit ihren Rekorden separat erhalten. Die Koop-Lobby bietet weiterhin die bisherigen drei Karten an. [28 Aufnahmen der erweiterten Burg](output/Frostwacht-V2-Ausbau/README.md) · [Früherer Rohbau](output/Frostwacht-V2/README.md) · [Kartenaufbau](Nachtschicht/frost_v2.gd) · [Lauf- und Wegtests](tests/frost_v2.gd)
+
+**Maßstab und Spielfluss.** Der Grundriss mit Zugbrücke umfasst 100 × 105 m. Im Meterraster sind mit offenem Fallgitter 5.857 m² über alle Ebenen erreichbar. Der erste Rohbau hatte rund 3.025 m² und Nuketown rund 3.407 m². Die Raster unterscheiden sich, deshalb sind die Flächen Näherungen. Der Untergrund liegt 4 m unter dem Hof, der Wehrgang 5 m darüber. Beide Flanken sind sofort offen. Zum oberen Hof sind es auf den geprüften Wegen vom Brunnen über die Schmiede 77 m, über die Kapelle mit Abstecher in die Sternwarte 79 m. Die Schleife durch die Katakomben zurück zum Brunnen misst 120 m. Das Fallgitter an der Haupttreppe kostet 1.200 Punkte oder öffnet sich kostenlos mit dem Strom im Bergfried.
+
+**Nordflügel und Außenmauern.** Im Bergfried steht der Stromschalter links in der Vorhalle. Dahinter liegt der 32 × 28 m große Königssaal mit vier Seitentoren. Von Westen führt der Weg durch die Kaserne und über das Zeughaus zurück. Im Osten geht es durch den Lindenhof mit Brunnen und Arkaden zur Sternwarte. Die seitlichen Wehrgänge sind jetzt 10 m breit. Signalhof und Ostbastei haben jeweils einen eigenen Wandkauf. Die Königsgräber bieten einen weiteren Rundweg unter dem Brunnen. Die Erweiterungen gehören zu den bestehenden 16 Sektoren.
+
+**Chromebook-Kurztest.** Godot 4.5, OpenGL über virgl auf Intel ADL GT2, 960 × 540, Audioausgabe deaktiviert, Limit 60 FPS. Der [Benchmark](Chromebook/benchmark.gd) lief mit `v2 3 fixed arena` über je 240 Bilder. Das Menü erreichte 59,7 FPS und der Waffen-Editor rund 60 FPS. Im Hof waren es 59,3 FPS mit neun Gegnern am Ende der Messung, im Königssaal in Welle 10 waren es 59,9 FPS mit 23 Gegnern einschließlich Boss. Das 95. Perzentil der Bildzeiten lag bei 16,9 bzw. 19,1 ms. Längere Partien und die volle Gegnerzahl stehen aus.
+
+Der ursprüngliche Festungsplan zeigt die Zielgestaltung.
 
 ![Frostwacht V2 aus der Vogelperspektive mit Torhaus im Süden, Burghof, Bergfried und den beiden Seitenwegen](output/Frostwacht-V2-Festungsplan.png)
 
@@ -237,7 +251,7 @@ Eine mittelalterliche Bergfestung dient im Winter als abgelegener militärischer
 | Stallungen | Westlicher Einstieg mit einem frühen Wandkauf. Durch die Stallgasse zur Schmiede oder über die Außentreppe auf die Mauer. |
 | Schmiede | Offene Feuerstelle unter einem Holzdach. Hier steht die Resonanzschmiede (Pack-a-Punch). Ein zweiter Ausgang führt zur Rampe am Zeughaus. |
 | Zeughaus | Waffen und Munition am oberen Westweg. Eine freischaltbare Seitentür verbindet das Gebäude mit dem Bergfried. |
-| Bergfried | Zentraler Aufstieg über die breite Treppe und das innere Fallgitter. Stromversorgung im Turm, Bossarena im oberen Hof mit Deckung und Ausweichwegen zu beiden Flanken. |
+| Bergfried | Zentraler Aufstieg über die breite Treppe und das innere Fallgitter. Stromversorgung im Turm, Bossarena im Königssaal hinter dem oberen Hof mit Deckung und Ausweichwegen zu beiden Flanken. |
 | Kapelle | Östlicher Weg über den Kreuzgang. Säulen, Bänke und Seitenschiffe bilden enge Kampfbereiche. Seitenausgänge zur Gruft und zur Ostbastei. |
 | Gruft und Katakomben | Abstieg unter der Kapelle. Verzweigungen zu Schmiede und Bergfried mit von innen zu öffnenden Abkürzungen. |
 | Ostbastei | Offene Verteidigungsplattform mit Blick über den Hof. Treppen zum Kreuzgang und zum südlichen Wehrgang. |
@@ -245,19 +259,22 @@ Eine mittelalterliche Bergfestung dient im Winter als abgelegener militärischer
 
 **Drei begehbare Ebenen** verbinden die unterirdische Gruft, den Burghof mit seinen Gebäuden und den oberen Mauerring mit dem Bergfried. Die Wehrgänge schließen sich zu einem Rundweg mit mehreren Abgängen. Alle im Plan vorgesehenen Gebäude erhalten begehbare Innenräume.
 
-- [ ] Im Rohbau zuerst drei Schleifen spielbar machen. Westlich vom Brunnen über Stallungen, Schmiede und Zeughaus zurück über die Haupttreppe. Östlich über Kapelle, Ostbastei und Sternwarte zurück über den Bergfried. Unterirdisch von der Gruft zur Schmiede und durch die Stallgasse zurück in den Hof.
+- [x] Drei Schleifen im Solo-Rohbau angelegt. Westlich vom Brunnen über Stallungen, Schmiede und Zeughaus zurück über die Haupttreppe. Östlich über Kapelle, Ostbastei und Sternwarte zurück über den Bergfried. Unterirdisch von der Gruft zur Schmiede und durch die Stallgasse zurück in den Hof.
 - [ ] Mit den Startpunkten und den Einnahmen der ersten Wellen prüfen, wann sich Westweg, Ostweg und direkter Aufstieg öffnen lassen. Beide Flanken sollen eigenständig zum Strom führen. Nach dem Einschalten lohnt sich der Rückweg zur Schmiede.
-- [ ] Wandkäufe, Munitionsstationen, Mystery Box und sechs Perkautomaten über die Wege verteilen. Käufe, Rettungen und Rückzüge auch bei vier Spielern ermöglichen. Fenster, Gitter und Grufteingänge als erkennbare Gegnerzugänge nutzen.
+- [x] Acht Wandkäufe, zwei Munitionsstationen, Mystery Box, Resonanzschmiede und sieben Perkautomaten verteilt. 33 Bodenluken dienen als Gegnerzugänge.
+- [ ] Käufe, Rettungen und Rückzüge auch bei vier Spielern ermöglichen. Fenster, Gitter und Grufteingänge als erkennbare Gegnerzugänge nutzen.
 - [ ] **Easter-Egg-Vorschlag** – Nach dem Einschalten des Stroms in der Kapelle eine Symbolfolge entdecken, passende Siegel in den Katakomben aktivieren und das Teleskop in der Sternwarte ausrichten. Dadurch öffnet sich ein verborgener Raum im Bergfried. Das Rätsel muss solo lösbar und für den normalen Wellenverlauf optional sein.
 
 ### Technik und Abnahme
 
 Die aktuelle [Frostwacht](Nachtschicht/frost.gd) besteht aus 16 Bereichen und nutzt mit dem Hafen gemeinsame [Übergänge](Nachtschicht/crossings.gd). Die [Wegfindung](Nachtschicht/routes.gd) kennt pro horizontaler Position nur eine begehbare Fläche. Der wichtigste frühe Test ist deshalb eine Treppe, die zwei direkt übereinanderliegende Wege verbindet.
 
-- [ ] Eine eigene Burgszene mit benannten Zonen, Türverbindungen und Startpunkten anlegen. Bestehende Annahmen über 16 Räume und Startbereich 9 in Gegnerzugängen, Interaktionen, Menü, Lobby und Übersichtskarte prüfen.
-- [ ] Für den ersten Test Wehrgang, Torbogen und Keller übereinander bauen. Godots `NavigationRegion3D` mit begehbaren Flächen pro Ebene und schaltbaren Verbindungen an Türen erproben. Bodenhöhe, Zielauswahl, Nahkampf, Flächeneffekte und Rettungen müssen die richtige Etage berücksichtigen.
+- [x] Eigenständige Burg mit 16 Zonen, Start im Burghof, eigenem Rekord, Solo-Auswahl und Rückkehr aus der Lobby. Die [Wegfindung](Nachtschicht/fort_paths.gd) nutzt für V2 ein AStar3D-Raster mit mehreren Bodenhöhen pro Position. Die Haupttreppe liegt über der Gruft. Das Fallgitter sperrt nur den oberen Weg.
+- [x] 14 Laufproben mit der Spielerfigur, Verfolgung von allen Luken zum Hof und zwischen Hof und Sektoren, Reichweite der Stationen, Torkauf, Stromfreigabe, Start der ersten Welle und Auftauchen des Tauchers in Welle 10 im Königssaal geprüft. Der Boss folgt den normalen Spawnregeln. Der Spieler kann den Saal jederzeit verlassen.
+- [ ] Die Wegfindung bei großen Horden messen. Als Vergleich Godots `NavigationRegion3D` mit begehbaren Flächen pro Ebene und schaltbaren Verbindungen an Türen erproben. Bodenhöhe, Zielauswahl, Nahkampf, Flächeneffekte und Rettungen müssen die richtige Etage berücksichtigen.
 - [ ] Kollisionen, Treppen, Rampen, Fenster und Mauerkronen mit Sprint, Slide, Sprung und Dash prüfen. Nach einem Sturz auf die letzte sichere Fläche zurücksetzen. Jede erreichbare Zone braucht bei jedem zulässigen Türzustand einen gültigen Gegnerweg.
-- [ ] Auf der Übersichtskarte die aktuelle Etage hervorheben. Auf- und Abstiege, Pings, Teammitglieder und Stationen oberhalb oder unterhalb des Spielers kennzeichnen.
+- [x] Die Taktikkarte mit M zeigt Hof und Wehrgänge oder den Untergrund, Treppen und das geschlossene Fallgitter auf der richtigen Ebene.
+- [ ] Auf- und Abstiege, Pings, Teammitglieder und Stationen oberhalb oder unterhalb des Spielers kennzeichnen.
 - [ ] Türen, Fallgitter, Strom, Käufe und Rätselzustand über den Host synchronisieren. Stabile Kennungen für Karte, Stationen und Schalter vergeben. Bei inkompatiblen Änderungen die Koop-Protokollversion erhöhen. Auch beim Wiedereinstieg müssen alle geöffneten Wege und Rätselschritte stimmen.
 - [ ] Solo und mit zwei bis vier Spielern beide Freischaltrichtungen, Bosswellen, getrennte Gruppen auf mehreren Etagen, Wiederbelebung und Wiedereinstieg testen. Eine große Horde durch alle drei Schleifen führen und stecken gebliebene Gegner erfassen.
 - [ ] Vor der Ablösung der bisherigen Karte die Zuordnung alter Rekorde und gespeicherter Kartenauswahl festlegen. Bestehende Profile laden und die übrigen Karten auf Regressionen prüfen.
@@ -268,7 +285,8 @@ Die aktuelle [Frostwacht](Nachtschicht/frost.gd) besteht aus 16 Bereichen und nu
 - [ ] Maßstab, Texeldichte und Materialfarben an einem Musterabschnitt mit Torhaus und Schmiede abstimmen. In Blender fehlende Übergänge und markante Einzelstücke modellieren. Bestehende Automaten und Waffenstationen in die Architektur integrieren.
 - [ ] Verwitterten Stein, Holz und Metall mit PBR-Materialien, Schneeauflagen, vereisten Fugen und nassem Pflaster ausarbeiten. Kaltes Mondlicht und Polarlicht mit warmen Fackeln, Feuertonnen, roten Warnleuchten und zerrissenen Bannern kombinieren. Schneetreiben, Bodennebel und Funken nach Grafikprofil begrenzen.
 - [ ] Wind auf dem Wehrgang, Feuer in der Schmiede, Hall in der Gruft und Schritte je Untergrund abstimmen. Gegner müssen auch hinter dem nächsten Tor ortbar bleiben.
-- [ ] Auf dem Chromebook den Rohbau, die Navigation und die reduzierte OpenGL-Darstellung prüfen. Wiederholte Bauteile bündeln, entfernte Modelle vereinfachen und verdeckte Räume ausblenden. Am Hauptrechner auf der RX 6700 XT Beleuchtung, Schatten und Nebel mit Forward+ abstimmen.
+- [x] Chromebook mit OpenGL geprüft. Wiederholte Bauteile gruppiert und [Kamerafahrt für Vergleichsbilder](tests/frost_v2_views.gd) angelegt.
+- [ ] Entfernte Modelle vereinfachen und verdeckte Räume ausblenden. Am Hauptrechner auf der RX 6700 XT Beleuchtung, Schatten und Nebel mit Forward+ abstimmen.
 - [ ] An Brunnen, Wehrgang, Gruft und Bossarena je eine feste Vergleichskamera setzen. Pro Gerät und Grafikprofil bei Tag und Nacht im leeren Hof und mit großer Welle Bildzeiten, Speicherverbrauch und Sichtbarkeit messen. Die Ergebnisse mit Phase 5 abgleichen.
 
 ### Aufwandsschätzung

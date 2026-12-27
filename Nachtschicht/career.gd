@@ -1,14 +1,14 @@
 extends RefCounted
 
-# Append new ranks after the original 7 classes, 6 machine perks and 5 infusions.
+# Append new ranks after the original 7 classes, 6 machine perks, 5 infusions and 4 field tracks.
 const WEAPONS=0
 const PERKS=7
 const ELEMENTS=13
 const FIELD=18
-enum { START_MONEY=FIELD, START_HP, RESERVE, DASH, COUNT }
+enum { START_MONEY=FIELD, START_HP, RESERVE, DASH, VOLT_PERK, COUNT }
 const COSTS=[6,14,28,45,75]
 const CATEGORIES=["Waffenklassen","Perks","Elemente","Einsatz","Aufgaben","Prestige"]
-const LIMITS=[WEAPONS,PERKS,ELEMENTS,FIELD,COUNT]
+const LIMITS=[WEAPONS,PERKS,ELEMENTS,FIELD,VOLT_PERK]
 const FIELD_NAMES=["Rücklage","Ausdauer","Gürtel","Reflexe"]
 const FIELD_TEXT=["Startpunkte","Startleben","Munitionsreserve","Dash-Abklingzeit"]
 const TASKS=[["Abschüsse",50,6],["Kopf-Kills",15,4],["Runden überleben",30,20],["Bosse besiegen",2,12]]
@@ -16,7 +16,7 @@ const CAMOS=["Original","Gletscher","Glut","Goldader"]
 const FEATS=["50 Abschüsse in einer Partie","Einen Boss besiegen","Prestige erreichen"]
 const PRESTIGE_RANKS=10
 const SCHEMA=4
-const PERK_TEXT=["Schneller ziehen","Nachladetempo","Kürzere Abklingzeit","Heilung pro Sekunde","Maximales Leben","Schutz nach Rettung"]
+const PERK_TEXT=["Schneller ziehen","Nachladetempo","Kürzere Abklingzeit","Heilung pro Sekunde","Maximales Leben","Schutz nach Rettung","Schockfeld · Abklingzeit"]
 const EFFECT_TEXT=["Frostdauer","Brandschaden","Kettenschaden","Rückstoßkraft","Folgetreffer bei Durchschlag"]
 var balance=0
 var ranks=[]
@@ -142,19 +142,29 @@ func buy(id):
 func damage_multiplier(group):
 	return 1.+.04*ranks[group]
 
+func tab_ids(tab):
+	match tab:
+		0: return [0,1,2,3,4,5,6]
+		1: return [7,8,9,10,11,12,VOLT_PERK]
+		2: return [13,14,15,16,17]
+		3: return [START_MONEY,START_HP,RESERVE,DASH]
+	return []
+
 func perk(id):
-	return ranks[PERKS+id]
+	return ranks[VOLT_PERK] if id==6 else ranks[PERKS+id]
 
 func power(id):
 	return 1.+.1*ranks[ELEMENTS+id]
 
 func description(id):
+	if id==VOLT_PERK: return PERK_TEXT[6]
 	if id<PERKS: return "Waffenschaden"
 	if id<ELEMENTS: return PERK_TEXT[id-PERKS]
 	if id>=FIELD: return FIELD_TEXT[id-FIELD]
 	return EFFECT_TEXT[id-ELEMENTS]
 
 func bonus(id,n):
+	if id==VOLT_PERK: return ("%.1f s"%preload("res://rules.gd").shock_cooldown(n)).replace(".",",")
 	if id<PERKS: return "+%d %%"%(4*n)
 	if id>=FIELD: return ["+%d P"%(50*n),"+%d LP"%(5*n),"+%d %%"%(5*n),"−%d %%"%(4*n)][id-FIELD]
 	if id>=ELEMENTS: return "+%d %%"%(10*n)

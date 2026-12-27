@@ -18,10 +18,39 @@ GODOT=/pfad/zur/godot-datei ./Chromebook/start.py
 
 Der Starter verknüpft unveränderte Spielskripte, Sounds und Fonts mit dem Hauptprojekt. Für OpenGL angepasste Skripte und Shader werden in `spiel/` erzeugt. Bearbeite gemeinsame Quellen unter `Nachtschicht/`. Die plattformspezifischen Anpassungen liegen in `start.py`, `spiel/chromebook.gd`, `spiel/materials_gl.gd`, `spiel/main.tscn` und `spiel/project.godot`.
 
+## Grafikprofil
+
+OpenGL nutzt bis zu drei lokale Lichter pro Objekt, einfachere Rundungen und ein gröberes Bergpanorama. Auf Frostwacht V2 verdecken massive Steinwände dahinterliegende Objekte. Kleine Beschläge werden nach Entfernung gruppiert. Kollisionen, Wegfindung und bewegliche Tore bleiben unverändert. Die Einstellungen gelten nur für das Chromebook-Projekt.
+
 ## Leistung vergleichen
 
 ```bash
 ./Chromebook/start.py --audio-driver Dummy --script ../benchmark.gd -- messung 0 uncapped fixed
 ```
 
-Die Karten-IDs sind 0 für Frostwacht, 1 für Nuketown und 2 für Hafen. Verwende als Namen ein einzelnes Wort. Der Test läuft im Grafikfenster ohne Profiländerungen und speichert Vergleichsbilder unter `/tmp/ns-messung-*.png`. Mit `fixed` werden nach sechs Aufwärmbildern je 240 Bilder für Menü, Editor und Kampf gemessen. `uncapped` hebt nur für diesen Durchlauf das Bildratenlimit auf. Für einen Vergleich die gleiche Karte, Fenstergröße und Stromversorgung verwenden.
+Die Karten-IDs sind 0 für Frostwacht, 1 für Nuketown, 2 für Hafen und 3 für Frostwacht V2 (Solo-Rohbau). Verwende als Namen ein einzelnes Wort. Der Test läuft im Grafikfenster ohne Profiländerungen und speichert Vergleichsbilder unter `/tmp/ns-messung-*.png`. Mit `fixed` werden nach sechs Aufwärmbildern je 240 Bilder für Menü, Editor und Kampf gemessen. `uncapped` hebt nur für diesen Durchlauf das Bildratenlimit auf. Für einen Vergleich die gleiche Karte, Fenstergröße und Stromversorgung verwenden.
+
+## Frostwacht V2 prüfen
+
+Mit `./Chromebook/start.py -- --frost-v2` ist die Testkarte beim Start im Menü vorausgewählt.
+
+Vom Projektstamm aus lassen sich die Laufproben und die Bilder der Testkarte wiederholen. Die Aufnahmen landen im angegebenen Verzeichnis. Gleichnamige Bilder werden ersetzt. Der dritte Aufruf misst zusätzlich mit `arena` die zehnte Welle im Königssaal.
+
+```bash
+./Chromebook/start.py --headless --script ../../tests/frost_v2.gd -- --verify
+./Chromebook/start.py --resolution 1280x720 --audio-driver Dummy --script ../../tests/frost_v2_views.gd -- "$PWD/tmp/Frostwacht-V2"
+./Chromebook/start.py --audio-driver Dummy --script ../benchmark.gd -- v2 3 fixed arena
+```
+
+### Messung am Brückenkopf
+
+Zwei Durchläufe mit `3 fixed arena` auf dem Chromebook mit Intel ADL GT2, virgl, Godot 4.5 und 960 × 540 Pixeln. Jeder Wert ist der Mittelwert über 240 Bilder. Das Ziel liegt bei 60 FPS.
+
+| Szene | Vor der Optimierung | Nachher, Lauf 1 | Nachher, Lauf 2 |
+|---|---:|---:|---:|
+| Menü | 49,7 | 44,5 | 54,1 |
+| Waffen-Editor | 46,5 | 57,5 | 60,0 |
+| Zugbrücke, acht Gegner | 41,0 | 57,7 | 58,3 |
+| Königssaal, Bosswelle | 51,5 | 58,7 | 60,1 |
+
+Beim Brückenkampf sanken die Zeichenaufrufe von 596 auf 424 und die gerenderten Primitive von 944.390 auf 316.912. Die Messung im Menü schwankt besonders stark. Die Kurztests decken keine hohen Endloswellen ab.

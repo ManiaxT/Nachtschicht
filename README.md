@@ -10,6 +10,10 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 
 [Brunnen](output/Brunnen.png) · [Gruft](output/Gruft.png) · [Bastei](output/Bastei.png) · [Ostweg](output/Ostweg.png) · [Sternwarte](output/Sternwarte.png) · [Hafen bei Sonnenuntergang](output/Hafen-Tag.png) · [Hafen bei Nacht](output/Hafen-Nacht.png)
 
+## Grafikeinstellungen für Windows
+
+Forward+ verwendet weiter die bisherigen Standardwerte. Für höhere Schattenauflösung, feinere Umgebungsverdeckung und eine höhere Nebelauflösung liegt [ForwardPlus-Hoch.cfg](ForwardPlus-Hoch.cfg) bei. Wer dieses Profil nutzen möchte, legt eine Kopie als `override.cfg` neben die Windows-EXE und startet das Spiel neu. Eine vorhandene `override.cfg` vorher sichern. Zum Zurückwechseln die Kopie wieder entfernen und eine vorhandene Sicherung zurücklegen.
+
 ## Chromebook mit Linux und OpenGL
 
 Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen.
@@ -22,7 +26,7 @@ Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. 
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 8**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 9**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 
@@ -72,7 +76,7 @@ Die Anzahl verbundener Spieler zu Beginn einer Welle bestimmt deren Stärke. Die
 
 Die Solo-Regeln für Schaden, Waffen, Karten und Gegner gelten auch im Koop. In [coop.gd](Nachtschicht/coop.gd) stehen Netzablauf, Teamgrößenfaktoren und Rettungszeiten. Die eigene Spielfigur bleibt lokal steuerbar. [teammate.gd](Nachtschicht/teammate.gd) zeichnet die anderen Spieler und [coop_ui.gd](Nachtschicht/coop_ui.gd) die Lobby. Bei inkompatiblen Änderungen am Nachrichtenformat muss die Protokollversion erhöht werden.
 
-[Waffenaktionen](Nachtschicht/coop_actions.gd) laufen über zuverlässige Meldungen mit Waffe, laufender Nummer und Startzeit. Der Host prüft, zu welchem Schuss oder Messerangriff ein Treffer gehört. Bei Akimbo sieht die Gruppe, welche Hand schießt und welche nachlädt. Verspätete Bewegungspakete können ein abgebrochenes Nachladen nicht erneut starten.
+[Waffenaktionen](Nachtschicht/coop_actions.gd) laufen über zuverlässige Meldungen mit Waffe, laufender Nummer und Startzeit. Der Host prüft, zu welchem Schuss oder Messerangriff ein Treffer gehört. Bei Akimbo sieht die Gruppe, welche Hand schießt und welche nachlädt. Verspätete Bewegungspakete können ein abgebrochenes Nachladen nicht erneut starten. Für Funkenschlag bestätigt der Host den Kauf und berechnet die Entladung aus den registrierten Schüssen pro Waffe und Hand. Jeder Schuss zählt dafür höchstens einmal.
 
 Der [Koop-Test](tests/coop.gd) startet pro Prozess eine Instanz mit Testprofil. Im Projektstamm für zwei Spieler zunächst `godot --headless --path Nachtschicht --script ../tests/coop.gd -- 0 2 1` und dann in einem zweiten Terminal denselben Aufruf mit `1 2 1` am Ende starten. Die drei Zahlen geben Spielerindex, Gruppengröße und Karte an. Hängt in allen Aufrufen `scenario` für Käufe und Treffer oder `actions` für Waffenwechsel, Nachladeabbrüche, Messer und Akimbo an. Mit zwei Instanzen prüft `reconnect` zwei Verbindungsabbrüche und die [Wiederherstellung](Nachtschicht/recovery.gd) im Kampf und über einen Wellenwechsel hinweg.
 
@@ -88,6 +92,7 @@ Im [Hauptmenü](output/Hauptmenue-OpenGL.png) wählst du mit ↑ und ↓ oder Ta
 - **Bewegung:** Halte `Umschalt` für unbegrenzten Sprint. Tippe `C` oder `Strg` für einen **Slide** (1,15 s Cooldown). Mit der `Leertaste` springst du auch aus dem Rutschen ab; für **Bunny-Hops** bei der Landung erneut drücken (Bonus bis 7,5 %).
 - **Fähigkeiten** – Unter der Lebensleiste siehst du von links nach rechts den Ladebalken für den Dash (`Q`), die Schockwelle (`G`) und den Slide (`C` oder `Strg`). Ein voller Balken zeigt an, dass die Fähigkeit bereit ist. Der Taktgeber verkürzt die Abklingzeit von Dash und Schockwelle um 30 %.
 - **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung.
+- **Funkenschlag** kostet 2.500 Punkte. Ein Nachladevorgang entlädt einen Schock im Umkreis. Je leerer das Magazin, desto stärker die Entladung. Die Abklingzeit sinkt mit jedem Karriererang von 4,0 auf bis zu 2,5 Sekunden. Zusätzlich laden sich Elemente schneller auf und Treffer können einen weiteren Elementeffekt auslösen.
 - **Waffeninspektion** · Mit `I` oder Steuerkreuz links betrachtest du deine Waffe. Erneutes Drücken, Schießen oder Zielen beendet die Animation sofort. Die Taste ist unter „Steuerung & Maus“ frei belegbar.
 - **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `M` öffnet die Übersichtskarte. `Tab` zeigt im Koop die Teamübersicht. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
@@ -118,7 +123,17 @@ Nach Runde 1 und jeder fünften Runde ist mindestens ein Angebot selten oder bes
 
 Die Reihenfolge hängt von der Partie ab. In Welle 20 ist jeder Bonus einmal aktiv, in Welle 40 zweimal. Gleiche Boni addieren sich. Nach Welle 80 bleiben Lauftempo und Schlagtempo bei +36 % und +40 %. Alle fünf Wellen steigen dann abwechselnd Leben und Schaden.
 
-Ein normaler Nahkampftreffer kostet anfangs **22 LP**, ein Boss-Schlag 32 LP. Der Schlagabstand beträgt anfangs rund 0,9 Sekunden. Nach einem Treffer schützt dich das Spiel 0,34 Sekunden vor weiterem Schaden. Ohne Perks und Karten setzt die Regeneration nach vier Sekunden ein und heilt 8 LP pro Sekunde.
+**Schwierigkeit und Punkte** gelten auf allen Karten. Die Trefferzahl bezieht sich auf 100 LP ohne Heilung oder Schutzboni zu Beginn der ersten Runde.
+
+| Schwierigkeit | Gegnerzahl relativ zu Normal | Schaden je Standardschlag | Treffer bis zum K. o. | Basispunkte je Abschuss |
+|---|---:|---:|---:|---:|
+| Leicht | 80 % | 18,7 LP | 6 | 125 |
+| Normal | 100 % | 22 LP | 5 | 100 |
+| Schwer | 120 % | 25,3 LP | 4 | 100 |
+
+Für einen Bossabschuss kommen 400 Punkte hinzu. Ein Kopfschuss-Abschuss bringt zusätzlich 25 Punkte vor Kartenboni. Ab Welle 26 steigt das Grundleben pro Welle um einen festen Betrag. Panzerhaut erhöht es weiterhin zusätzlich.
+
+Ein Boss-Schlag kostet auf Normal anfangs 32 LP. Der Schlagabstand beträgt anfangs rund 0,9 Sekunden. Nach einem Treffer schützt dich das Spiel 0,34 Sekunden vor weiterem Schaden. Ohne Perks und Karten setzt die Regeneration nach vier Sekunden ein und heilt 8 LP pro Sekunde.
 
 **Abschüsse heilen zusammen höchstens 6 LP pro Sekunde.** Pro Rang bringt Adrenalin 1 LP je Abschuss. Der passende Zusatzeffekt heilt bei einem Kopf-Kill 2 LP oder bei einem Messerkill 4 LP. Heilung durch Dash und Schockwelle zählt separat. Pro Aktivierung gibt es mit den entsprechenden Augmenten 3 LP je Dash-Rang (maximal 8) oder 8 LP je Schockwellen-Rang (maximal 20).
 
@@ -191,7 +206,9 @@ Bei beiden Gegnern unterbricht ein Schuss auf den leuchtenden Brustkern den Angr
 
 ## Karten
 
-Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown** und **Hafen**. Mit **Solo starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
+Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown**, **Hafen** und **Frostwacht V2** (Solo-Rohbau). Mit **Solo starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
+
+In **[Frostwacht V2](output/Frostwacht-V2-Ausbau/README.md)** startest du am Brunnen. Erreiche den Strom im Bergfried über die Schmiede im Westen oder die Kapelle im Osten. Er öffnet das Fallgitter zur Haupttreppe. Du kannst es auch vorab für 1.200 Punkte kaufen. Der Königssaal hinter dem Stromraum verbindet die Kaserne mit dem Lindenhof. Die Katakomben verbinden beide Seiten unter dem Hof und führen zu den Königsgräbern. Mit `M` siehst du die Taktikkarte der aktuellen Ebene.
 
 In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sechs Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
 
