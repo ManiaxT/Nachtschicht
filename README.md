@@ -18,7 +18,7 @@ Forward+ verwendet weiter die bisherigen Standardwerte. Für höhere Schattenauf
 
 Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen.
 
-![Hauptmenü auf Frostwacht im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
+![Hauptmenü auf Frostwacht V2 im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
 
 ## Koop im LAN oder über Hamachi
 
@@ -85,14 +85,20 @@ Für den Test der neuen Regeln fügt ihr bei beiden Instanzen `phase4` ans Ende 
 ## Neue Features & Bedienung
 
 ### Kompaktes HUD & Fähigkeiten
-Im [Hauptmenü](output/Hauptmenue-OpenGL.png) wählst du mit ↑ und ↓ oder Tab einen Eintrag und bestätigst mit Enter. Karte, Schwierigkeit und Element kannst du mit ← und → oder dem Mausrad ändern. Linksklick schaltet vorwärts, Rechtsklick zurück.
+Im [Hauptmenü](output/Hauptmenue.png) wählst du mit ↑ und ↓ oder Tab einen Eintrag und bestätigst mit Enter. Karte, Schwierigkeit und Element kannst du mit ← und → oder dem Mausrad ändern. Linksklick schaltet vorwärts, Rechtsklick zurück.
 
-![HUD mit Fähigkeiten auf Nuketown](output/HUD-Faehigkeiten.png)
+| Hauptmenü auf Frostwacht V2 | Kompaktes HUD mit Fähigkeiten & Perks |
+|---|---|
+| ![Hauptmenü auf Frostwacht V2](output/Hauptmenue.png) | ![HUD mit Fähigkeiten auf Nuketown](output/HUD-Faehigkeiten.png) |
 
 - **Bewegung:** Halte `Umschalt` für unbegrenzten Sprint. Tippe `C` oder `Strg` für einen **Slide** (1,15 s Cooldown). Mit der `Leertaste` springst du auch aus dem Rutschen ab; für **Bunny-Hops** bei der Landung erneut drücken (Bonus bis 7,5 %).
 - **Fähigkeiten** – Unter der Lebensleiste siehst du von links nach rechts den Ladebalken für den Dash (`Q`), die Schockwelle (`G`) und den Slide (`C` oder `Strg`). Ein voller Balken zeigt an, dass die Fähigkeit bereit ist. Der Taktgeber verkürzt die Abklingzeit von Dash und Schockwelle um 30 %.
-- **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung.
-- **Funkenschlag** kostet 2.500 Punkte. Ein Nachladevorgang entlädt einen Schock im Umkreis. Je leerer das Magazin, desto stärker die Entladung. Die Abklingzeit sinkt mit jedem Karriererang von 4,0 auf bis zu 2,5 Sekunden. Zusätzlich laden sich Elemente schneller auf und Treffer können einen weiteren Elementeffekt auslösen.
+- **Perks** – Über der Lebensleiste erscheinen bis zu vier Symbole. Sie entsprechen den Leuchtzeichen der Automaten. Doppelpfeil und Kreispfeil stehen für Schnellzug und Ladehilfe, Blitz und Pulslinie für Taktgeber und Regeneration, Kreuz und Aufwärtspfeil für Vitalität und Selbstrettung sowie der pinke Funkenstern für **Funkenschlag**.
+- **Funkenschlag** kostet 2.500 Punkte. Ein Nachladevorgang entlädt ein elektrisches Schockfeld im Umkreis. Je leerer das Magazin, desto stärker die Entladung. Die Abklingzeit sinkt mit jedem Karriererang von 4,0 auf bis zu 2,5 Sekunden. Zusätzlich laden sich Elemente schneller auf und Treffer können einen weiteren Elementeffekt auslösen.
+
+| Getränkeautomat „Funkenschlag“ | Elektrisches Nachlade-Schockfeld im Einsatz |
+|---|---|
+| ![Funkenschlag-Automat mit Tesla-Spulen](output/Funkenschlag.png) | ![Funkenschlag-Schockfeld beim Nachladen auf der Zugbrücke](output/Funkenschlag-Schock.png) |
 - **Waffeninspektion** · Mit `I` oder Steuerkreuz links betrachtest du deine Waffe. Erneutes Drücken, Schießen oder Zielen beendet die Animation sofort. Die Taste ist unter „Steuerung & Maus“ frei belegbar.
 - **Kampf & Interaktion:** `F` für schnellen Messerhieb, `3` zieht das [Messer](output/Messer.png) (Links: Hieb, Rechts: Stich). `X` oder Mausrad wechseln die Waffe. `E` kauft direkt, `T` wählt das Element an der Schmiede, `M` öffnet die Übersichtskarte. `Tab` zeigt im Koop die Teamübersicht. Unter [Steuerung & Maus](output/Steuerung.png) lassen sich alle Tasten, Empfindlichkeit und Zielfaktor anpassen.
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
@@ -112,7 +118,9 @@ Nach Runde 1 und jeder fünften Runde wird mindestens ein Angebot selten oder be
 
 Unter **Esc** kannst du deine Karten mit Mausrad, Bild auf/ab oder LB/RB durchblättern. Augmente gelten für die laufende Partie.
 
-![Augmente vor dem Beginn der fünften Welle](output/Augmente-Varianten.png)
+| Auswahl vor dem Beginn der fünften Welle | Pausenmenü mit aktiven Augmenten & Zombie-Boni |
+|---|---|
+| ![Augmente vor dem Beginn der fünften Welle](output/Augmente-Varianten.png) | ![Pausenmenü mit aktiven Augment-Varianten und Zombie-Boni](output/Pause-Augmente.png) |
 
 **Alle fünf Wellen erhalten Zombies und Bosse einen weiteren Bonus bis zum Ende der Partie.** In der Auswahl siehst du den nächsten Bonus. [Neben der Rundenzahl](output/Gefahr.png) und im Pausenmenü stehen die bisherigen Gesamtwerte. Im Koop sind sie für das ganze Team gleich, auch nach einem Wiedereinstieg.
 
@@ -150,9 +158,11 @@ Auf Level 35 wird der Wirbeldämpfer frei. Im neuen Munitionsplatz kannst du Hoh
 
 Wähle bei einer freigeschalteten Pistole **Als Startwaffe wählen**. Im Bereich **Tarnung** siehst du die Anforderungen der einzelnen Muster. Alle sechs waffenspezifischen Tarnungen ergeben **Gold**. Gold auf allen Waffen einer Klasse ergibt **Diamant**.
 
-![Waffen-Editor mit 3D-Vorschau](output/Waffen-Editor-OpenGL.png)
+| Waffen-Editor mit 3D-Vorschau & Aufsätzen | Gold- und weitere Waffentarnungen |
+|---|---|
+| ![Waffen-Editor mit 3D-Vorschau](output/Waffen-Editor.png) | ![Gold- und weitere Tarnungen im Waffen-Editor](output/Tarnungen.png) |
 
-[Gold und weitere Tarnungen im Editor](output/Tarnungen-OpenGL.png) · [Gestaltungsvorschlag für die Waffenkammer](output/Waffen-Editor-Entwurf-V2.png)
+[Gestaltungsvorschlag für die Waffenkammer](output/Waffen-Editor-Entwurf-V2.png)
 
 Über **Profil** im Hauptmenü wechselst du zwischen dem Standardprofil und einem separaten Testprofil. Das Testprofil bietet unbegrenzte Marken und alle Tarnungen.
 
@@ -185,7 +195,9 @@ Frost und Feuer breiten sich vom Einschlag aus, auch bei einem tödlichen Treffe
 
 Die Schmiedeeffekte teilen sich eine Abklingzeit. Ohne Augmente beträgt sie für Frost und Metall 2 Sekunden, für Feuer 2,5, für Blitz 3 und für Druck 3,5 Sekunden. Der Balken unter dem Element zeigt die Bereitschaft an. Waffenwechsel setzen die Wartezeit nicht zurück.
 
-![Aufgaben, Tarnungen und Bestwerte](output/Karriere.png)
+| Aufgaben, Tarnungen und Bestwerte | Dauerhafte Perk-Ränge (inkl. Funkenschlag) |
+|---|---|
+| ![Aufgaben, Tarnungen und Bestwerte](output/Karriere.png) | ![Karriere-Upgrades für alle sieben Perks inklusive Funkenschlag](output/Karriere-Perks.png) |
 
 ### Eigene Musik (MP3-Player)
 Du kannst im Hauptmenü und im Spiel deine **eigenen `.mp3`-Dateien** abspielen — einfach neben `Nachtschicht.exe` in `music/` ablegen (Ordner und `LIESMICH.txt` werden automatisch angelegt):
@@ -210,9 +222,15 @@ Bei beiden Gegnern unterbricht ein Schuss auf den leuchtenden Brustkern den Angr
 
 Im Hauptmenü wechselt „Karte“ zwischen **Frostwacht**, **Nuketown**, **Hafen** und **Frostwacht V2** (Solo-Rohbau). Mit **Solo starten** beginnt Runde 1. Dein Rekord gilt für die gewählte Karte und Schwierigkeit. Waffen-EP und Aufsätze gelten kartenübergreifend.
 
-In **[Frostwacht V2](output/Frostwacht-V2-Ausbau/README.md)** startest du am Brunnen. Erreiche den Strom im Bergfried über die Schmiede im Westen oder die Kapelle im Osten. Er öffnet das Fallgitter zur Haupttreppe. Du kannst es auch vorab für 1.200 Punkte kaufen. Der Königssaal hinter dem Stromraum verbindet die Kaserne mit dem Lindenhof. Die Katakomben verbinden beide Seiten unter dem Hof und führen zu den Königsgräbern. Mit `M` siehst du die Taktikkarte der aktuellen Ebene.
+In **[Frostwacht V2](output/Frostwacht-V2-Ausbau/README.md)** startest du auf dem befestigten **Brückenkopf** vor der zweibogigen Zugbrücke über einer tiefen Gletscherschlucht. Kaufe das **Burgtor** für 750 Punkte frei, um in Torhaus und Burghof vorzudringen. Erreiche den Strom im Bergfried über die Schmiede im Westen oder die Kapelle im Osten — er öffnet das Fallgitter zur Haupttreppe (alternativ vorab für 1.200 Punkte kaufbar). Der Königssaal hinter dem Stromraum verbindet die Kaserne mit dem Lindenhof (samt dem neuen Automaten **Funkenschlag**). Die Katakomben verbinden beide Seiten unter dem Hof und führen zu den Königsgräbern. Mit `M` siehst du die Taktikkarte der aktuellen Ebene.
 
-In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sechs Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
+![Frostwacht V2: Brückenkopf, Zugbrücke und freikaufbares Burgtor](output/Frostwacht-V2-Brueckenkopf.png)
+
+| Gletscherschlucht, Brückenbögen & Gebirgspass | Burghof mit Brunnen, Bergfried & Sternwarte |
+|---|---|
+| ![Frostwacht V2 Gletscherschlucht und Zugbrücke](output/Frostwacht-V2-Schlucht.png) | ![Frostwacht V2 Burghof](output/Frostwacht-V2-Burghof.png) |
+
+In **Frostwacht** kannst du vom Burghof durch Zwinger, Ossuarium und Gruft zurück zum Start laufen. Die Schmiede ist von Beginn an offen. Die Rampe unter dem Stern führt zum Torhaus mit dem Hauptschalter. Der Strom versorgt sieben Getränkeautomaten und öffnet zwei Abkürzungen (Galerie ↔ Ostturm, Gruft ↔ Eiskeller). Die [Karte der Festung](output/Windows/Frostwacht.png) zeigt die Startverbindungen.
 
 Frostwacht und Hafen verbinden 16 Bereiche über 25 Wege. In Frostwacht führt ein langer Außenweg vom Westturm zum Zwinger; im Hafen führt der südliche Bogen von Sektor 11 direkt zu Sektor 16.
 
@@ -228,7 +246,7 @@ Das mintgrüne und das gelbe Haus erkennst du an den gestreiften Markisen, bepfl
 
 Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Beide Häuser haben Innen- und Außentreppen sowie je vier springbare Fenster. Der rote Laster hat hinten und beidseitig offene Ladekanten; der Schulbus ist durch die Heck- und Seitentür begehbar. Die Westgarage (Strom) kostet 600 Punkte, Ostgarage (Schmiede) und Feuerwache (Mystery Box) je 950 Punkte.
 
-Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sechs Getränkeautomaten stehen in eigenen Bereichen ohne Waffenwand.
+Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870` in Nuketown in 07, sonst in 13; sechs weitere rotieren). Die sieben Getränkeautomaten (inkl. Funkenschlag) stehen in eigenen Bereichen bzw. in Nuketown in der Feuerwache.
 
 ## Resonanzschmiede & Pack-a-Punch-Skins
 
@@ -278,7 +296,7 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | yard.gd | Hafen, Tore, Stationen, Beleuchtung und gemeinsame Kartentechnik |
 | crossings.gd | Versetzte Bereiche, geschwungene Brücken, Höhen und Weggabelungen |
 | courts.gd | Raumumrisse, Böden, Mauern und Nischen für Waffen und Automaten |
-| dispenser.gd, cabinet.gdshader | Sechs Getränkeautomaten mit Glasfront, Beleuchtung und Flaschenausgabe |
+| dispenser.gd, cabinet.gdshader | Sieben Getränkeautomaten (inkl. Funkenschlag mit Tesla-Spulen), Glasfront, Beleuchtung und Flaschenausgabe |
 | mystery.gd, aurora.gdshader | Truhe, Zufallsauswahl, Waffenanzeige und Abholzeit |
 | frost.gd | Bergfestung, Ebenen, Rampen, Tore, Schneefall und Sternwarte |
 | routes.gd | Wegfindung für alle drei Karten mit A* und Hindernissen aus den Kollisionsformen |

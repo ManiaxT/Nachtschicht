@@ -2458,7 +2458,7 @@ func draw_prestige(g,book,t,mx,rx_end):
 		_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 		return
 	var prog_ratio=clampf(float(count)/float(maxi(1,book.PRESTIGE_RANKS)),0.0,1.0)
-	txt(mx+154.0,282.0,"Einmalig ab %d gekauften Rängen   ·   Aktuell %d / %d"%[book.PRESTIGE_RANKS,count,book.PRESTIGE_RANKS],15,t.accent2 if count>=book.PRESTIGE_RANKS else Color("a4b6c4"),mono)
+	txt(rx_end,282.0,"Einmalig ab %d gekauften Rängen   ·   Aktuell %d / %d"%[book.PRESTIGE_RANKS,count,book.PRESTIGE_RANKS],15,t.accent2 if count>=book.PRESTIGE_RANKS else Color("a4b6c4"),mono,1.0)
 	rect(mx,312.0,span_w,5.0,Color(1,1,1,0.12))
 	rect(mx,312.0,span_w*prog_ratio,5.0,t.accent)
 	var rows=[
