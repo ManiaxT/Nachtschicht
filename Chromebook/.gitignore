@@ -1,0 +1,8 @@
+/godot
+/__pycache__/
+/spiel/*
+!/spiel/chromebook.gd
+!/spiel/materials_gl.gd
+!/spiel/main.tscn
+!/spiel/project.godot
+/tmp/
