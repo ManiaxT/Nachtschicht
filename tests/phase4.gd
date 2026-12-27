@@ -109,7 +109,7 @@ class Sample:
 		for id in 27:
 			var seen=[]
 			for tier in 4:
-				var label=Aug.description(id,tier)
+				var label=R.card(id,0,tier)[1]
 				if label in seen: return false
 				seen.append(label)
 		print("PASS 27 card offers x 4 distinct bonuses, 32 weapons, 8,000 wave transitions")
@@ -127,44 +127,44 @@ class Sample:
 		var primary=Actor.zombie(yard,"Infizierter",point,2.,1)
 		var other=Actor.zombie(yard,"Infizierter",point+Vector3.RIGHT,2.,2)
 		enemies=[primary,other]
-		for id in [0,5,4,3,7,20]:
-			for tier in range(1,4):
-				if id!=20 or tier!=3: apply_card(id,tier)
-		if augments.counts.count(1)!=18 or not augments.valid_for(levels): return false
+		if levels[20]!=0 or apply_card(20,Aug.LEGENDARY): return false
+		for entry in [[0,2],[0,3],[6,1],[9,1],[10,2],[11,1],[7,1],[7,2],[7,3],[5,1],[15,2],[3,3],[4,1],[10,1],[23,1],[23,3]]:
+			if not apply_card(entry[0],entry[1]): return false
+		if augments.counts.count(1)!=17 or not augments.valid_for(levels) or levels.max()!=0: return false
 		var invalid=Aug.new()
-		invalid.counts[Aug.RUPTURE]=80
+		invalid.counts[Aug.RUPTURE]=2
 		if invalid.valid_for(levels): return false
 		hp=10
 		gun().reserve=0
 		dash_cooldown=1.
 		apply_hit(primary,0,500.,2.,Vector3.FORWARD,primary.head.global_position,false)
 		eliminate(primary)
-		if hp!=12 or gun().reserve!=3 or other.hp!=other.max-50 or not is_equal_approx(dash_cooldown,.85): return false
+		if hp!=13 or gun().reserve!=5 or other.hp!=other.max-90 or not is_equal_approx(dash_cooldown,.75): return false
 		other.hp=30.
 		apply_hit(other,1,8.,2.,Vector3.FORWARD,Flux.chest(other),true)
-		if other.slow<2. or not is_equal_approx(other.hp,20.4): return false
-		var third=Actor.zombie(yard,"Infizierter",point,1.4,3)
+		if other.slow<3. or not is_equal_approx(other.hp,18.): return false
+		var third=Actor.zombie(yard,"Infizierter",point,2.,3)
 		enemies.append(third)
 		apply_hit(other,1,500.,2.,Vector3.FORWARD,Flux.chest(other),true)
 		eliminate(other)
-		if hp!=16 or third.hp!=third.max-95: return false
+		if hp!=16 or third.hp!=third.max-160: return false
 		augments.on_dash(self)
-		if hp!=19 or safe<.6 or gun().reserve!=7: return false
+		if hp!=24 or safe<.6 or gun().reserve!=10: return false
 		safe=0.
 		augments.on_dash(self)
-		if safe>0. or hp!=22: return false
+		if safe>0. or hp!=32: return false
 		augments.on_wave(self)
-		if safe<3. or gun().reserve<=7: return false
+		if safe<4. or gun().reserve<=13: return false
 		cast_pulse()
-		if hp!=30 or third.hp>0 or third.slow<2.8: return false
+		if hp!=52 or third.hp>0 or third.slow<3.8 or dash_cooldown>0: return false
 		apply_card(11)
 		for i in 12: kill_reward(-1,true,"Infizierter",false)
-		if hp!=30: return false
+		if hp!=52: return false
 		augments.tick(1.)
 		kill_reward(-1,true,"Infizierter",false)
-		if hp!=33: return false
+		if hp!=56: return false
 		for i in 10: kill_reward(-1,true,"Infizierter",false)
-		if hp!=36: return false
+		if hp!=58: return false
 		augments.tick(1.)
 		hp=0
 		kill_reward(-1,true,"Infizierter",false)
@@ -175,7 +175,7 @@ class Sample:
 		clear_zombies()
 		augments=Aug.new()
 		levels.fill(0)
-		print("PASS rank and quality, 18 bonuses, secondary hits, supply, instant next wave")
+		print("PASS independent variants, no duplicate picks, secondary hits, supply, instant next wave")
 		return true
 
 	func check_pulses():
@@ -192,7 +192,7 @@ class Sample:
 			var base=Flux.COOLDOWN[affinity]
 			if augments.cooldown(base,w,element,levels)!=base: return false
 			apply_card(20,Aug.EPIC)
-			if not is_equal_approx(augments.cooldown(base,w,element,levels),base/1.35): return false
+			if not is_equal_approx(augments.cooldown(base,w,element,levels),base/1.50): return false
 			for target in enemies:
 				target.hp=target.max
 				target.slow=0.

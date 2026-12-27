@@ -34,7 +34,7 @@ class Sample:
 		coop.load_world()
 		coop.begin_wave()
 		if not check_shock(): return fail("protocol or Funkenschlag")
-		print("PASS protocol 9, perk ownership, spent rounds, cooldown, repeated actions")
+		print("PASS protocol 10, perk ownership, spent rounds, cooldown, repeated actions")
 		for i in 4:
 			var p=coop.actors[i+1]
 			p.kills=[23,19,17,8][i]
@@ -64,7 +64,11 @@ class Sample:
 	func check_shock():
 		var p=coop.actors[2]
 		var current=coop.last_loadout.duplicate(true)
-		if coop.VERSION!=9 or current.size()!=11: return false
+		if coop.VERSION!=10 or current.size()!=11: return false
+		var old_groups=current.duplicate(true)
+		old_groups[9].resize(18)
+		coop.set_gear(2,old_groups)
+		if p.gear: return false
 		var previous=current.slice(0,10,1,true)
 		previous[6].pop_back()
 		coop.set_gear(2,previous)

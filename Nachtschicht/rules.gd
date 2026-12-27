@@ -230,22 +230,41 @@ static func wave(n, difficulty,run_seed=0):
 		else: queue.append("Infizierter")
 	return {"queue":queue,"boss":boss,"scale":health_scale(n,run_seed)}
 
-static func offer(levels):
-	var pool = []
-	for i in range(24):
-		if levels[i]<5: pool.append(i)
+static func offer(levels,book=null,tiers=[],previous=[]):
+	var pool=[]
+	for id in 24:
+		if (book.rank(levels,id) if book else levels[id])<5: pool.append(id)
 	pool.shuffle()
 	var picks=[]
-	for i in pool:
-		if i<20:
-			picks.append(i)
-			pool.erase(i)
-			break
-	while pool.size()>0 and picks.size()<3: picks.append(pool.pop_back())
-	while picks.size()<3: picks.append(24+picks.size())
+	for slot in 3:
+		if pool.is_empty():
+			picks.append(24+slot)
+			continue
+		var tier=tiers[slot] if book else 0
+		var choices=pool
+		# Prefer a new family, retaining the rolled rarity and a non-element option.
+		if tier>0:
+			# Near the cap, offer another unowned variant before falling back to basic.
+			tiers[slot]=0
+			for alternative in [tier,1,2,3]:
+				var eligible=pool.filter(func(id): return not book.counts[id*3+alternative-1])
+				if eligible.is_empty(): continue
+				choices=eligible
+				tiers[slot]=alternative
+				break
+		if slot==0:
+			var general=choices.filter(func(id): return id<20)
+			if not general.is_empty(): choices=general
+		var fresh=choices.filter(func(id): return id not in previous)
+		var pick=choices[0] if fresh.is_empty() else fresh[0]
+		picks.append(pick)
+		pool.erase(pick)
 	return picks
 
-static func card(id,el):
+static func card(id,el,tier=0):
+	if tier>0:
+		if id>=24: return Augments.SUPPLY[id-24][tier-1]
+		return Augments.VARIANTS[id*3+tier-1]
 	if id>=24: return FALLBACK[id-24]
 	if id>=20: return ECARDS[el][id-20]
 	return CARDS[id]

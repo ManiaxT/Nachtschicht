@@ -393,6 +393,7 @@ func sync_music():
 func change(next):
 	if next!="fight": weapon_motion.inspect_time=0.
 	state=next
+	if next=="pause": hud.augment_page=0
 	pad_index=-1
 	hud.buttons.clear()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next=="fight" and not testing else Input.MOUSE_MODE_VISIBLE
@@ -880,8 +881,9 @@ func finish_wave():
 	audio.play_sfx("reward")
 
 func roll_cards(completed):
-	picks=R.offer(levels)
 	qualities=Aug.draft(completed)
+	picks=R.offer(levels,augments,qualities,augments.previous)
+	augments.previous=picks.duplicate()
 
 func choice(index):
 	if index<0 or index>2: return
@@ -891,16 +893,7 @@ func choice(index):
 		else: next_wave()
 
 func apply_card(id,tier=Aug.COMMON):
-	if id<24:
-		if levels[id]>=5: return
-		levels[id]+=1
-	augments.grant(self,id,tier)
-	if id==4 or id==26:
-		max_hp+=15 if id==4 else 5
-		hp=max_hp
-	if id==24:
-		for w in weapons: w.reserve=capacity(w)
-	if id==25: money+=500
+	return augments.grant(self,id,tier)
 
 func loaded(id,quality=Aug.COMMON):
 	var g=R.gun(id,weapon_loadout(id),quality)
@@ -1034,7 +1027,7 @@ func position_gun():
 	held.rotation=Vector3((1-ads)*0.048,lean+(1-ads)*(.254 if g.group==0 else .222),lean*.4-(1-ads)*.084)
 	if reload_rig and reload_time<=0: reload_rig.reset()
 	bolt.position.z=kick*(0.045 if g.group==0 else 0.063)
-	var cycle=shot_age/minf(0.42,R.shot_delay(g,levels[8]))
+	var cycle=shot_age/minf(0.42,R.shot_delay(g,levels[8])/augments.fire_rate())
 	pump.position.z=ReloadRig.pump_travel(g.style,cycle)
 	magazine.position=Vector3.ZERO
 	if Pistol.supported(g):
@@ -1410,6 +1403,18 @@ func _input(e):
 				KEY_ENTER,KEY_KP_ENTER:
 					hud.click(hud.buttons[idx][0].get_center())
 					return
+	if state=="pause":
+		var delta=0
+		if mouse and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			delta=1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+		if key and e.keycode in [KEY_PAGEUP,KEY_PAGEDOWN]:
+			delta=1 if e.keycode==KEY_PAGEDOWN else -1
+		if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]:
+			delta=1 if e.button_index==JOY_BUTTON_RIGHT_SHOULDER else -1
+		if delta:
+			hud.augment_page+=delta
+			hud.queue_redraw()
+			return
 	if state in ["pause","help","dead"] and key and not hud.buttons.is_empty():
 		if e.keycode in [KEY_LEFT,KEY_RIGHT]:
 			var idx=clampi(pad_index,0,hud.buttons.size()-1)
@@ -1492,7 +1497,7 @@ func swap():
 
 func reload_duration(g):
 	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
-	return R.ReloadPlan.duration(g,mini(g.reserve,mag(g)-g.ammo),speed)
+	return R.ReloadPlan.duration(g,mini(g.reserve,mag(g)-g.ammo),speed)*augments.reload_factor(self,g.ammo==0)
 
 func start_dual_hand(g,h,delay=0.):
 	if hand_reloading(h): return false
@@ -1514,7 +1519,7 @@ func start_dual_hand(g,h,delay=0.):
 	if ammo_h>0:
 		base_s-=R.ReloadPlan.rack_allowance(g)
 		base_s*=.94 if g.style=="revolver" else .84
-	var single_s=base_s*g.mods.reload_mul*bonus*.61
+	var single_s=base_s*g.mods.reload_mul*bonus*.61*augments.reload_factor(self,ammo_h==0)
 	dual_rel_from[h]=0.
 	dual_rel_total[h]=single_s
 	dual_rel_time[h]=single_s
@@ -1559,6 +1564,7 @@ func reload_weapon(hand=-1):
 				started=start_dual_hand(g,1,0.)
 				if started and not dual_rel_done[1]: missing=miss_l; cap_total=side_mag(g,true)
 		if not started: return
+		if missing>0: augments.streak=0
 		var span=maxf(dual_rel_delay[0]+dual_rel_time[0],dual_rel_delay[1]+dual_rel_time[1])
 		reload_from=0.
 		if was_idle or span>reload_total: reload_total=span
@@ -1581,6 +1587,7 @@ func reload_weapon(hand=-1):
 		if coop.playing: coop.action("reload")
 		return
 	if g.ammo>=mag(g) or g.reserve<=0: return
+	augments.streak=0
 	var missing_rounds=mag(g)-g.ammo
 	reload_from=0.
 	reload_total=reload_duration(g)
@@ -1624,6 +1631,7 @@ func advance_reload(dt):
 				if h==1: g.ammo_l+=moved
 				else: g.ammo_r+=moved
 				g.reserve-=moved
+				if moved>0 and augments.counts[Aug.RELOAD_DASH]: dash_cooldown=0.
 				g.ammo=g.ammo_r+g.ammo_l
 				if g.style!="revolver": g.mag_set^=1<<h
 				if dual_rel_empty[h] and R.ReloadPlan.cycles(g) and (g.ammo_l if h==1 else g.ammo_r)>0:
@@ -1657,6 +1665,7 @@ func advance_reload(dt):
 		var moved=mini(rounds,clampi(mag(g)-g.ammo,0,g.reserve))
 		g.ammo+=moved
 		g.reserve-=moved
+		if moved>0 and augments.counts[Aug.RELOAD_DASH]: dash_cooldown=0.
 		if not R.ReloadPlan.tube(g) and g.style not in ["revolver","double_barrel","kar98"]:
 			g.mag_set^=1<<(reload_step-1)
 		if reload_empty and R.ReloadPlan.cycles(g) and g.ammo>0:
@@ -1833,14 +1842,14 @@ func shoot(left=false):
 		shot_left=left
 		if left: left_age=0.0
 		else: right_age=0.0
-		dual_fire[h]=R.shot_delay(g,levels[8])*1.7
+		dual_fire[h]=R.shot_delay(g,levels[8])/augments.fire_rate()*1.7
 	else:
 		if reload_time>0: return
 		if g.ammo<=0 or g.needs_cycle: reload_weapon(); return
 		g.ammo-=1
 		other_age=shot_age
 		shot_left=false
-		fire_time=R.shot_delay(g,levels[8])
+		fire_time=R.shot_delay(g,levels[8])/augments.fire_rate()
 	if coop.playing: coop.action("shot",int(shot_left))
 	casings.shot(self,g,shot_left)
 	var muzzle_flash=left_parts[1] if shot_left else flash
@@ -1852,7 +1861,7 @@ func shoot(left=false):
 	shot_age=0.0
 	var origin=cam.global_position
 	for pellet in range(g.pellets):
-		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul/(1+levels[1]*0.1)
+		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul*augments.spread_factor(self)/(1+levels[1]*0.1)
 		var dir=cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1).normalized()
 		var end=origin+dir*75.0
 		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,1))
@@ -1891,14 +1900,15 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 	var attacker=source if remote else coop.me
 	if coop.playing: coop.credit(z,attacker)
 	var head=zone==0
-	if z.hp<.35*z.max: damage*=1.+.20*bonuses.counts[Aug.EXECUTE]
-	if knife: z.slow=maxf(z.slow,2.*bonuses.counts[Aug.KNIFE_SLOW])
+	z.last_gun=-1 if knife else active_gun.id
+	damage=bonuses.hit(self,z,damage,zone,distance,dir,knife,attacker,affinity)
+	if z.hp<=0.: return
+	z.last_gun=-1 if knife else active_gun.id
 	z.last_melee=knife
 	if z.rime>0.: damage*=Flux.FROST_BONUS
 	if head: damage*=(2+cards[9]*0.20)*(1.0 if knife else active_gun.mods.head_mul)
 	if distance>10: damage*=(1+cards[12]*0.16)*(1.0 if knife else active_gun.mods.long_dmg_mul)
 	if distance<5: damage*=1+cards[13]*0.12
-	z.last_gun=-1 if knife else active_gun.id
 	z.last_head=head
 	z.impact_zone=zone
 	z.impact_dir=dir
@@ -1986,6 +1996,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
 	else: add_run_damage(z.hp,z.hp-damage)
+	z.direct_hit=z.hp>0. and z.hp<=damage
 	z.hp-=damage
 	z.hurt=0.18
 	if head and z.hp<=0 and not coop.playing: money+=25+cards[6]*20
@@ -2033,6 +2044,7 @@ func secondary_damage(target,amount,attacker,weapon_id=-1):
 		coop.credit(target,attacker)
 	else: add_run_damage(target.hp,target.hp-amount)
 	target.hp-=amount
+	target.direct_hit=false
 	target.hurt=.16
 	target.last_head=false
 	target.last_melee=false
@@ -2069,13 +2081,8 @@ func eliminate(z):
 	else: kill_reward(int(z.get("last_gun",-1)),bool(z.get("last_head",false)),z.kind,z.boss,z.get("last_melee",false))
 	var cards=remote.gear.levels if remote and remote.gear else levels
 	var affinity=remote.gear.element if remote and remote.gear else element
-	var perks_on_kill=(remote.gear.augments if remote and remote.gear else augments).counts
-	var splash=50*perks_on_kill[Aug.RUPTURE] if z.get("last_head",false) else 0
-	if z.get("last_melee",false): splash+=95*perks_on_kill[Aug.KNIFE_BLAST]
-	if splash:
-		puff(Flux.chest(z),"!ffb454",14)
-		for other in Flux.blast_targets(self,z,4.,7):
-			if other!=z: secondary_damage(other,splash,attacker,z.get("last_gun",-1))
+	var book=remote.gear.augments if remote and remote.gear else augments
+	book.on_eliminate(self,z,attacker,affinity)
 	if cards[22]:
 		for other in enemies:
 			if other.hp<=0: continue
@@ -2091,11 +2098,7 @@ func eliminate(z):
 
 func damage(amount):
 	if safe>0 or (state!="fight" and not coop.playing) or (coop.playing and not coop.alive(coop.me)): return
-	hp-=amount*(1-levels[14]*0.08)
-	hurt_time=4.
-	hurt_flash=.8
-	safe=.34
-	audio.play_sfx("pain")
+	augments.on_damage(self,amount*(1-levels[14]*0.08))
 	if hp<=0:
 		if 5 in perks:
 			perks.erase(5); hp=max_hp; safe=4.+.5*career.perk(5)
@@ -2288,7 +2291,9 @@ func ability_delay(seconds):
 func cast_pulse():
 	if pulse_cooldown>0: return
 	pulse_cooldown=ability_delay(9.0)
-	hp=minf(max_hp,hp+mini(20,8*augments.counts[Aug.PULSE_HEAL]))
+	if augments.counts[Aug.PULSE_HEAL]:
+		hp=minf(max_hp,hp+20)
+		dash_cooldown=0.
 	audio.play_sfx("pulse")
 	if coop.playing:
 		coop.local_fx+=1
@@ -2298,9 +2303,10 @@ func cast_pulse():
 func pulse_at(pos,visual_only=false,source=0):
 	var origin=pos+Vector3.UP*.85
 	var gear=coop.actors[source].gear if source else null
-	var bonuses=(gear.augments if gear else augments).counts
+	var book=gear.augments if gear else augments
+	var bonuses=book.counts
 	var affinity=gear.element if gear else element
-	var rank=0 if visual_only else Aug.element_rank(gear.levels if gear else levels)
+	var rank=0 if visual_only else book.element_rank(gear.levels if gear else levels)
 	var owner=source if source else coop.me
 	for z in ([] if visual_only else enemies):
 		if z.rising>0 or z.hp<=0: continue
@@ -2312,8 +2318,8 @@ func pulse_at(pos,visual_only=false,source=0):
 		delta.y=0
 		var strength=1.-.4*delta.length()/PULSE_RADIUS
 		z.push=delta.normalized()*strength*(6. if z.boss else 19.)
-		z.slow=maxf(z.slow,(.65 if z.boss else 1.8)+bonuses[Aug.PULSE_SLOW])
-		var impact=80.*bonuses[Aug.PULSE_DAMAGE]
+		z.slow=maxf(z.slow,(.65 if z.boss else 1.8)+2.*bonuses[Aug.PULSE_SLOW])
+		var impact=100.*bonuses[Aug.PULSE_DAMAGE]
 		if rank:
 			var power=1.+.1*(rank-1)
 			match affinity:
@@ -2430,14 +2436,16 @@ func move_player(input,sprint_key,dt):
 	# A floor recovery contact on the launch tick must not cancel the jump.
 	var grounded=body.is_on_floor() and not is_equal_approx(body.velocity.y,JUMP_SPEED)
 	var speed=WALK_SPEED*(1+0.05*levels[3])
+	if augments.recent_kill>0 and augments.counts[Aug.KILL_SPEED]: speed*=1.25
 	var run_speed=speed*(SPRINT_FACTOR+0.1*levels[19])
 	var walk_speed=speed*(minf(0.95,0.6*gun().mods.ads_move_mul) if zoom else 1.0)
+	if zoom and augments.counts[Aug.AIM_WALK]: walk_speed*=1.35
 	dash_cooldown=maxf(0.,dash_cooldown-dt)
 	pulse_cooldown=maxf(0.,pulse_cooldown-dt)
 	if pulse_request:
 		cast_pulse()
 		pulse_request=false
-	if dash_request and dash_cooldown<=0:
+	if dash_request and dash_cooldown<=0 and dash_time<=0:
 		dash_dir=direction.normalized() if direction.length()>.2 else -body.basis.z
 		dash_time=DASH_DURATION
 		dash_cooldown=ability_delay(2.4)
@@ -2622,7 +2630,10 @@ func step(dt):
 	if testing:
 		weapon_motion.recover(cam,dt)
 		muzzle_sway*=exp(-11.*dt)
-	if hurt_time<=0: hp=minf(max_hp,hp+dt*(8+(5+career.perk(3) if 3 in perks else 0)+2*levels[15]))
+	if hurt_time<=0:
+		var regen=8+(5+career.perk(3) if 3 in perks else 0)+2*levels[15]
+		if augments.counts[Aug.SURGE] and hp<max_hp*.5: regen*=3
+		hp=minf(max_hp,hp+dt*regen)
 	var g=gun()
 	if coop.playing: coop.action_time+=dt
 	var was_reloading=reload_time>0.

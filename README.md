@@ -26,7 +26,7 @@ Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. 
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 9**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 10**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 
@@ -99,18 +99,20 @@ Im [Hauptmenü](output/Hauptmenue-OpenGL.png) wählst du mit ↑ und ↓ oder Ta
 
 ### Augmente und Gefahren
 
-Nach jeder Runde wählst du mit `1`, `2` oder `3` ein Augment. Jede Wahl erhöht den Grundeffekt um einen Rang bis maximal fünf. Die Seltenheit wird pro Angebot neu bestimmt. Zusatzeffekte bleiben bis zum Ende der Partie aktiv und lassen sich kombinieren. Unter **Esc** siehst du die gesammelten Zusatzeffekte und ihre Anzahl.
+Nach jeder Runde wählst du mit `1`, `2` oder `3` eine von drei Karten. Die [Übersicht aller Augmente](Augmente.md) zeigt 24 Kartenfamilien mit je fünf Plätzen pro Partie. Gewöhnliche Karten lassen sich stapeln. Jede besondere Variante kannst du pro Familie einmal wählen. Du bekommst genau die beschriebene Wirkung, auch wenn du direkt mit einer legendären Karte einsteigst.
 
-| Seltenheit | Grundchance | Beispiel für Hartkern | Schaden einer gefundenen Waffe |
+| Seltenheit | Grundchance | Beispiel aus der Familie Hartkern | Schaden einer gefundenen Waffe |
 |---|---:|---|---:|
-| Gewöhnlich | 55 % | +10 % Grundschaden | +0 % |
-| Selten | 30 % | Zusätzlich 2 Schuss Reserve je Kopf-Kill | +8 % |
-| Episch | 12 % | Zusätzlich 20 % Schaden gegen Ziele unter 35 % Leben | +16 % |
-| Legendär | 3 % | Kopf-Kills verursachen zusätzlich 50 Schaden im Umkreis von 4 m | +28 % |
+| Gewöhnlich | 55 % | **Hartkern** erhöht den Grundschaden um 10 %. | +0 % |
+| Selten | 30 % | **Anbruch** erhöht den Schaden gegen unverletzte Gegner um 35 %. | +8 % |
+| Episch | 12 % | **Vollstrecker** erhöht den Schaden gegen Ziele unter 35 % Leben um 50 %. | +16 % |
+| Legendär | 3 % | **Schädelbruch** trifft bei einem Kopf-Kill bis zu sechs Gegner in vier Metern für je 90 Schaden. | +28 % |
 
-Nach Runde 1 und jeder fünften Runde ist mindestens ein Angebot selten oder besser. Pro fünf geschafften Runden wandert ein Prozentpunkt von gewöhnlich zu legendär, bis höchstens 9 % legendär erreicht sind. Es gibt 18 Zusatzeffekte. Bei ausgeschöpften Rängen bieten Versorgungskarten sofortige Boni.
+Nach Runde 1 und jeder fünften Runde wird mindestens ein Angebot selten oder besser ausgewürfelt. Alle fünf Runden steigt die Chance auf Legendär um einen Prozentpunkt auf höchstens 9 %. Die Auswahl bevorzugt andere Familien als in der vorherigen Runde. Ist eine Variante vergriffen, sucht das Spiel eine andere verfügbare Variante. Bei weniger als drei freien Familien ergänzen Versorgungskarten die Auswahl.
 
-![Augmente vor dem Beginn der fünften Welle](output/Augmente.png)
+Unter **Esc** kannst du deine Karten mit Mausrad, Bild auf/ab oder LB/RB durchblättern. Augmente gelten für die laufende Partie.
+
+![Augmente vor dem Beginn der fünften Welle](output/Augmente-Varianten.png)
 
 **Alle fünf Wellen erhalten Zombies und Bosse einen weiteren Bonus bis zum Ende der Partie.** In der Auswahl siehst du den nächsten Bonus. [Neben der Rundenzahl](output/Gefahr.png) und im Pausenmenü stehen die bisherigen Gesamtwerte. Im Koop sind sie für das ganze Team gleich, auch nach einem Wiedereinstieg.
 
@@ -135,7 +137,7 @@ Für einen Bossabschuss kommen 400 Punkte hinzu. Ein Kopfschuss-Abschuss bringt 
 
 Ein Boss-Schlag kostet auf Normal anfangs 32 LP. Der Schlagabstand beträgt anfangs rund 0,9 Sekunden. Nach einem Treffer schützt dich das Spiel 0,34 Sekunden vor weiterem Schaden. Ohne Perks und Karten setzt die Regeneration nach vier Sekunden ein und heilt 8 LP pro Sekunde.
 
-**Abschüsse heilen zusammen höchstens 6 LP pro Sekunde.** Pro Rang bringt Adrenalin 1 LP je Abschuss. Der passende Zusatzeffekt heilt bei einem Kopf-Kill 2 LP oder bei einem Messerkill 4 LP. Heilung durch Dash und Schockwelle zählt separat. Pro Aktivierung gibt es mit den entsprechenden Augmenten 3 LP je Dash-Rang (maximal 8) oder 8 LP je Schockwellen-Rang (maximal 20).
+**Abschüsse heilen zusammen höchstens 6 LP pro Sekunde.** Adrenalin gibt 1 LP pro Rang und Abschuss. Lebenszeichen heilt 3 LP pro Kopf-Kill und Aderlass 4 LP pro Messerkill. Zweiter Wind heilt separat 8 LP pro Dash und Lebensfunke 20 LP pro Schockwelle.
 
 Die erste Elementkarte verstärkt deine Schockwelle. Frost macht Gegner verwundbar, Feuer setzt sie in Brand, Blitz trifft die ganze Gruppe, Druck stößt stärker zurück und Metall ist besonders wirksam gegen Bosse. Weitere Elementränge verstärken diese Wirkung. Stimmt das Schmiedeelement mit deinem gewählten Element überein, lädt die Infusion mit Elementkarte 15 % schneller.
 

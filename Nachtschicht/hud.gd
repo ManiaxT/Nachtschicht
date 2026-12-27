@@ -2244,7 +2244,7 @@ func draw_draft(g,t):
 		var ht=hover_t("draft:"+str(i),hover)
 		var cy=by-8.0*ht
 		var card_id=g.picks[i]
-		var data=R.card(card_id,g.element)
+		var data=R.card(card_id,g.element,g.qualities[i])
 		var meta=card_meta(card_id,g.element,t)
 		var tier=g.qualities[i]
 		var col=Color(Aug.COLORS[tier])
@@ -2262,17 +2262,20 @@ func draw_draft(g,t):
 		# Centerpiece vector icon medallion.
 		draw_card_icon(Vector2(bx+bw*0.5,cy+132),meta.icon,col,t)
 		# Card title + thin accent rule + effect description.
+		var family=R.card(card_id,g.element)[0].to_upper()
+		var tag="EINZIGARTIG" if tier>0 else "STAPELBAR"
+		if card_id>=24: tag=family if tier>0 else "SOFORT"
+		_tracked_txt(bx+bw*.5,cy+189,tag,11,col,mono,1.8,.5)
 		var title_s=data[0].to_upper()
 		ink(bx+bw*0.5,cy+222,title_s,fit_size(title_s,bw-36,30,20,heading),Color("f4f1ea"),heading,0.5)
 		rect(bx+bw*0.5-46,cy+234,92,2.0,Color(col.r,col.g,col.b,0.72))
-		txt(bx+bw*0.5,cy+262,data[1],fit_size(data[1],bw-32,16,12,font),Color("dde6ec"),font,0.5)
-		var extra=Aug.description(card_id,tier)
-		if extra!="":
-			rect(bx+20,cy+276,bw-40,28,Color(col.r,col.g,col.b,0.12))
-			txt(bx+bw*0.5,cy+295,extra,fit_size(extra,bw-48,14,11,mono),col,mono,0.5)
+		var lines=augment_lines(data[1])
+		for line in lines.size():
+			var message=lines[line]
+			txt(bx+bw*.5,cy+(277 if lines.size()==1 else 266)+line*22,message,fit_size(message,bw-36,17,13,font),Color("dde6ec"),font,.5)
 		# Clean flat 5-segment rank progression bar.
 		if card_id<24:
-			var cur=int(g.levels[card_id])
+			var cur=g.augments.rank(g.levels,card_id)
 			var pip_w=46.0
 			var pip_gap=8.0
 			var start_px=bx+bw*0.5-(5*pip_w+4*pip_gap)*0.5
@@ -2284,7 +2287,7 @@ func draw_draft(g,t):
 					rect(ppx,cy+322,pip_w,6.0,Color(col.r,col.g,col.b,0.42+0.55*pulse))
 				else:
 					rect(ppx,cy+322,pip_w,6.0,Color(1,1,1,0.14))
-			txt(bx+bw*0.5,cy+346,"STUFE %d → %d / 5"%[cur,cur+1],12,col if hover else Color("8ea2b0"),mono,0.5)
+			txt(bx+bw*0.5,cy+346,"%s  ·  %d → %d / 5"%[family,cur,cur+1],12,col if hover else Color("8ea2b0"),mono,0.5)
 		else:
 			txt(bx+bw*0.5,cy+336,"SOFORT-BONUS",12,col,mono,0.5)
 		# Bottom clean CTA footer bar (fills solid rarity color on hover!).
@@ -2292,9 +2295,9 @@ func draw_draft(g,t):
 		rect(bx+1,cy+bh-44,bw-2,1.0,Color(col.r,col.g,col.b,0.38))
 		txt(bx+bw*0.5,cy+bh-17,"AUSWÄHLEN   ·   TASTE %d"%(i+1),13,DARK if hover else Color("eef2f5"),mono,0.5)
 		buttons.append([hit,i])
-	if g.picks.any(func(id): return id>=20 and id<24) or Aug.element_rank(g.levels)>0:
+	if g.picks.any(func(id): return id>=20 and id<24) or g.augments.element_rank(g.levels)>0:
 		var effect=["Frost macht verwundbar","Feuer entzündet Gegner","Blitz trifft die Gruppe","Druck stößt stärker zurück","Metall trifft Bosse härter"][g.element]
-		txt(640,636,"Elementkarte · "+effect+"   ·   Passende Infusion lädt 15 % schneller",14,el_col,font,0.5)
+		txt(640,636,"Schockwelle · "+effect+"   ·   Passende Infusion lädt 15 % schneller",14,el_col,font,0.5)
 	rect(mx,664.0,rx_end-mx,1.0,Color(1,1,1,0.22))
 	var foot_msg="TASTE 1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "TASTE 1  2  3   ·   AUGMENT WÄHLEN UND SOFORT WEITERSPIELEN"
 	_tracked_txt(640.0,692.0,foot_msg,12,Color("a4b6c4"),mono,2.0,0.5)
@@ -2831,11 +2834,26 @@ func draw_summary(g,t):
 	_summary_sec_btn(rx_end-sec_w,act_y,sec_w,btn_h,"KARRIERE  ·  "+("∞ M" if g.career.infinite_marks else "%d M"%g.career.balance),"career",t)
 	txt(mx,692.0,"↑ ↓ / Tab  Wählen   ·   Enter  Bestätigen   ·   Esc  Hauptmenü",12,Color("7f92a0"),mono)
 
+func augment_lines(message):
+	if font.get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x<=332.: return [message]
+	var split=message.find(" ")
+	for i in message.length():
+		if message[i]==" " and absf(i-message.length()*.5)<absf(split-message.length()*.5): split=i
+	if split<0: return [message]
+	return [message.left(split),message.substr(split+1)]
+
+const AUG_PAGE_SIZE=9
+var augment_page=0
+
 func draw_active_bonuses(g,t):
-	var list=g.augments.counts
-	var rows=0
-	for value in list:
-		if value>0: rows+=1
+	var list=[]
+	for id in 24:
+		for tier in 4:
+			var copies=g.levels[id] if tier==0 else g.augments.counts[id*3+tier-1]
+			if copies: list.append([id,tier,copies])
+	var rows=list.size()
+	var pages=maxi(1,ceili(rows/float(AUG_PAGE_SIZE)))
+	augment_page=posmod(augment_page,pages)
 	var active_buffs=[]
 	for id in g.buffs.size():
 		if g.buffs[id]: active_buffs.append([id,g.buffs[id]])
@@ -2845,7 +2863,7 @@ func draw_active_bonuses(g,t):
 	var bw=right_edge-46.0-bx
 	var buff_rows=maxi(1,ceili(active_buffs.size()/2.0))
 	var aug_y=214.0+buff_rows*24.0
-	var panel_h=minf(510.0,(aug_y-146.0)+66.0+maxi(1,rows)*26.0)
+	var panel_h=minf(510.0,(aug_y-146.0)+74.0+clampi(rows,1,AUG_PAGE_SIZE)*34.0)
 	rect(bx-22.0,146.0,bw+40.0,panel_h,Color(0.008,0.014,0.022,0.74))
 	rect(bx-22.0,146.0,bw+40.0,1.0,Color(1,1,1,0.18))
 	rect(bx-22.0,146.0+panel_h,bw+40.0,1.0,Color(1,1,1,0.14))
@@ -2860,19 +2878,24 @@ func draw_active_bonuses(g,t):
 			var label=R.THREATS[id][0]+"  "+R.buff_label(id,active_buffs[bi][1])
 			txt(bx+(bi%2)*(bw*0.5),208.0+floori(bi/2.)*24.0,label,14,Color("edf2f6"),font)
 	_tracked_txt(bx,aug_y,"AKTIVE AUGMENTS",13,t.accent,mono,2.2)
+	if pages>1:
+		txt(bx+bw,aug_y,"Mausrad  ·  Bild ↑ ↓  ·  LB/RB     %d / %d"%[augment_page+1,pages],12,t.accent2,mono,1)
 	rect(bx,aug_y+10.0,bw,1.0,Color(1,1,1,0.20))
 	var y=aug_y+34.0
 	if rows==0:
 		txt(bx,y,"Noch keine Augments gewählt.",14,Color("8ea0ae"),font)
 		y+=24.0
 	else:
-		for i in list.size():
-			if not list[i]: continue
-			var tier=i%3+1
+		for entry in list.slice(augment_page*AUG_PAGE_SIZE,(augment_page+1)*AUG_PAGE_SIZE):
+			var id=entry[0]
+			var tier=entry[1]
+			var data=R.card(id,g.element,tier)
 			var col=Color(Aug.COLORS[tier])
-			rect(bx,y-14.0,3.0,20.0,col)
-			txt(bx+12.0,y,Aug.NAMES[tier].to_upper(),12,col,mono)
-			txt(bx+102.0,y,Aug.EFFECTS[i],fit_size(Aug.EFFECTS[i],bw-148.0,14,11,font),Color("edf2f6"),font)
-			txt(bx+bw,y,"×%d"%list[i],14,t.accent2,mono,1)
-			y+=26.0
+			var title=data[0]+(" ×%d"%entry[2] if entry[2]>1 else "")
+			rect(bx,y-12,3,28,col)
+			txt(bx+12,y,title,15,col,font)
+			var label=Aug.NAMES[tier] if tier==0 else R.card(id,g.element)[0]+"  ·  "+Aug.NAMES[tier]
+			txt(bx+bw,y,label,12,col,mono,1)
+			txt(bx+12,y+15,data[1],fit_size(data[1],bw-18,13,10,font),Color("edf2f6"),font)
+			y+=34
 	txt(bx,y+10.0,"Abschüsse heilen zusammen höchstens %d LP pro Sekunde."%Aug.KILL_HEAL_LIMIT,12,Color("8ea0ae"),font)

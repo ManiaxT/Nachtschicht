@@ -33,7 +33,7 @@ Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
 Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
 Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
 Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
-Alle Spieler brauchen Koop-Protokoll 9. Beim Ausstieg des Hosts endet die Partie.
+Alle Spieler brauchen Koop-Protokoll 10. Beim Ausstieg des Hosts endet die Partie.
 Verbindung verloren? Lass das Spiel offen. Im Kampf und bei der Kartenwahl
 versucht es bis zu 60 Sekunden, dich wieder mit deiner Gruppe zu verbinden.
 Waffen, Munition, Perks und Punkte bleiben erhalten. Die Gruppe spielt weiter.
@@ -202,13 +202,14 @@ DIE ERSTEN RUNDEN
    startet sofort die nächste Welle. Einkaufen kannst du während des Kampfes.
 
 AUGMENTE UND GEFAHREN
-Jedes Augment erhöht den Grundeffekt um einen Rang bis höchstens fünf.
-Seltene, epische und legendäre Karten bringen zusätzlich einen eigenen
-Effekt. Bei Hartkern geben seltene Karten zum Beispiel Reservemunition
-für Kopf-Kills. Epische erhöhen den Schaden gegen angeschlagene Gegner,
-legendäre lassen Kopf-Kills weitere Gegner im Umkreis treffen.
-Esc zeigt alle aktiven Zusatzeffekte. Nach Runde 1 und jeder fünften
-Runde erscheint mindestens eine seltene oder bessere Karte.
+Jede der 24 Kartenfamilien hat fünf Plätze. Gewöhnliche Karten lassen
+sich stapeln. Die drei besonderen Varianten jeder Familie kannst du je
+einmal wählen. Jede Karte gibt dir die angezeigte Wirkung. Bei Hartkern
+verstärkt Anbruch zum Beispiel den ersten Treffer, Vollstrecker hilft
+gegen angeschlagene Gegner und Schädelbruch trifft bei Kopf-Kills
+auch die Gruppe. Du kannst direkt mit jeder Variante einsteigen.
+Esc zeigt alle aktiven Karten. Blättere mit Mausrad, Bild auf/ab oder
+LB/RB. Bei fast vollen Kartenfamilien erscheinen Sofortangebote.
 
 Alle fünf Runden erhalten Zombies und Bosse einen zusätzlichen Bonus.
 Alle Boni bleiben bis Schichtende aktiv. Gleiche Boni addieren sich.
@@ -224,10 +225,10 @@ steigen alle fünf Runden abwechselnd Leben und Schaden.
 Ein normaler Schlag kostet anfangs 22 LP, ein Boss-Schlag 32 LP.
 Zwischen zwei Schlägen liegen anfangs rund 0,9 Sekunden.
 Die natürliche Heilung beginnt nach vier Sekunden mit 8 LP pro Sekunde.
-Adrenalin heilt 1 LP pro Rang und Abschuss. Mit den passenden Augmenten
-heilt ein Kopf-Kill 2 LP und ein Messerkill 4 LP je Rang. Zusammen heilen
-alle Abschüsse maximal 6 LP pro Sekunde. Dash heilt mit Augment 3 LP je
-Rang (maximal 8), die Schockwelle 8 LP je Rang (maximal 20).
+Adrenalin heilt 1 LP je Rang und Abschuss. Lebenszeichen heilt 3 LP je
+Kopf-Kill und Aderlass 4 LP je Messerkill. Abschüsse heilen höchstens
+6 LP pro Sekunde. Zweiter Wind heilt separat 8 LP beim Dash und
+Lebensfunke 20 LP bei der Schockwelle.
 
 Eine Elementkarte verstärkt deine Schockwelle. Frost macht verwundbar,
 Feuer entzündet, Blitz trifft die Gruppe, Druck stößt stärker zurück

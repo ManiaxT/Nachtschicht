@@ -39,7 +39,7 @@ func shot(game,g,left):
 		var key="spent_l" if left else "spent_r"
 		g[key]=mini(6 if g.style=="revolver" else 2,g.get(key,0)+1)
 	elif g.style in ["pump","ksg"]:
-		delay=minf(.42,game.R.shot_delay(g,game.levels[8]))*.38
+		delay=minf(.42,game.R.shot_delay(g,game.levels[8])/game.augments.fire_rate())*.38
 	else:
 		emit(game,g,left)
 

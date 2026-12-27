@@ -108,7 +108,7 @@ class Sample:
 					if wave!=check_wave:
 						check_wave=wave
 						wave_age=0.
-						if buffs!=R.buff_ranks(wave,coop.build_seed) or levels[20]!=mini(wave-1,5): return fail("wave and card")
+						if buffs!=R.buff_ranks(wave,coop.build_seed) or augments.rank(levels,20)!=mini(wave-1,5): return fail("wave and card")
 						if wave in [5,10]:
 							if buffs.count(1)!=floori(wave/5.): return fail("missing permanent buff")
 							print("PASS wave ",wave," / ",buffs," / ",scale_hp)
@@ -118,7 +118,7 @@ class Sample:
 						for id in coop.actors:
 							if id==coop.me: continue
 							var gear=coop.actors[id].gear
-							if not gear or gear.augments.counts[Aug.PULSE_DAMAGE]!=mini(wave-1,5): return fail("remote bonus")
+							if not gear or gear.augments.counts[Aug.PULSE_DAMAGE]!=int(wave>1) or gear.augments.rank(gear.levels,20)!=mini(wave-1,5): return fail("remote bonus")
 						if wave==11:
 							if idx==0 and wave_age>1.: coop.leave()
 						elif idx==0: spawn_list.clear()
@@ -198,7 +198,7 @@ class Sample:
 				selected_wave=wave
 				if phase4:
 					picks[0]=20 if wave<=5 else 0
-					qualities[0]=Aug.LEGENDARY
+					qualities[0]=[Aug.LEGENDARY,Aug.RARE,Aug.EPIC,Aug.COMMON,Aug.COMMON][(wave-1)%5]
 					choice(0)
 				elif timeout_test: coop.draft_left=.6
 				else: choice(0)

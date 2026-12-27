@@ -8,7 +8,7 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 
 Die Phasen 1 bis 4 und die Kernfunktionen von Phase 6 sind spielbar. Die bisherige Frostwacht bleibt aktiv. **[Frostwacht V2](#5a-frostwacht-v2) ist als vierte Karte im Solo-Menü spielbar.** Phase 5 ist teilweise umgesetzt. Der Android-Port ist offen.
 
-Für Koop gilt Protokoll 9. Der frühere Spieltest auf zwei getrennten PCs bleibt dokumentiert. Für Protokoll 9 haben zwei lokale Godot-Instanzen den Kauf von Funkenschlag, den Nachladeschock und zwei Wiederverbindungen einschließlich Wellenwechsel und Abrechnung geprüft. Beide Spieler benötigen dieselbe Spielversion.
+Für Koop gilt Protokoll 10 mit individuellen Augmentvarianten. Der frühere Spieltest auf zwei getrennten PCs bleibt dokumentiert. Für Protokoll 9 haben zwei lokale Godot-Instanzen den Kauf von Funkenschlag, den Nachladeschock und zwei Wiederverbindungen einschließlich Wellenwechsel und Abrechnung geprüft. Beide Spieler benötigen dieselbe Spielversion.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -159,7 +159,7 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 ## 4. Roguelike und langfristiger Fortschritt
 
 - [x] Gewöhnliche, seltene, epische und legendäre Waffen mit 0, 8, 16 und 28 % zusätzlichem Schaden. Der Bonus wirkt mit Aufsätzen, allen 20 Schmiedestufen und permanenten Klassenboni.
-- [x] [Augmente](output/Augmente.png) in vier Seltenheitsstufen mit 18 eigenständigen Zusatzeffekten und drei Sofortboni. Der Grundrang steigt bei jeder Wahl um eins. Die Pause zeigt aktive Zusätze.
+- [x] [Augmente](Augmente.md) in vier Seltenheitsstufen. Jede Familie hat fünf Plätze für stapelbare Grundkarten und drei besondere Varianten mit jeweils eigener Wirkung. [Die Auswahl](output/Augmente-Varianten.png) zeigt den Effekt und die Belegung. Das Pausenmenü listet alle Karten seitenweise auf.
 - [x] Elementkarten verstärken die Schockwelle und beschleunigen das Aufladen passender Schmiedeeffekte. Flächenschaden, Kontrolle und Abklingzeit gegen dieselbe Gruppe verglichen.
 - [x] Alle fünf Runden einen weiteren [Zombie-Bonus](output/Gefahr.png) hinzufügen. Alle Stufen von Panzerhaut, Jagdtrieb, Blutrausch und Raserei bleiben bis zum Ende der Partie aktiv. Ab Runde 80 sind beide Tempoboni ausgereizt. Danach erhöhen sich Leben und Schaden abwechselnd.
 - [x] Abschussheilung auf insgesamt 6 LP pro Sekunde begrenzen. Die Regeneration beginnt nach 4 Sekunden. Auf Normal verursachen Nahkampftreffer anfangs 22 LP Schaden, Boss-Schläge 32 LP. Das kürzere Ausholen folgt dem neuen Trefferzeitpunkt.
@@ -172,8 +172,8 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 **Abnahme**
 
 - [x] Der [Phase-4-Test](tests/phase4.gd) prüft ein neues Testprofil und ein Testprofil im alten Format mit 18 Rängen, Waffen-EP und Rekord. Er umfasst Sicherung, Käufe, Abrechnung, erneutes Laden, Tages- und Wochenwechsel sowie Prestige. Jede Aufgabe zahlt pro Zeitraum einmal aus.
-- [x] Alle 32 Waffen in vier Qualitäten, 27 Kartenangebote, 18 Zusatzeffekte, die vier Gefahren und 8.000 Übergänge mit verschiedenen Startwerten geprüft. Neuer Lauf setzt die temporären Boni zurück.
-- [x] Bei zwei gleich platzierten Infizierten mit je einer epischen Elementkarte verursachte die Schockwelle bei Feuer 56 Schaden in zwei Sekunden, Blitz 45 sofort und Metall 25 sofort je Gegner. Frost erhöhte die Verlangsamung von 1,8 auf 2,60 Sekunden. Druck erhöhte den Rückstoß beim ersten Ziel von 16,66 auf 24,99. Passende Infusionen luden insgesamt 35 % schneller.
+- [x] Alle 32 Waffen in vier Qualitäten, 24 Kartenfamilien mit 72 besonderen Varianten und 12 Versorgungsangeboten, die vier Gefahren und 8.000 Übergänge mit verschiedenen Startwerten geprüft. Neuer Lauf setzt die temporären Boni zurück.
+- [x] Bei zwei gleich platzierten Infizierten mit je einer epischen Elementkarte verursachte die Schockwelle bei Feuer 56 Schaden in zwei Sekunden, Blitz 45 sofort und Metall 25 sofort je Gegner. Frost erhöhte die Verlangsamung von 1,8 auf 2,60 Sekunden. Druck erhöhte den Rückstoß beim ersten Ziel von 16,66 auf 24,99. Mit Resonanz laden passende Infusionen insgesamt 50 % schneller.
 - [x] Mit zwei lokalen Instanzen die Wellenwechsel bis Welle 11 beschleunigt geprüft. Beide Instanzen erhielten dieselben Gefahren und Gegnerwerte in Welle 5 und 10. Separate Tests prüften die Qualität aus der Mystery Box, das Gastinventar, die Zusatzeffekte und den Wiedereinstieg. Der Aktionstest lief auch mit vier lokalen Instanzen.
 - [x] Windows-Export mit eingebauten Spieltests gestartet und neue Anzeigen bei 1280 × 720 im Godot-Projekt geprüft.
 
