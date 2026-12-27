@@ -175,12 +175,14 @@ var los_ray=PhysicsRayQueryParameters3D.new()
 var last_pop_count=-1
 var weapon_xp={}
 var weapon_loadouts={}
+var weapon_stats={}
 var weapon_toast=""
 var weapon_toast_time=0.0
 var editor_group=0
 var editor_weapon=0
 var editor_slot="optic"
 var editor_hover=-1
+var editor_camo_hover=-1
 var editor_yaw=-0.52
 var editor_pitch=0.12
 var editor_zoom=1.0
@@ -192,43 +194,103 @@ var editor_pivot=Node3D.new()
 var editor_preview=null
 var profile_ready=false
 var restored_backup=false
+var test_account=false
 var coop=preload("res://coop.gd").new()
 var pings=preload("res://pings.gd").new()
+var stage=preload("res://menu_stage.gd").new()
+var run_damage=0.0
+var run_revives=0
+var run_weapon_start={}
+var run_weapon_xp={}
+var run_weapon_unlocks=[]
+var run_camo_unlocks=[]
+var run_unlocked_before=1
+var run_summary={}
+
+func profile_path():
+	return "user://profil_test.cfg" if test_account else "user://profil.cfg"
+
+func load_account_choice():
+	var acfg=ConfigFile.new()
+	if acfg.load("user://account.cfg")==OK:
+		test_account=acfg.get_value("account","test_account",false)==true
+	else:
+		test_account=false
+
+func save_account_choice():
+	if testing: return
+	var acfg=ConfigFile.new()
+	acfg.set_value("account","test_account",test_account)
+	acfg.save("user://account.cfg")
+
+func load_profile_file():
+	profile=ConfigFile.new()
+	records={}
+	career=preload("res://career.gd").new()
+	weapon_xp={}
+	weapon_loadouts={}
+	weapon_stats={}
+	restored_backup=false
+	var path=profile_path()
+	var source=path
+	var loaded_ok=profile.load(path)==OK
+	if not loaded_ok and FileAccess.file_exists(path+".bak"):
+		source=path+".bak"
+		loaded_ok=profile.load(source)==OK
+		restored_backup=loaded_ok
+	profile_ready=not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak")
+	if loaded_ok:
+		profile_ready=true if test_account else career.backup_legacy(profile,path,source)
+		coop.restore_outfit(profile)
+		career.restore(profile)
+		records=profile.get_value("profil","rekorde",{})
+		for value in records.values(): career.best[2]=maxi(career.best[2],value)
+		controls.restore(profile)
+		loudness=profile.get_value("option","lautstaerke",0.6)
+		music_volume=profile.get_value("option","musik",0.5)
+		high_detail=profile.get_value("option","grafik",true)
+		show_fps=profile.get_value("option","fps",false)
+		sandbox_mode=profile.get_value("option","testmodus",false)
+		time_of_day=clampi(int(profile.get_value("option","tageszeit",0)),0,TOD_NAMES.size()-1)
+		element=profile.get_value("option","element",0)
+		difficulty=profile.get_value("option","stufe",1)
+		location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
+		starter=profile.get_value("option","startwaffe",0)
+		var restored=Arsenal.restore_from(profile)
+		weapon_xp=restored.xp
+		weapon_loadouts=restored.loadouts
+		weapon_stats=restored.stats
+	career.infinite_marks=test_account
+	starter=clampi(int(starter),0,unlocked()-1)
+	if not profile_ready: push_error("Profil konnte nicht geladen oder gesichert werden. Speichern deaktiviert.")
+
+func switch_account(use_test:bool):
+	if use_test==test_account: return
+	if not testing: save()
+	test_account=use_test
+	if testing:
+		career.infinite_marks=test_account
+	else:
+		save_account_choice()
+		load_profile_file()
+		if audio:
+			audio.volume=loudness
+			audio.music_volume=music_volume
+		if yard:
+			yard.set_detail(high_detail)
+			yard.apply_time_of_day(time_of_day)
+	starter=clampi(int(starter),0,unlocked()-1)
+	if state=="editor": rebuild_editor_preview()
+	elif state=="menu": stage.sync(self,0.)
+	if hud: hud.queue_redraw()
 
 func _ready():
 	var uargs=OS.get_cmdline_user_args()
 	var cargs=OS.get_cmdline_args()
 	testing=uargs.has("--verify") or uargs.has("--capture") or cargs.has("--script") or cargs.has("-s")
 	if not testing:
-		var path="user://profil.cfg"
-		var source=path
-		var loaded_ok=profile.load(path)==OK
-		if not loaded_ok and FileAccess.file_exists(path+".bak"):
-			source=path+".bak"
-			loaded_ok=profile.load(source)==OK
-			restored_backup=loaded_ok
-		profile_ready=not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak")
-		if loaded_ok:
-			profile_ready=career.backup_legacy(profile,path,source)
-			coop.restore_outfit(profile)
-			career.restore(profile)
-			records=profile.get_value("profil","rekorde",{})
-			for value in records.values(): career.best[2]=maxi(career.best[2],value)
-			controls.restore(profile)
-			loudness=profile.get_value("option","lautstaerke",0.6)
-			music_volume=profile.get_value("option","musik",0.5)
-			high_detail=profile.get_value("option","grafik",true)
-			show_fps=profile.get_value("option","fps",false)
-			sandbox_mode=profile.get_value("option","testmodus",false)
-			time_of_day=clampi(int(profile.get_value("option","tageszeit",0)),0,TOD_NAMES.size()-1)
-			element=profile.get_value("option","element",0)
-			difficulty=profile.get_value("option","stufe",1)
-			location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
-			starter=profile.get_value("option","startwaffe",0)
-			var restored=Arsenal.restore_from(profile)
-			weapon_xp=restored.xp
-			weapon_loadouts=restored.loadouts
-		if not profile_ready: push_error("Profil konnte nicht geladen oder gesichert werden. Speichern deaktiviert.")
+		load_account_choice()
+		load_profile_file()
 	audio=Audio.new()
 	add_child(audio)
 	audio.volume=0.0 if testing else loudness
@@ -259,14 +321,14 @@ func _ready():
 	aimlight.light_energy=0
 	aimlight.visible=false
 	editor_rig.visible=false
-	editor_rig.scale=Vector3.ONE*0.32
-	editor_rig.position=Vector3(-0.017,0.044,-0.275)
+	editor_rig.scale=Vector3.ONE*0.37
+	editor_rig.position=Vector3(0.036,0.022,-0.245)
 	cam.add_child(editor_rig)
 	editor_rig.add_child(editor_pivot)
 	for spec_light in [
-		[Vector3(1.1,0.85,0.75),"fff0d8",1.35,3.5],
-		[Vector3(-1.15,0.45,-0.65),"7de8ff",1.25,3.5],
-		[Vector3(0.0,-0.65,0.85),"c9d8e8",0.45,3.0]]:
+		[Vector3(0.55,1.05,0.85),"ffe2b5",1.95,4.2],
+		[Vector3(-1.25,0.55,-0.75),"78b8ff",1.55,4.2],
+		[Vector3(0.15,-0.60,0.95),"b4c9dc",0.55,3.5]]:
 		var lamp=OmniLight3D.new()
 		lamp.position=spec_light[0]
 		lamp.light_color=Color(spec_light[1])
@@ -283,10 +345,11 @@ func _ready():
 
 func save():
 	if testing or not profile_ready: return
-	if not restored_backup and FileAccess.file_exists("user://profil.cfg"):
-		var raw=FileAccess.get_file_as_bytes("user://profil.cfg")
+	var path=profile_path()
+	if not restored_backup and FileAccess.file_exists(path):
+		var raw=FileAccess.get_file_as_bytes(path)
 		if raw.size()>32:
-			var bak=FileAccess.open("user://profil.cfg.bak",FileAccess.WRITE)
+			var bak=FileAccess.open(path+".bak",FileAccess.WRITE)
 			if bak: bak.store_buffer(raw)
 	profile.set_value("profil","rekorde",records)
 	coop.write_outfit(profile)
@@ -302,8 +365,8 @@ func save():
 	profile.set_value("option","startwaffe",starter)
 	profile.set_value("option","karte",coop.original[0] if coop.playing else location)
 	career.write_to(profile)
-	Arsenal.write_to(profile,weapon_xp,weapon_loadouts)
-	if profile.save("user://profil.cfg")==OK:
+	Arsenal.write_to(profile,weapon_xp,weapon_loadouts,weapon_stats)
+	if profile.save(path)==OK:
 		restored_backup=false
 	else:
 		profile_ready=false
@@ -355,6 +418,7 @@ func new_map(value):
 	clear_guns()
 	clear_puffs()
 	last_pop_count=-1
+	stage.reset()
 	if yard: yard.free()
 	enemies=[]
 	interact=null
@@ -407,29 +471,27 @@ func new_map(value):
 	cam.reset_physics_interpolation()
 	last_room=9
 
-func menu():
-	coop.last_result=false
+func menu_background():
 	view_model.visible=true
 	new_map(9214)
 	for st in yard.stations:
 		st.label.visible=false
 		if st.kind=="door": st.back.visible=false
 		elif st.kind=="bench": st.machine.hide_readout()
-	body.position=yard.center(9)+Vector3(-1,0.3,4)
-	cam.rotation_degrees=Vector3(-6,-23,0)
-	cam_eye_y=1.21
-	cam.position=Vector3.UP*cam_eye_y
+		elif st.kind=="gun" and st.label.get_parent(): st.label.get_parent().visible=false
+	body.position=yard.center(9)+Vector3(-2.4,2.2,5.8)
+	cam.rotation_degrees=Vector3(-4.0,-19.0,0)
+	cam_eye_y=0.0
+	cam.position=Vector3.ZERO
 	body.reset_physics_interpolation()
 	cam.reset_physics_interpolation()
-	var front=Actor.zombie(yard,"Infizierter",yard.center(9)+Vector3(1.35,0,1.88),1)
-	var runner=Actor.zombie(yard,"Läufer",yard.center(9)+Vector3(2,0,-5 if town else -2),1)
-	front.node.rotation.y=2.36
-	runner.node.rotation.y=2.6
-	yard.light(yard.center(9)+Vector3(4,2.1,2.4),"ff7733",4.8,5.8)
-	yard.light(yard.center(9)+Vector3(1,2,-0.5),"4ef8e0",4,5.8)
-	enemies=[front,runner]
-	for z in enemies: Actor.animate(z,0.)
+	enemies=[]
+
+func menu():
+	coop.last_result=false
+	menu_background()
 	change("menu")
+	stage.sync(self,0.)
 
 func weapon_level(id):
 	return Arsenal.level_for_xp(int(weapon_xp.get(id,0)))
@@ -451,38 +513,96 @@ func equip_attachment(id,slot_name,att_id):
 	return true
 
 func strip_attachments(id):
-	var fracture=weapon_loadout(id).fracture
-	weapon_loadouts[id]=Arsenal.empty_loadout()
-	weapon_loadouts[id].fracture=fracture
+	var prev=weapon_loadout(id)
+	var clean=Arsenal.empty_loadout()
+	clean.fracture=prev.fracture
+	clean.pap_skin=prev.pap_skin
+	clean.camo=prev.camo
+	weapon_loadouts[id]=clean
 	save()
 
-func select_finish(fracture):
+func camo_progress(id,cid):
+	return Arsenal.camo_progress(id,cid,weapon_stats,career,test_account)
+
+func camo_unlocked(id,cid):
+	return camo_progress(id,cid).unlocked
+
+func weapon_camo(id):
+	var raw=weapon_loadouts.get(id,null)
+	if raw is Dictionary and raw.has("camo"):
+		var cid=clampi(int(raw.camo),0,Arsenal.CAMOS.size()-1)
+		return cid if camo_unlocked(id,cid) else 0
+	return career.camo if camo_unlocked(id,career.camo) else 0
+
+func select_weapon_camo(id,cid):
+	cid=clampi(int(cid),0,Arsenal.CAMOS.size()-1)
+	if not camo_unlocked(id,cid): return false
+	var current=weapon_loadout(id)
+	current.camo=cid
+	weapon_loadouts[id]=current
+	if cid<=3: career.camo=cid
+	save()
+	return true
+
+func select_pap_skin(mode:int):
 	finish_applied_until=0
 	var current=weapon_loadout(editor_weapon)
-	current.fracture=fracture
+	current.pap_skin=clampi(mode,0,2)
+	current.fracture=(current.pap_skin==2)
 	weapon_loadouts[editor_weapon]=current
 	if editor_element<0: editor_element=0
 	rebuild_editor_preview()
 	save()
 
+func select_finish(fracture):
+	select_pap_skin(2 if fracture else 1)
+
 func apply_finish_to_all():
-	var choice=weapon_loadout(editor_weapon).fracture
+	var src=weapon_loadout(editor_weapon)
 	for id in R.NAMES.size():
-		var current=weapon_loadouts.get(id,{}).duplicate()
-		current.fracture=choice
+		var current=weapon_loadout(id)
+		current.pap_skin=src.pap_skin
+		current.fracture=src.fracture
 		weapon_loadouts[id]=current
 	save()
 	finish_applied_until=Time.get_ticks_msec()+2200
 
+func record_weapon_kill(id,head,boss_kill,pap=false):
+	if id<0 or id>=R.NAMES.size(): return
+	var check_ids=Arsenal.WEAPON_CAMO_IDS+[Arsenal.CAMO_GOLD,Arsenal.CAMO_DIAMOND]
+	var before={}
+	for cid in check_ids:
+		before[cid]=Arsenal.camo_progress(id,cid,weapon_stats,career,false).unlocked
+	var row=weapon_stats.get(id,Arsenal.empty_stats()).duplicate()
+	row.kills=int(row.get("kills",0))+1
+	if head: row.head_kills=int(row.get("head_kills",0))+1
+	if pap: row.pap_kills=int(row.get("pap_kills",0))+1
+	if boss_kill: row.boss_kills=int(row.get("boss_kills",0))+1
+	weapon_stats[id]=row
+	for cid in check_ids:
+		if not before[cid] and Arsenal.camo_progress(id,cid,weapon_stats,career,false).unlocked:
+			var cname=Arsenal.camo_by_id(cid).name
+			var detail=("%s · Klassen-Meisterschaft"%R.CLASS_NAMES[Arsenal.gun_group(id)]) if cid==Arsenal.CAMO_DIAMOND else ("%s · Waffentarnung"%R.NAMES[id])
+			run_camo_unlocks.append({"weapon":R.NAMES[id],"camo":cname,"detail":detail,"cid":cid})
+			weapon_toast=("MEISTERSCHAFT  ·  %s  ·  %s"%[cname.to_upper(),R.CLASS_NAMES[Arsenal.gun_group(id)].to_upper()]) if cid==Arsenal.CAMO_DIAMOND else ("TARNUNG FREIGESCHALTET  ·  %s  ·  %s"%[cname.to_upper(),R.NAMES[id].to_upper()])
+			weapon_toast_time=4.5
+			audio.play_sfx("level_up",1.12)
+			save()
+
 func award_weapon_xp(id,amount):
 	if id<0 or id>=R.NAMES.size() or amount<=0: return
+	if not run_weapon_start.has(id): run_weapon_start[id]=int(weapon_xp.get(id,0))
+	run_weapon_xp[id]=int(run_weapon_xp.get(id,0))+amount
 	var old_lvl=weapon_level(id)
 	weapon_xp[id]=int(weapon_xp.get(id,0))+amount
 	var new_lvl=weapon_level(id)
 	if new_lvl>old_lvl:
 		var unlocked=[]
 		for lv in range(old_lvl+1,new_lvl+1):
-			unlocked.append_array(Arsenal.unlocks_at_level(id,lv))
+			var items=Arsenal.unlocks_at_level(id,lv)
+			unlocked.append_array(items)
+			for item in items:
+				run_weapon_unlocks.append({"weapon":R.NAMES[id],"level":lv,"label":item})
 		weapon_toast="WAFFEN-LEVEL %d  ·  %s"%[new_lvl,R.NAMES[id].to_upper()]
 		if unlocked.size()>2:
 			weapon_toast+="  ·  NEU: %s / %s (+%d)"%[unlocked[0],unlocked[1],unlocked.size()-2]
@@ -497,7 +617,7 @@ func rebuild_editor_preview():
 		editor_preview.free()
 		editor_preview=null
 	var g=R.gun(editor_weapon,weapon_loadout(editor_weapon))
-	g.camo=career.camo
+	g.camo=editor_camo_hover if editor_camo_hover>=0 else weapon_camo(editor_weapon)
 	if editor_element>=0:
 		g.level=R.FORGE_MAX
 		g.infusion=editor_element
@@ -513,24 +633,52 @@ func rebuild_editor_preview():
 		editor_preview.position.y=.16
 		second.position=Vector3(-.045,-.192,.076)
 
+func editor_slot_screen_pos(slot_name:String) -> Vector2:
+	if not is_instance_valid(editor_preview) or not is_instance_valid(cam): return Vector2(-999,-999)
+	var g=R.gun(editor_weapon,weapon_loadout(editor_weapon))
+	var bz=Actor.Guns.bounds_z(g)
+	var mid_z=(bz.x+bz.y)*0.5
+	var local_pt=Vector3(0.0,0.09,mid_z)
+	match slot_name:
+		"optic": local_pt=Vector3(0.0,0.095,lerpf(bz.x,bz.y,0.57))
+		"muzzle": local_pt=Vector3(0.0,0.025,bz.x+0.03)
+		"underbarrel": local_pt=Vector3(0.0,-0.055,lerpf(bz.x,bz.y,0.34))
+		"magazine": local_pt=Vector3(0.0,-0.095,lerpf(bz.x,bz.y,0.52))
+		"stock": local_pt=Vector3(0.0,0.010,lerpf(bz.x,bz.y,0.84))
+		"ammo": local_pt=Vector3(0.0,0.030,lerpf(bz.x,bz.y,0.56))
+	var world_pt=editor_preview.to_global(local_pt)
+	var cam_local=cam.to_local(world_pt)
+	if cam_local.z>=-0.02: return Vector2(-999,-999)
+	return cam.unproject_position(world_pt)-hud.ui_offset
+
 func open_editor():
 	editor_element=-1
 	editor_weapon=clampi(editor_weapon if editor_weapon>=0 else starter,0,R.NAMES.size()-1)
 	editor_group=R.gun(editor_weapon).group
 	editor_slot="optic"
 	editor_hover=-1
+	editor_camo_hover=-1
 	editor_drag=false
-	editor_yaw=-0.52
-	editor_pitch=0.12
+	editor_yaw=-0.12
+	editor_pitch=0.05
 	editor_zoom=1.0
 	for z in enemies: z.node.visible=false
+	if is_instance_valid(stage.root): stage.root.visible=false
 	editor_rig.visible=true
 	rebuild_editor_preview()
+	editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+	editor_pivot.scale=Vector3.ONE*editor_zoom
 	change("editor")
+
+func set_editor_camo_hover(cid:int):
+	if cid==editor_camo_hover or state!="editor": return
+	editor_camo_hover=cid
+	rebuild_editor_preview()
 
 func close_editor():
 	editor_drag=false
 	editor_hover=-1
+	editor_camo_hover=-1
 	editor_rig.visible=false
 	if editor_preview:
 		editor_preview.free()
@@ -538,6 +686,7 @@ func close_editor():
 	for z in enemies: z.node.visible=true
 	save()
 	change("menu")
+	stage.sync(self,0.)
 
 # Keep the original endless record keys for existing profiles.
 func key_id():
@@ -545,10 +694,13 @@ func key_id():
 	return ("town-" if town else ("frost-" if winter else ""))+"1-"+str(difficulty)
 
 func unlocked():
-	if sandbox_mode and not testing: return 5
+	if test_account or (sandbox_mode and not testing): return 5
 	var best=0
 	for value in records.values(): best=maxi(best,value)
 	return mini(5,1+floori(best/5.0))
+
+func add_run_damage(before,after):
+	run_damage+=maxf(0.,before-maxf(0.,after))
 
 func end_run():
 	if state not in ["fight","pause"]: return
@@ -558,6 +710,62 @@ func end_run():
 
 func settle_run():
 	career.settle(cleared,kills,head_kills,boss_kills)
+	var weapons_progress=[]
+	for wid in run_weapon_xp:
+		var gained=int(run_weapon_xp[wid])
+		if gained<=0: continue
+		var start_xp=int(run_weapon_start.get(wid,0))
+		var end_xp=int(weapon_xp.get(wid,start_xp+gained))
+		var prog=Arsenal.xp_progress(end_xp)
+		weapons_progress.append({
+			"id":wid,
+			"name":R.NAMES[wid],
+			"gained":gained,
+			"start_xp":start_xp,
+			"end_xp":end_xp,
+			"old_level":Arsenal.level_for_xp(start_xp),
+			"new_level":prog.level,
+			"cur":prog.cur,
+			"need":prog.need,
+			"maxed":prog.maxed
+		})
+	weapons_progress.sort_custom(func(a,b): return a.gained>b.gained if a.gained!=b.gained else a.id<b.id)
+	var unlocks=[]
+	var now_unlocked=unlocked()
+	for i in range(run_unlocked_before,now_unlocked):
+		unlocks.append({"kind":"starter","title":R.NAMES[i],"detail":"Neue Startpistole freigeschaltet"})
+	for camo_name in career.news:
+		unlocks.append({"kind":"camo","title":camo_name,"detail":"Karriere-Tarnung freigeschaltet"})
+	for cu in run_camo_unlocks:
+		unlocks.append({"kind":"camo","title":cu.camo,"detail":cu.detail})
+	for ct in career.completed_tasks:
+		unlocks.append({"kind":"task","title":ct.name,"detail":"%s · +%d Marken"%[ct.period,ct.reward]})
+	for u in run_weapon_unlocks:
+		unlocks.append({"kind":"attachment","title":u.label,"detail":"%s · Level %d"%[u.weapon,u.level]})
+	var is_coop=coop.playing or coop.last_result or not coop.last_summary.is_empty()
+	run_summary={
+		"location":LOCATIONS[location],
+		"difficulty":["Leicht","Normal","Schwer"][difficulty],
+		"coop":is_coop,
+		"cleared":cleared,
+		"high_before":high,
+		"record":maxi(high,cleared),
+		"new_record":cleared>high and cleared>0,
+		"kills":kills,
+		"head_kills":head_kills,
+		"boss_kills":boss_kills,
+		"damage":roundi(run_damage),
+		"revives":run_revives,
+		"assists":int(coop.last_summary.get("assists",coop.assists)) if is_coop else 0,
+		"marks_total":career.reward,
+		"marks_rounds":2*cleared,
+		"marks_kills":floori(kills/10.),
+		"marks_tasks":career.extra,
+		"balance_after":career.balance,
+		"weapons":weapons_progress,
+		"unlocks":unlocks,
+		"team":coop.last_summary.get("members",[]) if is_coop else []
+	}
 
 func clear_zombies():
 	remains.reset()
@@ -590,10 +798,19 @@ func toggle_sandbox():
 
 func start(seed_value=0):
 	coop.last_result=false
+	coop.last_summary={}
 	view_model.visible=true
 	career.begin_run()
 	head_kills=0
 	boss_kills=0
+	run_damage=0.0
+	run_revives=0
+	run_weapon_start.clear()
+	run_weapon_xp.clear()
+	run_weapon_unlocks.clear()
+	run_camo_unlocks.clear()
+	run_unlocked_before=unlocked()
+	run_summary={}
 	buffs=R.buff_ranks(0,0)
 	augments=Aug.new()
 	qualities=[0,0,0]
@@ -677,7 +894,7 @@ func apply_card(id,tier=Aug.COMMON):
 
 func loaded(id,quality=Aug.COMMON):
 	var g=R.gun(id,weapon_loadout(id),quality)
-	g.camo=career.camo
+	g.camo=weapon_camo(id)
 	g.mods.dmg_mul*=career.damage_multiplier(g.group)
 	fill_gun(g)
 	g.reserve=capacity(g)
@@ -1009,16 +1226,71 @@ func action_pressed(action):
 				refresh_prices()
 				info_time=0
 
+func _nav_buttons(e):
+	if hud.buttons.is_empty(): return false
+	var idx=clampi(pad_index,0,hud.buttons.size()-1)
+	match e.keycode:
+		KEY_UP,KEY_DOWN,KEY_TAB:
+			var backwards=e.keycode==KEY_UP or (e.keycode==KEY_TAB and e.shift_pressed)
+			if pad_index<0: idx=0 if backwards else -1
+			pad_index=posmod(idx+(-1 if backwards else 1),hud.buttons.size())
+			return true
+		KEY_ENTER,KEY_KP_ENTER:
+			hud.click(hud.buttons[idx][0].get_center())
+			return true
+	return false
+
 func _input(e):
 	var active=state=="fight"
 	var key=e is InputEventKey and e.pressed and not e.echo
 	var mouse=e is InputEventMouseButton and e.pressed
+	var mp=hud.ui_pos(e.position) if (e is InputEventMouseButton or e is InputEventMouseMotion) else Vector2.ZERO
+	if e is InputEventMouseMotion: pad_index=-1
 	if state=="lobby":
 		if coop.preview:
 			if key and e.keycode==KEY_ESCAPE: coop.close_outfit()
-			elif not coop.preview.handle(e) and mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
-		elif key and e.keycode==KEY_ESCAPE: coop.leave()
-		elif mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
+			elif key and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+				coop.preview.yaw+=(0.35 if e.keycode==KEY_RIGHT else -0.35)
+				coop.preview.refresh()
+			elif key and _nav_buttons(e): return
+			elif not coop.preview.handle(e,hud.ui_offset) and mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(mp)
+			return
+		var focused=get_viewport().gui_get_focus_owner()
+		var typing=coop.phase=="setup" and focused in coop.input_fields
+		if typing:
+			if key and e.keycode==KEY_ESCAPE:
+				focused.release_focus()
+				get_viewport().set_input_as_handled()
+			elif key and e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+				var fi=coop.input_fields.find(focused)
+				if fi>=0 and fi<coop.input_fields.size()-1:
+					coop.input_fields[fi+1].grab_focus()
+				else:
+					focused.release_focus()
+					coop.connect_party(coop.input_fields[1].text.strip_edges()=="")
+				get_viewport().set_input_as_handled()
+			elif mouse and e.button_index==MOUSE_BUTTON_LEFT:
+				var hit_field=false
+				for f in coop.input_fields:
+					if f.visible and f.get_global_rect().has_point(e.position): hit_field=true
+				if not hit_field:
+					focused.release_focus()
+					hud.click(mp)
+			return
+		if key and e.keycode==KEY_ESCAPE: coop.leave()
+		elif key and coop.phase=="room" and e.keycode in [KEY_LEFT,KEY_RIGHT] and not hud.buttons.is_empty():
+			var idx=clampi(pad_index,0,hud.buttons.size()-1)
+			var act=hud.buttons[idx][1]
+			if act is String and act in ["net/map","net/skill","net/time"]:
+				hud.click(hud.buttons[idx][0].get_center())
+				pad_index=idx
+		elif key and _nav_buttons(e): return
+		elif mouse and e.button_index==MOUSE_BUTTON_LEFT: hud.click(mp)
+		elif mouse and coop.phase=="room" and e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			for item in hud.buttons:
+				if item[0].has_point(mp) and item[1] is String and item[1] in ["net/map","net/skill","net/time"]:
+					hud.click(mp)
+					break
 		return
 	if state in ["waiting","loading","reconnect"]:
 		if key and e.keycode==KEY_ESCAPE: coop.leave()
@@ -1040,7 +1312,7 @@ func _input(e):
 			return
 		if hud.drag!="":
 			if e is InputEventMouseMotion:
-				hud.move_slider(e.position.x)
+				hud.move_slider(mp.x)
 				return
 			if e is InputEventMouseButton and not e.pressed:
 				hud.drag=""
@@ -1049,6 +1321,14 @@ func _input(e):
 		if key and e.keycode==KEY_ESCAPE:
 			close_controls()
 			return
+		if key and e.keycode in [KEY_LEFT,KEY_RIGHT] and pad_index>=0 and pad_index<hud.buttons.size():
+			var act=hud.buttons[pad_index][1]
+			if act is String and act.begins_with("drag"):
+				var id=act.trim_prefix("drag")
+				controls.adjust(id,controls.get(id)+(0.05 if e.keycode==KEY_RIGHT else -0.05))
+				save()
+				return
+		if key and _nav_buttons(e): return
 	if state=="editor":
 		if e is InputEventMouseMotion and editor_drag:
 			editor_yaw+=e.relative.x*0.01
@@ -1059,30 +1339,39 @@ func _input(e):
 				editor_drag=false
 				return
 			if e.pressed:
-				var box=Rect2(290,86,640,390)
-				if e.button_index==MOUSE_BUTTON_WHEEL_UP and box.has_point(e.position):
-					editor_zoom=clampf(editor_zoom+0.08,0.72,1.4)
+				var box=Rect2(-hud.ui_offset.x+290.0,88.0,hud.vp_size.x-310.0,414.0)
+				if e.button_index==MOUSE_BUTTON_WHEEL_UP and box.has_point(mp):
+					editor_zoom=clampf(editor_zoom+0.08,0.68,1.5)
 					return
-				if e.button_index==MOUSE_BUTTON_WHEEL_DOWN and box.has_point(e.position):
-					editor_zoom=clampf(editor_zoom-0.08,0.72,1.4)
+				if e.button_index==MOUSE_BUTTON_WHEEL_DOWN and box.has_point(mp):
+					editor_zoom=clampf(editor_zoom-0.08,0.68,1.5)
 					return
 				if e.button_index==MOUSE_BUTTON_LEFT:
-					if not hud.click(e.position) and box.has_point(e.position):
+					if not hud.click(mp) and box.has_point(mp):
 						editor_drag=true
 					return
 		if key and e.keycode==KEY_ESCAPE:
 			close_editor()
 			return
 		if key and e.keycode==KEY_R:
-			editor_yaw=-0.52
-			editor_pitch=0.12
+			editor_yaw=-0.12
+			editor_pitch=0.05
 			editor_zoom=1.0
 			return
+		if key and e.keycode in [KEY_LEFT,KEY_RIGHT] and not hud.buttons.is_empty():
+			if pad_index<0:
+				editor_weapon=posmod(editor_weapon+(1 if e.keycode==KEY_RIGHT else -1),R.NAMES.size())
+				editor_group=R.gun(editor_weapon).group
+				if editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(editor_weapon,editor_slot): editor_slot="optic"
+				rebuild_editor_preview()
+			else:
+				pad_index=posmod(pad_index+(1 if e.keycode==KEY_RIGHT else -1),hud.buttons.size())
+			return
+		if key and _nav_buttons(e): return
 		return
-	if e is InputEventMouseMotion: pad_index=-1
 	if state in ["menu","career"] and not hud.buttons.is_empty():
 		if mouse and e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			hud.cycle(e.position,1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
+			hud.cycle(mp,1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1)
 			return
 		if key:
 			var idx=clampi(pad_index,0,hud.buttons.size()-1)
@@ -1105,6 +1394,18 @@ func _input(e):
 				KEY_ENTER,KEY_KP_ENTER:
 					hud.click(hud.buttons[idx][0].get_center())
 					return
+	if state in ["pause","help","dead"] and key and not hud.buttons.is_empty():
+		if e.keycode in [KEY_LEFT,KEY_RIGHT]:
+			var idx=clampi(pad_index,0,hud.buttons.size()-1)
+			if pad_index<0: idx=0 if e.keycode==KEY_LEFT else -1
+			pad_index=posmod(idx+(-1 if e.keycode==KEY_LEFT else 1),hud.buttons.size())
+			return
+		if e.keycode in [KEY_UP,KEY_DOWN,KEY_TAB]:
+			_nav_buttons(e)
+			return
+		if e.keycode in [KEY_ENTER,KEY_KP_ENTER] and (pad_index>=0 or state!="dead"):
+			_nav_buttons(e)
+			return
 	if e is InputEventJoypadButton and e.pressed:
 		var b=e.button_index
 		if not active and not hud.buttons.is_empty():
@@ -1132,7 +1433,7 @@ func _input(e):
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*s,-1.42,1.42)
 	if mouse:
 		if not active:
-			if e.button_index==MOUSE_BUTTON_LEFT: hud.click(e.position)
+			if e.button_index==MOUSE_BUTTON_LEFT: hud.click(mp)
 			return
 		if e.button_index in [MOUSE_BUTTON_WHEEL_DOWN,MOUSE_BUTTON_WHEEL_UP]:
 			swap()
@@ -1265,7 +1566,7 @@ func advance_reload(dt):
 		if not hand_reloading(0) and not hand_reloading(1):
 			reload_time=0.
 			return
-		var pitch=clampf(1.18-.073*g.group,.75,1.2)
+		var pitch=1.04
 		for h in 2:
 			if not hand_reloading(h): continue
 			var step_dt=dt
@@ -1292,7 +1593,7 @@ func advance_reload(dt):
 				if dual_rel_empty[h] and R.ReloadPlan.cycles(g) and (g.ammo_l if h==1 else g.ammo_r)>0:
 					if h==1: g.cycle_l=true
 					else: g.cycle_r=true
-				audio.play_sfx("mag_in",pitch)
+				audio.play_sfx("shell_in" if g.style=="revolver" else "mag_in",pitch)
 			if prog>=.90:
 				if h==1: g.cycle_l=false
 				else: g.cycle_r=false
@@ -1307,11 +1608,10 @@ func advance_reload(dt):
 	var previous=reload_progress()
 	reload_time=maxf(0.,reload_time-dt)
 	var progress=reload_progress() if reload_time>0 else 1.
-	var pitch=clampf(1.18-.073*g.group,.75,1.2)
+	var pitch=1.04-.032*g.group
 	if g.style in casings.MANUAL and previous<.28 and progress>=.28: casings.empty_chambers(self,g,false)
 	if previous<.17 and progress>=.17 and not R.ReloadPlan.tube(g):
-		audio.play_sfx("mag_out",pitch)
-	if g.akimbo and previous<.56 and progress>=.56: audio.play_sfx("mag_out",pitch)
+		audio.play_sfx("rifle_out" if g.group>0 else "mag_out",pitch)
 	# Count each completed insertion once, even across a long frame or an
 	# interruption. Keep upgrades and any ammo pickups during reload intact.
 	while reload_step<reload_count and progress>=R.ReloadPlan.insert_at(g,reload_step,reload_count):
@@ -1325,11 +1625,14 @@ func advance_reload(dt):
 			g.mag_set^=1<<(reload_step-1)
 		if reload_empty and R.ReloadPlan.cycles(g) and g.ammo>0:
 			g.needs_cycle=true
-		audio.play_sfx("shell_in" if R.ReloadPlan.tube(g) else "mag_in",pitch)
+		var single_round=R.ReloadPlan.tube(g) or g.style in ["revolver","double_barrel","kar98"]
+		var insert="mag_in" if g.group==0 else "rifle_in"
+		audio.play_sfx("shell_in" if single_round else insert,pitch)
 	if g.needs_cycle and progress>=R.ReloadPlan.cycle_end(g): g.needs_cycle=false
-	var rack=.89 if R.ReloadPlan.tube(g) or g.akimbo else .84
+	var rack=.89 if R.ReloadPlan.tube(g) else .84
 	if previous<rack and progress>=rack and (reload_empty or g.style in ["revolver","double_barrel","kar98","m249","pkm"]):
-		audio.play_sfx("rack",pitch)
+		var action="rack" if g.group==0 else "bolt"
+		audio.play_sfx("pump" if R.ReloadPlan.tube(g) else action,pitch)
 
 func toggle_blade():
 	weapon_motion.inspect_time=0.
@@ -1396,7 +1699,7 @@ func sweep_blade(previous_t,t):
 	for h in candidates:
 		var z=h[1]
 		var dir=origin.direction_to(h[2])
-		var amount=(165 if knife_stab else 110)*(1+levels[7]*0.45)
+		var amount=(165 if knife_stab else 110)*(1+levels[7]*0.40)
 		if not knife_hits.is_empty(): amount*=0.72
 		knife_hits.append(z.node.get_instance_id())
 		apply_hit(z,1,amount,h[0],dir,h[2]-dir*0.18,true,0,knife_hits.size()>1)
@@ -1453,11 +1756,11 @@ func weapon_sfx(g):
 	var pap=g.level>0
 	if pap:
 		match g.group:
-			0: return "pap_pistol_sup" if sup else "pap_pistol"
+			0: return "pap_pistol_sup" if sup else ("pap_revolver" if g.style in ["revolver","deagle"] else "pap_pistol")
 			1: return "pap_smg_sup" if sup else "pap_smg"
-			2: return "pap_shotgun_sup" if sup else "pap_shotgun"
-			3: return "pap_ar_sup" if sup else "pap_ar"
-			4: return "pap_sniper_sup" if sup else "pap_sniper"
+			2: return "pap_shotgun_sup" if sup else ("pap_shotgun_auto" if g.style in ["origin12","aa12"] else "pap_shotgun")
+			3: return "pap_ar_sup" if sup else ("pap_ar_ak" if g.style in ["ak47","scar"] else "pap_ar")
+			4: return "pap_sniper_sup" if sup else ("pap_dmr" if g.style=="ebr14" else "pap_sniper")
 			5: return "pap_lmg_sup" if sup else "pap_lmg"
 			6:
 				if sup:
@@ -1548,13 +1851,13 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 	var attacker=source if remote else coop.me
 	if coop.playing: coop.credit(z,attacker)
 	var head=zone==0
-	if z.hp<.35*z.max: damage*=1.+.25*bonuses.counts[Aug.EXECUTE]
+	if z.hp<.35*z.max: damage*=1.+.20*bonuses.counts[Aug.EXECUTE]
 	if knife: z.slow=maxf(z.slow,2.*bonuses.counts[Aug.KNIFE_SLOW])
 	z.last_melee=knife
 	if z.rime>0.: damage*=Flux.FROST_BONUS
-	if head: damage*=(2+cards[9]*0.25)*(1.0 if knife else active_gun.mods.head_mul)
-	if distance>10: damage*=(1+cards[12]*0.2)*(1.0 if knife else active_gun.mods.long_dmg_mul)
-	if distance<5: damage*=1+cards[13]*0.15
+	if head: damage*=(2+cards[9]*0.20)*(1.0 if knife else active_gun.mods.head_mul)
+	if distance>10: damage*=(1+cards[12]*0.16)*(1.0 if knife else active_gun.mods.long_dmg_mul)
+	if distance<5: damage*=1+cards[13]*0.12
 	z.last_gun=-1 if knife else active_gun.id
 	z.last_head=head
 	z.impact_zone=zone
@@ -1611,6 +1914,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs,attacker,delay])
 	if not knife and active_gun.id==29: z.push+=Vector3(dir.x,0,dir.z)*15
 	if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
+	else: add_run_damage(z.hp,z.hp-damage)
 	z.hp-=damage
 	z.hurt=0.18
 	if head and z.hp<=0 and not coop.playing: money+=25+cards[6]*20
@@ -1656,6 +1960,7 @@ func secondary_damage(target,amount,attacker,weapon_id=-1):
 	if coop.playing:
 		coop.damage_done(attacker,target.hp,target.hp-amount)
 		coop.credit(target,attacker)
+	else: add_run_damage(target.hp,target.hp-amount)
 	target.hp-=amount
 	target.hurt=.16
 	target.last_head=false
@@ -1669,7 +1974,14 @@ func kill_reward(id,head,kind,boss_kill,melee=false):
 	augments.on_kill(self,head,melee)
 	audio.play_sfx("kill",1.08 if head else .96,.56)
 	money+=100+levels[16]*10
-	if id>=0: award_weapon_xp(id,Arsenal.kill_xp(kind,head,boss_kill))
+	if id>=0:
+		award_weapon_xp(id,Arsenal.kill_xp(kind,head,boss_kill))
+		var is_pap=false
+		for w in weapons:
+			if w.id==id and w.level>0:
+				is_pap=true
+				break
+		record_weapon_kill(id,head,boss_kill,is_pap)
 
 func corpse(z):
 	Flux.extinguish(z)
@@ -1716,6 +2028,7 @@ func damage(amount):
 	if hp<=0:
 		if 5 in perks:
 			perks.erase(5); hp=max_hp; safe=4.+.5*career.perk(5)
+			run_revives+=1
 			yard.refresh_machines(perks)
 			hint("Selbstrettung   /   %.1f Sekunden Schutz"%safe)
 		else:
@@ -1768,7 +2081,7 @@ func advance_enemy(z,dt,sep=Vector3.ZERO):
 	z.delay=maxf(0,z.delay-dt)
 	z.special-=dt
 	z.slow-=dt
-	Flux.tick(z,dt,coop if coop.playing else null)
+	Flux.tick(z,dt,coop if coop.playing else null,self)
 	if z.hp<=0: return
 	var dest=goal
 	if z.exit_point!=null and (loc.distance_to(z.exit_point)<0.42 or dist<2.8): z.exit_point=null
@@ -2086,12 +2399,12 @@ func _process(dt):
 	if testing: return
 	visual_time+=dt
 	tick_puffs(dt)
-	if state=="menu":
-		cam.rotation.y=-0.38+0.045*sin(visual_time*0.25)
+	if state in ["menu","lobby"]:
+		stage.sync(self,dt)
 		return
 	if state=="editor":
-		if not editor_drag: editor_yaw+=dt*0.28
-		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw,0)
+		var sway=0.0 if editor_drag else sin(visual_time*0.55)*0.055
+		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw+sway,0)
 		editor_pivot.scale=Vector3.ONE*editor_zoom
 		return
 	if state!="fight" or weapons.is_empty() or not held or (coop.playing and not coop.alive(coop.me)): return
@@ -2132,8 +2445,11 @@ func step(dt):
 	time+=dt
 	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
 	if state=="menu":
-		if testing: cam.rotation.y=-0.38+0.045*sin(time*0.25)
+		if testing: stage.sync(self,dt)
 		for z in enemies: Actor.animate(z,dt*0.27)
+		return
+	if state=="lobby":
+		if testing: stage.sync(self,dt)
 		return
 	if state=="editor":
 		if testing:
@@ -2538,12 +2854,19 @@ func verify():
 		license_file.close()
 	await get_tree().process_frame
 	for i in 12: await get_tree().process_frame
+	var probe=null
 	var infected_mesh=get_tree().get_first_node_in_group("infected_geometry")
+	if infected_mesh==null:
+		probe=Actor.zombie(yard,"Infizierter",yard.center(9),1)
+		infected_mesh=get_tree().get_first_node_in_group("infected_geometry")
 	if infected_mesh==null: return fail("missing infected mesh")
 	yard.set_detail(false)
 	if infected_mesh.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF: return fail("detail off")
 	yard.set_detail(true)
 	if infected_mesh.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON: return fail("detail on")
+	if probe:
+		Actor.animate(probe,.016)
+		probe.node.free()
 	for z in enemies: Actor.animate(z,.016)
 	if take_pictures: await screenshot("menu")
 	if not await check_controls(take_pictures): return fail("controls")
@@ -2678,6 +3001,7 @@ func verify():
 	if not await check_actions(take_pictures): return fail("slide or blade")
 	if not check_grips_and_transitions(): return fail("foregrip or movement transition")
 	if not check_casings(): return fail("ejected casings")
+	if not check_weapon_audio(): return fail("weapon audio")
 	if not check_combat_cycle(): return fail("combat cycle")
 	if not check_weapon_motion(): return fail("weapon handling")
 	if not check_pistol_reload(): return fail("pistol reload")
@@ -3486,7 +3810,7 @@ func check_actions(take_pictures):
 
 func check_casings():
 	for surface in ["metal","wood","stone","soft"]:
-		if not audio.bank.has("case_"+surface): return false
+		if not audio.bank.has("case_"+surface) or not audio.bank.has("hull_"+surface): return false
 	var w=R.gun(0,{"stock":4})
 	fill_gun(w)
 	w.reserve=capacity(w)
@@ -3526,6 +3850,23 @@ func check_casings():
 	casings.tick(self,.17)
 	if casings.next==cursor or casings.pool[cursor].velocity.y>=0.: return false
 	print("PASS: casing directions, pump timing, manual extraction, floor contact, pool limit and expiry")
+	return true
+
+func check_weapon_audio():
+	for key in audio.WEAPON_SAMPLES:
+		var s=audio.bank.get(key)
+		if not s is AudioStreamWAV or s.mix_rate!=audio.RATE or s.stereo or s.format!=AudioStreamWAV.FORMAT_16_BITS or s.data.size()<5000:
+			return false
+	for id in R.NAMES.size():
+		for suppressed in [false,true]:
+			for forged in [0,1]:
+				var g=R.gun(id)
+				g.mods.suppressed=suppressed
+				g.level=forged
+				var key=weapon_sfx(g)
+				var s=audio.bank.get(key)
+				if not s is AudioStreamWAV or s.data.size()<5000: return false
+	print("PASS: ",audio.WEAPON_SAMPLES.size()," weapon audio samples and 32 weapon SFX mappings")
 	return true
 
 func check_grips_and_transitions():

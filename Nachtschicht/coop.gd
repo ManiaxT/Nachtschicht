@@ -69,9 +69,12 @@ var action_time=0.
 var local_fx=0
 var spawn_index=0
 var last_result=false
+var last_summary={}
 var assists=0
 var outfit=Vector3i.ZERO
+var outfit_from="lobby"
 var preview
+var kit_sent=false
 
 func restore_outfit(profile):
 	var saved=profile.get_value("profil","outfit",Vector3i.ZERO)
@@ -81,8 +84,17 @@ func write_outfit(profile):
 	profile.set_value("profil","outfit",outfit)
 
 func edit_outfit():
-	if preview or phase not in ["setup","room"]: return
+	if preview: return
+	if g.state=="menu":
+		outfit_from="menu"
+		preview=Wardrobe.new()
+		add_child(preview)
+		preview.setup(outfit,0)
+		g.change("lobby")
+		return
+	if phase not in ["setup","room"]: return
 	if phase=="room" and roster[me].ready: return
+	outfit_from="lobby"
 	fields(false)
 	preview=Wardrobe.new()
 	add_child(preview)
@@ -100,7 +112,13 @@ func close_outfit(apply=false):
 			else: send(1,["outfit",outfit])
 	preview.queue_free()
 	preview=null
-	fields(phase=="setup")
+	var return_menu=outfit_from=="menu" and phase=="off"
+	outfit_from="lobby"
+	if return_menu:
+		g.change("menu")
+		g.stage.sync(g,0.)
+	else:
+		fields(phase=="setup")
 	g.hud.buttons.clear()
 
 func setup(game):
@@ -116,29 +134,64 @@ func setup(game):
 		field.position=Vector2(120,237+94*i)
 		field.size=Vector2(406,46)
 		field.add_theme_font_override("font",g.hud.mono)
-		field.add_theme_font_size_override("font_size",19)
-		field.add_theme_color_override("font_color",Color("fff1d2"))
+		field.add_theme_font_size_override("font_size",17)
+		field.add_theme_color_override("font_color",Color("f4f1ea"))
+		field.add_theme_color_override("font_placeholder_color",Color("6e8290"))
 		for state in ["normal","focus"]:
 			var skin=StyleBoxFlat.new()
-			skin.bg_color=Color("0a1921")
-			skin.border_color=Color("dcac5e" if state=="focus" else "416064")
+			skin.bg_color=Color(0.032,0.052,0.075,0.92) if state=="normal" else Color(0.05,0.08,0.115,0.98)
+			skin.border_color=Color("efb340") if state=="focus" else Color(1.0,1.0,1.0,0.22)
 			skin.set_border_width_all(1)
-			skin.content_margin_left=12
+			skin.border_width_left=3 if state=="focus" else 1
+			skin.content_margin_left=14
 			field.add_theme_stylebox_override(state,skin)
 		g.hud.add_child(field)
 		field.hide()
 		input_fields.append(field)
 
+func layout_fields():
+	var off_y=g.hud.ui_offset.y if g and g.hud else 0.0
+	for i in input_fields.size():
+		input_fields[i].position=Vector2(62.0,off_y+218.0+82.0*i)
+		input_fields[i].size=Vector2(424.0,42.0)
+
 func fields(active):
+	layout_fields()
 	for field in input_fields: field.visible=active
+
+func sync_lobby_world():
+	if playing or not g or not g.yard or phase!="room": return
+	var want_loc=clampi(options[0],0,g.LOCATIONS.size()-1)
+	var want_tod=clampi(options[2],0,g.TOD_NAMES.size()-1)
+	if g.location!=want_loc:
+		g.location=want_loc
+		g.time_of_day=want_tod
+		g.menu_background()
+	elif g.time_of_day!=want_tod:
+		g.time_of_day=want_tod
+		g.yard.apply_time_of_day(want_tod)
+	g.stage.sync(g,0.)
+
+func send_kit():
+	if phase!="room" or not roster.has(me): return
+	var wid=clampi(g.starter,0,R.NAMES.size()-1)
+	var camo_idx=clampi(g.weapon_camo(wid),0,Arsenal.CAMOS.size()-1)
+	if host:
+		roster[me].weapon=wid
+		roster[me].camo=camo_idx
+		publish()
+	else:
+		send(1,["kit",wid,camo_idx])
 
 func lobby():
 	phase="setup"
 	note=""
+	kit_sent=false
 	original=[g.location,g.difficulty,g.time_of_day,g.sandbox_mode]
 	options=original.slice(0,3)
 	fields(true)
 	g.change("lobby")
+	g.stage.sync(g,0.)
 
 func update_option(i):
 	if phase=="room" and not host: return
@@ -146,6 +199,7 @@ func update_option(i):
 	if phase=="room":
 		for p in roster.values(): p.ready=false
 		publish()
+		sync_lobby_world()
 
 func connect_party(server):
 	if link: return
@@ -171,7 +225,9 @@ func connect_party(server):
 	fields(false)
 	phase="room" if host else "connecting"
 	deadline=clock+12.
-	if host: add_member(me,nick,outfit)
+	if host:
+		add_member(me,nick,outfit)
+		sync_lobby_world()
 
 func add_member(id,label,look):
 	if id!=me: recovery.peers[id]=id
@@ -182,7 +238,9 @@ func add_member(id,label,look):
 			break
 	var clean=label.strip_edges().replace("\n"," ").replace("\r"," ").left(15)
 	if clean=="": clean=DEFAULT_NAMES[slot]
-	roster[id]={"nick":clean,"slot":slot,"ready":false,"ping":0,"outfit":look,"offline":false}
+	var wid=clampi(g.starter,0,R.NAMES.size()-1) if id==me else 0
+	var camo_idx=clampi(g.weapon_camo(wid),0,Arsenal.CAMOS.size()-1) if id==me else 0
+	roster[id]={"nick":clean,"slot":slot,"ready":false,"ping":0,"outfit":look,"offline":false,"weapon":wid,"camo":camo_idx}
 	publish()
 
 func digest(challenge):
@@ -224,6 +282,20 @@ func close_party(reason=""):
 	g.pings.clear()
 	close_outfit()
 	var match_was_running=playing
+	if match_was_running:
+		var members=[]
+		for s in MAX_PLAYERS:
+			for id in roster:
+				var who=roster[id]
+				if who.slot!=s or not actors.has(id): continue
+				var p=actors[id]
+				members.append({"id":id,"slot":s,"nick":who.nick,"me":id==me,"kills":p.kills,"damage":roundi(p.damage),"revives":p.revives,"offline":bool(who.offline)})
+		var my_actor=actors.get(me)
+		var my_damage=my_actor.damage if my_actor else 0.0
+		var my_revives=my_actor.revives if my_actor else 0
+		g.run_damage=my_damage
+		g.run_revives=my_revives
+		last_summary={"members":members,"damage":my_damage,"revives":my_revives,"assists":assists,"kills":g.kills,"reason":reason}
 	if link:
 		link.peer_connected.disconnect(on_join)
 		link.peer_disconnected.disconnect(on_leave)
@@ -256,11 +328,16 @@ func close_party(reason=""):
 	password=""
 	input_fields[2].clear()
 	if not original.is_empty():
-		g.location=original[0]
+		var restore_loc=original[0]
+		var restore_tod=original[2]
+		var changed_world=not match_was_running and (g.location!=restore_loc or g.time_of_day!=restore_tod)
+		g.location=restore_loc
 		g.difficulty=original[1]
-		g.time_of_day=original[2]
+		g.time_of_day=restore_tod
 		g.sandbox_mode=original[3]
 		original=[]
+		if changed_world and g.yard: g.menu_background()
+	kit_sent=false
 	if match_was_running:
 		g.settle_run()
 		last_result=true
@@ -273,6 +350,7 @@ func close_party(reason=""):
 			phase="setup"
 			original=[g.location,g.difficulty,g.time_of_day,g.sandbox_mode]
 			fields(true)
+		g.stage.sync(g,0.)
 	note=reason
 
 func retire(force=false):
@@ -333,6 +411,7 @@ func load_world():
 	g.time_of_day=options[2]
 	g.sandbox_mode=false
 	playing=true
+	last_summary={}
 	assists=0
 	next_id=0
 	world_seq=-1
@@ -496,6 +575,12 @@ func receive_client(peer,m):
 		roster[id].ready=not roster[id].ready
 		publish()
 		return
+	if phase=="room" and m[0]=="kit":
+		if m.size()==3 and m[1] is int and m[2] is int:
+			roster[id].weapon=clampi(m[1],0,R.NAMES.size()-1)
+			roster[id].camo=clampi(m[2],0,Arsenal.CAMOS.size()-1)
+			publish()
+		return
 	if not playing or not actors.has(id): return
 	var p=actors[id]
 	match m[0]:
@@ -553,7 +638,12 @@ func receive_host(m):
 				if not m[1].has(id): drop(id)
 			roster=m[1]
 			options=m[2]
-			if not playing: phase="room"
+			if not playing:
+				phase="room"
+				sync_lobby_world()
+				if not kit_sent:
+					kit_sent=true
+					send_kit()
 		"load":
 			if phase=="room":
 				build_seed=m[1]
@@ -724,7 +814,10 @@ func receive_action(id,event):
 	match p.action.kind:
 		"shot":
 			p.model.fire(p.action.detail==1)
-			if gain>.01: g.audio.play_sfx(g.weapon_sfx(p.gear.weapon),1.,gain)
+			if gain>.01:
+				var w=p.gear.weapon
+				var pitch=[1.04,0.96,1.07,0.91,1.00][clampi(w.infusion,0,4)] if w.level>0 else 1.
+				g.audio.play_sfx(g.weapon_sfx(w),pitch,gain*(.88 if w.mods.suppressed else 1.))
 		"knife":
 			if gain>.01: g.audio.play_sfx("knife",.86 if abs(p.action.detail)==2 else 1.08,gain)
 		"equip","draw":
@@ -751,7 +844,7 @@ func set_gear(id,data):
 		for n in data[i]:
 			if not n is int or n<0 or n>5: return
 	if not data[7] is int or data[7]<0 or data[7]>=R.Augments.NAMES.size(): return
-	if not data[8] is int or data[8]<0 or data[8]>=Career.CAMOS.size() or not data[9] is Array: return
+	if not data[8] is int or data[8]<0 or data[8]>=Arsenal.CAMOS.size() or not data[9] is Array: return
 	var bonuses=R.Augments.new()
 	bonuses.counts=data[9]
 	if not bonuses.valid_for(data[4]): return
@@ -895,7 +988,7 @@ func receive_hit(id,m):
 	var dir=origin.direction_to(point)
 	var amount=R.damage(gear.weapon,gear.levels[0])
 	if m[5]:
-		amount=(165 if m[6] else 110)*(1.+gear.levels[7]*.45)*(.72 if p.action.contacts.size()>1 else 1.)
+		amount=(165 if m[6] else 110)*(1.+gear.levels[7]*.40)*(.72 if p.action.contacts.size()>1 else 1.)
 		if not z.boss:
 			Actor.interrupt_attack(z)
 			z.delay=maxf(z.delay,.28)

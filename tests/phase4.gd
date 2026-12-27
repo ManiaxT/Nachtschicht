@@ -5,6 +5,8 @@ class Sample:
 	const Career=preload("res://career.gd")
 
 	func verify():
+		if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://../tmp")) != OK:
+			return fail("create test output directory")
 		if not check_profiles(): return fail("migration, tasks and prestige")
 		if not check_offers(): return fail("quality, forge and threats")
 		location=1
@@ -103,7 +105,7 @@ class Sample:
 				for i in 20: R.forge(found,i%5)
 				var standard=original.duplicate(true)
 				standard.level=20
-				if not is_equal_approx(R.damage(found,3)/R.damage(standard,3),[1.,1.1,1.2,1.35][tier]): return false
+				if not is_equal_approx(R.damage(found,3)/R.damage(standard,3),[1.,1.08,1.16,1.28][tier]): return false
 		for id in 27:
 			var seen=[]
 			for tier in 4:
@@ -120,7 +122,7 @@ class Sample:
 		qualities=[Aug.RARE,Aug.EPIC,Aug.LEGENDARY]
 		choice(2)
 		if state!="fight" or wave!=5 or buffs!=[1,0,0,0] or augments.counts[Aug.PULSE_DAMAGE]!=1: return false
-		if not is_equal_approx(scale_hp,1.32*1.2): return false
+		if not is_equal_approx(scale_hp,1.44*1.25): return false
 		var point=yard.center(9)
 		var primary=Actor.zombie(yard,"Infizierter",point,2.,1)
 		var other=Actor.zombie(yard,"Infizierter",point+Vector3.RIGHT,2.,2)
@@ -140,8 +142,8 @@ class Sample:
 		if hp!=12 or gun().reserve!=3 or other.hp!=other.max-50 or not is_equal_approx(dash_cooldown,.85): return false
 		other.hp=30.
 		apply_hit(other,1,8.,2.,Vector3.FORWARD,Flux.chest(other),true)
-		if other.slow<2. or other.hp!=20.: return false
-		var third=Actor.zombie(yard,"Infizierter",point,2.,3)
+		if other.slow<2. or not is_equal_approx(other.hp,20.4): return false
+		var third=Actor.zombie(yard,"Infizierter",point,1.4,3)
 		enemies.append(third)
 		apply_hit(other,1,500.,2.,Vector3.FORWARD,Flux.chest(other),true)
 		eliminate(other)
@@ -215,11 +217,11 @@ class Sample:
 		hp=100.
 		buffs=R.buff_ranks(20,game_seed)
 		hurt_target(0,20.)
-		if not is_equal_approx(hp,77.6) or hurt_time!=4.: return false
+		if not is_equal_approx(hp,77.0) or hurt_time!=4.: return false
 		safe=0.
 		buffs=R.buff_ranks(40,game_seed)
 		hurt_target(0,20.)
-		if not is_equal_approx(hp,52.8): return false
+		if not is_equal_approx(hp,51.0): return false
 		body.position=yard.center(9)+Vector3.BACK*3.
 		var distance=[]
 		for n in [1,40]:
@@ -230,7 +232,7 @@ class Sample:
 			advance_enemy(z,1./60.)
 			distance.append((z.node.position-before).length())
 			z.node.free()
-		if absf(distance[1]/distance[0]-1.16)>.01: return false
+		if absf(distance[1]/distance[0]-1.18)>.01: return false
 		for n in [1,20,40,80]:
 			buffs=R.buff_ranks(n,game_seed)
 			var z=Actor.zombie(yard,"Infizierter",body.position+Vector3.FORWARD*.9,1.,1)
@@ -284,7 +286,7 @@ class Sample:
 			book.begin_run()
 			book.settle(n,100,0,0,86400)
 			print("BALANCE wave=",n," hp=",z.max," damage=",basic," / ",quality," shots=",ceili(z.max/basic)," / ",ceili(z.max/quality)," hits=",hits," seconds=",frames/60.," marks=",book.reward)
-			if hp>0 or hits!=(4 if n==40 else 5) or first_hit<30: return false
+			if hp>0 or hits!=(5 if n==1 else 4) or first_hit<30: return false
 			var interval=(frames-first_hit)/(60.*(hits-1))
 			if absf(interval-(.75 if n==40 else .90))>.034: return false
 			if book.reward!=2*n+16+(20 if n>=30 else 0): return false

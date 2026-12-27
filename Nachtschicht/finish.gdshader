@@ -9,6 +9,52 @@ instance uniform float element=0.;
 instance uniform vec3 resonance=vec3(0.);
 varying vec3 local;
 varying vec3 axis;
+
+vec2 camo_hash2(vec2 p) {
+	vec3 h = fract(p.xyx * vec3(.1031, .1030, .0973));
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.xx + h.yz) * h.zy);
+}
+
+// Exact hexagonal lattice SDF: returns vec3(edge_dist, cell_hash_x, cell_hash_y).
+vec3 camo_hex(vec2 p) {
+	const vec2 s = vec2(1.0, 1.7320508);
+	vec4 hC = floor(vec4(p, p - vec2(0.5, 1.0)) / s.xyxy) + 0.5;
+	vec4 h = vec4(p - hC.xy * s, p - (hC.zw + 0.5) * s);
+	vec4 res = dot(h.xy, h.xy) < dot(h.zw, h.zw) ? vec4(h.xy, hC.xy) : vec4(h.zw, hC.zw + 0.5);
+	vec2 a = abs(res.xy);
+	float d = max(dot(a, normalize(s)), a.x);
+	vec2 id = camo_hash2(res.zw);
+	return vec3(0.5 - d, id.x, id.y);
+}
+
+// 3x3 Voronoi crystal / Kintsugi fracture helper: returns vec4(edge_gap, f1_dist, cell_hash_x, cell_hash_y).
+vec4 camo_voronoi(vec2 uv) {
+	vec2 g = floor(uv);
+	vec2 f = fract(uv);
+	float d1 = 8.0;
+	float d2 = 8.0;
+	vec2 best_id = vec2(0.0);
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			vec2 rnd = camo_hash2(g + o);
+			vec2 r = o + 0.14 + 0.72 * rnd - f;
+			float d = dot(r, r);
+			if (d < d1) {
+				d2 = d1;
+				d1 = d;
+				best_id = rnd;
+			} else if (d < d2) {
+				d2 = d;
+			}
+		}
+	}
+	float s1 = sqrt(d1);
+	float s2 = sqrt(d2);
+	return vec4(s2 - s1, s1, best_id.x, best_id.y);
+}
+
 void vertex() {
 	local=VERTEX;
 	axis=NORMAL;
@@ -129,21 +175,298 @@ void fragment() {
 		SPECULAR=.09;
 		EMISSION=dye*.085+.01*light;
 	}
-	// Field finishes stay in object space and leave sights and controls clear.
-	if (camo>0. && grade==0. && (k<=5. || k==9.)) {
-		vec2 q=local.zy+local.x*vec2(.45,.7);
-		vec2 cell=floor(q*92.)/92.;
-		float pattern=texture(wear,cell*5.).r+.16*sin(47.*cell.x+93.*cell.y);
-		vec3 light_tone=camo<1.5 ? vec3(.52,.73,.8) : vec3(.83,.12,.028);
-		vec3 dark_tone=camo<1.5 ? vec3(.045,.15,.23) : vec3(.2,.028,.018);
-		vec3 paint=mix(dark_tone,light_tone,step(.57,pattern));
-		if (camo>2.5) {
-			float vein=abs(sin(q.x*70.+q.y*38.+4.*cloud+1.2*m));
-			paint=mix(vec3(.026,.034,.048),vec3(.98,.55,.09),smoothstep(.72,.79,vein));
-			METALLIC=.82;
-			ROUGHNESS=.29;
+	// High-detail anti-aliased procedural weapon camos (1..11) in triplanar object space.
+	// Sights, muzzles & controls (k==12) remain crisp matte black for authentic weapon framing.
+	if (camo > 0.5 && grade == 0. && (k <= 5. || k == 9.)) {
+		int cid = int(round(camo));
+		bool furniture = (k == 1. || k == 4.);
+		bool accent_metal = (k == 2.);
+		// Seamless undistorted triplanar surface coords across sides, top rail & receiver.
+		vec2 cp = p + vec2(local.x * 0.17, local.z * 0.11);
+		vec3 c_albedo = ALBEDO;
+		float c_metal = METALLIC;
+		float c_rough = ROUGHNESS;
+		float c_coat = CLEARCOAT;
+		float c_coat_r = CLEARCOAT_ROUGHNESS;
+		vec3 c_extra_emit = vec3(0.0);
+		float c_blend = furniture ? 0.78 : 0.96;
+
+		if (cid == 1) {
+			// GLETSCHER: crisp geometric alpine ice shards with frost clearcoat.
+			vec2 sp = cp * 16.0;
+			float a1 = sin(sp.x * 1.15 + sp.y * 0.72 + cloud * 1.4);
+			float a2 = sin(sp.x * -0.84 + sp.y * 1.38 + m * 1.6);
+			float a3 = sin(sp.x * 0.35 - sp.y * 1.85 + (cloud - m) * 1.2);
+			float aa1 = clamp(fwidth(a1) * 1.2, 0.015, 0.28);
+			float aa2 = clamp(fwidth(a2) * 1.2, 0.015, 0.28);
+			float aa3 = clamp(fwidth(a3) * 1.2, 0.015, 0.28);
+			float s1 = smoothstep(-aa1, aa1, a1 - 0.12);
+			float s2 = smoothstep(-aa2, aa2, a2 + 0.08);
+			float s3 = smoothstep(-aa3, aa3, a3 - 0.35);
+			vec3 c0 = vec3(0.028, 0.095, 0.175);
+			vec3 c1 = vec3(0.11, 0.31, 0.45);
+			vec3 c2 = vec3(0.42, 0.69, 0.82);
+			vec3 c3 = vec3(0.78, 0.90, 0.96);
+			c_albedo = mix(c0, c1, s1);
+			c_albedo = mix(c_albedo, c2, s2 * 0.85);
+			c_albedo = mix(c_albedo, c3, s3 * 0.72);
+			if (furniture) c_albedo *= 0.58;
+			c_metal = furniture ? 0.12 : mix(0.28, 0.54, s2);
+			c_rough = furniture ? 0.56 : mix(0.38, 0.20, s3);
+			c_coat = furniture ? 0.22 : 0.62;
+			c_extra_emit = vec3(0.22, 0.50, 0.68) * (rim * 0.16 + edge * 0.10);
+		} else if (cid == 2) {
+			// GLUT: dark volcanic basalt armor with sharp flowing magma veins.
+			vec2 vp = cp * 18.0;
+			vec2 wv = vec2(texture(wear, cp * 1.7).r, texture(wear, cp * 1.7 + 0.41).r) - 0.5;
+			vec4 vr = camo_voronoi(vp * 0.58 + wv * 1.15);
+			float aa = clamp(fwidth(vr.x) * 1.15, 0.006, 0.12);
+			float crack = 1.0 - smoothstep(0.035 - aa, 0.035 + aa, vr.x);
+			float heat_rim = exp(-vr.x * 11.0) * smoothstep(0.22, 0.72, vr.z + 0.28 * cloud);
+			vec3 basalt = vec3(0.042, 0.036, 0.040) * (0.78 + 0.44 * vr.w + 0.22 * grain);
+			vec3 crimson = vec3(0.56, 0.055, 0.025);
+			vec3 molten = vec3(1.0, 0.34, 0.035);
+			c_albedo = mix(basalt, crimson, heat_rim * 0.85);
+			c_albedo = mix(c_albedo, molten, crack * 0.92);
+			c_metal = furniture ? 0.08 : 0.42;
+			c_rough = furniture ? 0.64 : mix(0.46, 0.22, crack);
+			c_coat = crack * 0.55;
+			float pulse = 0.82 + 0.18 * sin(TIME * 2.2 + vr.z * 6.28);
+			c_extra_emit = (crimson * heat_rim * 0.48 + molten * crack * 1.25) * pulse * (furniture ? 0.45 : 1.0);
+		} else if (cid == 3) {
+			// GOLDADER (Prestige I): deep obsidian satin black with polished Kintsugi gold seams.
+			vec2 kp = cp * 15.0;
+			vec2 kw = vec2(texture(wear, cp * 1.45).r, texture(wear, cp * 1.45 + 0.37).r) - 0.5;
+			vec4 kv = camo_voronoi(kp * 0.62 + kw * 0.95);
+			float aa = clamp(fwidth(kv.x) * 1.2, 0.005, 0.10);
+			float seam = 1.0 - smoothstep(0.032 - aa, 0.032 + aa, kv.x);
+			float halo = exp(-kv.x * 16.0) * 0.35;
+			vec3 obs = vec3(0.024, 0.028, 0.036) * (0.85 + 0.25 * kv.w + 0.12 * grain);
+			vec3 gold_col = vec3(0.98, 0.73, 0.18);
+			c_albedo = mix(obs, gold_col, clamp(seam + halo * 0.35, 0.0, 1.0));
+			c_metal = mix(furniture ? 0.10 : 0.48, 0.96, seam);
+			c_rough = mix(furniture ? 0.62 : 0.34, 0.14, seam);
+			c_coat = mix(0.22, 0.82, seam);
+			c_extra_emit = gold_col * (seam * (0.28 + 0.42 * glint + 0.35 * softbox) + edge * 0.06);
+		} else if (cid == 4) {
+			// WÜSTEN-SPLITTER: crisp M90 geometric triangular splinter camo in arid Cerakote tones.
+			vec2 sp = cp * 15.5;
+			float d1 = fract(sp.x * 0.86 + sp.y * 0.50);
+			float d2 = fract(-sp.x * 0.62 + sp.y * 0.92 + 0.31);
+			float d3 = fract(sp.x * 0.24 - sp.y * 1.18 + 0.67);
+			float w1 = smoothstep(0.46 - clamp(fwidth(d1), 0.01, 0.12), 0.46 + clamp(fwidth(d1), 0.01, 0.12), d1);
+			float w2 = smoothstep(0.54 - clamp(fwidth(d2), 0.01, 0.12), 0.54 + clamp(fwidth(d2), 0.01, 0.12), d2);
+			float w3 = smoothstep(0.62 - clamp(fwidth(d3), 0.01, 0.12), 0.62 + clamp(fwidth(d3), 0.01, 0.12), d3);
+			vec3 sand = vec3(0.58, 0.49, 0.34);
+			vec3 coyote = vec3(0.37, 0.29, 0.19);
+			vec3 olive = vec3(0.21, 0.24, 0.16);
+			vec3 umber = vec3(0.095, 0.082, 0.068);
+			c_albedo = mix(sand, coyote, w1);
+			c_albedo = mix(c_albedo, olive, w2 * (1.0 - w1 * 0.35));
+			c_albedo = mix(c_albedo, umber, w3 * 0.85);
+			c_albedo *= (0.90 + 0.16 * grain + 0.08 * (cloud - 0.5));
+			c_metal = 0.06;
+			c_rough = furniture ? 0.74 : 0.62;
+			c_coat = 0.0;
+		} else if (cid == 5) {
+			// NACHT-KARBON: true 2x2 twill carbon fiber weave with glossy clearcoat resin.
+			vec2 cw = cp * 185.0;
+			float fw = length(fwidth(cw));
+			float fade = 1.0 - smoothstep(0.35, 1.35, fw);
+			vec2 ci = floor(cw);
+			vec2 cf = fract(cw);
+			float twill = step(2.0, mod(ci.x + ci.y, 4.0));
+			float strand = mix(
+				sin(cf.x * 3.14159) * (0.55 + 0.45 * sin(cf.y * 3.14159)),
+				sin(cf.y * 3.14159) * (0.55 + 0.45 * sin(cf.x * 3.14159)),
+				twill
+			);
+			float aniso = mix(0.45 + 0.55 * abs(ref.x), 0.45 + 0.55 * abs(ref.y), twill);
+			vec3 dark_f = vec3(0.022, 0.026, 0.034);
+			vec3 lite_f = vec3(0.115, 0.130, 0.155) * (0.75 + 0.55 * aniso);
+			c_albedo = mix(dark_f, lite_f, mix(0.38, strand, fade));
+			if (accent_metal) {
+				c_albedo = mix(c_albedo, vec3(0.16, 0.22, 0.27), 0.28);
+			}
+			c_metal = furniture ? 0.18 : 0.42;
+			c_rough = furniture ? 0.42 : mix(0.28, 0.16, strand * fade);
+			c_coat = furniture ? 0.35 : 0.88;
+			c_coat_r = 0.12;
+			c_extra_emit = vec3(0.22, 0.44, 0.56) * edge * 0.12;
+		} else if (cid == 6) {
+			// TOPOGRAPHIE: matte stealth black with razor-sharp smooth elevation contour rings.
+			vec2 tp = cp * 9.5;
+			float h_f = 0.42 * sin(tp.x * 1.15 + sin(tp.y * 0.92) * 1.1)
+				+ 0.34 * cos(tp.y * 1.28 - sin(tp.x * 0.85) * 0.95)
+				+ 0.24 * sin((tp.x + tp.y) * 0.78 + 1.1);
+			float lv = (h_f * 0.5 + 0.5) * 11.0;
+			float dist_l = abs(fract(lv) - 0.5);
+			float aa = clamp(fwidth(lv) * 1.15, 0.015, 0.22);
+			float line = 1.0 - smoothstep(0.075 - aa, 0.075 + aa, dist_l);
+			float major = step(2.5, mod(floor(lv + 0.5), 4.0));
+			vec3 bg_col = vec3(0.022, 0.027, 0.036) * (0.90 + 0.14 * grain);
+			vec3 minor_c = vec3(0.50, 0.62, 0.72);
+			vec3 major_c = vec3(0.96, 0.74, 0.24);
+			vec3 lcol = mix(minor_c, major_c, major);
+			c_albedo = mix(bg_col, lcol, line * (furniture ? 0.68 : 0.96));
+			c_metal = mix(0.14, 0.90, line);
+			c_rough = mix(0.68, 0.18, line);
+			c_coat = mix(0.08, 0.68, line);
+			c_extra_emit = lcol * line * (0.16 + 0.26 * softbox);
+		} else if (cid == 7) {
+			// BLUT-TIGER: razor-sharp flowing MW-style crimson & scarlet tiger stripes (zero blobs).
+			vec2 tp = cp * 24.0;
+			float flow = sin(tp.y * 0.55 + sin(tp.x * 0.35) * 1.4) * 1.35 + cos(tp.x * 0.42 - tp.y * 0.30) * 0.65;
+			float diag = tp.x * 1.05 + tp.y * 0.78 + flow;
+			float s1 = sin(diag * 1.65);
+			float s2 = sin(diag * 3.30 + sin(tp.y * 0.85) * 0.9 + 1.2);
+			float aa1 = clamp(fwidth(s1) * 1.15, 0.018, 0.22);
+			float aa2 = clamp(fwidth(s2) * 1.15, 0.018, 0.22);
+			float stripe_base = smoothstep(0.08 - aa1, 0.08 + aa1, s1);
+			float stripe_core = smoothstep(0.46 - aa2, 0.46 + aa2, s1 * 0.68 + s2 * 0.52);
+			float thin_slash = 1.0 - smoothstep(0.10 - aa2, 0.10 + aa2, abs(s2));
+			vec3 charcoal = vec3(0.022, 0.020, 0.026) * (0.90 + 0.14 * grain);
+			vec3 dark_red = vec3(0.48, 0.024, 0.032);
+			vec3 scarlet = vec3(0.92, 0.075, 0.055);
+			c_albedo = mix(charcoal, dark_red, stripe_base);
+			c_albedo = mix(c_albedo, scarlet, clamp(stripe_core * 0.90 + thin_slash * stripe_base * 0.45, 0.0, 1.0));
+			if (furniture) c_albedo *= 0.62;
+			c_metal = furniture ? 0.12 : mix(0.24, 0.58, stripe_base);
+			c_rough = furniture ? 0.58 : mix(0.44, 0.22, stripe_core);
+			c_coat = furniture ? 0.16 : 0.52;
+			c_extra_emit = scarlet * stripe_core * 0.15;
+		} else if (cid == 8) {
+			// ARKTIS-HEX: exact hexagonal armored plating with metallic bevels.
+			vec3 hx = camo_hex(cp * 36.0);
+			float aa = clamp(fwidth(hx.x) * 1.2, 0.006, 0.14);
+			float groove = 1.0 - smoothstep(0.055 - aa, 0.055 + aa, hx.x);
+			float bevel = smoothstep(0.055, 0.11, hx.x) * (1.0 - smoothstep(0.11, 0.19, hx.x));
+			vec3 tile_dark = vec3(0.085, 0.145, 0.215);
+			vec3 tile_mid = vec3(0.24, 0.36, 0.47);
+			vec3 tile_hi = vec3(0.66, 0.78, 0.87);
+			vec3 tile = mix(tile_dark, tile_mid, smoothstep(0.20, 0.70, hx.y));
+			tile = mix(tile, tile_hi, smoothstep(0.72, 0.94, hx.z));
+			vec3 seam_c = vec3(0.015, 0.042, 0.068);
+			c_albedo = mix(tile + vec3(0.12, 0.20, 0.26) * bevel, seam_c, groove);
+			if (furniture) c_albedo *= 0.58;
+			c_metal = mix(furniture ? 0.14 : 0.74, 0.25, groove);
+			c_rough = mix(furniture ? 0.54 : mix(0.36, 0.18, hx.y), 0.70, groove);
+			c_coat = (1.0 - groove) * (furniture ? 0.18 : 0.52);
+			c_extra_emit = vec3(0.14, 0.58, 0.72) * (bevel * 0.12 + groove * 0.05);
+		} else if (cid == 9) {
+			// STAHL-DAMAST: razor-sharp folded Damascus steel contour ripples (cobalt, ice-blue & crimson).
+			vec2 dp = cp * 16.0;
+			float warp_a = sin(dp.y * 0.72 + cos(dp.x * 0.55) * 1.35) * 1.9 + cos((dp.x - dp.y) * 0.48) * 1.2;
+			float phase = dp.x * 1.45 + dp.y * 0.65 + warp_a;
+			float ring1 = sin(phase * 3.1);
+			float ring2 = sin(phase * 6.2 + cos(dp.y * 1.1) * 0.8);
+			float aa_r = clamp(fwidth(ring1) * 1.15, 0.02, 0.24);
+			float band_c = smoothstep(-0.10 - aa_r, -0.10 + aa_r, ring1);
+			float band_hi = smoothstep(0.58 - aa_r, 0.58 + aa_r, ring1);
+			float vein_r = 1.0 - smoothstep(0.16 - aa_r, 0.16 + aa_r, abs(ring2 - 0.55));
+			vec3 deep_navy = vec3(0.018, 0.038, 0.115);
+			vec3 cobalt = vec3(0.045, 0.22, 0.58);
+			vec3 ice_blue = vec3(0.22, 0.66, 0.92);
+			vec3 crimson_v = vec3(0.92, 0.12, 0.15);
+			c_albedo = mix(deep_navy, cobalt, band_c);
+			c_albedo = mix(c_albedo, ice_blue, band_hi * 0.85);
+			c_albedo = mix(c_albedo, crimson_v, vein_r * (furniture ? 0.42 : 0.92));
+			if (furniture) c_albedo *= 0.55;
+			c_metal = furniture ? 0.22 : 0.92;
+			c_rough = furniture ? 0.48 : mix(0.26, 0.14, band_hi);
+			c_coat = furniture ? 0.25 : 0.76;
+			c_extra_emit = mix(cobalt, crimson_v, vein_r) * (0.14 + 0.28 * softbox) + ice_blue * band_hi * 0.14;
+		} else if (cid == 10) {
+			// GOLD (Mastery): brushed 24k engraved gold receiver & rails with jet-black carbon furniture.
+			if (furniture) {
+				vec2 chk = cp * 180.0;
+				float chk_f = 1.0 - smoothstep(0.35, 1.25, length(fwidth(chk)));
+				float grip_pat = sin(chk.x * 6.283) * sin(chk.y * 6.283) * chk_f;
+				c_albedo = vec3(0.016, 0.018, 0.023) * (0.90 + 0.22 * grip_pat + 0.08 * grain);
+				c_metal = 0.16;
+				c_rough = 0.54;
+				c_coat = 0.26;
+				c_extra_emit = vec3(0.95, 0.72, 0.18) * pow(edge, 3.0) * 0.14;
+			} else {
+				float scroll = abs(sin(cp.x * 36.0 + sin(cp.y * 26.0 + cos(cp.x * 14.0) * 1.4) * 1.8));
+				float aa_s = clamp(fwidth(scroll) * 1.2, 0.015, 0.22);
+				float etch = 1.0 - smoothstep(0.075 - aa_s, 0.075 + aa_s, scroll);
+				float brushed = texture(wear, cp * vec2(3.5, 92.0)).r;
+				vec3 gold_rich = vec3(0.96, 0.72, 0.17);
+				vec3 gold_hi = vec3(1.00, 0.87, 0.42);
+				vec3 gold_deep = vec3(0.46, 0.30, 0.045);
+				c_albedo = mix(gold_rich, gold_hi, 0.35 * brushed + 0.35 * edge);
+				c_albedo = mix(c_albedo, gold_deep, etch * 0.62);
+				c_metal = mix(0.97, 0.78, etch);
+				c_rough = mix(0.14 + 0.08 * (1.0 - brushed), 0.34, etch);
+				c_coat = 0.84;
+				c_coat_r = 0.09;
+				float g_spec = softbox * 0.95 + glint * 1.15 + strip * 0.65 + high * 0.35;
+				c_extra_emit = gold_rich * (0.15 * (1.0 - etch * 0.45) + g_spec * (0.44 - 0.16 * etch))
+					+ gold_hi * (rim * 0.24 + edge * 0.22);
+			}
+			c_blend = 0.98;
+		} else if (cid == 11) {
+			// DIAMANT (Class Mastery): fine encrusted pavé diamonds + 24k gold chrome/rails + jet-black furniture.
+			if (furniture) {
+				// Crisp deep jet-black satin tactical stock & grip (zero brown wash).
+				vec2 chk = cp * 185.0;
+				float chk_f = 1.0 - smoothstep(0.35, 1.25, length(fwidth(chk)));
+				float weave_g = sin(chk.x * 6.283) * sin(chk.y * 6.283) * chk_f;
+				c_albedo = vec3(0.016, 0.018, 0.024) * (0.90 + 0.22 * weave_g + 0.08 * grain);
+				c_metal = 0.20;
+				c_rough = 0.48;
+				c_coat = 0.32;
+				c_extra_emit = vec3(0.92, 0.76, 0.26) * pow(edge, 3.0) * 0.14;
+			} else if (accent_metal || k == 5.) {
+				// Mirror-polished 24k gold trim on rails, buffer tube, bolts & secondary steel!
+				vec3 gold_trim = vec3(0.98, 0.76, 0.22);
+				c_albedo = gold_trim * (0.92 + 0.16 * brush);
+				c_metal = 0.98;
+				c_rough = 0.12;
+				c_coat = 0.90;
+				c_coat_r = 0.07;
+				c_extra_emit = gold_trim * (0.20 + (softbox + glint * 1.25 + strip) * 0.48) + vec3(1.0, 0.92, 0.62) * (rim * 0.26 + edge * 0.24);
+			} else {
+				// Fine tight encrusted diamond pavé (108x scale) with bright platinum prongs & prismatic fire!
+				vec4 dv = camo_voronoi(cp * 108.0);
+				float aa_d = clamp(fwidth(dv.x) * 1.1, 0.010, 0.18);
+				float prong = 1.0 - smoothstep(0.048 - aa_d, 0.048 + aa_d, dv.x);
+				// Crisp faceted diamond table highlight + tilted pavilion facets.
+				float table_f = 1.0 - smoothstep(0.16, 0.34, dv.y);
+				vec2 tilt = (dv.zw - 0.5) * 1.45;
+				vec3 f_norm = normalize(NORMAL + vec3(tilt.x, tilt.y, 0.0) * 0.68);
+				vec3 f_ref = reflect(-VIEW, f_norm);
+				float sp1 = pow(max(0.0, dot(f_ref, normalize(vec3(-0.58, 0.70, 0.42)))), 14.0);
+				float sp2 = pow(max(0.0, dot(f_ref, normalize(vec3(0.76, 0.42, 0.50)))), 18.0);
+				float sp3 = pow(max(0.0, dot(f_ref, normalize(vec3(0.15, 0.88, -0.45)))), 12.0);
+				float twinkle = 0.68 + 0.32 * sin(TIME * 3.1 + dv.z * 42.0 + dv.w * 29.0);
+				float flash = (sp1 * 1.45 + sp2 * 1.55 + sp3 * 1.20) * twinkle;
+				// Prismatic rainbow dispersion on bright catching crystals.
+				float disp = fract(dv.z * 5.3 + dv.w * 3.1 + dot(f_ref, vec3(0.7, 0.5, 0.4)));
+				vec3 fire_col = 0.52 + 0.48 * cos(6.28318 * (disp + vec3(0.0, 0.33, 0.67)));
+				vec3 crystal = mix(vec3(0.74, 0.82, 0.90), vec3(0.98, 0.99, 1.00), clamp(0.28 + table_f * 0.55 + dv.z * 0.35, 0.0, 1.0));
+				vec3 platinum = vec3(0.64, 0.68, 0.74);
+				c_albedo = mix(crystal, platinum, prong * 0.55);
+				c_metal = mix(0.86, 0.96, prong);
+				c_rough = mix(0.06 + 0.06 * dv.w, 0.18, prong);
+				c_coat = 1.0;
+				c_coat_r = 0.03;
+				vec3 sparkle = vec3(1.0, 0.99, 1.0) * pow(clamp(flash, 0.0, 2.2), 1.35) * 1.35
+					+ fire_col * smoothstep(0.22, 0.95, flash) * 0.72;
+				c_extra_emit = (crystal * (0.24 + 0.14 * table_f) + sparkle * (1.0 - prong * 0.75))
+					+ vec3(0.85, 0.95, 1.0) * (rim * 0.28 + edge * 0.22);
+			}
+			c_blend = 0.98;
 		}
-		ALBEDO=mix(ALBEDO,paint*(.88+.20*grain),.8*smoothstep(.22,.31,pattern));
+
+		ALBEDO = mix(ALBEDO, c_albedo, c_blend);
+		METALLIC = mix(METALLIC, c_metal, c_blend);
+		ROUGHNESS = clamp(mix(ROUGHNESS, c_rough, c_blend), 0.06, 0.90);
+		CLEARCOAT = max(CLEARCOAT, c_coat * c_blend);
+		CLEARCOAT_ROUGHNESS = mix(CLEARCOAT_ROUGHNESS, c_coat_r, c_blend);
+		vec3 camo_lit = ALBEDO * 0.11 + (0.16 + METALLIC * 0.62 + CLEARCOAT * 0.24) * light * (1.0 - ROUGHNESS) * 0.72 + c_extra_emit;
+		EMISSION = mix(EMISSION, camo_lit, c_blend);
 	}
 	// Dark Matter / Cosmic Nebula Pack-a-Punch camo on weapon body and all attachments.
 	if (grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {

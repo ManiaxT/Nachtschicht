@@ -12,6 +12,25 @@ const SLOT_NAMES = {
 const MAX_LEVEL = 100
 const XP_LEVELS = [0, 100, 275, 525, 875, 1325, 1925, 2675, 3625, 4825]
 const GROUP_RANGES = [[0, 5], [5, 11], [11, 16], [16, 22], [22, 26], [26, 29], [29, 32]]
+const PAP_SKIN_NAMES = ["Ohne PaP-Skin", "Galaxy", "Energierisse"]
+const WEAPON_CAMO_IDS = [4, 5, 6, 7, 8, 9]
+const CAMO_GOLD = 10
+const CAMO_DIAMOND = 11
+
+const CAMOS = [
+	{"id":0,"name":"Standard","tier":"base","stat":"","goal":0,"unit":"","desc":"Werks-Finish dieser Waffe","colors":["2b323a","4b5762","c49b57"]},
+	{"id":1,"name":"Gletscher","tier":"career","stat":"career_1","goal":50,"unit":"Kills/Runde","desc":"Karriere: 50 Abschüsse in einer Partie","colors":["14354e","488db4","d8f1ff"]},
+	{"id":2,"name":"Glut","tier":"career","stat":"career_2","goal":1,"unit":"Boss","desc":"Karriere: Einen Boss besiegen","colors":["24191b","8e1d10","ff731d"]},
+	{"id":3,"name":"Goldader","tier":"career","stat":"career_3","goal":1,"unit":"Prestige","desc":"Karriere: Prestige I erreichen","colors":["161a22","383324","f5ba38"]},
+	{"id":4,"name":"Wüsten-Splitter","tier":"weapon","stat":"kills","goal":150,"unit":"Abschüsse","desc":"150 Abschüsse mit dieser Waffe","colors":["6e5e44","404630","b89d72"]},
+	{"id":5,"name":"Nacht-Karbon","tier":"weapon","stat":"kills","goal":400,"unit":"Abschüsse","desc":"400 Abschüsse mit dieser Waffe","colors":["161b22","2d3540","6cb8cc"]},
+	{"id":6,"name":"Topographie","tier":"weapon","stat":"head_kills","goal":150,"unit":"Kopfschüsse","desc":"150 Kopfschüsse mit dieser Waffe","colors":["141820","6e8294","efb340"]},
+	{"id":7,"name":"Blut-Tiger","tier":"weapon","stat":"head_kills","goal":500,"unit":"Kopfschüsse","desc":"500 Kopfschüsse mit dieser Waffe","colors":["1a181c","7a0c12","e6241f"]},
+	{"id":8,"name":"Arktis-Hex","tier":"weapon","stat":"pap_kills","goal":250,"unit":"PaP-Kills","desc":"250 Kills mit geschmiedeter Waffe","colors":["15283a","406680","c0e0f2"]},
+	{"id":9,"name":"Stahl-Damast","tier":"weapon","stat":"boss_kills","goal":10,"unit":"Boss-Kills","desc":"10 Boss-Kills mit dieser Waffe","colors":["0f224a","2f80c2","df282e"]},
+	{"id":10,"name":"Gold","tier":"mastery","stat":"gold","goal":6,"unit":"Tarnungen","desc":"Alle 6 Waffen-Tarnungen dieser Waffe","colors":["5e3d0a","eab32c","fff0a6"]},
+	{"id":11,"name":"Diamant","tier":"mastery","stat":"diamond","goal":1,"unit":"Gold-Waffen","desc":"Gold auf allen Waffen dieser Klasse","colors":["788a9e","e4f2ff","f5c64a"]}
+]
 
 const SPECS = [
 	# Pistolen (0..4)
@@ -98,7 +117,46 @@ static func kill_xp(kind: String, head: bool, boss: bool) -> int:
 	return (150 if boss else (40 if kind != "Infizierter" else 25)) + (15 if head else 0)
 
 static func empty_loadout() -> Dictionary:
-	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false}
+	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false, "pap_skin": 1, "camo": 0}
+
+static func empty_stats() -> Dictionary:
+	return {"kills": 0, "head_kills": 0, "pap_kills": 0, "boss_kills": 0}
+
+static func camo_by_id(cid: int) -> Dictionary:
+	return CAMOS[clampi(cid, 0, CAMOS.size() - 1)]
+
+static func weapon_stat(stats_map: Dictionary, id: int, key: String) -> int:
+	var row = stats_map.get(id, {})
+	return maxi(0, int(row.get(key, 0))) if row is Dictionary else 0
+
+static func camo_progress(id: int, cid: int, stats_map: Dictionary, career_book = null, all_unlocked: bool = false) -> Dictionary:
+	var c = camo_by_id(cid)
+	if cid == 0:
+		return {"unlocked": true, "cur": 1, "goal": 1, "text": "Immer verfügbar"}
+	if cid in [1, 2, 3]:
+		var ok = all_unlocked or (career_book != null and career_book.unlocked(cid))
+		return {"unlocked": ok, "cur": 1 if ok else 0, "goal": 1, "text": c.desc}
+	if cid == CAMO_GOLD:
+		var done = 0
+		for wcid in WEAPON_CAMO_IDS:
+			var wc = camo_by_id(wcid)
+			if all_unlocked or weapon_stat(stats_map, id, wc.stat) >= wc.goal:
+				done += 1
+		var goal = WEAPON_CAMO_IDS.size()
+		return {"unlocked": all_unlocked or done >= goal, "cur": goal if all_unlocked else done, "goal": goal, "text": "%d / %d Waffen-Tarnungen" % [goal if all_unlocked else done, goal]}
+	if cid == CAMO_DIAMOND:
+		var gids = group_ids(gun_group(id))
+		var gold_done = 0
+		for wid in gids:
+			if all_unlocked or camo_progress(wid, CAMO_GOLD, stats_map, career_book, false).unlocked:
+				gold_done += 1
+		var ggoal = gids.size()
+		return {"unlocked": all_unlocked or gold_done >= ggoal, "cur": ggoal if all_unlocked else gold_done, "goal": ggoal, "text": "%d / %d Gold in Waffenklasse" % [ggoal if all_unlocked else gold_done, ggoal]}
+	var cur = weapon_stat(stats_map, id, c.stat)
+	var goal = int(c.goal)
+	var ok = all_unlocked or cur >= goal
+	var shown = goal if all_unlocked else mini(cur, goal)
+	return {"unlocked": ok, "cur": shown, "goal": goal, "text": "%d / %d %s" % [shown, goal, c.unit]}
 
 static func _neutral_mods() -> Dictionary:
 	return {
@@ -377,7 +435,14 @@ static func option_by_id(id: int, slot: String, opt_id: int) -> Dictionary:
 static func normalized_loadout(id: int, raw: Dictionary, max_lvl: int = MAX_LEVEL) -> Dictionary:
 	var clean = empty_loadout()
 	if not (raw is Dictionary): return clean
-	clean.fracture = raw.get("fracture", false) is bool and raw.get("fracture", false)
+	if raw.has("pap_skin") and (raw.get("pap_skin") is int or raw.get("pap_skin") is float):
+		clean.pap_skin = clampi(int(raw.get("pap_skin")), 0, 2)
+		clean.fracture = clean.pap_skin == 2
+	else:
+		clean.fracture = raw.get("fracture", false) is bool and raw.get("fracture", false)
+		clean.pap_skin = 2 if clean.fracture else 1
+	if raw.has("camo") and (raw.get("camo") is int or raw.get("camo") is float):
+		clean.camo = clampi(int(raw.get("camo")), 0, CAMOS.size() - 1)
 	for slot in SLOTS:
 		var chosen = raw.get(slot, 0)
 		if chosen is int or chosen is float:
@@ -455,9 +520,10 @@ static func stat_bars(base_gun: Dictionary, atts: Dictionary, class_bonus=1.) ->
 		{"name": "MAGAZIN", "base": clampf(b_mag / 85.0, 0.08, 1.0), "cur": clampf(c_mag / 85.0, 0.08, 1.0), "text": "%d · %.1fs" % [int(c_mag), c_rel]}
 	]
 
-static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dictionary):
+static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dictionary, stats_map: Dictionary = {}):
 	var out_xp = {}
 	var out_load = {}
+	var out_stats = {}
 	for k in xp_map:
 		var id = int(k)
 		if id >= 0 and id < SPECS.size() and int(xp_map[k]) > 0:
@@ -466,14 +532,27 @@ static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dicti
 		var id = int(k)
 		if id >= 0 and id < SPECS.size():
 			var clean = normalized_loadout(id, loadouts_map[k], level_for_xp(int(xp_map.get(id, 0))))
-			if equipped_count(clean) > 0 or clean.fracture:
+			if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0:
 				out_load[str(id)] = clean
+	for k in stats_map:
+		var id = int(k)
+		if id >= 0 and id < SPECS.size() and stats_map[k] is Dictionary:
+			var row = {}
+			var total = 0
+			for sk in ["kills", "head_kills", "pap_kills", "boss_kills"]:
+				var v = maxi(0, int(stats_map[k].get(sk, 0)))
+				row[sk] = v
+				total += v
+			if total > 0:
+				out_stats[str(id)] = row
 	config.set_value("waffen", "xp", out_xp)
 	config.set_value("waffen", "aufsaetze", out_load)
+	config.set_value("waffen", "statistik", out_stats)
 
 static func restore_from(config: ConfigFile) -> Dictionary:
 	var xp_out = {}
 	var load_out = {}
+	var stats_out = {}
 	var raw_xp = config.get_value("waffen", "xp", {})
 	if raw_xp is Dictionary:
 		for k in raw_xp:
@@ -487,6 +566,19 @@ static func restore_from(config: ConfigFile) -> Dictionary:
 			var id = int(k)
 			if id >= 0 and id < SPECS.size():
 				var clean = normalized_loadout(id, raw_load[k], level_for_xp(int(xp_out.get(id, 0))))
-				if equipped_count(clean) > 0 or clean.fracture:
+				if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0:
 					load_out[id] = clean
-	return {"xp": xp_out, "loadouts": load_out}
+	var raw_stats = config.get_value("waffen", "statistik", {})
+	if raw_stats is Dictionary:
+		for k in raw_stats:
+			var id = int(k)
+			if id >= 0 and id < SPECS.size() and raw_stats[k] is Dictionary:
+				var row = empty_stats()
+				var total = 0
+				for sk in ["kills", "head_kills", "pap_kills", "boss_kills"]:
+					var v = maxi(0, int(raw_stats[k].get(sk, 0)))
+					row[sk] = v
+					total += v
+				if total > 0:
+					stats_out[id] = row
+	return {"xp": xp_out, "loadouts": load_out, "stats": stats_out}

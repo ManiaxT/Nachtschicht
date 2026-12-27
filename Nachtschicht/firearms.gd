@@ -591,7 +591,9 @@ static func model(parent,g,display=false,fabric="605f49"):
 		metal.append(stock)
 		# Shorten the shoulder end in first person so it clears the camera when aiming.
 		if not display and not spec.bullpup and spec.style!="aa12": stock.scale.z=.82
-	if g.camo>0 and g.level==0:
+	var pap_skin=int(g.atts.get("pap_skin",2 if g.atts.get("fracture",false) else 1))
+	var show_pap=g.level>0 and pap_skin>0
+	if g.camo>0 and not show_pap:
 		for piece in metal:
 			if piece: piece.set_instance_shader_parameter("camo",float(g.camo))
 	if g.level>0:
@@ -599,10 +601,11 @@ static func model(parent,g,display=false,fabric="605f49"):
 		var color=Color(R.TINT[g.infusion]).srgb_to_linear()
 		for piece in metal:
 			if not piece: continue
-			piece.set_instance_shader_parameter("grade",float(g.level)/R.FORGE_MAX)
-			piece.set_instance_shader_parameter("fracture",float(g.atts.fracture))
-			piece.set_instance_shader_parameter("element",float(g.infusion))
 			piece.set_instance_shader_parameter("resonance",Vector3(color.r,color.g,color.b))
+			if show_pap:
+				piece.set_instance_shader_parameter("grade",float(g.level)/R.FORGE_MAX)
+				piece.set_instance_shader_parameter("fracture",1.0 if pap_skin==2 else 0.0)
+				piece.set_instance_shader_parameter("element",float(g.infusion))
 	if display: return root
 	var ub_id=int(atts.get("underbarrel",0))
 	firing_hand(root,g,true,fabric)

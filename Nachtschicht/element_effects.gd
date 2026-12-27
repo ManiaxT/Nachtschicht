@@ -7,7 +7,7 @@ static var fire_mesh
 const BURN_TIME=1.8
 const FROST_BONUS=1.15
 
-static func tick(z,dt,coop=null):
+static func tick(z,dt,coop=null,game=null):
 	# A card can refresh its own burn without extending the forge damage.
 	if z.ember>0. or z.fire>0.:
 		var forged=minf(dt,z.ember)*z.burn_dps
@@ -15,6 +15,8 @@ static func tick(z,dt,coop=null):
 		if coop:
 			coop.damage_done(z.get("fire_owner",z.get("attacker",0)),z.hp,z.hp-forged)
 			coop.damage_done(z.get("card_owner",z.get("attacker",0)),z.hp-forged,z.hp-forged-card)
+		elif game:
+			game.add_run_damage(z.hp,z.hp-forged-card)
 		z.hp-=forged+card
 		z.ember=maxf(0.,z.ember-dt)
 		z.fire=maxf(0.,z.fire-dt)
@@ -172,7 +174,9 @@ static func discharge(game,g,z,gear=null):
 			distance=d
 		if nearest==null: break
 		visited.append(nearest)
-		nearest.hp-=per_shot*.95*pow(.82,hop)*(gear.career if gear else game.career).power(2)
+		var dmg=per_shot*.95*pow(.82,hop)*(gear.career if gear else game.career).power(2)
+		if not game.coop.playing: game.add_run_damage(nearest.hp,nearest.hp-dmg)
+		nearest.hp-=dmg
 		nearest.hurt=.16
 		nearest.last_gun=g.id
 		nearest.last_head=false
@@ -195,6 +199,7 @@ static func repel(game,g,z,dir,gear=null):
 			other.wind=0.
 			other.delay=maxf(other.delay,.55)
 		if other!=z:
+			if not game.coop.playing: game.add_run_damage(other.hp,other.hp-impact)
 			other.hp-=impact
 			other.hurt=.16
 			other.last_gun=g.id

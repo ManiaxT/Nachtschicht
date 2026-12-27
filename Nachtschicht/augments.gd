@@ -5,12 +5,12 @@ extends RefCounted
 enum { COMMON, RARE, EPIC, LEGENDARY }
 const NAMES=["Gewöhnlich","Selten","Episch","Legendär"]
 const COLORS=["c1cdd8","59c1ff","d49aff","ffc65b"]
-const WEAPON_DAMAGE=[0,10,20,35]
+const WEAPON_DAMAGE=[0,8,16,28]
 enum { HEAD_AMMO, EXECUTE, RUPTURE, WAVE_AMMO, DASH_AMMO, KILL_AMMO,
 	HEAD_HEAL, PULSE_HEAL, WAVE_SHIELD, KILL_DASH, DASH_HEAL, DASH_SHIELD,
 	KNIFE_HEAL, KNIFE_SLOW, KNIFE_BLAST, PULSE_SLOW, RESONANCE, PULSE_DAMAGE }
 const EFFECTS=[
-	"Kopf-Kill gibt 2 Schuss Reserve","+25 % Schaden unter 35 % Ziel-LP","Kopf-Kill verursacht 50 Schaden in 4 m",
+	"Kopf-Kill gibt 2 Schuss Reserve","+20 % Schaden unter 35 % Ziel-LP","Kopf-Kill verursacht 50 Schaden in 4 m",
 	"Rundenstart gibt 10 % Reserve","Dash gibt 3 Schuss Reserve","Jeder Kill gibt 1 Schuss Reserve",
 	"Kopf-Kill heilt 2 LP","Schockwelle heilt 8 LP (max. 20)","3 s Schutz zum Rundenstart",
 	"Kill verkürzt Dash-Pause um 0,15 s","Dash heilt 3 LP (max. 8)","Dash schützt 0,6 s, dann 1 s Sperre",

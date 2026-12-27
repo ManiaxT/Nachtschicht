@@ -22,7 +22,20 @@ var index=0
 var last_played={}
 const RATE=44100
 const EXACT_PITCH_SFX=["hit","headshot","kill","buy","bottle","forge","reward","level_up","start","power","ui_deny","box_tick"]
-const DEBOUNCE_MS={"hit":42,"headshot":45,"kill":48,"step":90,"case_wood":90,"case_metal":90,"case_stone":90,"case_soft":90}
+const DEBOUNCE_MS={
+	"hit":42, "headshot":45, "kill":48, "step":90,
+	"case_wood":90, "case_metal":90, "case_stone":90, "case_soft":90,
+	"hull_wood":90, "hull_metal":90, "hull_stone":90, "hull_soft":90
+}
+const WEAPON_SAMPLES=[
+	"pistol","revolver","pistol_sup","smg","smg_sup",
+	"shotgun","shotgun_auto","shotgun_sup","ar","ar_ak","ar_sup",
+	"sniper","dmr","sniper_sup","lmg","lmg_sup",
+	"mag_out","mag_in","rack","rifle_out","rifle_in","bolt","pump","shell_in",
+	"case_wood","case_metal","case_stone","case_soft",
+	"hull_wood","hull_metal","hull_stone","hull_soft"
+]
+const SPECIAL_REPORTS={"railgun":"sniper","needler":"smg_sup","flak":"shotgun"}
 
 static func _sat(x:float, drive:float=1.35) -> float:
 	return tanh(x*drive)/tanh(drive)
@@ -36,29 +49,21 @@ static func _dur(kind:String) -> float:
 		"ping": return .27
 		"ui_deny": return 0.24
 		"draw": return 0.22
-		"case_wood","case_metal","case_stone","case_soft": return .19
 		"step": return 0.16
 		"pap_pistol_sup","pap_smg_sup": return 0.28
 		"pap_smg": return 0.30
 		"pap_pistol": return 0.36
 		"pap_ar_sup","pap_lmg_sup": return 0.36
-		"pap_ar": return 0.48
-		"pap_lmg","pap_shotgun_sup","pap_needler": return 0.54
-		"pap_flak": return 0.60
+		"pap_ar","pap_ar_ak": return 0.48
+		"pap_lmg","pap_shotgun_sup","pap_shotgun_auto","pap_needler": return 0.54
+		"pap_revolver": return 0.59
+		"pap_flak","pap_dmr": return 0.60
 		"pap_shotgun": return 0.76
 		"pap_sniper_sup","pap_railgun": return 0.68
 		"pap_sniper": return 1.05
-		"pistol_sup","smg_sup": return 0.22
-		"smg": return 0.24
-		"pistol": return 0.30
-		"ar_sup","lmg_sup": return 0.30
-		"ar": return 0.42
-		"ar_ak","lmg","shotgun_sup","needler": return 0.46
-		"shotgun_auto","dmr","flak": return 0.50
-		"revolver","sniper_sup","railgun": return 0.62
-		"shotgun": return 0.68
-		"sniper": return 0.96
-		"mag_out","mag_in","rack","shell_in": return 0.24
+		"needler": return .46
+		"flak": return .50
+		"railgun": return .62
 		"level_up": return 0.68
 		"buy": return 0.44
 		"bottle": return 0.88
@@ -88,27 +93,24 @@ func _ready():
 		var s=AudioStreamPlayer.new()
 		add_child(s)
 		sources.append(s)
+	for kind in WEAPON_SAMPLES:
+		var path="res://weapon_audio/"+kind+".wav"
+		# Direct project launches can run before the editor has imported the WAVs.
+		bank[kind]=AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else load(path)
+	bank["bang"]=bank["ar"]
 	var kinds=[
-		"bang","pistol","revolver","pistol_sup",
-		"smg","smg_sup",
-		"shotgun","shotgun_auto","shotgun_sup",
-		"ar","ar_ak","ar_sup",
-		"sniper","dmr","sniper_sup",
-		"lmg","lmg_sup",
 		"railgun","needler","flak",
-		"pap_pistol","pap_pistol_sup","pap_smg","pap_smg_sup",
-		"pap_shotgun","pap_shotgun_sup","pap_ar","pap_ar_sup",
-		"pap_sniper","pap_sniper_sup","pap_lmg","pap_lmg_sup",
+		"pap_pistol","pap_revolver","pap_pistol_sup","pap_smg","pap_smg_sup",
+		"pap_shotgun","pap_shotgun_auto","pap_shotgun_sup","pap_ar","pap_ar_ak","pap_ar_sup",
+		"pap_sniper","pap_dmr","pap_sniper_sup","pap_lmg","pap_lmg_sup",
 		"pap_railgun","pap_needler","pap_flak",
 		"hit","headshot","kill",
 		"start","pain","buy","bottle","reward","level_up","power",
-		"mag_out","mag_in","rack","shell_in","knife","roar","step","groan","impact","slide",
-		"case_wood","case_metal","case_stone","case_soft",
+		"knife","roar","step","groan","impact","slide",
 		"draw","box_tick","ui_deny","hatch","dash","pulse","forge","ping"
 	]
 	for kind in kinds:
 		bank[kind]=_synth(kind)
-	if not bank.has("bang"): bank["bang"]=bank["ar"]
 
 func _synth(kind:String) -> AudioStreamWAV:
 	var w=AudioStreamWAV.new()
@@ -128,7 +130,12 @@ func _synth(kind:String) -> AudioStreamWAV:
 	var rng=RandomNumberGenerator.new()
 	rng.seed=kind.hash()
 	var fade_len=maxf(120.0,RATE*0.008)
-	var eff="ar" if kind=="bang" else kind
+	# Keep the energy effect on top of a physical report, pre-mixed once at startup.
+	var base=kind.trim_prefix("pap_")
+	var report=SPECIAL_REPORTS.get(base,base)
+	var sample=PackedByteArray()
+	if bank.has(report):
+		sample=bank[report].data
 	for i in count:
 		var t=float(i)/RATE
 		var n=rng.randf_range(-1.0,1.0)
@@ -137,138 +144,7 @@ func _synth(kind:String) -> AudioStreamWAV:
 		hp_prev=0.88*(hp_prev+n-hp_in)
 		hp_in=n
 		var v=0.0
-		match eff:
-			# --- PISTOLS ---
-			"pistol":
-				phase1+=TAU*(lerpf(255.0,84.0,1.0-exp(-t*48.0)))/RATE
-				phase2+=TAU*1920.0/RATE
-				var crack=(hp_prev*0.85+n*0.45)*exp(-t*58.0)
-				var body=sin(phase1)*0.68*exp(-t*28.0)+lp1*0.65*exp(-t*22.0)
-				var slide_clk=(hp_prev*0.42+sin(phase2)*0.18)*exp(-absf(t-0.044)*240.0)
-				var tail=lp1*0.26*exp(-absf(t-0.075)*28.0)
-				v=_sat(crack+body+slide_clk+tail,1.55)
-			"revolver":
-				phase1+=TAU*(lerpf(165.0,48.0,1.0-exp(-t*26.0)))/RATE
-				phase2+=TAU*1380.0/RATE
-				var crack=(n*0.85+hp_prev*0.65)*exp(-t*26.0)
-				var boom=(sin(phase1)*0.95+lp2*1.15)*exp(-t*12.0)
-				var ring=sin(phase2)*0.16*exp(-t*22.0)
-				var echo=lp1*0.38*exp(-absf(t-0.14)*13.0)+lp2*0.25*exp(-absf(t-0.27)*9.0)
-				v=_sat(crack+boom+ring+echo,1.75)
-			"pistol_sup":
-				phase1+=TAU*(lerpf(210.0,78.0,1.0-exp(-t*55.0)))/RATE
-				phase2+=TAU*2450.0/RATE
-				var thwip=lp1*0.82*exp(-t*42.0)+sin(phase1)*0.48*exp(-t*44.0)
-				var air=n*0.18*exp(-t*65.0)
-				var clack=(hp_prev*0.52+sin(phase2)*0.22)*exp(-absf(t-0.040)*280.0)
-				v=_sat(thwip+air+clack,1.25)*0.82
-			# --- SMGs ---
-			"smg":
-				phase1+=TAU*(lerpf(320.0,118.0,1.0-exp(-t*68.0)))/RATE
-				phase2+=TAU*2850.0/RATE
-				var snap=(hp_prev*0.95+n*0.52)*exp(-t*70.0)
-				var pop=sin(phase1)*0.56*exp(-t*38.0)+lp1*0.52*exp(-t*34.0)
-				var bolt=(hp_prev*0.48+sin(phase2)*0.16)*exp(-absf(t-0.026)*260.0)
-				var tail=lp1*0.18*exp(-absf(t-0.058)*40.0)
-				v=_sat(snap+pop+bolt+tail,1.45)*0.92
-			"smg_sup":
-				phase1+=TAU*(lerpf(235.0,96.0,1.0-exp(-t*72.0)))/RATE
-				phase2+=TAU*3100.0/RATE
-				var phut=lp1*0.74*exp(-t*52.0)+sin(phase1)*0.34*exp(-t*58.0)
-				var zip=(hp_prev*0.55+sin(phase2)*0.20)*exp(-absf(t-0.021)*320.0)
-				v=_sat(phut+zip,1.2)*0.76
-			# --- SHOTGUNS ---
-			"shotgun":
-				phase1+=TAU*(lerpf(128.0,36.0,1.0-exp(-t*18.0)))/RATE
-				phase2+=TAU*1680.0/RATE
-				var blast=(n*0.88+hp_prev*0.52)*exp(-t*18.0)
-				var cannon=(sin(phase1)*1.08+lp2*1.45)*exp(-t*8.5)
-				var echo=lp1*0.44*exp(-absf(t-0.14)*13.0)
-				# Iconic pump-action chik-chak rack!
-				var rack1=(hp_prev*0.72+sin(phase2)*0.28)*exp(-absf(t-0.31)*95.0)
-				var rack2=(n*0.45+hp_prev*0.62+sin(phase2*0.84)*0.30)*exp(-absf(t-0.44)*110.0)
-				v=_sat(blast+cannon+echo+rack1+rack2,1.9)
-			"shotgun_auto":
-				phase1+=TAU*(lerpf(138.0,42.0,1.0-exp(-t*22.0)))/RATE
-				phase2+=TAU*1420.0/RATE
-				var blast=(n*0.86+hp_prev*0.58)*exp(-t*20.0)
-				var cannon=(sin(phase1)*0.96+lp2*1.25)*exp(-t*10.5)
-				var bolt=(hp_prev*0.46+sin(phase2)*0.18)*exp(-absf(t-0.068)*150.0)
-				var echo=lp1*0.36*exp(-absf(t-0.12)*16.0)
-				v=_sat(blast+cannon+bolt+echo,1.8)
-			"shotgun_sup":
-				phase1+=TAU*(lerpf(110.0,36.0,1.0-exp(-t*20.0)))/RATE
-				var thump=(sin(phase1)*0.98+lp2*1.38)*exp(-t*14.0)
-				var hiss=lp1*0.46*exp(-t*20.0)+n*0.14*exp(-t*32.0)
-				var clack=hp_prev*0.34*exp(-absf(t-0.10)*180.0)
-				v=_sat(thump+hiss+clack,1.55)*0.88
-			# --- ASSAULT RIFLES (STURMGEWEHRE) ---
-			"ar":
-				# Punchy 5.56 CoD rifle: distinctly fuller & meatier than SMGs!
-				phase1+=TAU*(lerpf(192.0,62.0,1.0-exp(-t*34.0)))/RATE
-				phase2+=TAU*2280.0/RATE
-				var whip=(n*0.92+hp_prev*0.76)*exp(-t*44.0)
-				var punch=(sin(phase1)*0.86+lp1*0.88+lp2*0.62)*exp(-t*19.0)
-				var bcg=(hp_prev*0.44+sin(phase2)*0.15)*exp(-absf(t-0.046)*195.0)
-				var room=lp1*0.36*exp(-absf(t-0.095)*20.0)+lp2*0.20*exp(-absf(t-0.18)*13.0)
-				v=_sat(whip+punch+bcg+room,1.65)
-			"ar_ak":
-				# Throaty heavy 7.62 bark (AK-47 / SCAR-H)
-				phase1+=TAU*(lerpf(154.0,50.0,1.0-exp(-t*26.0)))/RATE
-				phase2+=TAU*1750.0/RATE
-				var bark=(n*0.88+hp_prev*0.64)*exp(-t*32.0)
-				var chest=(sin(phase1)*0.96+lp1*1.05+lp2*0.88)*exp(-t*15.0)
-				var carrier=(hp_prev*0.58+sin(phase2)*0.24)*exp(-absf(t-0.052)*175.0)
-				var room=lp1*0.42*exp(-absf(t-0.115)*17.0)
-				v=_sat(bark+chest+carrier+room,1.8)
-			"ar_sup":
-				# Iconic tactical CoD suppressed rifle: low thwup + bolt clack + hush tail
-				phase1+=TAU*(lerpf(168.0,62.0,1.0-exp(-t*40.0)))/RATE
-				phase2+=TAU*2560.0/RATE
-				var thwup=(lp1*0.92+lp2*0.55+sin(phase1)*0.62)*exp(-t*30.0)
-				var hiss=n*0.16*exp(-t*48.0)
-				var clack=(hp_prev*0.54+sin(phase2)*0.24)*exp(-absf(t-0.046)*220.0)
-				v=_sat(thwup+hiss+clack,1.35)*0.84
-			# --- SNIPERS & DMR ---
-			"sniper":
-				# Punchy, clean heavy bolt-action crack + full sub-cannon boom & smooth desert tail (full volume, zero harsh clipping)
-				phase1+=TAU*(lerpf(136.0,38.0,1.0-exp(-t*18.0)))/RATE
-				phase2+=TAU*960.0/RATE
-				var crack=(lp1*0.92+hp_prev*0.48)*exp(-t*34.0)+n*0.22*exp(-t*65.0)
-				var boom=(sin(phase1)*1.08+lp1*0.85+lp2*1.28)*exp(-t*9.5)
-				var tail=(lp2*0.52+lp1*0.22)*exp(-t*3.8)*smoothstep(0.02,0.14,t)
-				var ring=sin(phase2)*0.11*exp(-t*26.0)
-				v=_sat(crack+boom+tail+ring,1.50)*0.98
-			"dmr":
-				phase1+=TAU*(lerpf(164.0,50.0,1.0-exp(-t*28.0)))/RATE
-				phase2+=TAU*1720.0/RATE
-				var crack=(lp1*0.90+hp_prev*0.52)*exp(-t*40.0)+n*0.20*exp(-t*70.0)
-				var body=(sin(phase1)*0.96+lp1*0.78+lp2*0.95)*exp(-t*14.5)
-				var tail=(lp2*0.36+lp1*0.14)*exp(-t*6.5)*smoothstep(0.015,0.09,t)
-				v=_sat(crack+body+tail,1.48)*0.96
-			"sniper_sup":
-				phase1+=TAU*(lerpf(120.0,38.0,1.0-exp(-t*22.0)))/RATE
-				phase2+=TAU*1680.0/RATE
-				var thump=(sin(phase1)*0.92+lp2*1.25)*exp(-t*15.5)
-				var whisper=lp1*0.46*exp(-t*13.0)*smoothstep(0.0,0.025,t)
-				var bolt=(hp_prev*0.42+sin(phase2)*0.18)*exp(-absf(t-0.068)*210.0)
-				v=_sat(thump+whisper+bolt,1.38)*0.86
-			# --- LMGs ---
-			"lmg":
-				phase1+=TAU*(lerpf(142.0,46.0,1.0-exp(-t*28.0)))/RATE
-				phase2+=TAU*3450.0/RATE
-				var thud=(sin(phase1)*0.92+lp1*1.12+lp2*0.92)*exp(-t*18.0)
-				var crack=(n*0.78+hp_prev*0.60)*exp(-t*36.0)
-				var bolt=(hp_prev*0.56+sin(phase2*0.6)*0.22)*exp(-absf(t-0.032)*210.0)
-				var chain=sin(phase2)*0.18*exp(-absf(t-0.062)*190.0)+hp_prev*0.28*exp(-absf(t-0.072)*240.0)
-				v=_sat(thud+crack+bolt+chain,1.75)
-			"lmg_sup":
-				phase1+=TAU*(lerpf(132.0,48.0,1.0-exp(-t*34.0)))/RATE
-				phase2+=TAU*3350.0/RATE
-				var chug=(sin(phase1)*0.76+lp2*1.15)*exp(-t*26.0)
-				var bolt=hp_prev*0.46*exp(-absf(t-0.030)*230.0)
-				var chain=sin(phase2)*0.14*exp(-absf(t-0.056)*230.0)
-				v=_sat(chug+bolt+chain,1.35)*0.84
+		match kind:
 			# --- SPECIALS ---
 			"railgun":
 				phase1+=TAU*(lerpf(2100.0,68.0,1.0-exp(-t*16.0)))/RATE
@@ -291,7 +167,7 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var burst=hp_prev*0.42*exp(-absf(t-0.16)*28.0)
 				v=_sat(thoomp+canister+burst,1.85)
 			# --- PACK-A-PUNCH WEAPON SOUNDS (classic booming Treyarch plasma-cannon character) ---
-			"pap_pistol":
+			"pap_pistol","pap_revolver":
 				phase1+=TAU*(lerpf(210.0,62.0,1.0-exp(-t*32.0)))/RATE
 				phase2+=TAU*(lerpf(740.0,185.0,1.0-exp(-t*18.0)))/RATE
 				var body=(sin(phase1)*0.95+lp1*0.82+lp2*0.65)*exp(-t*20.0)
@@ -319,15 +195,13 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var pulse=(sin(phase2)*0.28)*exp(-t*30.0)
 				var bolt=lp1*0.22*exp(-absf(t-0.022)*280.0)
 				v=_sat(phut+pulse+bolt,1.3)*0.80
-			"pap_shotgun":
+			"pap_shotgun","pap_shotgun_auto":
 				phase1+=TAU*(lerpf(118.0,32.0,1.0-exp(-t*15.0)))/RATE
 				phase2+=TAU*(lerpf(540.0,110.0,1.0-exp(-t*11.0)))/RATE
 				var cannon=(sin(phase1)*1.24+lp2*1.55)*exp(-t*7.8)
 				var wave=(sin(phase2)*0.52+sin(phase2*1.498)*0.24)*exp(-t*9.5)
 				var blast=(lp1*0.92+n*0.32)*exp(-t*16.0)
-				var rack1=(lp1*0.48+sin(TAU*680.0*t)*0.22)*exp(-absf(t-0.34)*95.0)
-				var rack2=(lp1*0.56+sin(TAU*520.0*t)*0.24)*exp(-absf(t-0.47)*105.0)
-				v=_sat(cannon+wave+blast+rack1+rack2,1.95)
+				v=_sat(cannon+wave+blast,1.95)
 			"pap_shotgun_sup":
 				phase1+=TAU*(lerpf(104.0,32.0,1.0-exp(-t*16.0)))/RATE
 				phase2+=TAU*(lerpf(420.0,98.0,1.0-exp(-t*14.0)))/RATE
@@ -335,7 +209,7 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var hum=(sin(phase2)*0.34+sin(phase2*0.5)*0.24)*exp(-t*12.5)
 				var air=lp1*0.38*exp(-t*22.0)
 				v=_sat(thoomp+hum+air,1.6)*0.90
-			"pap_ar":
+			"pap_ar","pap_ar_ak":
 				# Deep iconic CoD PaP rifle: booming low-mid cannon + warm resonant energy roar!
 				phase1+=TAU*(lerpf(162.0,48.0,1.0-exp(-t*24.0)))/RATE
 				phase2+=TAU*(lerpf(680.0,155.0,1.0-exp(-t*14.0)))/RATE
@@ -351,7 +225,7 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var energy=(sin(phase2)*0.30+sin(phase2*0.5)*0.18)*exp(-t*19.0)
 				var clack=lp1*0.28*exp(-absf(t-0.048)*195.0)
 				v=_sat(thwup+energy+clack,1.45)*0.86
-			"pap_sniper":
+			"pap_sniper","pap_dmr":
 				phase1+=TAU*(lerpf(126.0,32.0,1.0-exp(-t*15.0)))/RATE
 				phase2+=TAU*(lerpf(540.0,108.0,1.0-exp(-t*10.5)))/RATE
 				var boom=(sin(phase1)*1.16+lp2*1.42)*exp(-t*8.2)
@@ -477,13 +351,6 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=_sat(b1+b2,1.5)*0.72
 			"box_tick":
 				v=_sat((hp_prev*0.58+sin(TAU*1120.0*t)*0.36)*exp(-t*85.0),1.3)*0.68
-			"mag_out":
-				v=_sat((hp_prev*.65+sin(TAU*1750.*t)*.24)*exp(-t*65.)+n*.20*exp(-absf(t-.06)*41.),1.4)
-			"mag_in","shell_in":
-				var hz=460. if kind=="shell_in" else 220.
-				v=_sat((lp1*.85+sin(TAU*hz*t)*.42+hp_prev*.38)*exp(-t*52.)+hp_prev*.34*exp(-absf(t-.042)*94.),1.45)
-			"rack":
-				v=_sat((hp_prev*.65+n*.28)*exp(-t*48.)+(hp_prev*.72+sin(TAU*2100.*t)*.32)*exp(-absf(t-.09)*92.),1.45)
 			"draw":
 				v=_sat((hp_prev*0.52+sin(TAU*1680.0*t)*0.18+sin(TAU*2340.0*t)*0.14)*exp(-t*32.0),1.25)*0.72
 			"knife":
@@ -501,14 +368,6 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=_sat((lp1*0.82+hp_prev*0.22+sin(TAU*64.0*t)*0.16)*exp(-t*2.6)*(0.84+0.16*sin(110.0*t)),1.3)*0.8
 			"hatch":
 				v=_sat((lp1*0.80+sin(TAU*310.0*t)*0.40+sin(TAU*840.0*t)*0.22)*(exp(-t*16.0)+exp(-absf(t-0.25)*18.0)),1.45)
-			"case_wood","case_metal","case_stone","case_soft":
-				var ring=sin(TAU*3360.*t)+.54*sin(TAU*5010.*t)
-				var click=hp_prev*.65*exp(-t*195.)
-				match kind:
-					"case_soft": v=(lp1+.15*ring)*exp(-t*87.)*.46
-					"case_wood": v=click*.65+(.55*sin(TAU*395.*t)+.32*sin(TAU*721.*t)+.36*lp1)*exp(-t*59.)+.11*ring*exp(-t*62.)
-					"case_metal": v=click+.28*ring*exp(-t*24.)+.18*sin(TAU*1790.*t)*exp(-t*30.)
-					_: v=click+.33*ring*exp(-t*34.)
 			"step":
 				v=_sat((lp1*0.58+sin(TAU*74.0*t)*0.28+hp_prev*0.18)*exp(-t*32.0),1.25)*0.72
 			"pain":
@@ -523,7 +382,12 @@ func _synth(kind:String) -> AudioStreamWAV:
 			_:
 				v=lp1*exp(-t*18.0)
 		var env=minf(1.0,float(count-i)/fade_len)*minf(1.0,float(i)/60.0)
-		bytes.encode_s16(i*2,int(clampf(v*env,-1.0,1.0)*27500.0))
+		v*=env
+		if not sample.is_empty():
+			v*=.38
+			if i*2<sample.size():
+				v+=.82*sample.decode_s16(i*2)/32768.*minf(1.,float(count-i)/fade_len)
+		bytes.encode_s16(i*2,int(clampf(v,-1.0,1.0)*27500.0))
 	w.data=bytes
 	return w
 

@@ -53,7 +53,7 @@ func refresh():
 	camera.look_at(Vector3.UP*lerpf(.9,1.49,zoom))
 	render_target_update_mode=SubViewport.UPDATE_ONCE
 
-func handle(e):
+func handle(e,offset=Vector2.ZERO):
 	if e is InputEventMouseMotion and dragging:
 		yaw+=e.relative.x*.012
 		refresh()
@@ -62,7 +62,7 @@ func handle(e):
 	if e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
 		dragging=false
 		return true
-	if not e.pressed or not AREA.has_point(e.position): return false
+	if not e.pressed or not AREA.has_point(e.position-offset): return false
 	match e.button_index:
 		MOUSE_BUTTON_LEFT: dragging=true
 		MOUSE_BUTTON_WHEEL_UP: zoom=minf(1.,zoom+.2)

@@ -30,16 +30,68 @@ var ability_was_ready=[true,true,true]
 var ability_flash=[0.0,0.0,0.0]
 var fps_ms=16.6
 var theme_cache={}
+var vp_size=Vector2(1280,720)
+var ui_offset=Vector2.ZERO
+var frame_dt=0.016
+var hover_anim={}
+
+func hover_t(key,active) -> float:
+	var target=1.0 if active else 0.0
+	if game and game.testing:
+		hover_anim[key]=target
+		return target
+	var cur=float(hover_anim.get(key,0.0))
+	cur=lerpf(cur,target,clampf(frame_dt*18.0,0.08,0.48))
+	if absf(cur-target)<0.004: cur=target
+	hover_anim[key]=cur
+	return cur
+
+func sync_viewport():
+	var v=get_viewport_rect().size
+	if v.x<1.0 or v.y<1.0: v=Vector2(1280,720)
+	vp_size=v
+	ui_offset=Vector2((v.x-1280.0)*0.5,(v.y-720.0)*0.5)
+	if size!=v: size=v
+
+func ui_pos(p):
+	return p-ui_offset
+
+func mouse_pos():
+	return get_local_mouse_position()-ui_offset
+
+func fill_screen(col):
+	draw_rect(Rect2(-ui_offset,vp_size),col)
+
+static func format_num(n):
+	var s=str(absi(int(n)))
+	var out=""
+	for i in s.length():
+		if i>0 and (s.length()-i)%3==0: out+="."
+		out+=s[i]
+	return ("-"+out) if int(n)<0 else out
+
+func _load_font(path:String,fallback:Font) -> Font:
+	var bytes=FileAccess.get_file_as_bytes(path)
+	if not bytes.is_empty():
+		var ff=FontFile.new()
+		ff.data=bytes
+		ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
+		ff.fallbacks=[fallback]
+		return ff
+	return fallback
 
 func _ready():
+	var sys_sans=SystemFont.new()
+	sys_sans.font_names=PackedStringArray(["Segoe UI","DejaVu Sans","Arial"])
+	var sys_bold=SystemFont.new()
+	sys_bold.font_names=PackedStringArray(["Bahnschrift","DejaVu Sans","Arial"])
+	sys_bold.font_weight=700
 	serif.font_names=PackedStringArray(["Cambria","Georgia","Times New Roman"])
 	serif.font_weight=700
-	dial.font_names=PackedStringArray(["Bahnschrift","Segoe UI","Arial"])
-	dial.font_weight=600
-	heading.font_names=PackedStringArray(["Impact","Bahnschrift","Arial"])
-	font.font_names=PackedStringArray(["Segoe UI","Arial"])
-	mono.font_names=PackedStringArray(["Consolas","Courier New"])
-	mono.font_weight=700
+	heading=_load_font("res://fonts/BarlowCondensed-ExtraBold.ttf",sys_bold)
+	mono=_load_font("res://fonts/ChakraPetch-Bold.ttf",sys_bold)
+	dial=mono
+	font=_load_font("res://fonts/ChakraPetch-Medium.ttf",sys_sans)
 	size=Vector2(1280,720)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	theme_cache={
@@ -94,6 +146,8 @@ func _ready():
 	}
 
 func _process(dt):
+	frame_dt=clampf(dt,0.001,0.1)
+	sync_viewport()
 	fps_ms=lerpf(fps_ms,clampf(dt*1000.0,0.1,250.0),clampf(dt*6.0,0.05,0.35))
 	for i in 3:
 		ability_flash[i]=maxf(0.0,ability_flash[i]-dt*2.2)
@@ -194,23 +248,24 @@ func keycap(x,y,label,t,active=false,w_pad=16.0):
 func btn(x,y,w,h,s,action,selected=false):
 	var t=theme(game)
 	var b=Rect2(x,y,w,h)
-	var hover=b.has_point(get_local_mouse_position()) if game.pad_index<0 else buttons.size()==game.pad_index
-	var poly=PackedVector2Array([Vector2(x,y),Vector2(x+w-10,y),Vector2(x+w,y+10),Vector2(x+w,y+h),Vector2(x+10,y+h),Vector2(x,y+h-10)])
-	var bg=t.accent if selected else t.bg
-	if hover: bg=t.accent2
-	draw_colored_polygon(poly,bg)
-	draw_polyline(closed_poly(poly),LIGHT if hover or selected else t.border_dim,1.6 if hover or selected else 1.2,true)
-	if not hover and not selected:
-		rect(x+2,y+6,3,h-18,t.accent)
-		if t.style=="winter":
-			diamond(Vector2(x+4,y+h*0.5),3.2,t.accent)
-		elif t.style=="harbor":
-			draw_line(Vector2(x+w-18,y+2),Vector2(x+w-12,y+8),Color(t.accent.r,t.accent.g,t.accent.b,0.6),2.0,true)
-		elif t.style=="town":
-			draw_circle(Vector2(x+w-34,y+h*0.5),2.0,Color(t.border.r,t.border.g,t.border.b,0.5))
-	var fsz=fit_size(s,w-56,19,15,mono)
-	txt(x+18,y+h*0.5+7,s,fsz,DARK if selected or hover else t.text,mono)
-	txt(x+w-16,y+h*0.5+7,"›",24,DARK if selected or hover else t.accent2,font,1)
+	var hover=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("btn:"+str(action),hover)
+	var base_bg=Color(0.055,0.092,0.128,0.88)
+	var hov_bg=Color(0.085,0.145,0.195,0.96)
+	var bg=t.accent.lerp(t.accent2,ht) if selected else base_bg.lerp(hov_bg,ht)
+	draw_rect(b,bg)
+	if selected:
+		rect(x,y,4,h,LIGHT if hover else Color(DARK.r,DARK.g,DARK.b,0.55))
+		if ht>0.02: rect(x,y,w,1.5,Color(LIGHT.r,LIGHT.g,LIGHT.b,0.75*ht))
+	else:
+		var bar_w=lerpf(3.0,5.0,ht)
+		rect(x,y,bar_w,h,t.border_dim.lerp(t.accent2,ht))
+		if ht>0.02:
+			rect(x,y,w,1.0,Color(t.accent2.r,t.accent2.g,t.accent2.b,0.45*ht))
+			rect(x,y+h-1.0,w,1.0,Color(t.accent2.r,t.accent2.g,t.accent2.b,0.28*ht))
+	var fsz=fit_size(s,w-34,18,13,mono)
+	var tx=x+16.0+roundf(5.0*ht)
+	txt(tx,y+h*0.5+6,s,fsz,DARK if selected else t.text.lerp(LIGHT,ht),mono)
 	buttons.append([b,action])
 
 func cycle(p,step):
@@ -224,6 +279,9 @@ func click(p,step=1):
 	for item in buttons:
 		if not item[0].has_point(p): continue
 		var act=item[1]
+		var eff_step=step
+		if eff_step==1 and act in ["location","difficulty","element"] and p.x<item[0].position.x+item[0].size.x*0.34:
+			eff_step=-1
 		if act is String and act.begins_with("net/"):
 			Party.action(g.coop,act.trim_prefix("net/"))
 			buttons=[]
@@ -256,6 +314,9 @@ func click(p,step=1):
 					g.save()
 					g.audio.play_sfx("buy",1.15)
 				else: g.audio.play_sfx("ui_deny")
+			elif act=="toggle_test_account":
+				g.switch_account(not g.test_account)
+				g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
 			buttons=[]
 			return true
 		if g.state=="controls":
@@ -265,6 +326,22 @@ func click(p,step=1):
 				c.note=""
 			elif act=="return": g.close_controls()
 			elif act=="reset": c.reset(); g.save()
+			elif act=="tod":
+				g.time_of_day=posmod(g.time_of_day+eff_step,g.TOD_NAMES.size())
+				g.yard.apply_time_of_day(g.time_of_day)
+				g.save()
+				g.stage.sync(g,0.)
+			elif act=="fps": g.show_fps=not g.show_fps; g.save()
+			elif act=="sandbox": g.toggle_sandbox()
+			elif act=="toggle_test_account":
+				g.switch_account(not g.test_account)
+				g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
+			elif act=="laut": g.loudness=fmod(snappedf(g.loudness+0.2,0.2),1.2); g.audio.volume=g.loudness; g.save()
+			elif act=="music_vol": g.music_volume=fmod(snappedf(g.music_volume+0.2,0.2),1.2); g.audio.music_volume=0.0 if g.testing else g.music_volume; g.save()
+			elif act=="music_dir": g.audio.open_music_folder()
+			elif act=="music_reload": g.audio.reload_music()
+			elif act=="music_next": g.audio.next_track()
+			elif act=="help": g.change("help")
 			elif act.begins_with("drag"):
 				drag=act.trim_prefix("drag")
 				move_slider(p.x)
@@ -276,18 +353,57 @@ func click(p,step=1):
 			return true
 		if g.state=="editor":
 			if act=="ed_close": g.close_editor()
+			elif act=="ed_reset":
+				g.editor_yaw=-0.12
+				g.editor_pitch=0.05
+				g.editor_zoom=1.0
+			elif act=="ed_prev" or act=="ed_next":
+				g.editor_weapon=posmod(g.editor_weapon+(1 if act=="ed_next" else -1),R.NAMES.size())
+				g.editor_group=R.gun(g.editor_weapon).group
+				if g.editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
+				g.editor_hover=-1
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("draw",1.05)
+			elif act=="ed_grp_cycle":
+				var gstep=-1 if p.x<item[0].position.x+item[0].size.x*0.38 else 1
+				g.editor_group=posmod(g.editor_group+gstep,7)
+				g.editor_weapon=Arsenal.group_ids(g.editor_group)[0]
+				if g.editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
+				g.editor_hover=-1
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("draw",1.0)
+			elif act=="ed_wpn_cycle":
+				var wstep=-1 if p.x<item[0].position.x+item[0].size.x*0.38 else 1
+				g.editor_weapon=posmod(g.editor_weapon+wstep,R.NAMES.size())
+				g.editor_group=R.gun(g.editor_weapon).group
+				if g.editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
+				g.editor_hover=-1
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("draw",1.05)
 			elif act=="ed_camo":
-				var book=g.career
-				for i in range(1,book.CAMOS.size()+1):
-					var index=(book.camo+i)%book.CAMOS.size()
-					if book.unlocked(index):
-						book.camo=index
+				var cur_c=g.weapon_camo(g.editor_weapon)
+				for i in range(1,Arsenal.CAMOS.size()+1):
+					var index=(cur_c+i)%Arsenal.CAMOS.size()
+					if g.camo_unlocked(g.editor_weapon,index):
+						g.select_weapon_camo(g.editor_weapon,index)
 						break
 				g.editor_element=-1
+				g.editor_camo_hover=-1
 				g.rebuild_editor_preview()
-				g.save()
+			elif act.begins_with("ed_camo_pick/"):
+				var cidx=int(act.trim_prefix("ed_camo_pick/"))
+				if g.select_weapon_camo(g.editor_weapon,cidx):
+					g.editor_element=-1
+					g.editor_camo_hover=-1
+					g.rebuild_editor_preview()
+					g.audio.play_sfx("buy",1.08)
+				else:
+					g.audio.play_sfx("ui_deny")
 			elif act=="ed_all_finishes":
 				g.apply_finish_to_all()
+			elif act.begins_with("ed_pap/"):
+				g.select_pap_skin(int(act.trim_prefix("ed_pap/")))
+				g.audio.play_sfx("buy",1.04)
 			elif act=="ed_galaxy" or act=="ed_cracks":
 				g.select_finish(act=="ed_cracks")
 			elif act=="ed_element":
@@ -296,6 +412,9 @@ func click(p,step=1):
 			elif act=="ed_plain":
 				g.editor_element=-1
 				g.rebuild_editor_preview()
+			elif act=="ed_test_account":
+				g.switch_account(not g.test_account)
+				g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
 			elif act=="ed_strip":
 				g.strip_attachments(g.editor_weapon)
 				g.audio.play_sfx("draw",0.85)
@@ -308,19 +427,22 @@ func click(p,step=1):
 			elif act.begins_with("ed_grp/"):
 				g.editor_group=int(act.trim_prefix("ed_grp/"))
 				g.editor_weapon=Arsenal.group_ids(g.editor_group)[0]
-				if not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
+				if g.editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
 				g.editor_hover=-1
 				g.rebuild_editor_preview()
 				g.audio.play_sfx("draw",1.0)
 			elif act.begins_with("ed_wpn/"):
 				g.editor_weapon=int(act.trim_prefix("ed_wpn/"))
-				if not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
+				if g.editor_slot in Arsenal.SLOTS and not Arsenal.slot_available(g.editor_weapon,g.editor_slot): g.editor_slot="optic"
 				g.editor_hover=-1
 				g.rebuild_editor_preview()
 				g.audio.play_sfx("draw",1.05)
 			elif act.begins_with("ed_slot/"):
 				g.editor_slot=act.trim_prefix("ed_slot/")
 				g.editor_hover=-1
+				if g.editor_camo_hover!=-1:
+					g.editor_camo_hover=-1
+					g.rebuild_editor_preview()
 				g.audio.play_sfx("draw",0.95)
 			elif act.begins_with("ed_att/"):
 				var att_id=int(act.trim_prefix("ed_att/"))
@@ -333,7 +455,7 @@ func click(p,step=1):
 			return true
 		match act:
 			"location":
-				g.location=posmod(g.location+step,g.LOCATIONS.size())
+				g.location=posmod(g.location+eff_step,g.LOCATIONS.size())
 				g.save()
 				g.menu()
 			"endless": g.start()
@@ -351,13 +473,14 @@ func click(p,step=1):
 			"resume": g.change(g.previous)
 			"restart": g.start()
 			"quit": g.get_tree().quit()
-			"difficulty": g.difficulty=posmod(g.difficulty+step,3); g.save()
-			"element": g.element=posmod(g.element+step,5); g.save()
-			"starter": g.starter=posmod(g.starter+step,g.unlocked()); g.save()
+			"difficulty": g.difficulty=posmod(g.difficulty+eff_step,3); g.save()
+			"element": g.element=posmod(g.element+eff_step,5); g.save(); g.stage.sync(g,0.)
+			"starter": g.starter=posmod(g.starter+eff_step,g.unlocked()); g.save(); g.stage.sync(g,0.)
 			"detail": g.high_detail=not g.high_detail; g.yard.set_detail(g.high_detail); g.save()
-			"tod": g.time_of_day=posmod(g.time_of_day+step,g.TOD_NAMES.size()); g.yard.apply_time_of_day(g.time_of_day); g.save()
+			"tod": g.time_of_day=posmod(g.time_of_day+eff_step,g.TOD_NAMES.size()); g.yard.apply_time_of_day(g.time_of_day); g.save(); g.stage.sync(g,0.)
 			"fps": g.show_fps=not g.show_fps; g.save()
 			"sandbox": g.toggle_sandbox()
+			"toggle_test_account": g.switch_account(not g.test_account); g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
 			"controls": g.open_controls()
 			"laut": g.loudness=fmod(snappedf(g.loudness+0.2,0.2),1.2); g.audio.volume=g.loudness; g.save()
 			"music_vol": g.music_volume=fmod(snappedf(g.music_volume+0.2,0.2),1.2); g.audio.music_volume=0.0 if g.testing else g.music_volume; g.save()
@@ -378,48 +501,88 @@ func move_slider(x):
 
 func slider(x,id,label,value,maximum,t):
 	var y=157
-	txt(x,128,label,19,t.text)
-	txt(x+501,128,"%.2f ×"%value,19,t.accent,mono,1)
+	_tracked_txt(x,125,label.to_upper(),12,Color("c8d6e0"),mono,2.0)
+	txt(x+501,126,"%.2f ×"%value,18,t.accent,mono,1)
 	var a=x+55
 	var b=a+391
 	var center=lerpf(a,b,(value-0.1)/(maximum-0.1))
-	rect(a,y-2,391,4,t.border_dim)
+	rect(a,y-2,391,4,Color(1,1,1,0.16))
 	rect(a,y-2,center-a,4,t.accent)
 	for i in 2:
 		var r=Rect2(x+461*i,y-16,40,32)
-		var focus=buttons.size()==game.pad_index if game.pad_index>=0 else r.has_point(get_local_mouse_position())
-		rect(r.position.x,r.position.y,40,32,t.accent if focus else t.bg_hi)
-		draw_rect(r,t.border_dim,false,1.2)
-		txt(r.position.x+20,y+7,"+" if i else "−",22,DARK if focus else t.text,mono,0.5)
+		var focus=buttons.size()==game.pad_index if game.pad_index>=0 else r.has_point(mouse_pos())
+		rect(r.position.x,r.position.y,40,32,t.accent if focus else Color(0.042,0.068,0.096,0.88))
+		draw_rect(r,t.accent if focus else Color(1,1,1,0.24),false,1.2)
+		txt(r.position.x+20,y+7,"+" if i else "−",21,DARK if focus else Color("edf2f6"),mono,0.5)
 		buttons.append([r,id+("+" if i else "-")])
-	draw_circle(Vector2(center,y),9,INK)
-	draw_circle(Vector2(center,y),7,t.text if drag==id else t.accent)
+	draw_rect(Rect2(center-7.0,y-9.0,14.0,18.0),INK)
+	draw_rect(Rect2(center-5.5,y-7.5,11.0,15.0),Color("f4f1ea") if drag==id else t.accent)
 	buttons.append([Rect2(a-10,y-14,411,28),"drag"+id])
 
 func bindings(g):
 	var t=theme(g)
 	var ctrl=g.controls
-	styled_panel(54,28,1172,664,t,false,t.border,14.0)
-	txt(80,76,"STEUERUNG",47,t.text,heading)
-	txt(1164,70,"TASTATUR   /   MAUS",16,t.accent,mono,1)
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	fill_screen(Color(0.006,0.011,0.018,0.92))
+	# Top header matching Main Menu & Waffen-Editor (sliders stay at y=157 and keybinds at y=192 for check_controls).
+	_draw_sector_badge(98.0,50.0,t)
+	_tracked_txt(128.0,42.0,"NACHTSCHICHT  /  KONFIGURATION",11,Color("9fb2c0"),mono,2.2)
+	ink(126.0,78.0,"EINSTELLUNGEN",42,Color("f4f1ea"),heading)
+	rect(128.0,85.0,118.0,2.8,t.accent)
+	# Compact general/audio settings strip along the top-right (keeps keybind rows at y=192 untouched).
+	tab_btn(392,44,154,34,"Tag: "+g.TOD_NAMES[g.time_of_day],"tod",false,"",t)
+	tab_btn(552,44,88,34,"FPS: "+("An" if g.show_fps else "Aus"),"fps",g.show_fps,"",t)
+	tab_btn(646,44,96,34,"Test: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
+	tab_btn(748,44,126,34,"Test-Acc: "+("An" if g.test_account else "Aus"),"toggle_test_account",g.test_account,"",t)
+	tab_btn(880,44,102,34,"SFX %d%%"%roundi(g.loudness*100),"laut",g.loudness>0.01,"",t)
+	tab_btn(988,44,108,34,"Musik %d%%"%roundi(g.music_volume*100),"music_vol",g.music_volume>0.01,"",t)
+	tab_btn(1102,44,98,34,"Hilfe","help",false,"",t)
+	rect(80.0,98.0,1120.0,1.0,Color(1,1,1,0.22))
 	slider(80,"sens","Empfindlichkeit",ctrl.sens,4.0,t)
 	slider(663,"aim","Faktor beim Zielen",ctrl.aim,1.5,t)
+	rect(80.0,183.0,1120.0,1.0,Color(1,1,1,0.18))
+	rect(622.0,192.0,1.0,390.0,Color(1,1,1,0.18))
 	for i in ctrl.DEFAULTS.size():
 		var action=ctrl.DEFAULTS.keys()[i]
 		var x=80+583*int(i>=13)
 		var y=192+(i%13)*30
 		var r=Rect2(x,y,501,29)
-		var focus=buttons.size()==g.pad_index if g.pad_index>=0 else r.has_point(get_local_mouse_position())
+		var focus=buttons.size()==g.pad_index if g.pad_index>=0 else r.has_point(mouse_pos())
 		var capture=ctrl.capture==action
-		if capture or focus: rect(x,y,501,29,t.bg_hi)
-		rect(x,y+29,501,1,t.border_dim)
-		txt(x+10,y+21,ctrl.NAMES[action],17,t.text)
-		var label="Taste drücken …" if capture else ctrl.label(action)
-		txt(x+485,y+21,label,16,t.accent2 if capture else t.accent,mono,1)
+		var row_bg=Color(t.accent2.r,t.accent2.g,t.accent2.b,0.16) if capture else (Color(1,1,1,0.09) if focus else Color(1,1,1,0.025 if (i%13)%2==0 else 0.01))
+		rect(x,y,501,28,row_bg)
+		if capture or focus:
+			rect(x,y,3.0,28,t.accent2 if capture else t.accent)
+		rect(x,y+28,501,1,Color(1,1,1,0.08))
+		txt(x+12,y+20,ctrl.NAMES[action],15,Color("f4f1ea") if (focus or capture) else Color("d8e2ea"),font)
+		var label="TASTE DRÜCKEN …" if capture else ctrl.label(action)
+		if capture:
+			txt(x+488,y+20,label,13,t.accent2,mono,1)
+		else:
+			var kw=maxf(32.0,mono.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14.0)
+			var kx=x+490.0-kw
+			draw_rect(Rect2(kx,y+4.0,kw,20.0),Color(0.03,0.05,0.075,0.92))
+			draw_rect(Rect2(kx,y+4.0,kw,20.0),t.accent if focus else Color(1,1,1,0.28),false,1.1)
+			txt(kx+kw*0.5,y+18.5,label,12,t.accent if focus else Color("edf2f6"),mono,0.5)
 		buttons.append([r,"bind/"+action])
-	txt(80,605,"Esc bricht die Eingabe ab" if ctrl.capture!="" else (ctrl.note if ctrl.note!="" else "Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht."),16,t.muted)
-	btn(80,622,237,48,"Zurück","return",true)
-	btn(832,622,332,48,"Standard wiederherstellen","reset")
+	rect(80.0,594.0,1120.0,1.0,Color(1,1,1,0.22))
+	var note_txt="Esc bricht die Eingabe ab" if ctrl.capture!="" else (ctrl.note if ctrl.note!="" else "Aktion anklicken und Taste drücken. Bereits belegte Tasten werden getauscht.")
+	txt(80,616,note_txt,fit_size(note_txt,620.0,13,10,font),t.accent2 if ctrl.capture!="" else Color("8ea0ae"),font)
+	_menu_primary_cta(80.0,632.0,214.0,44.0,"ZURÜCK","return",t)
+	# Compact MP3 music controls centered in the bottom bar (track readout right-aligned so it never meets the hint).
+	var has_next=g.audio.current_playlist.size()>1
+	var mx_m=324.0
+	var mlabel="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Eigene MP3 in music/menu & music/game")
+	txt(1200.0,616.0,mlabel,fit_size(mlabel,460.0,12,10,mono),t.accent2 if g.audio.current_track!="" else Color("7c8f9c"),mono,1)
+	if has_next:
+		tab_btn(mx_m,636,164,38,"Musik-Ordner","music_dir",false,"",t)
+		tab_btn(mx_m+172,636,154,38,"Neu laden","music_reload",false,"",t)
+		tab_btn(mx_m+334,636,150,38,"Nächster Titel","music_next",false,"",t)
+	else:
+		tab_btn(mx_m,636,236,38,"Musik-Ordner","music_dir",false,"",t)
+		tab_btn(mx_m+244,636,240,38,"Musik neu laden","music_reload",false,"",t)
+	_summary_sec_btn(858.0,632.0,342.0,44.0,"STANDARD WIEDERHERSTELLEN","reset",t)
 
 func header(x,y,t=null):
 	if t==null: t=theme(game)
@@ -437,217 +600,930 @@ func header(x,y,t=null):
 	else:
 		for i in 4:
 			draw_line(Vector2(x+i*10,y),Vector2(x+i*10+8,y-18),t.accent,4.5)
-	txt(x+54,y-2,t.tag,15,t.accent2,mono)
+	ink(x+54,y-2,t.tag,15,t.accent2,mono)
 
 func menu_row(x,y,w,h,title,value,act,t,primary=false):
 	var b=Rect2(x,y,w,h)
-	var focus=b.has_point(get_local_mouse_position()) if game.pad_index<0 else buttons.size()==game.pad_index
-	var fill=t.accent2 if focus else (t.accent if primary else Color("132029dd"))
-	var fg=DARK if focus or primary else t.text
+	var focus=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("row:"+str(act),focus)
+	var fill=t.accent.lerp(t.accent2,ht) if primary else Color(0.055,0.092,0.128,0.88).lerp(Color(0.095,0.16,0.215,0.96),ht)
+	var fg=DARK if primary else t.text.lerp(LIGHT,ht)
 	draw_rect(b,fill)
-	if not primary and not focus:
-		rect(x,y+h-1,w,1,t.border_dim)
 	if primary:
-		txt(x+16,y+31,title,25,fg,heading)
-		txt(x+17,y+52,value,15,fg if primary or focus else t.muted,font)
-		draw_colored_polygon(PackedVector2Array([Vector2(x+w-30,y+23),Vector2(x+w-17,y+32),Vector2(x+w-30,y+41)]),fg)
+		rect(x,y,4,h,LIGHT if focus else Color(DARK.r,DARK.g,DARK.b,0.45))
+		txt(x+16+roundf(5.0*ht),y+31,title,24,fg,heading)
+		txt(x+17+roundf(5.0*ht),y+51,value,14,fg,mono)
 	else:
-		txt(x+13,y+18,title,13,fg if focus else t.accent2,mono)
-		txt(x+13,y+41,value,fit_size(value,w-50,18,13,font),fg,font)
-		txt(x+w-14,y+33,"›",23,fg,font,1)
+		rect(x,y,lerpf(3.0,5.0,ht),h,t.border_dim.lerp(t.accent2,ht))
+		var tx=x+14.0+roundf(4.0*ht)
+		txt(tx,y+18,title,12,t.accent2 if not focus else LIGHT,mono)
+		txt(tx,y+41,value,fit_size(value,w-32,18,13,font),fg,font)
+	buttons.append([b,act])
+
+func _tracked_txt(x,y,s,sz,col,f,spacing=2.6,align=0.0):
+	var total=0.0
+	for i in s.length():
+		total+=f.get_string_size(s.substr(i,1),HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x
+		if i<s.length()-1: total+=spacing
+	var cx=x-total*align
+	for i in s.length():
+		var ch=s.substr(i,1)
+		draw_string(f,Vector2(cx+1.0,y+1.2),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,Color(0,0,0,0.68))
+		draw_string(f,Vector2(cx,y),ch,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,col)
+		cx+=f.get_string_size(ch,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x+spacing
+
+func _draw_sector_badge(cx,cy,t):
+	var col=t.accent
+	# Crisp tactical segmented circular badge frame matching the mockup emblem.
+	draw_arc(Vector2(cx,cy),21.5,-PI*0.78,PI*0.32,28,col,2.2,true)
+	draw_arc(Vector2(cx,cy),21.5,PI*0.48,PI*1.08,20,col,2.2,true)
+	draw_arc(Vector2(cx,cy),17.0,0.0,TAU,28,Color(col.r,col.g,col.b,0.28),1.0,true)
+	if t.style=="winter":
+		# Watchtower silhouette inside the circular sector emblem.
+		draw_polyline(PackedVector2Array([Vector2(cx-8,cy-4),Vector2(cx,cy-12),Vector2(cx+8,cy-4)]),col,1.8,true)
+		draw_rect(Rect2(cx-6.5,cy-4,13.0,6.5),col,false,1.6)
+		draw_line(Vector2(cx-6.5,cy+2.5),Vector2(cx-9.5,cy+13.0),col,1.8,true)
+		draw_line(Vector2(cx+6.5,cy+2.5),Vector2(cx+9.5,cy+13.0),col,1.8,true)
+		draw_line(Vector2(cx-7.5,cy+6.5),Vector2(cx+8.5,cy+11.5),col,1.3,true)
+		draw_line(Vector2(cx+7.5,cy+6.5),Vector2(cx-8.5,cy+11.5),col,1.3,true)
+	elif t.style=="town":
+		for i in 4:
+			var d=Vector2.RIGHT.rotated(i*PI*0.25)
+			draw_line(Vector2(cx,cy)-d*11.0,Vector2(cx,cy)+d*11.0,col,2.0 if i%2==0 else 1.3,true)
+		draw_circle(Vector2(cx,cy),3.8,col)
+	else:
+		# Harbor crane / beacon silhouette.
+		draw_line(Vector2(cx-8,cy+12),Vector2(cx-5,cy-10),col,1.9,true)
+		draw_line(Vector2(cx+2,cy+12),Vector2(cx-1,cy-10),col,1.9,true)
+		draw_line(Vector2(cx-11,cy-7),Vector2(cx+11,cy-10),col,2.0,true)
+		draw_line(Vector2(cx+8,cy-9),Vector2(cx+8,cy+1),col,1.4,true)
+		draw_line(Vector2(cx-7,cy+3),Vector2(cx+1,cy-3),col,1.3,true)
+		draw_line(Vector2(cx-11,cy+12),Vector2(cx+9,cy+12),col,1.6,true)
+
+func _draw_menu_icon(kind,cx,cy,col):
+	var c=Vector2(cx,cy)
+	match kind:
+		"coop":
+			# Dual operator silhouette (front + secondary behind-right).
+			draw_arc(c+Vector2(-4,-5.5),4.0,0.0,TAU,18,col,1.8,true)
+			draw_arc(c+Vector2(-4,8.5),8.5,PI*1.12,PI*1.88,18,col,1.8,true)
+			draw_line(c+Vector2(-11.8,6.5),c+Vector2(3.8,6.5),col,1.6,true)
+			draw_arc(c+Vector2(6.5,-4.0),3.1,0.0,TAU,16,col,1.6,true)
+			draw_arc(c+Vector2(6.5,7.5),6.5,PI*1.22,PI*1.86,14,col,1.6,true)
+			draw_line(c+Vector2(4.0,5.8),c+Vector2(12.2,5.8),col,1.5,true)
+		"gun":
+			# Clean minimalist tactical assault rifle silhouette.
+			draw_colored_polygon(PackedVector2Array([
+				c+Vector2(-13,-2.5),c+Vector2(-8,-2.5),c+Vector2(-6,-4.0),c+Vector2(5,-4.0),
+				c+Vector2(6.5,-2.2),c+Vector2(14,-2.2),c+Vector2(14,-0.2),c+Vector2(6.5,-0.2),
+				c+Vector2(5,1.5),c+Vector2(2.2,1.5),c+Vector2(3.4,7.5),c+Vector2(0.8,7.8),
+				c+Vector2(-0.5,1.8),c+Vector2(-3.2,1.8),c+Vector2(-4.5,6.8),c+Vector2(-7.0,6.8),
+				c+Vector2(-6.0,1.5),c+Vector2(-8.5,1.5),c+Vector2(-13,4.2)
+			]),col)
+			draw_line(c+Vector2(-2.5,-5.8),c+Vector2(2.2,-5.8),col,1.6,true)
+		"career":
+			# Triple stacked rank chevrons.
+			for ci in 3:
+				var yo=-6.5+ci*6.0
+				draw_polyline(PackedVector2Array([
+					c+Vector2(-8.5,yo+4.2),c+Vector2(0.0,yo-1.5),c+Vector2(8.5,yo+4.2)
+				]),col,2.1,true)
+		"outfit":
+			# Tactical plate-carrier / armor vest outline.
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-5.5,-9.5),c+Vector2(-2.8,-9.5),c+Vector2(-2.0,-6.2),c+Vector2(2.0,-6.2),
+				c+Vector2(2.8,-9.5),c+Vector2(5.5,-9.5),c+Vector2(6.5,-4.5),c+Vector2(9.2,-2.2),
+				c+Vector2(8.8,9.2),c+Vector2(-8.8,9.2),c+Vector2(-9.2,-2.2),c+Vector2(-6.5,-4.5),
+				c+Vector2(-5.5,-9.5)
+			]),col,1.8,true)
+			draw_rect(Rect2(cx-5.2,cy-1.5,10.4,3.4),col,false,1.4)
+			draw_rect(Rect2(cx-5.2,cy+3.5,4.4,3.6),col,false,1.3)
+			draw_rect(Rect2(cx+0.8,cy+3.5,4.4,3.6),col,false,1.3)
+		"settings":
+			# Precision 8-tooth mechanical gear icon.
+			draw_arc(c,6.4,0.0,TAU,20,col,2.0,true)
+			draw_arc(c,2.8,0.0,TAU,14,col,1.7,true)
+			for gi in 8:
+				var a=gi*(TAU/8.0)
+				var d=Vector2(cos(a),sin(a))
+				draw_line(c+d*6.8,c+d*10.2,col,2.8,true)
+		"quit":
+			# Clean power icon.
+			draw_arc(c+Vector2(0,1.0),8.6,-PI*0.26,PI*1.26,24,col,2.1,true)
+			draw_line(c+Vector2(0,-9.5),c+Vector2(0,-0.5),col,2.2,true)
+
+func _menu_primary_cta(x,y,w,h,label,act,t):
+	var prev_ht=float(hover_anim.get("mcta:"+str(act),0.0))
+	var hit=Rect2(x,y,w+roundf(16.0*prev_ht),h)
+	var focus=hit.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("mcta:"+str(act),focus)
+	var draw_w=w+roundf(16.0*ht)
+	var fill=t.accent.lerp(Color("ffd966"),ht*0.55)
+	# Solid bold amber banner with crisp angled dark hazard slashes cutting the right edge.
+	var sl=18.0
+	var main_poly=PackedVector2Array([
+		Vector2(x,y),
+		Vector2(x+draw_w,y),
+		Vector2(x+draw_w-sl,y+h),
+		Vector2(x,y+h)
+	])
+	draw_colored_polygon(main_poly,fill)
+	# Cut 3 sharp diagonal dark hazard stripes cleanly across the right tail of the gold bar.
+	var stripe_col=Color(0.03,0.05,0.07,0.96)
+	for si in 3:
+		var sx=x+draw_w-16.0-si*20.0
+		var cut=PackedVector2Array([
+			Vector2(sx-8.0,y),
+			Vector2(sx,y),
+			Vector2(sx-sl,y+h),
+			Vector2(sx-sl-8.0,y+h)
+		])
+		draw_colored_polygon(cut,stripe_col)
+	# Crisp black play triangle & heavy condensed uppercase title (auto-fitted so hazard slashes never clip text).
+	var py=y+h*0.5
+	var px=x+18.0+roundf(4.0*ht)
+	var txt_max=maxf(60.0,draw_w-116.0)
+	var fsz=fit_size(label,txt_max,30,17,heading)
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(px,py-7.5),Vector2(px+12.0,py),Vector2(px,py+7.5)
+	]),DARK)
+	txt(px+22.0,y+h*0.5+fsz*0.35,label,fsz,DARK,heading)
+	buttons.append([Rect2(x,y,draw_w,h),act])
+
+func _menu_nav_item(x,y,w,h,icon,label,sub,act,t):
+	var b=Rect2(x,y,w,h)
+	var focus=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("mnav:"+str(act),focus)
+	if ht>0.01:
+		rect(x-12.0,y,w+16.0,h,Color(1.0,1.0,1.0,0.09*ht))
+		rect(x-12.0,y+4.0,3.5,h-8.0,Color(t.accent.r,t.accent.g,t.accent.b,ht))
+	var shift=roundf(7.0*ht)
+	var icon_col=Color("e8edf2").lerp(t.accent,ht)
+	var txt_col=Color("f0ede6").lerp(Color.WHITE,ht)
+	_draw_menu_icon(icon,x+14.0+shift,y+h*0.5,icon_col)
+	ink(x+44.0+shift,y+h*0.5+9.5,label,28,txt_col,heading)
+	if sub!="":
+		var lw=heading.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,28).x
+		ink(x+44.0+shift+lw+16.0,y+h*0.5+6.5,sub,16,Color("a4b4c0").lerp(t.accent,ht),mono)
+	buttons.append([b,act])
+
+func _menu_selector_col(x,y,w,h,label,value,act,t):
+	var b=Rect2(x,y,w,h)
+	var mp=mouse_pos()
+	var focus=b.has_point(mp) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("msel:"+str(act),focus)
+	if ht>0.01:
+		rect(x+2.0,y+2.0,w-4.0,h-4.0,Color(1.0,1.0,1.0,0.06*ht))
+		rect(x+14.0,y,w-28.0,2.0,Color(t.accent.r,t.accent.g,t.accent.b,0.9*ht))
+	_tracked_txt(x+w*0.5,y+22.0,label,11,Color("a4b6c4").lerp(LIGHT,ht*0.5),mono,2.4,0.5)
+	var vcol=Color("f4f1ea").lerp(t.accent,ht*0.7)
+	var vsz=fit_size(value,w-44.0,27,18,heading)
+	ink(x+w*0.5,y+56.0,value,vsz,vcol,heading,0.5)
+	# Crisp left < and right > vector arrows flanking the value.
+	var left_hi=focus and mp.x<x+w*0.34
+	var right_hi=focus and mp.x>=x+w*0.34
+	var acol_l=t.accent if left_hi else Color(1.0,1.0,1.0,0.55+0.35*ht)
+	var acol_r=t.accent if right_hi else Color(1.0,1.0,1.0,0.55+0.35*ht)
+	var ay=y+46.5
+	draw_polyline(PackedVector2Array([Vector2(x+17.0,ay-5.5),Vector2(x+11.5,ay),Vector2(x+17.0,ay+5.5)]),acol_l,1.8,true)
+	draw_polyline(PackedVector2Array([Vector2(x+w-17.0,ay-5.5),Vector2(x+w-11.5,ay),Vector2(x+w-17.0,ay+5.5)]),acol_r,1.8,true)
 	buttons.append([b,act])
 
 func menu(g):
 	var t=theme(g)
-	for i in 100:
-		rect(i*8,0,8,720,Color(.018,.035,.05,.97*(1.0-smoothstep(42.,99.,float(i)))))
-	header(52,49,t)
-	txt(51,134,"NACHTSCHICHT",76,t.text,heading)
-	menu_row(56,174,252,64,"SOLO STARTEN","Beste Runde   %02d"%g.records.get(g.key_id(),0),"endless",t,true)
-	txt(56,288,"EINSATZ",15,t.accent,mono)
-	rect(132,282,348,1,t.border_dim)
-	menu_row(56,304,208,56,"KARTE",g.LOCATIONS[g.location],"location",t)
-	menu_row(272,304,208,56,"SCHWIERIGKEIT",["Leicht","Normal","Schwer"][g.difficulty],"difficulty",t)
-	menu_row(56,369,208,56,"STARTWAFFE",R.NAMES[g.starter],"starter",t)
-	menu_row(272,369,208,56,"ELEMENT",R.ELEMENTS[g.element],"element",t)
-	btn(56,435,424,41,"Waffen-Editor","editor")
-	btn(56,483,424,41,"Karriere & Upgrades    ·    %d Marken"%g.career.balance,"career")
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+46.0
+	# Silky dark left gradient scrim + soft bottom vignette so open white typography & icons pop cleanly.
+	for i in 68:
+		rect(left_edge+i*8.0,-ui_offset.y,8.0,vp_size.y,Color(.006,.012,.020,.80*(1.0-smoothstep(8.,67.,float(i)))))
+	for vi in 16:
+		var va=0.58*(1.0-smoothstep(0.,15.,float(vi)))
+		rect(left_edge,vp_size.y-ui_offset.y-(vi+1)*8.0,vp_size.x,8.0,Color(.006,.010,.018,va))
+	# Top-left circular sector emblem & wide-tracked sector tag.
+	_draw_sector_badge(mx+22.0,52.0,t)
+	var sec_names=["FROSTWACHT  /  SEKTOR 12","NUKETOWN  /  NEVADA 1957","HAFEN  /  SEKTOR 07"]
+	_tracked_txt(mx+56.0,58.0,sec_names[clampi(g.location,0,2)],14,Color("c8d8e6"),mono,3.4)
+	# Heavy condensed NACHTSCHICHT main title + short amber accent bar.
+	ink(mx-3.0,174.0,"NACHTSCHICHT",112,Color("f4f1ea"),heading)
+	rect(mx,192.0,192.0,3.5,t.accent)
+	# Left navigation stack (exact clean mockup hierarchy; EINSTELLUNGEN at y=550..592 covers (133,582) for check_controls).
+	_menu_primary_cta(mx,232.0,316.0,44.0,"SOLO STARTEN","endless",t)
+	_menu_nav_item(mx,288.0,290.0,40.0,"coop","KOOP SPIELEN","2–4","net/party",t)
+	rect(mx,346.0,276.0,1.2,Color(1.0,1.0,1.0,0.22))
+	_menu_nav_item(mx,364.0,290.0,40.0,"gun","WAFFEN-EDITOR","","editor",t)
+	_menu_nav_item(mx,414.0,290.0,40.0,"career","KARRIERE","","career",t)
+	_menu_nav_item(mx,464.0,290.0,40.0,"outfit","MEIN OUTFIT","","net/outfit",t)
+	rect(mx,526.0,276.0,1.2,Color(1.0,1.0,1.0,0.22))
+	_menu_nav_item(mx,550.0,290.0,42.0,"settings","EINSTELLUNGEN","","controls",t)
+	_menu_nav_item(mx,602.0,290.0,42.0,"quit","BEENDEN","","quit",t)
 	if not g.testing and not g.profile_ready:
-		ink(1248,44,"Profil nicht gesichert   ·   Speichern deaktiviert",16,t.danger,dial,1)
-	btn(56,562,208,43,"Steuerung & Maus","controls")
-	btn(272,562,208,43,"Zeit   "+g.TOD_NAMES[g.time_of_day],"tod")
-	btn(56,614,102,43,"FPS "+("An" if g.show_fps else "Aus"),"fps")
-	btn(163,614,104,43,"Test "+("An" if g.sandbox_mode else "Aus"),"sandbox")
-	btn(272,614,101,43,"Hilfe","help")
-	btn(378,614,102,43,"Ende","quit")
-	txt(56,550,"OPTIONEN",15,t.accent,mono)
-	rect(142,544,338,1,t.border_dim)
-	txt(56,692,"↑ ↓  Auswählen      ← →  Ändern      Enter  Öffnen",15,t.text,font)
-	menu_row(320,174,160,64,"KOOP","LAN   /   2–4","net/party",t,true)
-	# Bottom-right custom MP3 music bar widget (keeps left column & zombie clear).
-	styled_panel(816,634,438,68,t,false,t.border,9.0)
-	var mtitle="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Eigene MP3 in music/menu & music/game")
-	txt(832,654,mtitle,fit_size(mtitle,406,12,10,mono),t.accent2 if g.audio.current_track!="" else t.muted,mono)
-	var mvol="Musik %d%%"%roundi(g.music_volume*100)
-	if g.audio.current_playlist.size()>1:
-		tab_btn(823,664,114,28,mvol,"music_vol",g.music_volume>0.01,"",t)
-		tab_btn(943,664,92,28,"Ordner","music_dir",false,"",t)
-		tab_btn(1041,664,108,28,"Neu laden","music_reload",false,"",t)
-		tab_btn(1155,664,92,28,"Weiter ›","music_next",false,"",t)
-	else:
-		tab_btn(826,664,138,28,mvol,"music_vol",g.music_volume>0.01,"",t)
-		tab_btn(970,664,132,28,"Ordner","music_dir",false,"",t)
-		tab_btn(1108,664,136,28,"Neu laden","music_reload",false,"",t)
+		ink(right_edge-44.0,96.0,"Profil nicht gesichert · Speichern deaktiviert",13,t.danger,mono,1)
+	# Minimal frameless top-right Profile / Test-Account toggle matching bottom-right selector typography.
+	var acc_w=194.0
+	var acc_x=right_edge-44.0-acc_w
+	_menu_selector_col(acc_x,24.0,acc_w,62.0,"PROFIL","Test-Account" if g.test_account else "Standard","toggle_test_account",t)
+	if g.test_account:
+		rect(acc_x+18.0,22.0,acc_w-36.0,2.5,t.accent)
+	# Bottom-right floating match selector strip (no Startwaffe — chosen inside Waffen-Editor; no bottom-left hints).
+	var col_w=166.0
+	var total_w=col_w*3.0
+	var sx0=right_edge-44.0-total_w
+	var sy=620.0
+	rect(sx0,sy,total_w,1.2,Color(1.0,1.0,1.0,0.36))
+	rect(sx0+col_w,sy+14.0,1.0,50.0,Color(1.0,1.0,1.0,0.26))
+	rect(sx0+col_w*2.0,sy+14.0,1.0,50.0,Color(1.0,1.0,1.0,0.26))
+	var map_labels=["Frostwacht","Nuketown","Hafen"]
+	var diff_labels=["Leicht","Normal","Schwer"]
+	_menu_selector_col(sx0,sy+4.0,col_w,68.0,"KARTE",map_labels[clampi(g.location,0,2)],"location",t)
+	_menu_selector_col(sx0+col_w,sy+4.0,col_w,68.0,"SCHWIERIGKEIT",diff_labels[clampi(g.difficulty,0,2)],"difficulty",t)
+	_menu_selector_col(sx0+col_w*2.0,sy+4.0,col_w,68.0,"ELEMENT",R.ELEMENTS[clampi(g.element,0,R.ELEMENTS.size()-1)],"element",t)
 
 func tab_btn(x,y,w,h,s,action,selected=false,sub="",t=null):
 	if t==null: t=theme(game)
 	var b=Rect2(x,y,w,h)
-	var hover=b.has_point(get_local_mouse_position()) if game.pad_index<0 else buttons.size()==game.pad_index
-	var bg=t.accent if selected else (t.bg_hi if hover else t.bg)
-	var poly=chamfer_poly(x,y,w,h,5.0)
-	draw_colored_polygon(poly,bg)
-	draw_polyline(closed_poly(poly),t.accent2 if hover and not selected else (t.border if selected else t.border_dim),1.2,true)
-	rect(x+3,y+h-3,w-6,2,t.accent2 if hover and not selected else (DARK if selected else t.border_dim))
+	var hover=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("tab:"+str(action),hover)
+	var bg=t.accent if selected else Color(0.06,0.098,0.138,0.88).lerp(Color(0.11,0.18,0.24,0.96),ht)
+	draw_rect(b,bg)
+	rect(x,y+h-2,w,2,DARK if selected else t.border_dim.lerp(t.accent2,ht))
+	if selected: rect(x,y,3,h,LIGHT)
+	elif ht>0.02: rect(x,y,3,h,Color(t.accent2.r,t.accent2.g,t.accent2.b,ht))
 	if sub=="":
-		txt(x+w*.5,y+h*.5+5,s,13,DARK if selected else t.text,mono,.5)
+		txt(x+w*.5,y+h*.5+5,s,fit_size(s,w-14,13,10,mono),DARK if selected else t.text.lerp(LIGHT,ht),mono,.5)
 	else:
-		txt(x+10,y+16,s,12,DARK if selected else t.accent,mono)
-		txt(x+10,y+31,sub,11,DARK if selected else t.muted,font)
+		txt(x+10,y+16,s,fit_size(s,w-18,12,10,mono),DARK if selected else t.accent,mono)
+		txt(x+10,y+31,sub,fit_size(sub,w-18,11,9,font),DARK if selected else t.muted,font)
 	buttons.append([b,action])
+
+func _draw_slot_icon(slot,cx,cy,col):
+	var c=Vector2(cx,cy)
+	match slot:
+		"optic":
+			# Compact reflex/optic housing icon.
+			draw_line(c+Vector2(-11,6.5),c+Vector2(11,6.5),col,2.0,true)
+			draw_rect(Rect2(cx-8.5,cy+2.0,17.0,4.5),col,false,1.6)
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-6.0,2.0),c+Vector2(-5.2,-6.5),c+Vector2(-2.0,-8.5),
+				c+Vector2(2.0,-8.5),c+Vector2(5.2,-6.5),c+Vector2(6.0,2.0)
+			]),col,1.8,true)
+			draw_circle(c+Vector2(0,-2.5),1.7,col)
+		"muzzle":
+			# Threaded compensator / suppressor icon.
+			draw_rect(Rect2(cx-12,cy-4.2,17.0,8.4),col,false,1.7)
+			draw_rect(Rect2(cx+5,cy-2.6,7.0,5.2),col,false,1.6)
+			draw_line(c+Vector2(-7.5,-1.5),c+Vector2(-3.5,-1.5),col,1.6,true)
+			draw_line(c+Vector2(-7.5,1.5),c+Vector2(-3.5,1.5),col,1.6,true)
+			draw_line(c+Vector2(0.0,-3.5),c+Vector2(0.0,3.5),col,1.5,true)
+		"underbarrel":
+			# Vertical foregrip icon.
+			draw_rect(Rect2(cx-8.0,cy-9.5,16.0,4.2),col,false,1.7)
+			draw_rect(Rect2(cx-3.8,cy-5.3,7.6,15.0),col,false,1.7)
+			for gi in 3:
+				draw_line(c+Vector2(-3.2,-1.5+gi*3.8),c+Vector2(3.2,-1.5+gi*3.8),col,1.2,true)
+		"magazine":
+			# Curved tactical rifle magazine icon.
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-4.2,-10.0),c+Vector2(5.2,-10.0),c+Vector2(3.8,0.5),
+				c+Vector2(1.0,10.2),c+Vector2(-7.2,8.5),c+Vector2(-4.8,-0.5),c+Vector2(-4.2,-10.0)
+			]),col,1.8,true)
+			draw_line(c+Vector2(-3.5,-3.2),c+Vector2(3.8,-2.8),col,1.3,true)
+			draw_line(c+Vector2(-4.5,2.5),c+Vector2(2.4,3.2),col,1.3,true)
+		"stock":
+			# Pistol / ergonomic grip silhouette icon.
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-11,-5.5),c+Vector2(10,-5.5),c+Vector2(10,0.0),c+Vector2(2.0,0.0),
+				c+Vector2(0.5,3.5),c+Vector2(-3.0,3.5),c+Vector2(-4.5,9.5),c+Vector2(-10.0,9.5),
+				c+Vector2(-8.0,0.5),c+Vector2(-11,-1.0),c+Vector2(-11,-5.5)
+			]),col,1.8,true)
+		"ammo":
+			# Three rifle cartridges side by side.
+			for ai in 3:
+				var ax=cx-6.5+ai*6.5
+				draw_polyline(PackedVector2Array([
+					Vector2(ax-2.1,9.5+cy),Vector2(ax-2.1,-2.5+cy),Vector2(ax,-9.5+cy),
+					Vector2(ax+2.1,-2.5+cy),Vector2(ax+2.1,9.5+cy),Vector2(ax-2.1,9.5+cy)
+				]),col,1.5,true)
+		"camo":
+			# Tactical paint brush icon.
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-9.5,9.5),c+Vector2(-2.5,2.5),c+Vector2(1.5,6.5),c+Vector2(-5.5,11.0),c+Vector2(-9.5,9.5)
+			]),col,1.7,true)
+			draw_polyline(PackedVector2Array([
+				c+Vector2(-1.5,1.5),c+Vector2(6.5,-9.5),c+Vector2(10.5,-5.5),c+Vector2(2.5,5.5)
+			]),col,1.8,true)
+			draw_line(c+Vector2(1.5,-2.5),c+Vector2(5.5,1.5),col,1.5,true)
+		"pap":
+			_draw_menu_icon("settings",cx,cy,col)
+
+func _draw_attachment_thumb(slot,opt_id,cx,cy,accent_col,locked):
+	# Crisp mechanical 2.5D silhouette preview matching the workshop gunsmith style.
+	var c=Vector2(cx,cy)
+	var body_c=Color("3a444d") if not locked else Color("232a30")
+	var hi_c=Color("6e7b86") if not locked else Color("3c454d")
+	var dark_c=Color("151a20")
+	var rim_c=Color("96a4b0") if not locked else Color("4a545c")
+	var glass_c=Color("4288a0") if not locked else Color("283e48")
+	var dot_c=Color("ff5a44") if not locked else Color("5c3230")
+	match slot:
+		"optic":
+			if opt_id==0:
+				# Iron sights (Kimme & Korn)
+				rect(cx-24,cy+12,48,7,body_c)
+				rect(cx-22,cy+10,44,3,hi_c)
+				rect(cx-19,cy-12,7,23,hi_c)
+				rect(cx-17,cy-10,3,16,dark_c)
+				rect(cx+11,cy-10,8,21,body_c)
+				draw_line(c+Vector2(15,-10),c+Vector2(15,-17),rim_c,2.6,true)
+				draw_circle(c+Vector2(15,-15),1.6,accent_col if not locked else rim_c)
+			elif opt_id==1:
+				# Open reflex red-dot sight (Reflexvisier)
+				rect(cx-21,cy+11,42,8,body_c)
+				rect(cx-19,cy+9,38,3,hi_c)
+				draw_polyline(PackedVector2Array([
+					c+Vector2(-15,10),c+Vector2(-13,-14),c+Vector2(-7,-20),
+					c+Vector2(7,-20),c+Vector2(13,-14),c+Vector2(15,10)
+				]),hi_c,4.5,true)
+				draw_polyline(PackedVector2Array([
+					c+Vector2(-11,10),c+Vector2(-9.5,-12),c+Vector2(-5,-16),
+					c+Vector2(5,-16),c+Vector2(9.5,-12),c+Vector2(11,10)
+				]),Color(glass_c.r,glass_c.g,glass_c.b,0.55),2.0,true)
+				draw_circle(c+Vector2(0,-4),2.6,dot_c)
+				draw_circle(c+Vector2(10,14),2.0,dot_c)
+			elif opt_id==2:
+				# Boxy armored holographic sight (Holo-Visier)
+				rect(cx-23,cy+12,46,7,dark_c)
+				rect(cx-20,cy-16,40,29,body_c)
+				draw_rect(Rect2(cx-20,cy-16,40,29),hi_c,false,2.2)
+				rect(cx-14,cy-10,28,17,Color(glass_c.r,glass_c.g,glass_c.b,0.45))
+				draw_arc(c+Vector2(0,-1.5),5.0,0,TAU,16,dot_c,1.4,true)
+				draw_circle(c+Vector2(0,-1.5),1.5,dot_c)
+			elif opt_id==3:
+				# 2x tactical tube optic (Taktik-Optik 2x)
+				rect(cx-20,cy+11,40,7,dark_c)
+				rect(cx-26,cy-11,46,20,body_c)
+				rect(cx-26,cy-11,46,4,hi_c)
+				rect(cx-6,cy-18,12,7,hi_c)
+				draw_circle(c+Vector2(19,-1),13.0,hi_c)
+				draw_circle(c+Vector2(19,-1),9.5,dark_c)
+				draw_circle(c+Vector2(19,-1),7.5,glass_c)
+				draw_circle(c+Vector2(16,-4),2.0,Color(1,1,1,0.45))
+			else:
+				# 4x long sniper scope (Zielfernrohr 4x)
+				rect(cx-22,cy+10,44,6,dark_c)
+				rect(cx-14,cy+2,7,9,hi_c)
+				rect(cx+7,cy+2,7,9,hi_c)
+				rect(cx-34,cy-8,64,14,body_c)
+				rect(cx-34,cy-11,16,20,hi_c)
+				rect(cx+18,cy-13,17,24,hi_c)
+				rect(cx-5,cy-16,10,8,rim_c)
+				draw_circle(c+Vector2(30,-1),10.5,dark_c)
+				draw_circle(c+Vector2(30,-1),8.0,glass_c)
+				draw_line(c+Vector2(24,-1),c+Vector2(36,-1),dot_c,1.1,true)
+				draw_line(c+Vector2(30,-7),c+Vector2(30,5),dot_c,1.1,true)
+		"muzzle":
+			if opt_id==0:
+				rect(cx-26,cy-5,44,10,body_c)
+				rect(cx-26,cy-5,44,3,hi_c)
+				rect(cx+18,cy-6,8,12,rim_c)
+			elif opt_id==1:
+				# Ported compensator
+				rect(cx-28,cy-7,52,14,body_c)
+				rect(cx-28,cy-7,52,3,hi_c)
+				for pi in 3: rect(cx-12+pi*12,cy-4,6,8,dark_c)
+				rect(cx+24,cy-5,6,10,rim_c)
+			elif opt_id==2:
+				# Cylindrical suppressor
+				rect(cx-32,cy-9,64,18,body_c)
+				rect(cx-32,cy-9,64,4,hi_c)
+				for si in 4: rect(cx-22+si*14,cy-9,3,18,dark_c)
+				rect(cx+29,cy-6,5,12,dark_c)
+			elif opt_id==3:
+				# Heavy squared muzzle brake
+				rect(cx-28,cy-11,54,22,body_c)
+				draw_rect(Rect2(cx-28,cy-11,54,22),hi_c,false,2.0)
+				for bi in 2: rect(cx-14+bi*20,cy-7,11,14,dark_c)
+			else:
+				# Vortex tactical suppressor Pro
+				rect(cx-34,cy-10,68,20,body_c)
+				rect(cx-34,cy-10,68,4,accent_col if not locked else hi_c)
+				for vi in 5: draw_line(c+Vector2(-24+vi*11,-9),c+Vector2(-18+vi*11,9),dark_c,2.4,true)
+		"underbarrel":
+			if opt_id==0:
+				rect(cx-28,cy-5,56,9,body_c)
+				for ri in 6: rect(cx-24+ri*9,cy-8,5,4,hi_c)
+			elif opt_id==1:
+				# Angled foregrip / compact laser
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-26,-8),c+Vector2(24,-8),c+Vector2(18,12),c+Vector2(-10,12),c+Vector2(-26,1)
+				]),body_c)
+				draw_line(c+Vector2(-26,-8),c+Vector2(24,-8),hi_c,2.5,true)
+			elif opt_id==2:
+				# Vertical tactical grip
+				rect(cx-18,cy-17,36,7,hi_c)
+				rect(cx-8,cy-10,16,30,body_c)
+				for gi in 4: rect(cx-8,cy-5+gi*6,16,2,dark_c)
+			elif opt_id==3:
+				# PEQ Tactical laser module
+				rect(cx-22,cy-10,44,20,body_c)
+				draw_rect(Rect2(cx-22,cy-10,44,20),hi_c,false,1.8)
+				draw_circle(c+Vector2(12,0),4.5,dark_c)
+				draw_circle(c+Vector2(12,0),2.4,dot_c)
+				draw_line(c+Vector2(16,0),c+Vector2(34,0),Color(dot_c.r,dot_c.g,dot_c.b,0.65),1.6,true)
+			else:
+				# Bipod
+				rect(cx-14,cy-16,28,7,hi_c)
+				draw_line(c+Vector2(-6,-9),c+Vector2(-22,18),rim_c,4.0,true)
+				draw_line(c+Vector2(6,-9),c+Vector2(22,18),rim_c,4.0,true)
+				rect(cx-26,cy+15,9,5,dark_c)
+				rect(cx+17,cy+15,9,5,dark_c)
+		"magazine":
+			if opt_id==0:
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-10,-18),c+Vector2(10,-18),c+Vector2(7,16),c+Vector2(-13,13)
+				]),body_c)
+				draw_line(c+Vector2(-10,-18),c+Vector2(10,-18),hi_c,2.5,true)
+			elif opt_id==1:
+				# Fast mag with pull tab
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-10,-18),c+Vector2(10,-18),c+Vector2(7,12),c+Vector2(-13,9)
+				]),body_c)
+				rect(cx-12,cy+2,20,4,accent_col if not locked else hi_c)
+				draw_arc(c+Vector2(-3,13),7.0,0.0,PI,14,hi_c,2.4,true)
+			elif opt_id==2:
+				# Extended curved mag
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-10,-21),c+Vector2(10,-21),c+Vector2(6,2),c+Vector2(-2,21),c+Vector2(-19,16),c+Vector2(-12,-1)
+				]),body_c)
+				draw_line(c+Vector2(-10,-10),c+Vector2(7,-8),hi_c,2.0,true)
+			else:
+				# Drum magazine
+				rect(cx-8,cy-20,16,12,hi_c)
+				draw_circle(c+Vector2(0,4),18.0,body_c)
+				draw_arc(c+Vector2(0,4),18.0,0,TAU,24,hi_c,2.2,true)
+				draw_circle(c+Vector2(0,4),6.0,dark_c)
+				draw_circle(c+Vector2(0,4),2.5,accent_col if not locked else rim_c)
+		"stock":
+			if opt_id==0:
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-26,-8),c+Vector2(24,-10),c+Vector2(24,14),c+Vector2(-10,4),c+Vector2(-26,4)
+				]),body_c)
+				draw_line(c+Vector2(-26,-8),c+Vector2(24,-10),hi_c,2.2,true)
+			elif opt_id==1:
+				# Lightweight skeleton stock
+				draw_polyline(PackedVector2Array([
+					c+Vector2(-26,-10),c+Vector2(24,-10),c+Vector2(24,15),c+Vector2(-10,2),c+Vector2(-26,-10)
+				]),hi_c,4.0,true)
+				draw_line(c+Vector2(8,-10),c+Vector2(8,9),body_c,3.0,true)
+			elif opt_id==2:
+				# Tactical adjustable stock
+				rect(cx-26,cy-9,34,9,hi_c)
+				draw_colored_polygon(PackedVector2Array([
+					c+Vector2(-8,-11),c+Vector2(26,-11),c+Vector2(26,16),c+Vector2(8,16),c+Vector2(-8,0)
+				]),body_c)
+				rect(cx+23,cy-11,4,27,dark_c)
+			else:
+				# Heavy precision / Akimbo dual emblem
+				rect(cx-26,cy-12,52,24,body_c)
+				draw_rect(Rect2(cx-26,cy-12,52,24),accent_col if not locked else hi_c,false,2.2)
+				rect(cx-12,cy-5,24,10,dark_c)
+				draw_circle(c+Vector2(16,4),4.0,hi_c)
+		"ammo":
+			var n=3 if opt_id==0 else (4 if opt_id==1 else 3)
+			var tip_c=hi_c if opt_id==0 else (accent_col if opt_id==1 else (Color("e85b4c") if opt_id==2 else Color("66e0d4")))
+			if locked: tip_c=rim_c
+			for ai in n:
+				var ax=cx-(n-1)*7.5+ai*15.0
+				rect(ax-4.0,cy-4.0,8.0,22.0,body_c)
+				draw_colored_polygon(PackedVector2Array([
+					Vector2(ax-4.0,cy-4.0),Vector2(ax,cy-19.0),Vector2(ax+4.0,cy-4.0)
+				]),tip_c)
+				rect(ax-4.5,cy+15.0,9.0,3.5,hi_c)
+
+func _editor_slot_row(x,y,w,h,slot_key,title,sub,active,avail,t):
+	var b=Rect2(x,y,w,h)
+	var focus=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("eslot:"+slot_key,focus)
+	if active:
+		# Iconic amber-gold banner with 3 sharp black diagonal hazard cuts matching the mockup!
+		var sl=16.0
+		draw_colored_polygon(PackedVector2Array([
+			Vector2(x,y),Vector2(x+w,y),Vector2(x+w-sl,y+h),Vector2(x,y+h)
+		]),t.accent)
+		var stripe_c=Color(0.03,0.05,0.07,0.96)
+		for si in 3:
+			var sx=x+w-14.0-si*17.0
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(sx-7.0,y),Vector2(sx,y),Vector2(sx-sl,y+h),Vector2(sx-sl-7.0,y+h)
+			]),stripe_c)
+		_draw_slot_icon(slot_key,x+24.0,y+h*0.5,DARK)
+		if sub!="":
+			txt(x+54.0,y+21.0,title,22,DARK,heading)
+			txt(x+54.0,y+37.0,sub,fit_size(sub,w-116.0,12,10,font),Color(DARK.r,DARK.g,DARK.b,0.86),font)
+		else:
+			txt(x+54.0,y+h*0.5+8.5,title,23,DARK,heading)
+	else:
+		if ht>0.01:
+			rect(x-8.0,y,w+8.0,h,Color(1.0,1.0,1.0,0.08*ht))
+			rect(x-8.0,y+4.0,3.0,h-8.0,Color(t.accent.r,t.accent.g,t.accent.b,ht))
+		var alpha=1.0 if avail else 0.45
+		var ic=Color(0.92,0.94,0.96,alpha).lerp(t.accent,ht if avail else 0.0)
+		var tc=Color(0.94,0.93,0.90,alpha).lerp(Color.WHITE,ht)
+		var sc=Color(0.62,0.70,0.76,alpha)
+		var shift=roundf(5.0*ht)
+		_draw_slot_icon(slot_key,x+24.0+shift,y+h*0.5,ic)
+		if sub!="":
+			ink(x+54.0+shift,y+21.0,title,22,tc,heading)
+			txt(x+54.0+shift,y+37.0,sub,fit_size(sub,w-64.0,12,10,font),sc,font)
+		else:
+			ink(x+54.0+shift,y+h*0.5+8.5,title,23,tc,heading)
+	buttons.append([b,"ed_slot/"+slot_key])
+
+func _draw_editor_keycap(x,y,key_txt,label,act,align_right,t):
+	var kw=maxf(32.0,mono.get_string_size(key_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14.0)
+	var lw=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	var total_w=kw+10.0+lw
+	var bx=x-total_w if align_right else x
+	var b=Rect2(bx-6.0,y-14.0,total_w+12.0,28.0)
+	var focus=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("ekey:"+str(act),focus)
+	if ht>0.01: rect(b.position.x,b.position.y,b.size.x,b.size.y,Color(1.0,1.0,1.0,0.08*ht))
+	draw_rect(Rect2(bx,y-10.0,kw,20.0),Color(1.0,1.0,1.0,0.45).lerp(t.accent,ht),false,1.3)
+	txt(bx+kw*0.5,y+4.5,key_txt,12,LIGHT.lerp(t.accent,ht),mono,0.5)
+	txt(bx+kw+10.0,y+5.0,label,14,Color("c8d4de").lerp(Color.WHITE,ht),font)
+	if act!="": buttons.append([b,act])
+
+func _draw_camo_swatch(cid:int,sx:float,sy:float,sw:float,sh:float,locked:bool=false):
+	var spec=Arsenal.camo_by_id(cid)
+	var c0=Color(spec.colors[0])
+	var c1=Color(spec.colors[1])
+	var c2=Color(spec.colors[2])
+	if locked:
+		c0=c0.darkened(0.45)
+		c1=c1.darkened(0.42)
+		c2=c2.darkened(0.38)
+	rect(sx,sy,sw,sh,c0)
+	match cid:
+		0:
+			rect(sx,sy,sw,sh*0.48,c1)
+			rect(sx,sy+sh-3.0,sw,3.0,c2)
+		1:
+			# Crisp geometric arctic ice shards.
+			draw_colored_polygon(PackedVector2Array([Vector2(sx,sy+sh),Vector2(sx+sw*0.46,sy),Vector2(sx+sw*0.82,sy),Vector2(sx+sw*0.30,sy+sh)]),c1)
+			draw_colored_polygon(PackedVector2Array([Vector2(sx+sw*0.56,sy+sh),Vector2(sx+sw*0.88,sy),Vector2(sx+sw,sy),Vector2(sx+sw,sy+sh)]),c2)
+		2:
+			# Volcanic basalt with molten veins.
+			draw_polyline(PackedVector2Array([Vector2(sx+4,sy+sh-4),Vector2(sx+sw*0.36,sy+sh*0.46),Vector2(sx+sw*0.64,sy+sh*0.64),Vector2(sx+sw-4,sy+5)]),c1,4.0,true)
+			draw_polyline(PackedVector2Array([Vector2(sx+4,sy+sh-4),Vector2(sx+sw*0.36,sy+sh*0.46),Vector2(sx+sw*0.64,sy+sh*0.64),Vector2(sx+sw-4,sy+5)]),c2,1.6,true)
+		3:
+			# Obsidian & Kintsugi gold seams.
+			draw_polyline(PackedVector2Array([Vector2(sx+3,sy+sh*0.65),Vector2(sx+sw*0.40,sy+sh*0.34),Vector2(sx+sw-3,sy+sh*0.48)]),c2,2.0,true)
+			draw_line(Vector2(sx+sw*0.40,sy+sh*0.34),Vector2(sx+sw*0.64,sy+sh-3),c2,1.4,true)
+		4:
+			# M90 Desert Splinter polygons.
+			draw_colored_polygon(PackedVector2Array([Vector2(sx,sy),Vector2(sx+sw*0.58,sy),Vector2(sx+sw*0.26,sy+sh),Vector2(sx,sy+sh)]),c2)
+			draw_colored_polygon(PackedVector2Array([Vector2(sx+sw*0.44,sy+sh),Vector2(sx+sw*0.72,sy+sh*0.22),Vector2(sx+sw,sy+sh*0.55),Vector2(sx+sw,sy+sh)]),c1)
+		5:
+			# 2x2 Carbon fiber weave grid.
+			for ci in 6:
+				for ri in 3:
+					if (ci+ri)%2==0:
+						rect(sx+ci*(sw/6.0),sy+ri*(sh/3.0),sw/6.0-1.0,sh/3.0-1.0,c1)
+			rect(sx,sy+sh-2.5,sw,2.5,c2)
+		6:
+			# Topographic contour curves.
+			for li in 3:
+				var yo=sy+6.0+li*(sh-12.0)*0.48
+				draw_polyline(PackedVector2Array([Vector2(sx+3,yo+3),Vector2(sx+sw*0.34,yo-3),Vector2(sx+sw*0.68,yo+4),Vector2(sx+sw-3,yo-2)]),c2 if li==1 else c1,1.6 if li==1 else 1.2,true)
+		7:
+			# Sharp diagonal crimson tiger stripes.
+			for ti in 3:
+				var x0=sx+ti*sw*0.34
+				draw_colored_polygon(PackedVector2Array([Vector2(x0,sy+sh),Vector2(x0+sw*0.18,sy),Vector2(x0+sw*0.31,sy),Vector2(x0+sw*0.12,sy+sh)]),c1)
+				draw_line(Vector2(x0+sw*0.08,sy+sh),Vector2(x0+sw*0.25,sy),c2,1.6,true)
+		8:
+			# Arctic hexagonal tiles.
+			for hi in 4:
+				var hx=sx+10.0+hi*(sw-20.0)/3.0
+				var hy=sy+sh*(0.36 if hi%2==0 else 0.64)
+				diamond(Vector2(hx,hy),minf(8.5,sh*0.34),c2 if hi==2 else c1)
+				draw_arc(Vector2(hx,hy),minf(8.0,sh*0.32),0,TAU,6,c0,1.2,true)
+		9:
+			# Folded cobalt & crimson Damascus steel waves.
+			for wi in 3:
+				var yo=sy+5.0+wi*(sh-10.0)*0.48
+				draw_polyline(PackedVector2Array([Vector2(sx+2,yo+2),Vector2(sx+sw*0.3,yo-4),Vector2(sx+sw*0.66,yo+4),Vector2(sx+sw-2,yo-3)]),c1,2.6,true)
+			draw_polyline(PackedVector2Array([Vector2(sx+2,sy+sh*0.62),Vector2(sx+sw*0.45,sy+sh*0.36),Vector2(sx+sw-2,sy+sh*0.58)]),c2,1.6,true)
+		10:
+			# 24k Engraved Gold sheen bar.
+			draw_colored_polygon(PackedVector2Array([Vector2(sx,sy+sh),Vector2(sx+sw*0.32,sy),Vector2(sx+sw*0.76,sy),Vector2(sx+sw*0.44,sy+sh)]),c1)
+			draw_colored_polygon(PackedVector2Array([Vector2(sx+sw*0.48,sy+sh),Vector2(sx+sw*0.72,sy),Vector2(sx+sw*0.86,sy),Vector2(sx+sw*0.62,sy+sh)]),c2)
+			draw_polyline(PackedVector2Array([Vector2(sx+4,sy+sh*0.68),Vector2(sx+sw*0.38,sy+sh*0.34),Vector2(sx+sw*0.72,sy+sh*0.64),Vector2(sx+sw-4,sy+sh*0.32)]),c0,1.2,true)
+		11:
+			# Faceted Diamond mosaic + 24k gold trim + sparkle star.
+			rect(sx,sy,sw,sh,c1)
+			for di in 4:
+				var dx=sx+sw*(0.16+di*0.23)
+				var dy=sy+sh*(0.42 if di%2==0 else 0.58)
+				diamond(Vector2(dx,dy),minf(8.5,sh*0.36),Color("ffffff") if not locked else c1)
+				draw_polyline(PackedVector2Array([Vector2(dx,dy-6),Vector2(dx+6,dy),Vector2(dx,dy+6),Vector2(dx-6,dy),Vector2(dx,dy-6)]),c0,1.0,true)
+			rect(sx,sy+sh-4.0,sw,4.0,c2)
+			if not locked:
+				var sc=Vector2(sx+sw*0.76,sy+sh*0.28)
+				draw_line(sc+Vector2(-5,0),sc+Vector2(5,0),Color.WHITE,1.4,true)
+				draw_line(sc+Vector2(0,-5),sc+Vector2(0,5),Color.WHITE,1.4,true)
+	draw_rect(Rect2(sx,sy,sw,sh),Color(1,1,1,0.22),false,1.0)
 
 func draw_editor(g):
 	var t=theme(g)
-	var mouse=get_local_mouse_position()
-	rect(0,0,1280,76,Color(t.bg.r*0.7,t.bg.g*0.7,t.bg.b*0.7,0.96))
-	rect(0,75,1280,1.5,t.border_dim)
-	styled_panel(20,86,260,390,t,false,t.border_dim,10.0)
-	styled_panel(940,86,320,390,t,false,t.border_dim,10.0)
-	styled_panel(20,486,1240,222,t,false,t.border_dim,10.0)
-	var sx=290; var sy=86; var sw=640; var sh=390
-	for c in [[sx,sy,1,1],[sx+sw,sy,-1,1],[sx,sy+sh,1,-1],[sx+sw,sy+sh,-1,-1]]:
-		rect(c[0]+(0 if c[2]>0 else -22),c[1],22,2.5,t.accent2)
-		rect(c[0]+(0 if c[2]>0 else -2.5),c[1]+(0 if c[3]>0 else -22),2.5,22,t.accent2)
-	txt(26,52,"WAFFEN-EDITOR",36,t.text,heading)
-	txt(28,68,"BO4 / MW   ·   GUNSMITH",11,t.accent2,mono)
-	for grp in CLASS_SHORT.size():
-		tab_btn(336+grp*112,18,106,38,CLASS_SHORT[grp],"ed_grp/"+str(grp),g.editor_group==grp,"",t)
-	tab_btn(1134,18,126,38,"ZURÜCK","ed_close",false,"",t)
-	var ids=Arsenal.group_ids(g.editor_group)
-	for idx in ids.size():
-		var wid=ids[idx]
-		var wx=28; var wy=94+idx*62; var ww=244; var wh=56
-		var r=Rect2(wx,wy,ww,wh)
-		var hover=r.has_point(mouse)
-		var sel=wid==g.editor_weapon
-		rect(wx,wy,ww,wh,t.bg_hi if sel or hover else Color(t.bg.r,t.bg.g,t.bg.b,0.8))
-		rect(wx,wy,3,wh,t.accent if sel else (t.accent2 if hover else t.border_dim))
-		var xp=int(g.weapon_xp.get(wid,0))
-		var prog=Arsenal.xp_progress(xp)
-		var spec=Arsenal.spec(wid)
-		var cur_load=g.weapon_loadout(wid)
-		var eq_n=Arsenal.equipped_count(cur_load)
-		txt(wx+10,wy+20,R.NAMES[wid],16,t.accent if sel else t.text,font)
-		txt(wx+ww-8,wy+19,"LVL %d"%prog.level,13,t.accent2,mono,1)
-		txt(wx+10,wy+36,spec.tag,11,t.muted,font)
-		txt(wx+ww-8,wy+36,"%d/%d"%[eq_n,Arsenal.available_slots(wid).size()],11,t.accent if eq_n>0 else t.muted,mono,1)
-		rect(wx+10,wy+46,ww-20,3,t.bar_bg)
-		var ratio=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
-		rect(wx+10,wy+46,(ww-20)*ratio,3,t.accent if prog.maxed else t.accent2)
-		buttons.append([r,"ed_wpn/"+str(wid)])
+	var mouse=mouse_pos()
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+42.0
 	var w_id=g.editor_weapon
 	var w_spec=Arsenal.spec(w_id)
 	var w_xp=int(g.weapon_xp.get(w_id,0))
 	var w_prog=Arsenal.xp_progress(w_xp)
-	ink(sx+16,sy+34,R.NAMES[w_id].to_upper(),28,t.text,heading)
-	ink(sx+17,sy+52,R.CLASS_NAMES[R.gun(w_id).group].to_upper()+"   ·   "+w_spec.tag,13,t.accent2,mono)
-	ink(sx+sw-16,sy+28,"LVL %d / %d"%[w_prog.level,Arsenal.MAX_LEVEL],16,t.accent,mono,1)
-	var xp_label="MAX LEVEL" if w_prog.maxed else ("%d / %d XP"%[w_prog.cur,w_prog.need])
-	ink(sx+sw-16,sy+45,xp_label,11,t.muted,mono,1)
-	rect(sx+sw-176,sy+52,160,5,t.bar_bg)
-	var xp_ratio=1.0 if w_prog.maxed else clampf(float(w_prog.cur)/maxf(1.0,float(w_prog.need)),0.0,1.0)
-	rect(sx+sw-176,sy+52,160*xp_ratio,5,t.accent)
-	ink(sx+16,sy+sh-12,"Ziehen zum Drehen · Mausrad Zoom · R Reset · Esc Zurück",11,t.muted,mono)
-	var applied=Time.get_ticks_msec()<g.finish_applied_until
-	tab_btn(694,447,220,27,"ALLE %d WAFFEN AKTUALISIERT"%R.NAMES.size() if applied else "FÜR ALLE ÜBERNEHMEN","ed_all_finishes",applied,"",t)
 	var active_load=g.weapon_loadout(w_id)
-	ink(306,402,"PACK-A-PUNCH",13,t.accent2,mono)
-	ink(632,402,"VORSCHAU",13,t.accent2,mono)
-	tab_btn(306,410,142,32,"GALAXY","ed_galaxy",not active_load.fracture,"",t)
-	tab_btn(454,410,154,32,"ENERGIERISSE","ed_cracks",active_load.fracture,"",t)
-	tab_btn(306,358,201,27,"TARNUNG  ·  "+g.career.CAMOS[g.career.camo].to_upper()+"   ›","ed_camo",g.career.camo>0,"",t)
-	var preview=g.editor_element
-	var label="ELEMENT  ›" if preview<0 else R.ELEMENTS[preview].to_upper()+"  ›"
-	tab_btn(632,410,144,32,label,"ed_element",preview>=0,"",t)
-	tab_btn(782,410,132,32,"UNGESCHMIEDET","ed_plain",preview<0,"",t)
+	var eq_count=Arsenal.equipped_count(active_load)
 	var avail_count=Arsenal.available_slots(w_id).size()
+	# Open cinematic workshop framing scrims (left, top, bottom) leaving center 3D weapon showcase completely unobstructed!
+	for i in 46:
+		rect(left_edge+i*8.0,-ui_offset.y,8.0,vp_size.y,Color(.006,.010,.016,.84*(1.0-smoothstep(10.,45.,float(i)))))
+	for ti in 14:
+		var ta=0.72*(1.0-smoothstep(0.,13.,float(ti)))
+		rect(left_edge,-ui_offset.y+ti*8.0,vp_size.x,8.0,Color(.006,.010,.016,ta))
+	for bi in 30:
+		var ba=0.90*(1.0-smoothstep(2.,29.,float(bi)))
+		rect(left_edge,vp_size.y-ui_offset.y-(bi+1)*8.0,vp_size.x,8.0,Color(.006,.010,.016,ba))
+	# Top-left header matching Main Menu visual identity.
+	_draw_sector_badge(mx+20.0,44.0,t)
+	_tracked_txt(mx+52.0,50.0,"NACHTSCHICHT  /  ZEUGHAUS",13,Color("c4d4e2"),mono,3.0)
+	ink(mx-2.0,126.0,"WAFFEN-EDITOR",68,Color("f4f1ea"),heading)
+	rect(mx,138.0,126.0,3.0,t.accent)
+	# Top-right Weapon Switcher & Level/XP strip.
+	var lvl_w=176.0
+	var lvl_x=right_edge-42.0-lvl_w
+	_tracked_txt(lvl_x,50.0,"LEVEL %d / %d"%[w_prog.level,Arsenal.MAX_LEVEL],13,Color("d4dfe8"),mono,2.0)
+	rect(lvl_x,64.0,lvl_w,5.0,Color(1.0,1.0,1.0,0.16))
+	var xp_ratio=1.0 if w_prog.maxed else clampf(float(w_prog.cur)/maxf(1.0,float(w_prog.need)),0.0,1.0)
+	rect(lvl_x,64.0,lvl_w*xp_ratio,5.0,t.accent)
+	var xp_sub="MAX LEVEL" if w_prog.maxed else ("%d / %d XP"%[w_prog.cur,w_prog.need])
+	txt(lvl_x+lvl_w,84.0,xp_sub,11,t.muted,mono,1)
+	var div_x=lvl_x-24.0
+	rect(div_x,34.0,1.0,54.0,Color(1.0,1.0,1.0,0.28))
+	var wsel_w=246.0
+	var wsel_x=div_x-18.0-wsel_w
+	# Clickable weapon class label above weapon name.
+	var cls_r=Rect2(wsel_x+24.0,24.0,wsel_w-48.0,22.0)
+	var cls_hov=cls_r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+	var cls_name=R.CLASS_NAMES[R.gun(w_id).group].to_upper()
+	_tracked_txt(wsel_x+wsel_w*0.5,41.0,cls_name,12,t.accent if cls_hov else Color("b4c4d0"),mono,2.4,0.5)
+	buttons.append([cls_r,"ed_grp_cycle"])
+	# Big bold weapon name flanked by clickable < and > arrows.
+	var wpn_r=Rect2(wsel_x,46.0,wsel_w,44.0)
+	var wpn_hov=wpn_r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+	var w_title=R.NAMES[w_id].to_upper()
+	var w_fsz=fit_size(w_title,wsel_w-44.0,42,24,heading)
+	ink(wsel_x+wsel_w*0.5,82.0,w_title,w_fsz,Color("f4f1ea").lerp(t.accent,0.35 if wpn_hov else 0.0),heading,0.5)
+	var al_c=t.accent if (wpn_hov and mouse.x<wsel_x+wsel_w*0.38) else Color(1,1,1,0.72)
+	var ar_c=t.accent if (wpn_hov and mouse.x>=wsel_x+wsel_w*0.38) else Color(1,1,1,0.72)
+	draw_polyline(PackedVector2Array([Vector2(wsel_x+14,61),Vector2(wsel_x+8,67),Vector2(wsel_x+14,73)]),al_c,2.0,true)
+	draw_polyline(PackedVector2Array([Vector2(wsel_x+wsel_w-14,61),Vector2(wsel_x+wsel_w-8,67),Vector2(wsel_x+wsel_w-14,73)]),ar_c,2.0,true)
+	buttons.append([wpn_r,"ed_wpn_cycle"])
+	# Starter pistol selection pill right below top-right header when viewing a starter pistol (0..4).
+	if w_id<5:
+		var unlocked_start=w_id<g.unlocked()
+		var is_start=g.starter==w_id
+		var sp_x=wsel_x+16.0
+		var sp_y=94.0
+		var sp_w=wsel_w-32.0
+		if unlocked_start:
+			tab_btn(sp_x,sp_y,sp_w,28,"★ AKTIVE STARTWAFFE" if is_start else "ALS STARTWAFFE WÄHLEN","ed_starter",is_start,"",t)
+		else:
+			rect(sp_x,sp_y,sp_w,26,Color(0.06,0.09,0.12,0.76))
+			txt(sp_x+sp_w*0.5,sp_y+17,"STARTWAFFE AB WELLE %d"%(w_id*5),11,t.muted,mono,0.5)
+	# Left Sidebar: AUFSÄTZE 3/6 + 6 attachment slots + TARNUNG + PACK-A-PUNCH.
+	var sw_col=244.0
+	_tracked_txt(mx,172.0,"AUFSÄTZE",13,Color("d4dfe8"),mono,2.4)
+	txt(mx+sw_col,172.0,"%d/%d"%[eq_count,avail_count],14,Color("c8d6e0"),mono,1)
+	rect(mx,182.0,sw_col,1.0,Color(1.0,1.0,1.0,0.28))
 	for s_idx in Arsenal.SLOTS.size():
 		var sl=Arsenal.SLOTS[s_idx]
 		var sl_avail=Arsenal.slot_available(w_id,sl)
 		var eq_opt=Arsenal.option_by_id(w_id,sl,active_load[sl])
 		var sub_lbl=eq_opt.name if sl_avail else "Nicht verfügbar"
-		tab_btn(32+s_idx*176,496,168,38,Arsenal.SLOT_NAMES[sl].to_upper(),"ed_slot/"+sl,g.editor_slot==sl,sub_lbl,t)
-	tab_btn(1088,496,160,38,"ALLE ENTFERNEN","ed_strip",false,"",t)
-	var opts=Arsenal.options_for(w_id,g.editor_slot)
-	var slot_usable=Arsenal.slot_available(w_id,g.editor_slot)
+		var sy=192.0+s_idx*50.0
+		_editor_slot_row(mx,sy,sw_col,44.0,sl,Arsenal.SLOT_NAMES[sl].to_upper(),sub_lbl,g.editor_slot==sl,sl_avail,t)
+		if s_idx<Arsenal.SLOTS.size()-1 and g.editor_slot!=sl and g.editor_slot!=Arsenal.SLOTS[s_idx+1]:
+			rect(mx,sy+47.0,sw_col,1.0,Color(1.0,1.0,1.0,0.14))
+	rect(mx,494.0,sw_col,1.0,Color(1.0,1.0,1.0,0.26))
+	var active_camo_id=g.weapon_camo(w_id)
+	var active_pap=clampi(int(active_load.get("pap_skin",2 if active_load.fracture else 1)),0,2)
+	_editor_slot_row(mx,504.0,sw_col,42.0,"camo","TARNUNG",Arsenal.camo_by_id(active_camo_id).name,g.editor_slot=="camo",true,t)
+	_editor_slot_row(mx,552.0,sw_col,42.0,"pap","PACK-A-PUNCH",Arsenal.PAP_SKIN_NAMES[active_pap],g.editor_slot=="pap",true,t)
+	# Live 3D callout pointer on the weapon for the selected attachment slot.
+	if g.editor_slot in Arsenal.SLOTS and Arsenal.slot_available(w_id,g.editor_slot):
+		var anchor_pt=g.editor_slot_screen_pos(g.editor_slot)
+		var active_opt=Arsenal.option_by_id(w_id,g.editor_slot,active_load[g.editor_slot])
+		if anchor_pt.x>mx+sw_col+20.0 and anchor_pt.x<right_edge-110.0 and anchor_pt.y>118.0 and anchor_pt.y<478.0:
+			var call_lbl=active_opt.name.to_upper()
+			var clw=maxf(88.0,mono.get_string_size(call_lbl,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+22.0)
+			var dir_x=1.0 if anchor_pt.x<right_edge-clw-70.0 else -1.0
+			var elbow=anchor_pt+Vector2(26.0*dir_x,-28.0)
+			var tail=elbow+Vector2(clw*dir_x,0.0)
+			draw_circle(anchor_pt,4.2,t.accent)
+			draw_circle(anchor_pt,2.0,DARK)
+			draw_polyline(PackedVector2Array([anchor_pt,elbow,tail]),t.accent,1.6,true)
+			var tx0=minf(elbow.x,tail.x)+4.0
+			_tracked_txt(tx0,elbow.y-6.0,call_lbl,12,t.accent,mono,1.8)
+	# Bottom-Right WAFFENWERTE panel (anchored to right_edge) + Bottom-Center Option Card Tray.
+	var stats_w=274.0
+	var stats_x=right_edge-42.0-stats_w
+	var tray_x=mx+sw_col+32.0
+	var tray_w=maxf(380.0,stats_x-28.0-tray_x)
+	var tray_y=528.0
+	var card_h=114.0
 	var hovered_opt=null
 	g.editor_hover=-1
-	if not slot_usable:
-		styled_panel(32,544,1216,152,t,false,t.border_dim,7.0)
-		rect(36,544,1208,4,t.border_dim)
-		txt(48,578,Arsenal.SLOT_NAMES[g.editor_slot].to_upper()+"  ·  NICHT VERFÜGBAR",18,t.muted,heading)
-		draw_multiline_string(font,Vector2(48,608),Arsenal.slot_lock_reason(w_id,g.editor_slot),HORIZONTAL_ALIGNMENT_LEFT,1180,14,-1,t.text)
-		txt(48,678,"Diese Bauart bietet keine Befestigung für diesen Aufsatzplatz.",12,t.muted,font)
-	else:
-		for o_idx in opts.size():
-			var opt=opts[o_idx]
-			var pitch=floori(1224./opts.size())
-			var cx=32+o_idx*pitch; var cy=544; var cw=pitch-8; var ch=152
+	if g.editor_slot=="camo":
+		var n_c=Arsenal.CAMOS.size()
+		var cols=6
+		var gap_x=8.0
+		var gap_y=8.0
+		var cw=minf(124.0,(tray_w-(cols-1)*gap_x)/float(cols))
+		var ch=58.0
+		var c_tray_y=524.0
+		var hover_cid=-1
+		for ci in n_c:
+			var col_i=ci%cols
+			var row_i=ci/cols
+			var cx=tray_x+col_i*(cw+gap_x)
+			var cy=c_tray_y+row_i*(ch+gap_y)
 			var r=Rect2(cx,cy,cw,ch)
-			var hover=r.has_point(mouse)
-			if hover:
-				g.editor_hover=opt.id
-				hovered_opt=opt
-			var unlocked=opt.req<=w_prog.level
-			var equipped=active_load[g.editor_slot]==opt.id
-			styled_panel(cx,cy,cw,ch,t,equipped or (hover and unlocked),t.accent if equipped else (t.accent2 if hover and unlocked else (t.border_dim if unlocked else t.danger)),7.0)
-			rect(cx+4,cy,cw-8,4,t.accent if equipped else (t.accent2 if unlocked and hover else (t.border_dim if unlocked else t.danger)))
-			txt(cx+12,cy+28,opt.name,16,t.text if unlocked else t.muted,font)
-			var status_txt="AUSGERÜSTET" if equipped else ("BEREIT" if unlocked else "LVL %d NÖTIG"%opt.req)
-			var status_col=t.accent if equipped else (t.accent2 if unlocked else t.danger)
-			txt(cx+12,cy+48,status_txt,12,status_col,mono)
-			draw_multiline_string(font,Vector2(cx+12,cy+72),opt.desc,HORIZONTAL_ALIGNMENT_LEFT,cw-24,13,-1,t.text if unlocked else t.muted)
-			if not unlocked: txt(cx+12,cy+ch-14,"Durch Abschüsse freischalten",11,t.muted,font)
-			elif equipped: txt(cx+12,cy+ch-14,"Aktiv im Durchlauf",11,t.accent,font)
-			else: txt(cx+12,cy+ch-14,"Klicken zum Ausrüsten",11,t.accent2,font)
-			buttons.append([r,"ed_att/"+str(opt.id)])
+			var hover=r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+			if hover: hover_cid=ci
+			var prog=g.camo_progress(w_id,ci)
+			var unl=prog.unlocked
+			var eq=active_camo_id==ci
+			var is_mastery=(ci>=Arsenal.CAMO_GOLD)
+			var bg_a=0.92 if (hover or eq) else 0.78
+			rect(cx,cy,cw,ch,Color(0.055,0.048,0.028,bg_a) if is_mastery and unl else Color(0.036,0.058,0.084,bg_a))
+			var bcol=t.accent if eq else (Color("8cf0ff") if (ci==Arsenal.CAMO_DIAMOND and hover) else (Color(1,1,1,0.62) if hover else (Color(t.accent.r,t.accent.g,t.accent.b,0.52) if (is_mastery and unl) else Color(1,1,1,0.20 if unl else 0.11))))
+			draw_rect(r,bcol,false,2.3 if eq else 1.2)
+			_draw_camo_swatch(ci,cx+6.0,cy+6.0,cw-12.0,30.0,not unl)
+			if eq:
+				draw_polyline(PackedVector2Array([Vector2(cx+cw-16,cy+12),Vector2(cx+cw-12,cy+16),Vector2(cx+cw-7,cy+9)]),t.accent,2.2,true)
+			elif not unl:
+				var lock_txt="%d/%d"%[prog.cur,prog.goal] if prog.goal>1 else "LOCK"
+				var lw_p=mono.get_string_size(lock_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,9).x+8.0
+				rect(cx+cw-6.0-lw_p,cy+8.0,lw_p,13.0,Color(0.02,0.03,0.04,0.88))
+				txt(cx+cw-6.0-lw_p*0.5,cy+17.5,lock_txt,9,Color("ff8c6a") if ci<Arsenal.CAMO_GOLD else t.accent,mono,0.5)
+			var cname=Arsenal.CAMOS[ci].name
+			var ncol=t.accent if eq else ((Color("ffe074") if ci==Arsenal.CAMO_GOLD else Color("b8f0ff")) if (is_mastery and unl) else (Color("edf2f6") if unl else Color("6f818e")))
+			txt(cx+cw*0.5,cy+ch-7.0,cname,fit_size(cname,cw-8.0,11,9,font),ncol,font,0.5)
+			buttons.append([r,"ed_camo_pick/"+str(ci)])
+		if hover_cid!=g.editor_camo_hover:
+			g.call_deferred("set_editor_camo_hover",hover_cid)
+		# Header readout: inspected camo name + challenge requirement & progress + Test-Account toggle.
+		var inspect_cid=hover_cid if hover_cid>=0 else active_camo_id
+		var iprog=g.camo_progress(w_id,inspect_cid)
+		var ispec=Arsenal.camo_by_id(inspect_cid)
+		var head_l=ispec.name.to_upper()+"  ·  "+("FREIGESCHALTET" if iprog.unlocked else iprog.text)
+		var acc_btn_w=138.0
+		_tracked_txt(tray_x,512.0,head_l,fit_size(head_l,tray_w-acc_btn_w-16.0,11,9,mono),Color("52e596") if iprog.unlocked else t.accent,mono,1.4)
+		var ta_r=Rect2(tray_x+tray_w-acc_btn_w,496.0,acc_btn_w,22.0)
+		var ta_hov=ta_r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+		rect(ta_r.position.x,ta_r.position.y,ta_r.size.x,ta_r.size.y,t.accent if g.test_account else Color(0.04,0.065,0.09,0.88))
+		draw_rect(ta_r,t.accent if (g.test_account or ta_hov) else Color(1,1,1,0.24),false,1.1)
+		txt(ta_r.get_center().x,511.0,"TEST-ACCOUNT: AN" if g.test_account else "TEST-ACCOUNT",10,DARK if g.test_account else (t.accent if ta_hov else Color("9fb2c0")),mono,0.5)
+		buttons.append([ta_r,"ed_test_account"])
+	elif g.editor_slot=="pap":
+		_tracked_txt(tray_x,514.0,"PACK-A-PUNCH   ·   FINISH & VORSCHAU",13,Color("d4dfe8"),mono,2.4)
+		var applied=Time.get_ticks_msec()<g.finish_applied_until
+		var pv=g.editor_element
+		var el_lbl=(R.ELEMENTS[pv] if pv>=0 else "Aus")
+		var pap_cards=[
+			["Galaxy","PaP-Tarnung","ed_pap/1",active_pap==1,Color("6e52d8")],
+			["Energierisse","PaP-Tarnung","ed_pap/2",active_pap==2,Color("ff8538")],
+			["Ohne PaP-Skin","Eigene Tarnung","ed_pap/0",active_pap==0,Color("52e596")],
+			["Für alle ("+str(R.NAMES.size())+")","Aktualisiert" if applied else "Übernehmen","ed_all_finishes",applied,t.accent],
+			["Element",el_lbl,"ed_element",pv>=0,Color(R.TINT[maxi(0,pv)]) if pv>=0 else Color("5aa8c8")],
+			["Basis","Ungeschmiedet","ed_plain",pv<0,Color("7a8b96")]
+		]
+		var gap=8.0
+		var cw=(tray_w-(pap_cards.size()-1)*gap)/float(pap_cards.size())
+		for pi in pap_cards.size():
+			var pc=pap_cards[pi]
+			var cx=tray_x+pi*(cw+gap)
+			var r=Rect2(cx,tray_y,cw,card_h)
+			var hover=r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+			var sel=bool(pc[3])
+			rect(cx,tray_y,cw,card_h,Color(0.04,0.065,0.092,0.82 if not hover else 0.92))
+			draw_rect(r,t.accent if sel else (Color(1,1,1,0.55) if hover else Color(1,1,1,0.22)),false,2.4 if sel else 1.2)
+			var ac:Color=pc[4]
+			rect(cx+12,tray_y+24,cw-24,36,Color(ac.r*0.28,ac.g*0.28,ac.b*0.28,0.9))
+			draw_rect(Rect2(cx+12,tray_y+24,cw-24,36),ac,false,1.5)
+			if pi==0:
+				for si in 5: draw_circle(Vector2(cx+20+si*(cw-40)*0.24,tray_y+36+((si*13)%16)),1.8,Color("b8a8ff"))
+			elif pi==1:
+				draw_polyline(PackedVector2Array([Vector2(cx+18,tray_y+54),Vector2(cx+cw*0.45,tray_y+38),Vector2(cx+cw*0.62,tray_y+46),Vector2(cx+cw-18,tray_y+30)]),ac,2.2,true)
+			elif pi==2:
+				_draw_camo_swatch(active_camo_id,cx+16,tray_y+28,cw-32,28,false)
+			elif pi==3:
+				_draw_menu_icon("career",cx+cw*0.5,tray_y+42,ac)
+			elif pi==4:
+				diamond(Vector2(cx+cw*0.5,tray_y+42),9.0,ac)
+			else:
+				_draw_menu_icon("gun",cx+cw*0.5,tray_y+42,ac)
+			if sel:
+				draw_polyline(PackedVector2Array([Vector2(cx+cw-17,tray_y+13),Vector2(cx+cw-12,tray_y+18),Vector2(cx+cw-6,tray_y+9)]),t.accent,2.2,true)
+			txt(cx+cw*0.5,tray_y+card_h-28,pc[0],fit_size(pc[0],cw-10,13,9,font),t.accent if sel else LIGHT,font,0.5)
+			txt(cx+cw*0.5,tray_y+card_h-11,pc[1],fit_size(pc[1],cw-10,10,8,font),t.muted,font,0.5)
+			buttons.append([r,pc[2]])
+	else:
+		var slot_title=Arsenal.SLOT_NAMES[g.editor_slot].to_upper()+" AUSWÄHLEN"
+		_tracked_txt(tray_x,514.0,slot_title,13,Color("d4dfe8"),mono,2.4)
+		var opts=Arsenal.options_for(w_id,g.editor_slot)
+		var slot_usable=Arsenal.slot_available(w_id,g.editor_slot)
+		if not slot_usable:
+			rect(tray_x,tray_y,tray_w,card_h,Color(0.04,0.065,0.092,0.78))
+			draw_rect(Rect2(tray_x,tray_y,tray_w,card_h),Color(1,1,1,0.20),false,1.2)
+			txt(tray_x+20,tray_y+38,Arsenal.SLOT_NAMES[g.editor_slot].to_upper()+"  ·  NICHT VERFÜGBAR",20,t.muted,heading)
+			draw_multiline_string(font,Vector2(tray_x+20,tray_y+64),Arsenal.slot_lock_reason(w_id,g.editor_slot),HORIZONTAL_ALIGNMENT_LEFT,tray_w-40,14,-1,t.text)
+		else:
+			var n_opts=opts.size()
+			var gap=10.0
+			var cw=minf(138.0,(tray_w-(n_opts-1)*gap)/float(maxi(1,n_opts)))
+			for o_idx in n_opts:
+				var opt=opts[o_idx]
+				var cx=tray_x+o_idx*(cw+gap)
+				var r=Rect2(cx,tray_y,cw,card_h)
+				var hover=r.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+				if hover:
+					g.editor_hover=opt.id
+					hovered_opt=opt
+				var unl=opt.req<=w_prog.level
+				var eq=active_load[g.editor_slot]==opt.id
+				rect(cx,tray_y,cw,card_h,Color(0.04,0.065,0.092,0.86 if (eq or hover) else 0.72))
+				var bcol=t.accent if eq else (Color(1,1,1,0.62) if (hover and unl) else Color(1,1,1,0.22 if unl else 0.12))
+				draw_rect(r,bcol,false,2.5 if eq else 1.2)
+				_draw_attachment_thumb(g.editor_slot,opt.id,cx+cw*0.5,tray_y+46.0,t.accent,not unl)
+				if eq:
+					draw_polyline(PackedVector2Array([Vector2(cx+cw-19,tray_y+14),Vector2(cx+cw-14,tray_y+19),Vector2(cx+cw-7,tray_y+10)]),t.accent,2.3,true)
+				elif not unl:
+					txt(cx+cw-8,tray_y+18,"LVL %d"%opt.req,10,t.danger,mono,1)
+				txt(cx+cw*0.5,tray_y+card_h-13,opt.name,fit_size(opt.name,cw-12,14,10,font),t.accent if eq else (LIGHT if unl else t.muted),font,0.5)
+				buttons.append([r,"ed_att/"+str(opt.id)])
+			# Subtle hovered attachment effect readout & strip button along the tray header line.
+			var show_opt=hovered_opt if hovered_opt!=null else Arsenal.option_by_id(w_id,g.editor_slot,active_load[g.editor_slot])
+			var desc_one=show_opt.desc.replace("\n"," · ")
+			var strip_w=112.0 if eq_count>0 else 0.0
+			var title_end=tray_x+mono.get_string_size(slot_title,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+slot_title.length()*2.4+18.0
+			var desc_space=(tray_x+tray_w-strip_w-10.0)-title_end
+			if desc_space>90.0:
+				txt(title_end,514.0,desc_one,fit_size(desc_one,desc_space,12,9,font),t.accent2 if hovered_opt!=null else t.muted,font)
+			if eq_count>0:
+				var sr=Rect2(tray_x+tray_w-strip_w,498.0,strip_w,22.0)
+				var shov=sr.has_point(mouse) if g.pad_index<0 else buttons.size()==g.pad_index
+				txt(tray_x+tray_w,514.0,"ALLE ENTFERNEN",11,t.danger if shov else Color("8ea0ae"),mono,1)
+				buttons.append([sr,"ed_strip"])
+	# Bottom-Right WAFFENWERTE panel (5 clean bars + compact magazine readout matching mockup!).
 	var preview_load=active_load.duplicate()
-	if hovered_opt!=null: preview_load[g.editor_slot]=hovered_opt.id
+	if hovered_opt!=null and g.editor_slot in Arsenal.SLOTS:
+		preview_load[g.editor_slot]=hovered_opt.id
 	var base_gun=R.gun(w_id)
 	var bars=Arsenal.stat_bars(base_gun,preview_load,g.career.damage_multiplier(base_gun.group))
-	txt(956,114,"WAFFENWERTE",17,t.text,heading)
-	txt(1244,113,("VORSCHAU" if hovered_opt!=null else "%d / %d AUFSÄTZE"%[Arsenal.equipped_count(active_load),avail_count]),11,t.accent2 if hovered_opt!=null else t.accent,mono,1)
-	rect(956,124,288,1,t.border_dim)
-	for b_idx in bars.size():
+	rect(stats_x-16.0,502.0,1.0,142.0,Color(1.0,1.0,1.0,0.26))
+	_tracked_txt(stats_x,514.0,"WAFFENWERTE",13,Color("d4dfe8"),mono,2.4)
+	if bars.size()>=6:
+		txt(stats_x+stats_w,514.0,"MAG "+bars[5].text,11,Color("9fb2c0"),mono,1)
+	var stat_labels=["Schaden","Feuerrate","Präzision","Kontrolle","Mobilität"]
+	var bar_x=stats_x+86.0
+	var bar_w=stats_w-86.0
+	for b_idx in mini(5,bars.size()):
 		var st=bars[b_idx]
-		var by=148+b_idx*32
-		txt(956,by,st.name,11,t.muted,mono)
-		txt(1244,by,st.text,11,t.text,mono,1)
-		rect(956,by+6,288,8,t.bar_bg)
-		var bw=288.0*st.base
-		var cw=288.0*st.cur
-		rect(956,by+6,minf(bw,cw),8,Color("5a7e8f"))
-		if cw>bw+0.5: rect(956+bw,by+6,cw-bw,8,Color("4ce09a"))
-		elif cw<bw-0.5: rect(956+cw,by+6,bw-cw,8,t.danger)
-	rect(956,342,288,1,t.border_dim)
-	if hovered_opt!=null:
-		txt(956,364,hovered_opt.name.to_upper(),13,t.accent if hovered_opt.req<=w_prog.level else t.danger,mono)
-		draw_multiline_string(font,Vector2(956,384),hovered_opt.desc,HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,t.text)
-	else:
-		txt(956,364,"FORTSCHRITT",12,t.accent2,mono)
-		draw_multiline_string(font,Vector2(956,384),"Maximallevel 100. Pistolen können ab Level 12 unter Griff / Schaft mit Akimbo ausgerüstet werden.",HORIZONTAL_ALIGNMENT_LEFT,288,12,-1,t.muted)
-	if w_id<5 and w_id<g.unlocked():
-		var is_start=g.starter==w_id
-		tab_btn(956,426,288,38,"AKTIVE STARTWAFFE" if is_start else "ALS STARTWAFFE WÄHLEN","ed_starter",is_start,"",t)
+		var by=538.0+b_idx*23.5
+		txt(stats_x,by+4.0,stat_labels[b_idx],14,Color("dce4ea"),font)
+		rect(bar_x,by-3.5,bar_w,6.5,Color(1.0,1.0,1.0,0.14))
+		var bw=bar_w*st.base
+		var cw2=bar_w*st.cur
+		rect(bar_x,by-3.5,minf(bw,cw2),6.5,Color("eae6dc"))
+		if cw2>bw+0.5: rect(bar_x+bw,by-3.5,cw2-bw,6.5,Color("7ce8c8"))
+		elif cw2<bw-0.5: rect(bar_x+cw2,by-3.5,bw-cw2,6.5,t.danger)
+	# Sleek bottom control bar matching mockup footer (Esc Zurück | Drehen | Zoom | R Ansicht zurücksetzen).
+	rect(mx,666.0,right_edge-42.0-mx,1.0,Color(1.0,1.0,1.0,0.22))
+	_draw_editor_keycap(mx,692.0,"Esc","Zurück","ed_close",false,t)
+	# Center mouse hints (purely informational, clean minimalist mouse icons).
+	var mid_x=640.0
+	draw_rect(Rect2(mid_x-96,681,12,18),Color("c8d4de"),false,1.4)
+	draw_line(Vector2(mid_x-90,681),Vector2(mid_x-90,688),Color("c8d4de"),1.3,true)
+	txt(mid_x-76,696,"Drehen",14,Color("c8d4de"),font)
+	rect(mid_x-12,683,1.0,16.0,Color(1.0,1.0,1.0,0.32))
+	draw_rect(Rect2(mid_x+6,681,12,18),Color("c8d4de"),false,1.4)
+	rect(mid_x+11,684,2.5,5.0,t.accent)
+	txt(mid_x+26,696,"Zoom",14,Color("c8d4de"),font)
+	_draw_editor_keycap(right_edge-42.0,692.0,"R","Ansicht zurücksetzen","ed_reset",true,t)
 
 func projected(q):
 	return map_origin+q*map_scale
@@ -656,18 +1532,41 @@ func draw_map(g):
 	var t=theme(g)
 	var yard=g.yard
 	var plan=yard.layout
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+44.0
+	var rx_end=right_edge-44.0
+	fill_screen(Color(0.007,0.012,0.020,0.90))
 	var extent=plan.courts.bounds[0]
 	for bounds in plan.courts.bounds: extent=extent.merge(bounds)
-	map_scale=minf(510./extent.size.x,496./extent.size.y)
-	map_origin=Vector2(367,370)-extent.get_center()*map_scale
+	var div_x=lerpf(mx,rx_end,0.505)
+	var map_box_w=maxf(460.0,(div_x-24.0)-mx)
+	var map_box_h=496.0
+	map_scale=minf((map_box_w-26.0)/extent.size.x,(map_box_h-24.0)/extent.size.y)
+	map_origin=Vector2(mx+map_box_w*0.5,126.0+map_box_h*0.5)-extent.get_center()*map_scale
 	var here=g.last_room
-	var floor_open=Color("2a6668") if t.style=="town" else (Color("24415e") if t.style=="winter" else Color("2a575e"))
-	var floor_closed=Color("1d2d3a")
-	styled_panel(65,30,1150,660,t,false,t.border,14.0)
-	txt(98,82,g.LOCATIONS[g.location].to_upper(),36,t.text,heading)
-	txt(624,78,"NETZ AKTIV" if yard.power else "KEIN STROM",15,t.accent if yard.power else t.danger,mono,1)
-	rect(96,96,1091,1.5,t.border_dim)
-	rect(646,114,1.5,524,t.border_dim)
+	var floor_open=Color("26585c") if t.style=="town" else (Color("213c58") if t.style=="winter" else Color("234d55"))
+	var floor_closed=Color("15212c")
+	# Top header matching Main Menu & Waffen-Editor visual identity.
+	_draw_sector_badge(mx+20.0,46.0,t)
+	_tracked_txt(mx+52.0,51.0,"TAKTIKKARTE  /  SEKTORÜBERSICHT",13,Color("b8cad8"),mono,2.8)
+	ink(mx-2.0,106.0,g.LOCATIONS[g.location].to_upper(),46,Color("f4f1ea"),heading)
+	rect(mx,114.0,116.0,3.0,t.accent)
+	# Crisp power status badge on the map column's right edge.
+	var pwr_col=Color("52e596") if yard.power else t.danger
+	var pwr_txt="STROM AKTIV" if yard.power else "KEIN STROM"
+	var pw=mono.get_string_size(pwr_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+30.0
+	var px=div_x-22.0-pw
+	rect(px,74.0,pw,28.0,Color(pwr_col.r,pwr_col.g,pwr_col.b,0.14))
+	draw_rect(Rect2(px,74.0,pw,28.0),Color(pwr_col.r,pwr_col.g,pwr_col.b,0.65),false,1.2)
+	draw_circle(Vector2(px+12.0,88.0),3.5,pwr_col)
+	txt(px+22.0,92.5,pwr_txt,12,pwr_col,mono)
+	# Subtle blueprint frame ticks around the map area + crisp vertical divider to sector list.
+	var fy0=126.0; var fy1=624.0; var fx0=mx; var fx1=div_x-22.0
+	for c in [[fx0,fy0,1,1],[fx1,fy0,-1,1],[fx0,fy1,1,-1],[fx1,fy1,-1,-1]]:
+		rect(c[0]+(0 if c[2]>0 else -18),c[1],18,1.5,Color(1,1,1,0.28))
+		rect(c[0]+(0 if c[2]>0 else -1.5),c[1]+(0 if c[3]>0 else -18),1.5,18,Color(1,1,1,0.28))
+	rect(div_x,40.0,1.0,596.0,Color(1,1,1,0.22))
 	if g.town:
 		yard.draw_plan(self,here)
 	else:
@@ -683,7 +1582,7 @@ func draw_map(g):
 			for n in range(data.points.size()-1,-1,-1):
 				edge.append(projected(data.points[n]-data.normals[n].orthogonal()*data.width[n]))
 			draw_colored_polygon(edge,floor_open if open else floor_closed)
-			draw_polyline(route,t.accent2 if open else Color("50616b"),2,true)
+			draw_polyline(route,t.accent2 if open else Color("485964"),2,true)
 			if key in plan.FORKS: draw_circle(route[route.size()/2],6,INK)
 		for i in 16:
 			var p=projected(plan.POS[i])
@@ -692,11 +1591,11 @@ func draw_map(g):
 			for q in plan.courts.outlines[i]: polygon.append(projected(q))
 			draw_colored_polygon(polygon,col)
 			polygon.append(polygon[0])
-			draw_polyline(polygon,t.accent2 if i==here else Color("567381"),2.2 if i==here else 1.0,true)
+			draw_polyline(polygon,t.accent if i==here else Color("567381"),2.4 if i==here else 1.0,true)
 			var actor_delta=projected(Vector2(g.body.position.x,g.body.position.z))-p
 			var shift=Vector2.ZERO
 			if actor_delta.length()<20: shift=Vector2(0,14 if actor_delta.y<0 else -14)
-			txt(p.x,p.y+shift.y+5,"%02d"%(i+1),15,t.text if i in yard.opened else t.muted,mono,.5)
+			txt(p.x,p.y+shift.y+5,"%02d"%(i+1),14,Color("f4f1ea") if i in yard.opened else t.muted,mono,.5)
 		for link in plan.LINKS:
 			var key=Vector2i(link[0],link[1])
 			var p=projected(plan.spans[key].points[0])
@@ -707,7 +1606,8 @@ func draw_map(g):
 	var actor=projected(Vector2(g.body.position.x,g.body.position.z))
 	var forward=Vector2(-sin(g.body.rotation.y),-cos(g.body.rotation.y))
 	draw_circle(actor,9,INK)
-	draw_colored_polygon(PackedVector2Array([actor+forward*11,actor-forward*6+forward.orthogonal()*6,actor-forward*6-forward.orthogonal()*6]),t.accent2)
+	draw_colored_polygon(PackedVector2Array([actor+forward*11,actor-forward*6+forward.orthogonal()*6,actor-forward*6-forward.orthogonal()*6]),t.accent)
+	# Right sector & station directory table.
 	var gear=[]
 	var services=[]
 	for i in 16:
@@ -719,22 +1619,49 @@ func draw_map(g):
 		if st.kind=="gun": gear[i].append(R.NAMES[st.id])
 		elif st.kind=="perk": services[i].append(R.PERKS[st.id])
 		else: services[i].append({"mystery":"Mystery Box","power":"Strom","ammo":"Munition","bench":"Schmiede"}[st.kind])
-	txt(670,78,"GEBIET",15,t.muted,mono)
-	txt(832,78,"WANDKAUF",15,t.accent2,mono)
-	txt(1045,78,"STATIONEN",15,t.accent,mono)
+	var tx0=div_x+24.0
+	var tw=rx_end-tx0
+	var col_gun=tx0+tw*0.33
+	var col_srv=tx0+tw*0.66
+	_tracked_txt(tx0,58.0,"SEKTOR",12,Color("a4b6c4"),mono,2.2)
+	_tracked_txt(col_gun,58.0,"WANDKAUF",12,Color("a4b6c4"),mono,2.2)
+	_tracked_txt(col_srv,58.0,"STATIONEN",12,Color("a4b6c4"),mono,2.2)
+	rect(tx0,68.0,tw,1.2,Color(1,1,1,0.28))
 	for i in 16:
-		var y=134+i*32
-		if i==here: rect(660,y-21,529,29,t.bg_hi)
-		elif i%2==0: rect(660,y-21,529,29,Color(t.bg_hi.r,t.bg_hi.g,t.bg_hi.b,0.38))
-		txt(670,y,"%02d"%(i+1),15,t.accent2 if i in yard.opened else t.muted,mono)
-		txt(700,y,yard.NAMES[i] if g.winter or g.town else "Sektor %02d"%(i+1),15,t.text if i in yard.opened else t.muted)
-		txt(832,y,"—" if gear[i].is_empty() else gear[i][0],14,t.muted if gear[i].is_empty() else t.accent2)
-		txt(1045,y," · ".join(services[i]),13,t.accent)
-	rect(96,640,1091,1.5,t.border_dim)
-	txt(100,668,"▲ Du    •    Gelb markiert Treppen" if g.town else "▲ Du    •    Helle Wege sind offen",15,t.accent2)
-	txt(390,668,"● Kauftor",15,t.muted)
-	if g.winter: txt(500,668,"● Netztor",15,t.accent)
-	txt(1186,668,g.controls.label("map").to_upper()+"   /   ZURÜCK      •      DIE ZEIT LÄUFT WEITER",14,t.muted,mono,1)
+		var ry=84.0+i*34.5
+		if i==here:
+			rect(tx0,ry-6.0,tw,31.0,Color(t.accent.r,t.accent.g,t.accent.b,0.14))
+			rect(tx0,ry-6.0,3.5,31.0,t.accent)
+		elif i%2==0:
+			rect(tx0,ry-6.0,tw,31.0,Color(1,1,1,0.035))
+		txt(tx0+10.0,ry+14.0,"%02d"%(i+1),13,t.accent if i==here else (t.accent2 if i in yard.opened else Color("6e808c")),mono)
+		var rname=yard.NAMES[i] if g.winter or g.town else "Sektor %02d"%(i+1)
+		txt(tx0+38.0,ry+14.0,rname,fit_size(rname,col_gun-tx0-46.0,14,11,font),Color("f4f1ea") if (i in yard.opened or i==here) else Color("788a96"),font)
+		var gtxt="—" if gear[i].is_empty() else gear[i][0]
+		txt(col_gun,ry+14.0,gtxt,fit_size(gtxt,col_srv-col_gun-12.0,13,10,font),Color("6e808c") if gear[i].is_empty() else t.accent2,font)
+		var stxt=" · ".join(services[i])
+		txt(col_srv,ry+14.0,stxt,fit_size(stxt,rx_end-col_srv-6.0,13,10,font),t.accent,font)
+	# Sleek footer bar matching Waffen-Editor with true color-coded map legend.
+	rect(mx,664.0,rx_end-mx,1.0,Color(1,1,1,0.22))
+	var lx=mx
+	var ly=688.0
+	draw_colored_polygon(PackedVector2Array([Vector2(lx+5.0,ly-6.0),Vector2(lx+10.0,ly+4.0),Vector2(lx,ly+4.0)]),t.accent)
+	txt(lx+16.0,ly+4.0,"Du",13,Color("c8d6e0"),font)
+	lx+=52.0
+	var path_col=Color("f0c44c") if g.town else t.accent2
+	rect(lx,ly-1.5,14.0,3.0,path_col)
+	var path_lbl="Gelb: Treppen" if g.town else "Helle Wege: Offen"
+	txt(lx+20.0,ly+4.0,path_lbl,13,Color("b4c4d0"),font)
+	lx+=20.0+font.get_string_size(path_lbl,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+22.0
+	draw_circle(Vector2(lx+4.0,ly),5.5,INK)
+	draw_circle(Vector2(lx+4.0,ly),3.8,t.muted)
+	txt(lx+15.0,ly+4.0,"Kauftor",13,Color("b4c4d0"),font)
+	if g.winter:
+		lx+=84.0
+		draw_circle(Vector2(lx+4.0,ly),5.5,INK)
+		draw_circle(Vector2(lx+4.0,ly),3.8,t.accent)
+		txt(lx+15.0,ly+4.0,"Netztor",13,Color("b4c4d0"),font)
+	_draw_editor_keycap(rx_end,688.0,g.controls.label("map").to_upper(),"Schließen   ·   Zeit läuft weiter","",true,t)
 
 # Opaque enamel face, a recessed keyline and a cut metal edge.
 func instrument(x,y,w,h,t,accent):
@@ -843,36 +1770,48 @@ func ability_bar(x,y,w,fill,kind,col,flash,t):
 		if not ready: rect(bx+maxf(0,span*f-2),y-2,2,4,t.text)
 
 func wave_plate(g,t):
-	var place=g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen"
+	var left_edge=-ui_offset.x
+	var mx=left_edge+24.0
+	var place=(g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen").to_upper()
 	var count=g.enemies.size()+(g.coop.remaining if g.coop.playing and not g.coop.host else g.spawn_list.size())
-	instrument(46,21,181,60,t,t.accent)
-	var p=Vector2(51,51)
-	draw_circle(p,34,INK)
-	draw_arc(p,33,0,TAU,64,t.border_dim,1.4,true)
-	emblem(p,30,t)
+	# Sleek dark frosted tactical ribbon anchored top-left with circular wave emblem.
+	var bx=mx+44.0
+	var by=22.0
+	var bw=198.0
+	var bh=58.0
+	rect(bx,by,bw,bh,Color(0.012,0.020,0.030,0.82))
+	rect(bx,by,bw,1.2,Color(1,1,1,0.26))
+	rect(bx,by+bh-1.0,bw,1.0,Color(1,1,1,0.16))
+	var p=Vector2(mx+30.0,51.0)
+	draw_circle(p,30.0,Color(0.010,0.018,0.028,0.94))
+	draw_arc(p,29.0,-PI*0.78,PI*0.32,28,t.accent,2.2,true)
+	draw_arc(p,29.0,PI*0.48,PI*1.08,20,t.accent,2.2,true)
+	draw_arc(p,24.5,0.0,TAU,32,Color(t.accent.r,t.accent.g,t.accent.b,0.26),1.0,true)
 	var number=str(g.wave)
-	var sz=fit_size(number,40,26,10,dial)
-	if g.town:
-		draw_circle(p,15. if number.length()<3 else 20.,Color("09191cd9"),true,-1.,true)
-	ink(51,51+sz*.35,number,sz,t.text,dial,.5)
-	txt(94,37,"RUNDE",11,t.accent,dial)
-	rect(141,32,69,1,t.border_dim)
-	diamond(Vector2(211,32),2.4,t.accent)
-	var face=serif if g.winter else dial
-	txt(93,56,place,fit_size(place,122,19,12,face),t.text,face)
-	draw_circle(Vector2(97,68),2.5,t.accent2)
-	txt(105,73,"TESTMODUS" if g.sandbox_mode else ("1 Infizierter" if count==1 else "%d Infizierte"%count),13,t.accent if g.sandbox_mode else t.accent2,dial)
-	if g.wave>=5 and not g.sandbox_mode:
-		instrument(235,21,235,60,t,t.danger)
-		var active=0
-		for i in g.buffs.size():
-			if not g.buffs[i]: continue
-			var label=R.buff_label(i,g.buffs[i])
-			var x=247+(active%2)*110
-			var y=45+floori(active/2.)*22
-			txt(x,y,label,fit_size(label,104,14,10,dial),t.danger.lightened(.25),dial)
-			active+=1
-		if active==1: txt(247,67,"BIS SCHICHTENDE",12,t.muted,mono)
+	var sz=fit_size(number,42.0,32,14,heading)
+	ink(p.x,p.y+sz*0.34,number,sz,Color("f4f1ea"),heading,0.5)
+	_tracked_txt(bx+26.0,by+14.0,"RUNDE",10,t.accent,mono,2.0)
+	rect(bx+78.0,by+10.0,bw-90.0,1.0,Color(1,1,1,0.16))
+	ink(bx+26.0,by+36.0,place,fit_size(place,bw-34.0,19,12,heading),Color("f4f1ea"),heading)
+	var status_col=t.accent if g.sandbox_mode else t.accent2
+	draw_circle(Vector2(bx+30.0,by+48.5),2.6,status_col)
+	txt(bx+39.0,by+52.5,"TESTMODUS" if g.sandbox_mode else ("1 Infizierter" if count==1 else "%d Infizierte"%count),11,status_col,mono)
+	var active_buffs=[]
+	for i in g.buffs.size():
+		if g.buffs[i]: active_buffs.append([i,g.buffs[i]])
+	if g.wave>=5 and not g.sandbox_mode and not active_buffs.is_empty():
+		var zx=bx+bw+10.0
+		var zw=238.0
+		rect(zx,by,zw,bh,Color(0.024,0.014,0.018,0.84))
+		rect(zx,by,zw,1.0,Color(t.danger.r,t.danger.g,t.danger.b,0.45))
+		rect(zx,by+bh-1.0,zw,1.0,Color(1,1,1,0.12))
+		rect(zx,by,3.0,bh,t.danger)
+		for bi in active_buffs.size():
+			var label=R.buff_label(active_buffs[bi][0],active_buffs[bi][1])
+			var tx=zx+12.0+(bi%2)*112.0
+			var ty=by+23.0+floori(bi/2.0)*22.0
+			txt(tx,ty,label,fit_size(label,106.0,12,9,mono),t.danger.lightened(0.24),mono)
+		if active_buffs.size()==1: txt(zx+12.0,by+46.0,"BIS SCHICHTENDE",10,Color("8ea0ae"),mono)
 
 func perk_badge(p,id):
 	var col=Color(Dispenser.GLOW[id])
@@ -895,122 +1834,141 @@ func perk_badge(p,id):
 			draw_polyline(points,light,3.8 if id==4 else 2.,true)
 
 func status_plate(g,t):
-	instrument(18,624,222,78,t,t.accent)
+	var left_edge=-ui_offset.x
+	var mx=left_edge+24.0
+	var py=616.0
+	var pw=244.0
+	var ph=82.0
 	for i in g.perks.size():
-		perk_badge(Vector2(33+i*33,603),g.perks[i])
-	if g.info_time>0: ink(22,580,g.feedback,14,t.text,dial)
+		perk_badge(Vector2(mx+15.0+i*33.0,py-20.0),g.perks[i])
+	if g.info_time>0: ink(mx+2.0,py-46.0,g.feedback,14,Color("f4f1ea"),mono)
 	var ratio=clampf(float(g.hp)/g.max_hp,0.,1.)
 	var low=ratio<.35
-	var health=t.danger.lightened(.18) if low else t.text
-	rect(31,642,14,4,health)
-	rect(36,637,4,14,health)
+	var pulse_low=low and (0.5+0.5*sin(Time.get_ticks_msec()*0.01))>0.35
+	var bar_accent=t.danger if low else t.accent
+	rect(mx,py,pw,ph,Color(0.012,0.020,0.030,0.84))
+	rect(mx,py,pw,1.2,Color(1,1,1,0.26))
+	rect(mx,py+ph-1.0,pw,1.0,Color(1,1,1,0.16))
+	rect(mx,py,3.5,ph,t.danger.lightened(0.18) if pulse_low else bar_accent)
+	var health=t.danger.lightened(0.20) if low else Color("f4f1ea")
+	rect(mx+14.0,py+21.0,13.0,3.5,health)
+	rect(mx+18.75,py+16.25,3.5,13.0,health)
 	var hp=str(ceili(g.hp))
-	var hsz=fit_size(hp,54,23,14,dial)
-	txt(51,652,hp,hsz,health,dial)
-	var end=51+dial.get_string_size(hp,HORIZONTAL_ALIGNMENT_LEFT,-1,hsz).x
-	txt(end+4,651,"/ "+str(g.max_hp),13,t.muted,dial)
-	var cash="∞" if g.sandbox_mode else str(g.money)
-	var sz=fit_size(cash,68,21,11,dial)
-	var coin=Vector2(216-dial.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x,644)
-	draw_arc(coin,6.6,0,TAU,24,t.accent,1.5,true)
-	diamond(coin,3.3,t.accent)
-	txt(228,651,cash,sz,t.accent,dial,1)
-	var red=t.danger.lerp(t.text,.18+.18*sin(Time.get_ticks_msec()*.01)) if low else t.danger
-	rect(29,658,200,10,INK)
+	var hsz=fit_size(hp,58.0,28,16,heading)
+	ink(mx+34.0,py+32.0,hp,hsz,health,heading)
+	var end=mx+34.0+heading.get_string_size(hp,HORIZONTAL_ALIGNMENT_LEFT,-1,hsz).x
+	txt(end+5.0,py+30.0,"/ "+str(g.max_hp),12,Color("8ea0ae"),mono)
+	var cash="∞" if g.sandbox_mode else format_num(g.money)
+	var sz=fit_size(cash,82.0,24,13,heading)
+	var coin=Vector2(mx+pw-24.0-heading.get_string_size(cash,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x,py+22.5)
+	draw_arc(coin,6.0,0,TAU,20,t.accent,1.4,true)
+	diamond(coin,2.8,t.accent)
+	ink(mx+pw-12.0,py+31.0,cash,sz,t.accent,heading,1.0)
+	var red=t.danger.lerp(Color("f4f1ea"),0.18+0.18*sin(Time.get_ticks_msec()*0.01)) if low else t.danger
+	var seg_w=21.6
 	for i in 10:
-		var x=30+i*20
-		rect(x,659,18,8,t.bar_bg)
-		var amount=18*clampf(ratio*10-i,0.,1.)
-		if amount>0:
-			rect(x,659,amount,8,red)
-			rect(x,659,amount,1,red.lightened(.4))
+		var sx=mx+14.0+i*seg_w
+		rect(sx,py+41.0,seg_w-2.4,7.5,Color(1,1,1,0.12))
+		var amount=(seg_w-2.4)*clampf(ratio*10.0-i,0.0,1.0)
+		if amount>0.0:
+			rect(sx,py+41.0,amount,7.5,red)
+			rect(sx,py+41.0,amount,1.2,red.lightened(0.35))
 	var timers=[g.dash_cooldown,g.pulse_cooldown,g.slide_cooldown]
 	var delays=[g.ability_delay(2.4),g.ability_delay(9.),g.SLIDE_INTERVAL]
 	for i in 3:
-		var col=[t.accent2,t.accent,t.accent2.lerp(Color.WHITE,.35)][i]
-		var x=31+i*69
-		if i>0: rect(x-6,676,1,14,t.border_dim)
-		ability_bar(x,683,58,1.-timers[i]/maxf(.01,delays[i]),i,col,ability_flash[i],t)
+		var col=[t.accent2,t.accent,t.accent2.lerp(Color.WHITE,0.35)][i]
+		var ax=mx+14.0+i*74.0
+		if i>0: rect(ax-6.0,py+58.0,1.0,14.0,Color(1,1,1,0.16))
+		ability_bar(ax,py+65.0,63.0,1.0-timers[i]/maxf(0.01,delays[i]),i,col,ability_flash[i],t)
 
 func weapon_plate(g,w,t):
+	var right_edge=1280.0+ui_offset.x
+	var rx=right_edge-24.0
+	var pw=244.0
+	var px=rx-pw
+	var py=616.0
+	var ph=82.0
 	var c=g.controls
 	var blade=g.knife_out or g.knife_time>0
 	var forged=not blade and w.level>0
 	var tint=Color(R.TINT[w.infusion]) if forged else t.accent
-	instrument(1050,624,212,78,t,tint)
-	var face=serif if g.winter else dial
+	rect(px,py,pw,ph,Color(0.012,0.020,0.030,0.84))
+	rect(px,py,pw,1.2,Color(1,1,1,0.26))
+	rect(px,py+ph-1.0,pw,1.0,Color(1,1,1,0.16))
+	rect(rx-3.5,py,3.5,ph,tint)
 	if blade:
-		txt(1063,649,"Messer",19,t.text,face)
-		txt(1249,648,"NAHKAMPF",12,tint,dial,1)
+		ink(px+14.0,py+29.0,"MESSER",24,Color("f4f1ea"),heading)
+		_tracked_txt(rx-14.0,py+26.0,"NAHKAMPF",11,tint,mono,1.8,1.0)
 		var desc=c.label("fire")+" Hieb   ·   "+c.label("aim")+" Stich" if g.knife_out else "Schnellhieb"
-		txt(1249,678,desc,fit_size(desc,185,16,10,dial),t.text,dial,1)
-		rect(1063,686,186,4,t.border_dim)
-		rect(1063,686,186*clampf(1.-g.knife_time/g.knife_duration,0.,1.),4,tint)
+		txt(rx-14.0,py+54.0,desc,fit_size(desc,pw-28.0,14,10,font),Color("d8e2ea"),font,1)
+		rect(px+14.0,py+66.0,pw-28.0,4.5,Color(1,1,1,0.14))
+		rect(px+14.0,py+66.0,(pw-28.0)*clampf(1.0-g.knife_time/g.knife_duration,0.0,1.0),4.5,tint)
 		return
 	if forged:
-		txt(1063,648,w.name,fit_size(w.name,139,17,9,face),t.text,face)
-		txt(1249,647,"%02d/20"%w.level,14,tint,dial,1)
-		txt(1063,664,R.NAMES[w.id],fit_size(R.NAMES[w.id],59,12,10,dial),t.muted,dial)
-		txt(1063,678,R.ELEMENTS[w.infusion].to_upper(),12,tint,dial)
+		ink(px+14.0,py+27.0,w.name.to_upper(),fit_size(w.name.to_upper(),152.0,20,11,heading),Color("f4f1ea"),heading)
+		txt(rx-14.0,py+25.0,"%02d/20"%w.level,13,tint,mono,1)
+		txt(px+14.0,py+44.0,R.NAMES[w.id],fit_size(R.NAMES[w.id],76.0,11,9,mono),Color("8ea0ae"),mono)
+		txt(px+14.0,py+58.0,R.ELEMENTS[w.infusion].to_upper(),11,tint,mono)
 		var delay=g.augments.cooldown(preload("res://element_effects.gd").COOLDOWN[w.infusion],w,g.element,g.levels)
-		var ready=clampf(1.-g.flux_wait/delay,0.,1.)
-		rect(1063,681,52,2,t.border_dim)
-		rect(1063,681,52*ready,2,tint)
+		var ready=clampf(1.0-g.flux_wait/delay,0.0,1.0)
+		rect(px+14.0,py+62.0,58.0,2.5,Color(1,1,1,0.16))
+		rect(px+14.0,py+62.0,58.0*ready,2.5,tint)
 	else:
 		var prog=Arsenal.xp_progress(int(g.weapon_xp.get(w.id,0)))
 		var xp_col=t.accent if prog.maxed else t.accent2
-		var nameplate=w.name+(" · Akimbo" if w.akimbo else "")
-		txt(1063,649,nameplate,fit_size(nameplate,121,19,11,face),t.text,face)
-		txt(1249,643,"LVL %d"%prog.level,12,xp_col,dial,1)
-		rect(1191,647,58,3,t.border_dim)
-		var pr=1. if prog.maxed else clampf(float(prog.cur)/maxf(1.,float(prog.need)),0.,1.)
-		if pr>0: rect(1191,647,58*pr,3,xp_col)
+		var nameplate=(w.name+(" · Akimbo" if w.akimbo else "")).to_upper()
+		ink(px+14.0,py+28.0,nameplate,fit_size(nameplate,142.0,21,12,heading),Color("f4f1ea"),heading)
+		txt(rx-14.0,py+20.0,"LVL %d"%prog.level,11,xp_col,mono,1)
+		rect(rx-74.0,py+25.0,60.0,3.0,Color(1,1,1,0.14))
+		var pr=1.0 if prog.maxed else clampf(float(prog.cur)/maxf(1.0,float(prog.need)),0.0,1.0)
+		if pr>0.0: rect(rx-74.0,py+25.0,60.0*pr,3.0,xp_col)
 		for j in 3:
-			var x=1064+j*9
-			draw_colored_polygon(PackedVector2Array([Vector2(x,678),Vector2(x,664),Vector2(x+3,659),Vector2(x+6,664),Vector2(x+6,678)]),tint)
-			rect(x,679,6,2,tint)
-	var low=w.ammo<=maxi(2,int(g.mag(w)*.18))
-	var ammo_col=t.danger.lightened(.16) if low else t.text
+			var x=px+16.0+j*9.0
+			draw_colored_polygon(PackedVector2Array([Vector2(x,py+58),Vector2(x,py+46),Vector2(x+3,py+41),Vector2(x+6,py+46),Vector2(x+6,py+58)]),tint)
+			rect(x,py+59,6,2,tint)
+	var low=w.ammo<=maxi(2,int(g.mag(w)*0.18))
+	var ammo_col=t.danger.lightened(0.18) if low else Color("f4f1ea")
+	var slash_x=rx-78.0
 	if w.akimbo:
 		g.sync_akimbo_ammo(w)
 		var cap_l=g.side_mag(w,true)
 		var cap_r=g.side_mag(w,false)
-		var low_l=w.ammo_l<=maxi(1,int(cap_l*.2))
-		var low_r=w.ammo_r<=maxi(1,int(cap_r*.2))
-		var col_l=t.danger.lightened(.16) if low_l else t.text
-		var col_r=t.danger.lightened(.16) if low_r else t.text
+		var low_l=w.ammo_l<=maxi(1,int(cap_l*0.2))
+		var low_r=w.ammo_r<=maxi(1,int(cap_r*0.2))
+		var col_l=t.danger.lightened(0.18) if low_l else Color("f4f1ea")
+		var col_r=t.danger.lightened(0.18) if low_r else Color("f4f1ea")
 		var txt_l="%02d"%w.ammo_l
 		var txt_r="%02d"%w.ammo_r
-		txt(1131,681,txt_l,fit_size(txt_l,36,24,14,dial),col_l,dial,1)
-		draw_line(Vector2(1136,681),Vector2(1136,660),t.border_dim,1.5,true)
-		txt(1176,681,txt_r,fit_size(txt_r,36,24,14,dial),col_r,dial,1)
+		ink(slash_x-50.0,py+61.0,txt_l,fit_size(txt_l,38.0,26,16,heading),col_l,heading,1.0)
+		draw_line(Vector2(slash_x-44.0,py+60.0),Vector2(slash_x-44.0,py+38.0),Color(1,1,1,0.22),1.4,true)
+		ink(slash_x-8.0,py+61.0,txt_r,fit_size(txt_r,38.0,26,16,heading),col_r,heading,1.0)
 	else:
 		var magazine="%02d"%w.ammo
-		txt(1176,682,magazine,fit_size(magazine,53,33,18,dial),ammo_col,dial,1)
-	draw_line(Vector2(1183,681),Vector2(1192,657),tint,2.,true)
+		ink(slash_x-8.0,py+62.0,magazine,fit_size(magazine,68.0,36,20,heading),ammo_col,heading,1.0)
+	draw_line(Vector2(slash_x,py+61.0),Vector2(slash_x+8.0,py+38.0),tint,2.0,true)
 	var reserve=str(w.reserve)
-	txt(1249,680,reserve,fit_size(reserve,52,21,13,dial),t.muted,dial,1)
+	txt(rx-14.0,py+59.0,reserve,fit_size(reserve,54.0,19,12,mono),Color("9fb2c0"),mono,1)
 	if w.akimbo:
 		for s in 2:
 			var scap=g.side_mag(w,s==0)
 			var half=mini(12,scap)
-			var hpitch=88./half
+			var hpitch=102.0/half
 			var cur_a=w.ammo_l if s==0 else w.ammo_r
-			var is_low=cur_a<=maxi(1,int(scap*.2))
+			var is_low=cur_a<=maxi(1,int(scap*0.2))
 			var filled_h=ceili(half*float(cur_a)/scap)
-			var base_x=1063. if s==0 else 1157.
+			var base_x=(px+14.0) if s==0 else (px+124.0)
 			for i in half:
 				var x=base_x+i*hpitch
-				var col=(t.danger.lightened(.16) if is_low else tint) if i<filled_h else t.border_dim
-				draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+2.5,686),Vector2(x+hpitch+.5,686),Vector2(x+hpitch-2.,691)]),col)
+				var col=(t.danger.lightened(0.18) if is_low else tint) if i<filled_h else Color(1,1,1,0.14)
+				draw_colored_polygon(PackedVector2Array([Vector2(x,py+74),Vector2(x+2.5,py+69),Vector2(x+hpitch+0.2,py+69),Vector2(x+hpitch-2.3,py+74)]),col)
 	else:
 		var total=mini(24,g.mag(w))
 		var filled=ceili(total*float(w.ammo)/g.mag(w))
-		var pitch=182./total
+		var pitch=212.0/total
 		for i in total:
-			var x=1063+i*pitch
-			var col=(ammo_col if low else tint) if i<filled else t.border_dim
-			draw_colored_polygon(PackedVector2Array([Vector2(x,691),Vector2(x+3,686),Vector2(x+pitch+1,686),Vector2(x+pitch-2,691)]),col)
+			var x=px+14.0+i*pitch
+			var col=(ammo_col if low else tint) if i<filled else Color(1,1,1,0.14)
+			draw_colored_polygon(PackedVector2Array([Vector2(x,py+74),Vector2(x+2.8,py+69),Vector2(x+pitch+0.6,py+69),Vector2(x+pitch-2.2,py+74)]),col)
 	var any_empty=w.ammo==0 or (w.akimbo and (w.ammo_l==0 or w.ammo_r==0))
 	if g.reload_time>0 or any_empty or w.needs_cycle:
 		var hint="NACHLADEN …" if g.reload_time>0 else ("["+c.label("reload").to_upper()+"] NACHLADEN" if w.reserve else "["+c.label("swap").to_upper()+"] WECHSELN")
@@ -1021,7 +1979,7 @@ func weapon_plate(g,w,t):
 			elif rr and not rl: hint="RECHTS NACHLADEN …"
 		elif w.needs_cycle and (g.reload_time<=0 or g.reload_step>=g.reload_count):
 			hint="DURCHLADEN …" if g.reload_time>0 else "["+c.label("reload").to_upper()+"] DURCHLADEN"
-		ink(1258,587,hint,15,ammo_col if low else tint,dial,1)
+		ink(rx-2.0,py-34.0,hint,13,ammo_col if low else tint,mono,1)
 
 func counters(g,w):
 	var t=theme(g)
@@ -1029,23 +1987,25 @@ func counters(g,w):
 	status_plate(g,t)
 	weapon_plate(g,w,t)
 	if not g.knife_out and g.knife_time<=0:
-		quality_label(w.quality,1156,610)
+		quality_label(w.quality,1280.0+ui_offset.x-24.0-122.0,602.0,244.0)
 
-func quality_label(index,x,y):
+func quality_label(index,x,y,w=206.0):
+	var col=Color(Aug.COLORS[index])
 	var label=Aug.NAMES[index].to_upper()+"   +%d %% SCHADEN"%Aug.WEAPON_DAMAGE[index]
-	rect(x-101,y-15,202,22,INK)
-	rect(x-101,y-15,3,22,Color(Aug.COLORS[index]))
-	txt(x,y+1,label,13,Color(Aug.COLORS[index]),mono,.5)
+	rect(x-w*0.5,y-14.0,w,22.0,Color(0.012,0.020,0.030,0.84))
+	rect(x-w*0.5,y-14.0,w,1.0,Color(1,1,1,0.18))
+	rect(x-w*0.5,y-14.0,3.5,22.0,col)
+	txt(x,y+1.0,label,11,col,mono,0.5)
 
 func gameplay(g):
 	var t=theme(g)
 	if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map:
-		rect(0,0,1280,720,Color("020809bb"))
+		fill_screen(Color("020809bb"))
 		draw_map(g)
 		return
 	if g.hurt_flash>0:
 		for i in 14:
-			draw_rect(Rect2(i*5,i*5,1280-10*i,720-10*i),Color(0.82,0.08,0.02,(14-i)*0.041*(g.hurt_time-2.8)),false,5)
+			draw_rect(Rect2(-ui_offset.x+i*5,-ui_offset.y+i*5,vp_size.x-10*i,vp_size.y-10*i),Color(0.82,0.08,0.02,(14-i)*0.041*(g.hurt_time-2.8)),false,5)
 	var w=g.gun()
 	counters(g,w)
 	PingUI.draw(self,g)
@@ -1062,15 +2022,20 @@ func gameplay(g):
 	for z in g.enemies:
 		if z.rising>0: continue
 		if z.boss:
-			rect(485,20,310,40,Color(0.02,0.04,0.06,0.78))
-			draw_rect(Rect2(485,20,310,40),Color(t.danger.r,t.danger.g,t.danger.b,0.65),false,1.0)
-			ink(640,39,z.kind.to_upper(),13,t.text,serif,0.5)
-			gauge(501,46,278,6,z.hp/z.max,t.danger,t)
+			var bx=462.0
+			var bw=356.0
+			rect(bx,20.0,bw,44.0,Color(0.012,0.020,0.030,0.86))
+			rect(bx,20.0,bw,2.2,t.danger)
+			rect(bx,63.0,bw,1.0,Color(1,1,1,0.16))
+			_tracked_txt(bx+14.0,38.0,"BOSS-EINHEIT",10,t.danger,mono,2.0)
+			ink(bx+bw-14.0,40.0,z.kind.to_upper(),19,Color("f4f1ea"),heading,1.0)
+			gauge(bx+14.0,49.0,bw-28.0,6.5,z.hp/z.max,t.danger,t)
 			if z.rush>0:
 				var warn={"Taucher":"RAMMSTOSS   /   AUSWEICHEN","Lotsin":"PEILSTRAHL   /   SEITLICH LAUFEN","Echogeber":"SCHALLIMPULS   /   ABSTAND HALTEN"}[z.kind]
-				rect(495,66,290,22,Color(0.03,0.05,0.07,0.82))
-				draw_rect(Rect2(495,66,290,22),Color(t.accent.r,t.accent.g,t.accent.b,0.75),false,1.0)
-				txt(640,81,warn,11,t.accent,mono,0.5)
+				rect(bx+18.0,70.0,bw-36.0,22.0,Color(0.022,0.032,0.044,0.88))
+				rect(bx+18.0,70.0,3.0,22.0,t.accent)
+				draw_rect(Rect2(bx+18.0,70.0,bw-36.0,22.0),Color(t.accent.r,t.accent.g,t.accent.b,0.55),false,1.0)
+				_tracked_txt(640.0,85.0,warn,10,t.accent,mono,1.6,0.5)
 		var delta=g.body.to_local(z.node.position)
 		if delta.length()<5.5 and (delta.z>0 or absf(delta.x)>-delta.z):
 			var d=Vector2(delta.x,delta.z).normalized()
@@ -1081,20 +2046,23 @@ func gameplay(g):
 			draw_polyline(PackedVector2Array([tip-d.rotated(0.58)*11,tip,tip-d.rotated(-0.58)*11]),pcol,2.4,true)
 	if g.title_time>0 and g.wave>=5 and g.wave%5==0 and not g.sandbox_mode:
 		var added=R.threat(g.wave,g.game_seed)
-		ink(640,188,g.banner,30,t.accent,serif,0.5)
-		ink(640,218,"Zombies   ·   "+R.buff_label(added)+" bis Schichtende",21,t.danger,dial,.5)
+		rect(390.0,148.0,500.0,82.0,Color(0.010,0.016,0.024,0.78))
+		rect(390.0,148.0,500.0,2.0,t.danger)
+		rect(390.0,229.0,500.0,1.0,Color(1,1,1,0.18))
+		ink(640.0,186.0,g.banner.to_upper(),34,t.accent,heading,0.5)
+		_tracked_txt(640.0,214.0,"ZOMBIES  ·  "+R.buff_label(added).to_upper()+" BIS SCHICHTENDE",13,t.danger.lightened(0.18),mono,1.6,0.5)
 	if g.interact!=null and g.interact.kind=="gun" and g.cost(g.interact)!=200:
 		quality_label(Aug.wall_quality(g.game_seed,g.interact.id),640,611)
 	if g.interact!=null and g.interact.kind=="mystery" and g.interact.box.phase==g.interact.box.READY:
 		quality_label(g.interact.box.quality,640,611)
 	if g.weapon_toast_time>0:
 		var alpha=clampf(g.weapon_toast_time/0.6,0.0,1.0)
-		var tw=clampf(mono.get_string_size(g.weapon_toast,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+48.0,260.0,1000.0)
+		var tw=clampf(mono.get_string_size(g.weapon_toast,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+44.0,260.0,1000.0)
 		var tx=640.0-tw*0.5
-		rect(tx,96,tw,28,Color(0.02,0.04,0.06,0.78*alpha))
-		draw_rect(Rect2(tx,96,tw,28),Color(t.accent.r,t.accent.g,t.accent.b,0.72*alpha),false,1.0)
-		diamond(Vector2(tx+14,110),3.5,Color(t.accent.r,t.accent.g,t.accent.b,alpha))
-		txt(640+5,114,g.weapon_toast,12,Color(t.text.r,t.text.g,t.text.b,alpha),mono,0.5)
+		rect(tx,96.0,tw,30.0,Color(0.012,0.020,0.030,0.86*alpha))
+		rect(tx,96.0,3.5,30.0,Color(t.accent.r,t.accent.g,t.accent.b,alpha))
+		draw_rect(Rect2(tx,96.0,tw,30.0),Color(1,1,1,0.20*alpha),false,1.0)
+		txt(640.0+4.0,115.0,g.weapon_toast,12,Color(0.95,0.95,0.93,alpha),mono,0.5)
 	var optic_id=int(w.get("atts",{}).get("optic",0))
 	var reading=g.inspect_station>.55 and g.interact!=null and g.interact.kind=="bench" and not g.zoom
 	for i in 4:
@@ -1127,12 +2095,15 @@ func gameplay(g):
 	if g.interact!=null and g.interact.kind=="power" and not g.yard.power:
 		var pr_txt="Strom einschalten"
 		var ukey=g.controls.label("use").to_upper()
-		var prw=font.get_string_size(pr_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+58.0
+		var kw=maxf(28.0,mono.get_string_size(ukey,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14.0)
+		var prw=kw+font.get_string_size(pr_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+34.0
 		var px=640.0-prw*0.5
-		rect(px,598,prw,28,Color(0.02,0.04,0.06,0.78))
-		draw_rect(Rect2(px,598,prw,28),Color(t.accent.r,t.accent.g,t.accent.b,0.65),false,1.0)
-		var kw=keycap(px+8,601,ukey,t,true,10.0)
-		ink(px+16+kw,617,pr_txt,13,t.text,font)
+		rect(px,594.0,prw,32.0,Color(0.012,0.020,0.030,0.88))
+		rect(px,594.0,prw,1.8,t.accent)
+		draw_rect(Rect2(px,594.0,prw,32.0),Color(1,1,1,0.18),false,1.0)
+		draw_rect(Rect2(px+10.0,600.0,kw,20.0),t.accent,false,1.4)
+		txt(px+10.0+kw*0.5,614.5,ukey,12,t.accent,mono,0.5)
+		txt(px+20.0+kw,615.0,pr_txt,14,Color("f4f1ea"),font)
 
 func card_meta(card_id,el,t):
 	if card_id>=24:
@@ -1225,246 +2196,329 @@ func draw_card_icon(c,kind,col,t):
 			rect(c.x-3,c.y-11,6,22,INK)
 
 func draw_draft(g,t):
-	# Subtle map-themed atmospheric backdrop patterns.
-	if t.style=="town":
-		for i in range(-4,5):
-			var base_x=640.0+i*180.0
-			draw_colored_polygon(PackedVector2Array([Vector2(640,-40),Vector2(base_x+55,720),Vector2(base_x-55,720)]),Color(t.accent.r,t.accent.g,t.accent.b,0.024))
-	elif t.style=="winter":
-		for b in range(3):
-			var by=35.0+b*44.0
-			rect(0,by,1280,36,Color(t.accent2.r,t.accent2.g,t.accent2.b,0.035-b*0.008))
-	else:
-		for sy in range(0,720,16):
-			rect(0,sy,1280,1,Color(t.accent2.r,t.accent2.g,t.accent2.b,0.032))
-	header(80,74,t)
-	ink(80,136,"WÄHLE EIN AUGMENT",50,t.text,heading)
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+44.0
+	var rx_end=right_edge-44.0
+	fill_screen(Color(0.006,0.011,0.018,0.88))
 	var el_col=Color(R.TINT[g.element])
-	styled_panel(80,152,368,36,t,false,el_col,7.0)
-	diamond(Vector2(100,170),5.5,el_col)
-	ink(116,176,"RUNDE  %02d   ·   ELEMENT  %s"%[g.wave,R.ELEMENTS[g.element].to_upper()],14,el_col,mono)
+	# Top header matching Main Menu & Waffen-Editor.
+	_draw_sector_badge(mx+20.0,46.0,t)
+	_tracked_txt(mx+52.0,51.0,"RUNDE %02d  /  ELEMENT %s"%[g.wave,R.ELEMENTS[g.element].to_upper()],13,Color("c0d0dc"),mono,2.8)
+	ink(mx-2.0,118.0,"WÄHLE EIN AUGMENT",58,Color("f4f1ea"),heading)
+	rect(mx,128.0,156.0,3.0,t.accent)
+	# Upcoming zombie buff warning on the top-right (clean frameless bar with left red accent).
 	var next_buff=5*(floori(g.wave/5.)+1)
 	var upcoming=R.threat(next_buff,g.game_seed)
 	if g.wave>=4:
 		var danger=R.THREATS[upcoming]
-		styled_panel(475,152,729,36,t,false,t.danger,7.)
-		txt(494,176,"AB RUNDE %02d   /   "%next_buff+danger[0].to_upper(),14,t.danger,mono)
-		txt(1186,176,"Zombies   "+R.buff_label(upcoming)+" bis Schichtende",16,t.text,dial,1)
+		var dw=minf(540.0,rx_end-(mx+410.0))
+		if dw>220.0:
+			var dx=rx_end-dw
+			rect(dx,52.0,dw,56.0,Color(t.danger.r,t.danger.g,t.danger.b,0.12))
+			rect(dx,52.0,4.0,56.0,t.danger)
+			_tracked_txt(dx+16.0,73.0,"AB RUNDE %02d  ·  %s"%[next_buff,danger[0].to_upper()],12,t.danger,mono,2.0)
+			txt(dx+16.0,96.0,"Zombies "+R.buff_label(upcoming)+" bis Schichtende",fit_size("Zombies "+R.buff_label(upcoming)+" bis Schichtende",dw-28.0,14,11,font),Color("e8eef2"),font)
 	var pulse=0.55+0.45*sin(Time.get_ticks_msec()*0.007)
-	var mouse=get_local_mouse_position()
+	var mouse=mouse_pos()
+	var card_w=368.0
+	var card_gap=24.0
+	var strip_x=640.0-(card_w*3.0+card_gap*2.0)*0.5
 	for i in 3:
-		var bx=76.0+382.0*i
-		var by=218.0
-		var bw=364.0
-		var bh=372.0
+		var bx=strip_x+(card_w+card_gap)*i
+		var by=178.0
+		var bw=card_w
+		var bh=418.0
 		var hit=Rect2(bx,by,bw,bh)
 		var hover=hit.has_point(mouse) if g.pad_index<0 else g.pad_index==i
-		var lift=-10.0 if hover else 0.0
-		var cy=by+lift
+		var ht=hover_t("draft:"+str(i),hover)
+		var cy=by-8.0*ht
 		var card_id=g.picks[i]
 		var data=R.card(card_id,g.element)
 		var meta=card_meta(card_id,g.element,t)
 		var tier=g.qualities[i]
 		var col=Color(Aug.COLORS[tier])
-		if hover:
-			for gl in range(1,4):
-				var gp=chamfer_poly(bx-gl*3,cy-gl*3,bw+gl*6,bh+gl*6,14.0+gl*2)
-				draw_polyline(closed_poly(gp),Color(col.r,col.g,col.b,0.28/gl),2.8,true)
-		styled_panel(bx,cy,bw,bh,t,hover,col,12.0)
-		rect(bx+10,cy+1,bw-20,5,col)
-		# Top bar: Keycap badge left + category pill right.
-		keycap(bx+20,cy+20,str(i+1),t,hover,18.0)
-		txt(bx+65,cy+36,Aug.NAMES[tier].to_upper(),15,col,dial)
-		var cat_w=mono.get_string_size(meta.cat,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x+18.0
-		var cat_p=chamfer_poly(bx+bw-20-cat_w,cy+20,cat_w,22,4.0)
-		draw_colored_polygon(cat_p,Color(col.r,col.g,col.b,0.18))
-		draw_polyline(closed_poly(cat_p),Color(col.r,col.g,col.b,0.72),1.1,true)
-		txt(bx+bw-20-cat_w*0.5,cy+35,meta.cat,11,col,mono,0.5)
+		# Clean dark framed card matching Waffen-Editor cards (no chamfered polygons).
+		rect(bx,cy,bw,bh,Color(0.032,0.052,0.074,0.88).lerp(Color(0.048,0.076,0.106,0.96),ht))
+		draw_rect(Rect2(bx,cy,bw,bh),Color(col.r,col.g,col.b,0.45+0.55*ht),false,2.4 if hover else 1.3)
+		rect(bx,cy,bw,4.0,col)
+		# Top bar: Crisp outlined keycap [1]/[2]/[3] + rarity + category tag.
+		if hover: draw_rect(Rect2(bx+18,cy+18,28,24),col)
+		else: draw_rect(Rect2(bx+18,cy+18,28,24),Color(1,1,1,0.38),false,1.4)
+		txt(bx+32,cy+35,str(i+1),13,DARK if hover else LIGHT,mono,0.5)
+		_tracked_txt(bx+56,cy+35,Aug.NAMES[tier].to_upper(),12,col,mono,1.8)
+		txt(bx+bw-18,cy+35,meta.cat,11,Color("9fb2c0"),mono,1)
+		rect(bx+18,cy+52,bw-36,1.0,Color(1,1,1,0.14))
 		# Centerpiece vector icon medallion.
-		draw_card_icon(Vector2(bx+bw*0.5,cy+116),meta.icon,col,t)
-		# Card title + accent divider + effect description.
+		draw_card_icon(Vector2(bx+bw*0.5,cy+132),meta.icon,col,t)
+		# Card title + thin accent rule + effect description.
 		var title_s=data[0].to_upper()
-		ink(bx+bw*0.5,cy+198,title_s,fit_size(title_s,bw-36,27,19,heading),t.text,heading,0.5)
-		draw_line(Vector2(bx+56,cy+212),Vector2(bx+bw-56,cy+212),Color(col.r,col.g,col.b,0.45),1.2,true)
-		diamond(Vector2(bx+bw*0.5,cy+212),3.5,col)
-		txt(bx+bw*.5,cy+238,data[1],fit_size(data[1],bw-28,17,13,font),t.text,font,.5)
+		ink(bx+bw*0.5,cy+222,title_s,fit_size(title_s,bw-36,30,20,heading),Color("f4f1ea"),heading,0.5)
+		rect(bx+bw*0.5-46,cy+234,92,2.0,Color(col.r,col.g,col.b,0.72))
+		txt(bx+bw*0.5,cy+262,data[1],fit_size(data[1],bw-32,16,12,font),Color("dde6ec"),font,0.5)
 		var extra=Aug.description(card_id,tier)
 		if extra!="":
-			rect(bx+16,cy+249,bw-32,28,Color(col,.10))
-			txt(bx+bw*.5,cy+269,extra,fit_size(extra,bw-42,16,12,dial),col,dial,.5)
-		# 5-step rank progression pips (or instant bonus tag for fallback cards).
+			rect(bx+20,cy+276,bw-40,28,Color(col.r,col.g,col.b,0.12))
+			txt(bx+bw*0.5,cy+295,extra,fit_size(extra,bw-48,14,11,mono),col,mono,0.5)
+		# Clean flat 5-segment rank progression bar.
 		if card_id<24:
 			var cur=int(g.levels[card_id])
-			var pip_w=34.0
+			var pip_w=46.0
 			var pip_gap=8.0
 			var start_px=bx+bw*0.5-(5*pip_w+4*pip_gap)*0.5
 			for k in 5:
 				var ppx=start_px+k*(pip_w+pip_gap)
-				var pp=chamfer_poly(ppx,cy+290,pip_w,9,2.5)
 				if k<cur:
-					draw_colored_polygon(pp,col)
+					rect(ppx,cy+322,pip_w,6.0,col)
 				elif k==cur:
-					draw_colored_polygon(pp,Color(col.r,col.g,col.b,0.42+0.55*pulse))
-					draw_polyline(closed_poly(pp),col,1.3,true)
+					rect(ppx,cy+322,pip_w,6.0,Color(col.r,col.g,col.b,0.42+0.55*pulse))
 				else:
-					draw_colored_polygon(pp,t.bar_bg)
-					draw_polyline(closed_poly(pp),t.border_dim,1.0,true)
-			txt(bx+bw*0.5,cy+319,"STUFE %d → %d / 5"%[cur,cur+1],12,col if hover else t.muted,mono,0.5)
+					rect(ppx,cy+322,pip_w,6.0,Color(1,1,1,0.14))
+			txt(bx+bw*0.5,cy+346,"STUFE %d → %d / 5"%[cur,cur+1],12,col if hover else Color("8ea2b0"),mono,0.5)
 		else:
-			txt(bx+bw*0.5,cy+308,"SOFORT-BONUS",13,col,mono,0.5)
-		# Bottom angled CTA footer strip.
-		var foot=PackedVector2Array([Vector2(bx+4,cy+bh-38),Vector2(bx+bw-4,cy+bh-38),Vector2(bx+bw-4,cy+bh-12),Vector2(bx+bw-12,cy+bh-4),Vector2(bx+12,cy+bh-4),Vector2(bx+4,cy+bh-12)])
-		draw_colored_polygon(foot,col if hover else Color(col.r,col.g,col.b,0.14))
-		txt(bx+bw*0.5,cy+bh-15,"TASTE %d   ·   AUSWÄHLEN"%(i+1),13,DARK if hover else t.text,mono,0.5)
+			txt(bx+bw*0.5,cy+336,"SOFORT-BONUS",12,col,mono,0.5)
+		# Bottom clean CTA footer bar (fills solid rarity color on hover!).
+		rect(bx+1,cy+bh-44,bw-2,43,col if hover else Color(col.r,col.g,col.b,0.10))
+		rect(bx+1,cy+bh-44,bw-2,1.0,Color(col.r,col.g,col.b,0.38))
+		txt(bx+bw*0.5,cy+bh-17,"AUSWÄHLEN   ·   TASTE %d"%(i+1),13,DARK if hover else Color("eef2f5"),mono,0.5)
 		buttons.append([hit,i])
 	if g.picks.any(func(id): return id>=20 and id<24) or Aug.element_rank(g.levels)>0:
 		var effect=["Frost macht verwundbar","Feuer entzündet Gegner","Blitz trifft die Gruppe","Druck stößt stärker zurück","Metall trifft Bosse härter"][g.element]
-		txt(640,629,"Mit Elementkarte   /   Schockwelle   ·   "+effect+"     /     Passende Infusion lädt 15 % schneller",16,el_col,dial,.5)
-	styled_panel(412,650,456,36,t,false,t.border_dim,7.0)
-	txt(640,673,"1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "1  2  3   ·   WÄHLEN UND SOFORT WEITERSPIELEN",13,t.muted,mono,0.5)
+		txt(640,636,"Elementkarte · "+effect+"   ·   Passende Infusion lädt 15 % schneller",14,el_col,font,0.5)
+	rect(mx,664.0,rx_end-mx,1.0,Color(1,1,1,0.22))
+	var foot_msg="TASTE 1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "TASTE 1  2  3   ·   AUGMENT WÄHLEN UND SOFORT WEITERSPIELEN"
+	_tracked_txt(640.0,692.0,foot_msg,12,Color("a4b6c4"),mono,2.0,0.5)
 
 func draw_career(g,t):
 	var book=g.career
 	var tab=g.career_tab
 	var coins=book.balance
 	var tips=["Gilt auch für Startwaffen und Funde. Seltenheit und Aufsätze wirken zusätzlich.","Verstärkt das jeweilige Getränk, sobald du es im Spiel am Automaten kaufst.","Verstärkt die Wirkung an der Schmiede. Die Abklingzeit bleibt gleich.","Gilt ab der nächsten Partie in Solo und Koop."]
-	styled_panel(54,34,1172,652,t,false,t.border,14.)
-	txt(83,103,"KARRIERE"+("    /    PRESTIGE I" if book.prestige else ""),50,t.text,heading)
-	txt(1191,96,"%d   MARKEN"%coins,28,t.accent,dial,1)
-	txt(85,131,"Verdienst pro Partie     +2 je überlebter Runde     ·     +1 je 10 Abschüsse",16,t.muted,dial)
-	for i in book.CATEGORIES.size():
-		tab_btn(84+i*158,154,152,42,book.CATEGORIES[i].to_upper(),"category/"+str(i),tab==i,"",t)
-	tab_btn(1045,154,149,42,"ZURÜCK","back",false,"",t)
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+46.0
+	var rx_end=right_edge-46.0
+	var span_w=rx_end-mx
+	fill_screen(Color(0.006,0.011,0.018,0.92))
+	# Top header matching Main Menu & Waffen-Editor visual language.
+	_draw_sector_badge(mx+20.0,46.0,t)
+	var sub_txt="NACHTSCHICHT  /  OPERATOR-LAUFBAHN"+("  /  PRESTIGE I" if book.prestige else "")
+	_tracked_txt(mx+52.0,51.0,sub_txt,13,t.accent if book.prestige else Color("c0d0dc"),mono,2.4)
+	ink(mx-2.0,118.0,"KARRIERE",64,Color("f4f1ea"),heading)
+	rect(mx,128.0,148.0,3.2,t.accent)
+	_tracked_txt(rx_end,46.0,"TEST-ACCOUNT" if g.test_account else "GUTHABEN",12,t.accent if g.test_account else Color("a4b6c4"),mono,2.2,1.0)
+	ink(rx_end,86.0,"∞ MARKEN" if book.infinite_marks else "%d MARKEN"%coins,40,t.accent,heading,1.0)
+	txt(rx_end,110.0,"UNENDLICH MARKEN   ·   ALLE TARNUNGEN FREI" if g.test_account else "+2 JE ÜBERLEBTER RUNDE   ·   +1 JE 10 ABSCHÜSSE",11,Color("8ea0ae"),mono,1)
+	# Sleek horizontal tab bar + Test-Account toggle + right-aligned Zurück action.
+	rect(mx,144.0,span_w,1.0,Color(1,1,1,0.22))
+	var n_tabs=book.CATEGORIES.size()
+	var back_w=122.0
+	var acc_w=156.0
+	var tab_gap=7.0
+	var tab_w=minf(142.0,(span_w-back_w-acc_w-26.0-(n_tabs-1)*tab_gap)/float(n_tabs))
+	for i in n_tabs:
+		tab_btn(mx+i*(tab_w+tab_gap),154.0,tab_w,38.0,book.CATEGORIES[i].to_upper(),"category/"+str(i),tab==i,"",t)
+	tab_btn(rx_end-back_w-acc_w-10.0,154.0,acc_w,38.0,"TEST-ACC: AN" if g.test_account else "TEST-ACCOUNT","toggle_test_account",g.test_account,"",t)
+	_summary_sec_btn(rx_end-back_w,154.0,back_w,38.0,"ZURÜCK","back",t)
+	rect(mx,202.0,span_w,1.0,Color(1,1,1,0.20))
 	if tab==4:
-		draw_tasks(book,t)
+		draw_tasks(book,t,mx,rx_end)
 		return
 	if tab==5:
-		draw_prestige(g,book,t)
+		draw_prestige(g,book,t,mx,rx_end)
 		return
-	txt(85,226,tips[tab],17,t.accent2,dial)
-	for pair in [[100,"BEREICH"],[334,"WIRKUNG"],[650,"RANG"],[790,"AKTIV    /    NÄCHSTER RANG"],[1041,"PREIS"]]:
-		txt(pair[0],262,pair[1],13,t.muted,mono)
+	txt(mx,226.0,tips[tab],14,t.accent2,font)
+	var col_eff=mx+span_w*0.215
+	var col_rank=mx+span_w*0.515
+	var col_cur=mx+span_w*0.640
+	var col_price=rx_end-176.0
+	_tracked_txt(mx+16.0,254.0,"BEREICH",11,Color("9fb2c0"),mono,2.0)
+	_tracked_txt(col_eff,254.0,"WIRKUNG",11,Color("9fb2c0"),mono,2.0)
+	_tracked_txt(col_rank,254.0,"RANG",11,Color("9fb2c0"),mono,2.0)
+	_tracked_txt(col_cur,254.0,"AKTIV  /  NÄCHSTER",11,Color("9fb2c0"),mono,2.0)
+	_tracked_txt(col_price,254.0,"PREIS",11,Color("9fb2c0"),mono,2.0)
+	rect(mx,262.0,span_w,1.0,Color(1,1,1,0.18))
 	for id in range(book.LIMITS[tab],book.LIMITS[tab+1]):
 		var i=id-book.LIMITS[tab]
-		var y=274+i*52
+		var y=272.0+i*54.0
 		var rank=book.ranks[id]
 		var price=book.cost(id)
-		var enough=coins>=price and price>0
-		var b=Rect2(1020,y+5,162,36)
-		var focus=b.has_point(get_local_mouse_position()) if g.pad_index<0 else buttons.size()==g.pad_index
+		var enough=(book.infinite_marks or coins>=price) and price>0
+		var b=Rect2(col_price,y+5.0,176.0,36.0)
+		var focus=b.has_point(mouse_pos()) if g.pad_index<0 else buttons.size()==g.pad_index
 		var col=t.accent2
 		var title=""
-		rect(84,y,1110,46,t.bg_hi if focus or i%2==0 else t.bg)
+		rect(mx,y,span_w,46.0,Color(1,1,1,0.08 if focus else (0.04 if i%2==0 else 0.018)))
 		match tab:
 			0: title=R.CLASS_NAMES[i]
 			3: title=book.FIELD_NAMES[i]
 			1:
 				title=R.PERKS[i]
 				col=Color(Dispenser.GLOW[i])
-				perk_badge(Vector2(111,y+23),i)
+				perk_badge(Vector2(mx+26.0,y+23.0),i)
 			2:
 				title=R.ELEMENTS[i]
 				col=Color(R.TINT[i])
-				diamond(Vector2(111,y+23),9,col)
-				diamond(Vector2(111,y+23),5,t.bg)
-		rect(84,y+7,3,32,col)
-		txt(100 if tab in [0,3] else 138,y+30,title,19,t.text,dial)
-		txt(334,y+29,book.description(id),17,t.text,font)
+				diamond(Vector2(mx+26.0,y+23.0),9.0,col)
+				diamond(Vector2(mx+26.0,y+23.0),4.5,DARK)
+		rect(mx,y,3.5,46.0,col)
+		var tx_name=mx+(16.0 if tab in [0,3] else 50.0)
+		txt(tx_name,y+29.0,title,fit_size(title,col_eff-tx_name-12.0,18,13,font),Color("f4f1ea"),font)
+		txt(col_eff,y+28.0,book.description(id),fit_size(book.description(id),col_rank-col_eff-14.0,15,11,font),Color("cdd8e0"),font)
 		for j in book.COSTS.size():
-			rect(650+j*20,y+18,16,10,col if j<rank else t.border_dim)
-		txt(790,y+29,book.bonus(id,rank) if rank else "—",16,col if rank else t.muted,dial)
+			rect(col_rank+j*20.0,y+19.0,15.0,8.0,col if j<rank else Color(1,1,1,0.14))
+		txt(col_cur,y+28.0,book.bonus(id,rank) if rank else "—",14,col if rank else Color("788a96"),mono)
 		if price>0:
-			txt(873,y+29,"→   "+book.bonus(id,rank+1),16,t.text,dial)
-		var label="MAXIMUM" if price==0 else "%d MARKEN"%price
+			txt(col_cur+78.0,y+28.0,"→  "+book.bonus(id,rank+1),14,Color("f4f1ea"),mono)
+		var label="MAXIMUM" if price==0 else ("FREISCHALTEN" if book.infinite_marks else "%d MARKEN"%price)
 		var lit=enough and focus
-		var rim=t.accent if enough else (col if price==0 else t.border_dim)
-		draw_rect(b,rim if lit else INK)
-		draw_rect(b,t.text if focus else rim,false,1.3)
-		txt(1101,y+28,label,15,INK if lit else (rim if enough or price==0 else t.muted),dial,.5)
+		var rim=t.accent if enough else (col if price==0 else Color(1,1,1,0.20))
+		rect(b.position.x,b.position.y,b.size.x,b.size.y,rim if lit else Color(0.032,0.052,0.075,0.92))
+		draw_rect(b,Color.WHITE if focus else rim,false,1.5 if focus else 1.2)
+		txt(b.position.x+b.size.x*0.5,y+28.0,label,13,DARK if lit else (rim if (enough or price==0) else Color("7c8f9c")),mono,0.5)
 		buttons.append([b,"rank/"+str(id)])
-	txt(86,663,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",15,t.muted,font)
+	rect(mx,664.0,span_w,1.0,Color(1,1,1,0.22))
+	txt(mx,692.0,"Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert.",13,Color("8ea0ae"),font)
+	_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 
-func draw_tasks(book,t):
-	txt(85,240,"AUFTRÄGE",26,t.text,heading)
-	txt(690,240,"ERFOLGE & TARNUNGEN",26,t.text,heading)
+func draw_tasks(book,t,mx,rx_end):
+	var span_w=rx_end-mx
+	var gap=40.0
+	var lw=(span_w-gap)*0.5
+	var rx=mx+lw+gap
+	rect(mx+lw+gap*0.5,218.0,1.0,322.0,Color(1,1,1,0.18))
+	_tracked_txt(mx,232.0,"AUFTRÄGE",13,t.accent,mono,2.4)
+	_tracked_txt(rx,232.0,"ERFOLGE & TARNUNGEN",13,t.accent2,mono,2.4)
+	rect(mx,240.0,lw,1.0,Color(1,1,1,0.18))
+	rect(rx,240.0,lw,1.0,Color(1,1,1,0.18))
 	for i in book.TASKS.size():
-		var y=258+i*70
+		var y=254.0+i*70.0
 		var task=book.TASKS[i]
 		var done=book.progress[i]>=task[1]
-		rect(85,y,555,62,t.bg_hi if i%2==0 else t.bg)
-		txt(99,y+23,"TÄGLICH" if i<2 else "WÖCHENTLICH",12,t.accent,mono)
-		txt(99,y+46,task[0],18,t.text,dial)
-		txt(416,y+44,"%d / %d"%[book.progress[i],task[1]],16,t.text,mono,1)
-		txt(623,y+44,"AUSGEZAHLT" if done else "+%d MARKEN"%task[2],14,t.accent if done else t.accent2,mono,1)
-		rect(85,y+59,555,3,t.border_dim)
-		rect(85,y+59,555.*minf(1.,float(book.progress[i])/task[1]),3,t.accent)
-		if i>0: txt(690,y+34,book.FEATS[i-1],17,t.text,dial)
-		else: txt(690,y+34,"Standardausrüstung",17,t.text,dial)
-		var name=book.CAMOS[i].to_upper() if book.unlocked(i) else "GESPERRT"
-		tab_btn(987,y+5,204,44,name,"camo/"+str(i),book.camo==i,"AKTIV" if book.camo==i else ("" if book.unlocked(i) else book.CAMOS[i]),t)
-	txt(85,570,"REKORDE PRO PARTIE",18,t.accent2,heading)
+		rect(mx,y,lw,60.0,Color(1,1,1,0.045 if i%2==0 else 0.02))
+		rect(mx,y,3.5,60.0,Color("52e596") if done else t.accent)
+		_tracked_txt(mx+14.0,y+19.0,"TÄGLICH" if i<2 else "WÖCHENTLICH",10,t.accent,mono,1.8)
+		txt(mx+14.0,y+42.0,task[0],17,Color("f4f1ea"),font)
+		txt(mx+lw-148.0,y+41.0,"%d / %d"%[book.progress[i],task[1]],14,Color("e4ecf0"),mono,1)
+		txt(mx+lw-14.0,y+41.0,"AUSGEZAHLT" if done else "+%d MARKEN"%task[2],12,Color("52e596") if done else t.accent2,mono,1)
+		rect(mx+3.5,y+56.0,lw-3.5,4.0,Color(1,1,1,0.12))
+		rect(mx+3.5,y+56.0,(lw-3.5)*minf(1.0,float(book.progress[i])/task[1]),4.0,Color("52e596") if done else t.accent)
+		# Right column: Feats & Camo unlocks with mini swatch.
+		rect(rx,y,lw,60.0,Color(1,1,1,0.045 if i%2==0 else 0.02))
+		var unl=book.unlocked(i)
+		var eq=book.camo==i
+		rect(rx,y,3.5,60.0,t.accent if eq else (t.accent2 if unl else Color(1,1,1,0.18)))
+		_draw_camo_swatch(i,rx+14.0,y+13.0,44.0,34.0,not unl)
+		var feat_lbl=book.FEATS[i-1] if i>0 else "Standardausrüstung"
+		txt(rx+70.0,y+26.0,book.CAMOS[i],16,t.accent if eq else (Color("f4f1ea") if unl else Color("7c8f9c")),font)
+		txt(rx+70.0,y+46.0,feat_lbl,fit_size(feat_lbl,lw-256.0,12,10,font),Color("9fb2c0"),font)
+		var cname="AKTIV" if eq else ("WÄHLEN" if unl else "GESPERRT")
+		tab_btn(rx+lw-164.0,y+11.0,152.0,38.0,cname,"camo/"+str(i),eq,"",t)
+	# Bottom KPI Record strip matching Endscreen.
+	var rec_y=556.0
+	rect(mx,rec_y,span_w,1.0,Color(1,1,1,0.26))
+	rect(mx,rec_y+92.0,span_w,1.0,Color(1,1,1,0.18))
+	_tracked_txt(mx,rec_y+20.0,"REKORDE PRO PARTIE",11,t.accent2,mono,2.2)
+	var labels=["ABSCHÜSSE","KOPF-KILLS","RUNDEN","BOSSE"]
+	var kw=span_w/4.0
 	for i in 4:
-		txt(85+i*277,607,["Abschüsse","Kopf-Kills","Runden","Bosse"][i]+"   "+str(book.best[i]),19,t.text,dial)
-	txt(85,658,"Auszahlung bei Schichtende. Neue Aufträge um 00 Uhr UTC, Wochenwechsel am Montag. Tarnungen gelten bis zum Schmieden.",15,t.muted,font)
+		var kx=mx+i*kw
+		if i>0: rect(kx,rec_y+30.0,1.0,50.0,Color(1,1,1,0.18))
+		_tracked_txt(kx+16.0,rec_y+42.0,labels[i],10,Color("8ea0ae"),mono,1.8)
+		ink(kx+16.0,rec_y+76.0,format_num(book.best[i]),32,t.accent if i==2 else Color("f4f1ea"),heading)
+	txt(mx,692.0,"Auszahlung bei Schichtende. Neue Aufträge 00 Uhr UTC, Wochenwechsel Montag. Tarnungen gelten bis zum Schmieden.",12,Color("8ea0ae"),font)
+	_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 
-func draw_prestige(g,book,t):
+func draw_prestige(g,book,t,mx,rx_end):
+	var span_w=rx_end-mx
 	var count=book.rank_count()
-	txt(85,260,"PRESTIGE I    /    GOLDADER",33,t.accent,heading)
+	_tracked_txt(mx,238.0,"PRESTIGE I   /   GOLDADER",14,t.accent,mono,2.6)
+	ink(mx-2.0,286.0,"PRESTIGE-RESET",44,Color("f4f1ea"),heading)
+	rect(mx,295.0,132.0,3.0,t.accent)
 	if book.prestige:
-		txt(85,321,"Prestige I erreicht. Die Tarnung Goldader ist unter Aufgaben und im Waffen-Editor verfügbar.",20,t.text,dial)
+		txt(mx,342.0,"Prestige I erreicht. Die Waffentarnung Goldader ist unter Aufgaben und im Waffen-Editor freigeschaltet.",18,Color("e6eef2"),font)
+		rect(mx,664.0,span_w,1.0,Color(1,1,1,0.22))
+		_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 		return
-	txt(85,300,"Einmalig ab %d gekauften Rängen   ·   Aktuell %d"%[book.PRESTIGE_RANKS,count],19,t.text,dial)
-	for i in 4:
-		var y=355+i*53
-		txt(85,y,["DU ERHÄLTST","ZURÜCKGESETZT","DU BEHÄLTST","EBENFALLS ERHALTEN"][i],15,t.danger if i==1 else t.accent2,mono)
-		txt(320,y,["Prestige I im Profil und die Waffentarnung Goldader","Alle %d gekauften Ränge auf 0, ohne Rückzahlung"%count,
-			"%d Marken, Waffen-EP, Aufsätze, Startwaffen und Einstellungen"%book.balance,
-			"Aufträge, Erfolge, Tarnungen und alle persönlichen Rekorde"][i],19,t.text,dial)
+	var prog_ratio=clampf(float(count)/float(maxi(1,book.PRESTIGE_RANKS)),0.0,1.0)
+	txt(mx+154.0,282.0,"Einmalig ab %d gekauften Rängen   ·   Aktuell %d / %d"%[book.PRESTIGE_RANKS,count,book.PRESTIGE_RANKS],15,t.accent2 if count>=book.PRESTIGE_RANKS else Color("a4b6c4"),mono)
+	rect(mx,312.0,span_w,5.0,Color(1,1,1,0.12))
+	rect(mx,312.0,span_w*prog_ratio,5.0,t.accent)
+	var rows=[
+		["DU ERHÄLTST","Prestige I im Profil und die exklusive Waffentarnung Goldader",t.accent],
+		["ZURÜCKGESETZT","Alle %d gekauften Karriere-Ränge auf 0, ohne Marken-Rückzahlung"%count,t.danger],
+		["DU BEHÄLTST","%d Marken, Waffen-EP, Aufsätze, Startwaffen und Einstellungen"%book.balance,t.accent2],
+		["EBENFALLS ERHALTEN","Aufträge, Erfolge, Tarnungen und alle persönlichen Rekorde",Color("7ce8c8")]
+	]
+	for i in rows.size():
+		var ry=338.0+i*52.0
+		rect(mx,ry,span_w,44.0,Color(1,1,1,0.045 if i%2==0 else 0.02))
+		rect(mx,ry,3.5,44.0,rows[i][2])
+		_tracked_txt(mx+16.0,ry+27.0,rows[i][0],12,rows[i][2],mono,1.8)
+		txt(mx+268.0,ry+28.0,rows[i][1],fit_size(rows[i][1],span_w-286.0,16,12,font),Color("eef2f5"),font)
 	if count<book.PRESTIGE_RANKS or (not g.testing and not g.profile_ready):
-		txt(85,602,"Noch %d Ränge bis Prestige"%(book.PRESTIGE_RANKS-count) if count<book.PRESTIGE_RANKS else "Speichern nicht möglich",19,t.muted,dial)
+		var lock_msg="Noch %d Ränge bis Prestige I"%(book.PRESTIGE_RANKS-count) if count<book.PRESTIGE_RANKS else "Speichern derzeit nicht möglich"
+		txt(mx,586.0,lock_msg,16,Color("8ea0ae"),mono)
 	elif g.confirm_prestige:
-		txt(85,560,"Das Zurücksetzen ist endgültig.",19,t.danger,dial)
-		tab_btn(85,585,228,48,"ABBRECHEN","cancel_prestige",false,"",t)
-		tab_btn(340,585,380,48,"RÄNGE ZURÜCKSETZEN & PRESTIGE I","confirm_prestige",true,"",t)
+		txt(mx,562.0,"ACHTUNG: Das Zurücksetzen der Ränge ist endgültig.",15,t.danger,mono)
+		_summary_sec_btn(mx,580.0,224.0,46.0,"ABBRECHEN","cancel_prestige",t)
+		_menu_primary_cta(mx+244.0,580.0,420.0,46.0,"PRESTIGE I AUSLÖSEN","confirm_prestige",t)
 	else:
-		tab_btn(85,585,305,48,"PRESTIGE VORBEREITEN","prestige",false,"",t)
+		_menu_primary_cta(mx,580.0,320.0,46.0,"PRESTIGE VORBEREITEN","prestige",t)
+	rect(mx,664.0,span_w,1.0,Color(1,1,1,0.22))
+	_draw_editor_keycap(rx_end,688.0,"Esc","Zurück","",true,t)
 
 func draw_fps_badge(g,t):
 	if not g: return
-	var next_y=14.0
+	var right_edge=1280.0+ui_offset.x
+	var next_y=18.0
 	if g.show_fps:
 		var fps=roundi(Engine.get_frames_per_second())
 		var col=Color("52e596") if fps>=60 else (Color("ffb946") if fps>=35 else Color("ff5c5c"))
-		var x=1132.0
-		var y=next_y
 		var w=134.0
+		var x=right_edge-24.0-w
+		var y=next_y
 		var h=26.0
-		var poly=chamfer_poly(x,y,w,h,5.0)
-		draw_colored_polygon(poly,Color(t.bg.r,t.bg.g,t.bg.b,0.84))
-		draw_polyline(closed_poly(poly),Color(col.r,col.g,col.b,0.72),1.2,true)
-		draw_circle(Vector2(x+12.0,y+h*0.5),3.4,col)
+		rect(x,y,w,h,Color(0.012,0.020,0.030,0.84))
+		draw_rect(Rect2(x,y,w,h),Color(1,1,1,0.18),false,1.0)
+		rect(x,y,3.0,h,col)
+		draw_circle(Vector2(x+13.0,y+h*0.5),3.0,col)
 		var label="%3d FPS · %4.1fms"%[fps,fps_ms]
-		txt(x+22.0,y+17.0,label,12,t.text,mono)
-		next_y=46.0
+		txt(x+22.0,y+17.0,label,11,Color("edf2f6"),mono)
+		next_y=50.0
 	if g.sandbox_mode:
-		var sx=1132.0
-		var sy=next_y
 		var sw=134.0
+		var sx=right_edge-24.0-sw
+		var sy=next_y
 		var sh=24.0
-		var spoly=chamfer_poly(sx,sy,sw,sh,5.0)
-		draw_colored_polygon(spoly,Color(t.bg.r,t.bg.g,t.bg.b,0.86))
-		draw_polyline(closed_poly(spoly),Color(t.accent.r,t.accent.g,t.accent.b,0.85),1.2,true)
-		txt(sx+sw*.5,sy+16.0,"TESTMODUS (F4)",11,t.accent,mono,.5)
+		rect(sx,sy,sw,sh,Color(0.012,0.020,0.030,0.86))
+		draw_rect(Rect2(sx,sy,sw,sh),Color(t.accent.r,t.accent.g,t.accent.b,0.55),false,1.0)
+		rect(sx,sy,3.0,sh,t.accent)
+		txt(sx+sw*0.5+2.0,sy+16.0,"TESTMODUS (F4)",10,t.accent,mono,0.5)
+		next_y+=30.0
+	if g.test_account and g.state in ["fight","pause"]:
+		var tw=134.0
+		var tx=right_edge-24.0-tw
+		var ty=next_y
+		var th=24.0
+		rect(tx,ty,tw,th,Color(0.012,0.020,0.030,0.86))
+		draw_rect(Rect2(tx,ty,tw,th),Color(t.accent.r,t.accent.g,t.accent.b,0.65),false,1.0)
+		rect(tx,ty,3.0,th,t.accent)
+		txt(tx+tw*0.5+2.0,ty+16.0,"TEST-ACCOUNT",10,t.accent,mono,0.5)
 
 func _draw():
 	var g=game
 	if not g or not g.yard: return
+	sync_viewport()
+	draw_set_transform(ui_offset)
 	buttons=[]
 	var t=theme(g)
 	if g.state=="menu": menu(g); draw_fps_badge(g,t); return
 	if g.state=="editor": draw_editor(g); draw_fps_badge(g,t); return
 	if g.state=="lobby":
+		if g.coop.phase=="setup" and not g.coop.preview: g.coop.layout_fields()
 		Party.lobby(self,g.coop,t)
+		draw_fps_badge(g,t)
 		return
 	if g.state=="fight":
 		if g.coop.playing and (g.controls.held("team") or g.coop.test_board):
@@ -1476,16 +2530,30 @@ func _draw():
 		if g.coop.playing: Party.overlay(self,g.coop,t)
 		draw_fps_badge(g,t)
 		return
-	rect(0,0,1280,720,t.overlay)
+	fill_screen(Color(0.006,0.011,0.018,0.90))
 	if g.state=="reconnect":
-		txt(640,319,"VERBINDUNG UNTERBROCHEN",42,t.text,heading,.5)
-		txt(640,366,"Erneuter Verbindungsversuch   ·   %d s"%maxi(0,ceili(g.coop.recovery.until-g.coop.clock)),20,t.accent,mono,.5)
-		txt(640,415,"Esc   /   Versuch abbrechen und abrechnen",17,t.muted,mono,.5)
+		var bx=330.0
+		var bw=620.0
+		rect(bx,264.0,bw,192.0,Color(0.018,0.030,0.046,0.92))
+		rect(bx,264.0,bw,1.4,Color(1,1,1,0.28))
+		rect(bx,264.0,140.0,3.0,t.danger)
+		rect(bx,455.0,bw,1.0,Color(1,1,1,0.18))
+		_draw_sector_badge(640.0,304.0,t)
+		ink(640.0,362.0,"VERBINDUNG UNTERBROCHEN",42,Color("f4f1ea"),heading,0.5)
+		_tracked_txt(640.0,396.0,"ERNEUTER VERBINDUNGSVERSUCH  ·  %d S"%maxi(0,ceili(g.coop.recovery.until-g.coop.clock)),14,t.accent,mono,1.8,0.5)
+		_draw_editor_keycap(756.0,432.0,"Esc","Abbrechen & abrechnen","",true,t)
 		return
 	if g.state in ["waiting","loading"]:
-		var title="Warte auf das Team   ·   %d s"%maxi(0,ceili(g.coop.draft_left)) if g.state=="waiting" else "Einsatz wird vorbereitet …"
-		txt(640,345,title,36,t.text,heading,.5)
-		txt(640,394,"Esc   /   Partie verlassen",16,t.muted,mono,.5)
+		var bx=350.0
+		var bw=580.0
+		rect(bx,274.0,bw,172.0,Color(0.018,0.030,0.046,0.92))
+		rect(bx,274.0,bw,1.4,Color(1,1,1,0.28))
+		rect(bx,274.0,140.0,3.0,t.accent)
+		rect(bx,445.0,bw,1.0,Color(1,1,1,0.18))
+		_draw_sector_badge(640.0,312.0,t)
+		var title="WARTE AUF DAS TEAM  ·  %d S"%maxi(0,ceili(g.coop.draft_left)) if g.state=="waiting" else "EINSATZ WIRD VORBEREITET …"
+		ink(640.0,374.0,title,38,Color("f4f1ea"),heading,0.5)
+		_draw_editor_keycap(724.0,418.0,"Esc","Partie verlassen","",true,t)
 		return
 	if g.state=="career": draw_career(g,t); draw_fps_badge(g,t); return
 	if g.state=="controls":
@@ -1496,77 +2564,301 @@ func _draw():
 		draw_draft(g,t)
 		draw_fps_badge(g,t)
 		return
-	header(80,78,t)
+	if g.state=="dead":
+		draw_summary(g,t)
+		draw_fps_badge(g,t)
+		return
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+46.0
+	var rx_end=right_edge-46.0
 	match g.state:
 		"help":
-			styled_panel(58,96,1164,580,t,false,t.border_dim,14.0)
-			txt(84,158,"DIE NACHT ÜBERLEBEN",52,t.text,heading)
+			fill_screen(Color(0.006,0.011,0.018,0.92))
+			_draw_sector_badge(mx+20.0,46.0,t)
+			_tracked_txt(mx+52.0,51.0,"NACHTSCHICHT  /  EINSATZHANDBUCH",13,Color("c0d0dc"),mono,2.8)
+			ink(mx-2.0,118.0,"DIE NACHT ÜBERLEBEN",58,Color("f4f1ea"),heading)
+			rect(mx,128.0,164.0,3.0,t.accent)
 			var c=g.controls
-			var rows=[[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+"  /  "+c.label("sprint"),"Laufen und sprinten"],[c.label("slide")+"  /  "+c.label("slide2"),"Im Sprint einmal drücken, 1,15 s bis zum nächsten Slide"],[c.label("dash")+"  /  "+c.label("pulse"),"Dash in Laufrichtung, Schockwelle gegen nahe Gegner"],[c.label("jump"),"Slide-Jump im Rutschen, für Hops bei Landung neu drücken"],[c.label("fire")+"  /  "+c.label("aim"),"Feuern und zielen"],[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen, schneller Messerhieb, Waffe wechseln"],[c.label("blade"),"Messer ziehen oder wegstecken"],[c.label("use")+"  /  "+c.label("mod")+"  /  "+c.label("map"),"Direkt kaufen, Element an der Schmiede wählen, Karte halten"],["1  2  3","Karte wählen und direkt die nächste Runde starten"],["Esc / "+c.label("fullscreen")+" / F3 / F4","Pause, Vollbild, FPS-Anzeige, Testmodus"]]
-			rows.insert(8,[c.label("ping")+"  /  Steuerkreuz rechts","Ziel markieren, erneut markieren zum Entfernen"])
-			rows.insert(9,[c.label("team"),"Im Koop für Teamübersicht und Ping halten"])
+			var rows=[
+				[c.label("forward")+c.label("left")+c.label("back")+c.label("right")+" / "+c.label("sprint"),"Laufen und sprinten"],
+				[c.label("slide")+" / "+c.label("slide2"),"Im Sprint drücken · 1,15 s bis zum nächsten Slide"],
+				[c.label("dash")+" / "+c.label("pulse"),"Dash in Laufrichtung · Schockwelle gegen nahe Gegner"],
+				[c.label("jump"),"Slide-Jump im Rutschen · Hops bei Landung neu drücken"],
+				[c.label("fire")+" / "+c.label("aim"),"Feuern und zielen"],
+				[c.label("reload")+" / "+c.label("strike")+" / "+c.label("swap"),"Nachladen · schneller Messerhieb · Waffe wechseln"],
+				[c.label("blade"),"Messer ziehen oder wegstecken"],
+				[c.label("use")+" / "+c.label("mod")+" / "+c.label("map"),"Kaufen · Element an Schmiede · Karte halten"],
+				[c.label("ping")+" / Steuerkreuz rechts","Ziel markieren · erneut zum Entfernen"],
+				[c.label("team"),"Im Koop für Einsatzgruppen-Scoreboard halten"],
+				["1  2  3","Augment wählen und sofort die nächste Welle starten"],
+				["Esc / "+c.label("fullscreen")+" / F3 / F4","Pause · Vollbild · FPS-Anzeige · Testmodus"]
+			]
+			var half=6
+			var col_w=(rx_end-mx-36.0)*0.5
+			rect(mx+col_w+18.0,152.0,1.0,340.0,Color(1,1,1,0.18))
 			for i in rows.size():
-				txt(86,201+i*28,rows[i][0],17,t.accent2,mono)
-				txt(430,201+i*28,rows[i][1],18,t.text)
-			txt(86,522,"Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",18,t.text)
-			txt(86,554,"Alle fünf Runden erhalten Zombies einen weiteren Bonus. Alle Boni bleiben bis Schichtende aktiv.",17,t.muted)
-			txt(86,583,"Pistolen erhalten Akimbo ab Level 12. Nach der Partie kaufst du mit Marken dauerhafte Upgrades.",17,t.accent2)
-			btn(84,605,275,51,"Zurück","menu")
+				var col_i=int(i>=half)
+				var row_i=i%half
+				var bx=mx+col_i*(col_w+36.0)
+				var by=164.0+row_i*54.0
+				rect(bx,by,col_w,44.0,Color(1,1,1,0.035 if row_i%2==0 else 0.018))
+				rect(bx,by,3.0,44.0,t.accent2 if col_i==0 else t.accent)
+				txt(bx+14.0,by+18.0,rows[i][0],13,t.accent if col_i==1 else t.accent2,mono)
+				txt(bx+14.0,by+36.0,rows[i][1],fit_size(rows[i][1],col_w-24.0,14,11,font),Color("e4ecf0"),font)
+			rect(mx,504.0,rx_end-mx,1.0,Color(1,1,1,0.22))
+			txt(mx,534.0,"·  Mit Strom erhöht die Schmiede Schaden, Feuerrate und Munition in 20 Stufen.",15,Color("e6eef2"),font)
+			txt(mx,562.0,"·  Alle fünf Runden erhalten Zombies einen weiteren Bonus. Alle Boni bleiben bis Schichtende aktiv.",15,Color("a8bac6"),font)
+			txt(mx,590.0,"·  Pistolen erhalten Akimbo ab Level 12. Mit verdienten Marken schaltest du in der Karriere dauerhafte Upgrades frei.",15,t.accent2,font)
+			rect(mx,646.0,rx_end-mx,1.0,Color(1,1,1,0.22))
+			_menu_primary_cta(mx,660.0,236.0,42.0,"ZURÜCK","menu",t)
 		"pause":
-			draw_active_bonuses(g,t)
-			styled_panel(56,110,452,548,t,false,t.border,14.0)
-			txt(80,174,"KOOP LÄUFT" if g.coop.playing else "PAUSE",56,t.text,heading)
-			rect(80,186,400,3,t.accent)
-			btn(80,214,400,50,"Weiterspielen","resume",true)
-			btn(80,276,400,46,"Steuerung & Maus","controls")
-			btn(80,334,194,46,"SFX   %d %%"%roundi(g.loudness*100),"laut")
-			btn(286,334,194,46,"Musik   %d %%"%roundi(g.music_volume*100),"music_vol")
-			btn(80,392,130,46,"Grafik "+("Hoch" if g.high_detail else "Low"),"detail")
-			if not g.coop.playing: btn(215,392,130,46,g.TOD_NAMES[g.time_of_day],"tod")
-			btn(350,392,130,46,"FPS "+("An" if g.show_fps else "Aus"),"fps")
-			btn(80,450,194,46,"Musik-Ordner","music_dir")
-			btn(286,450,194,46,"Neu laden","music_reload")
-			if not g.coop.playing: btn(80,508,194,46,"Testmodus  "+("An" if g.sandbox_mode else "Aus"),"sandbox")
-			if g.coop.playing: btn(80,508,400,46,"Für alle beenden" if g.coop.host else "Partie verlassen","retire")
-			else: btn(286,508,194,46,"Abrechnen","retire")
+			# Silky left dark scrim matching Main Menu (leaves right battlefield/bonuses clean!).
+			for i in 76:
+				rect(left_edge+i*8.0,-ui_offset.y,8.0,vp_size.y,Color(.006,.011,.018,.86*(1.0-smoothstep(24.,75.,float(i)))))
+			_draw_sector_badge(mx+20.0,48.0,t)
+			var psub="KOOP LÄUFT  /  VERWUNDBAR" if g.coop.playing else "NACHTSCHICHT  /  RUNDE %02d"%g.wave
+			_tracked_txt(mx+52.0,53.0,psub,13,t.danger if g.coop.playing else Color("c0d0dc"),mono,2.8)
+			ink(mx-2.0,136.0,"KOOP LÄUFT" if g.coop.playing else "PAUSE",74,Color("f4f1ea"),heading)
+			rect(mx,150.0,154.0,3.5,t.danger if g.coop.playing else t.accent)
+			# Primary CTA + open icon nav matching Main Menu!
+			_menu_primary_cta(mx,184.0,316.0,44.0,"WEITERSPIELEN","resume",t)
+			_menu_nav_item(mx,242.0,310.0,40.0,"settings","EINSTELLUNGEN","","controls",t)
+			rect(mx,298.0,310.0,1.0,Color(1,1,1,0.22))
+			# Compact inline audio & display quick-toggles for 1-click mid-run adjustment.
+			_tracked_txt(mx,322.0,"SCHNELLZUGRIFF",11,Color("9fb2c0"),mono,2.2)
+			tab_btn(mx,334.0,150.0,34.0,"SFX  %d%%"%roundi(g.loudness*100),"laut",g.loudness>0.01,"",t)
+			tab_btn(mx+160.0,334.0,150.0,34.0,"Musik  %d%%"%roundi(g.music_volume*100),"music_vol",g.music_volume>0.01,"",t)
+			tab_btn(mx,376.0,98.0,34.0,"Grafik "+("Hi" if g.high_detail else "Lo"),"detail",g.high_detail,"",t)
+			if not g.coop.playing:
+				tab_btn(mx+106.0,376.0,98.0,34.0,g.TOD_NAMES[g.time_of_day],"tod",false,"",t)
+			tab_btn(mx+212.0,376.0,98.0,34.0,"FPS "+("An" if g.show_fps else "Aus"),"fps",g.show_fps,"",t)
+			tab_btn(mx,418.0,150.0,32.0,"Musik-Ordner","music_dir",false,"",t)
+			tab_btn(mx+160.0,418.0,150.0,32.0,"Neu laden","music_reload",false,"",t)
+			if not g.coop.playing:
+				tab_btn(mx,458.0,310.0,32.0,"Testmodus: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
+			rect(mx,510.0,310.0,1.0,Color(1,1,1,0.22))
+			var exit_lbl="FÜR ALLE BEENDEN" if (g.coop.playing and g.coop.host) else ("PARTIE VERLASSEN" if g.coop.playing else "RUNDE ABRECHNEN")
+			_menu_nav_item(mx,526.0,310.0,42.0,"quit",exit_lbl,"","retire",t)
 			var pt="♪  "+(g.audio.current_track if g.audio.current_track!="" else "Keine MP3 geladen")
-			txt(80,582,pt,fit_size(pt,400,13,11,mono),t.accent2 if g.audio.current_track!="" else t.muted,mono)
-			txt(80,616,"Das Spiel läuft weiter. Du bist verwundbar." if g.coop.playing else "Esc  Weiter   ·   F3  FPS   ·   F4  Testmodus",14,t.muted,mono)
-		"dead":
-			styled_panel(56,142,1168,382,t,true,t.danger,14.0)
-			txt(80,224,"SCHICHTENDE",70,t.text,heading)
-			txt(81,287,"RUNDEN   %d        ABSCHÜSSE   %d        REKORD   %d"%[g.cleared,g.kills,maxi(g.high,g.cleared)],22,t.accent2,mono)
-			txt(81,348,"+%d MARKEN"%g.career.reward,32,t.accent,dial)
-			txt(81,381,"%d für Runden   ·   %d für Abschüsse   ·   %d für Aufträge     /     Guthaben   %d Marken"%[2*g.cleared,floori(g.kills/10.),g.career.extra,g.career.balance],17,t.muted,dial)
-			if g.career.news.size(): txt(81,406,"Tarnung freigeschaltet    /    "+", ".join(g.career.news),16,t.accent2,dial)
-			if g.coop.last_result:
-				txt(81,255,"KOOP    ·    %d Vorlagen     %s"%[g.coop.assists,g.coop.note],16,t.muted,mono)
-				btn(80,421,325,59,"Neue Lobby","net/party",true)
-			else: btn(80,421,325,59,"Neue Partie","restart",true)
-			btn(424,421,286,59,"Hauptmenü","menu")
-			btn(730,421,334,59,"Karriere & Upgrades","career")
+			txt(mx,604.0,pt,fit_size(pt,320.0,12,10,mono),t.accent2 if g.audio.current_track!="" else Color("7c8f9c"),mono)
+			txt(mx,630.0,"Das Spiel läuft weiter — du bist verwundbar." if g.coop.playing else "Esc  Weiter   ·   F3  FPS   ·   F4  Testmodus",12,t.danger if g.coop.playing else Color("8ea0ae"),mono)
+			draw_active_bonuses(g,t)
 	draw_fps_badge(g,t)
+
+func _summary_sec_btn(x,y,w,h,label,act,t):
+	var b=Rect2(x,y,w,h)
+	var focus=b.has_point(mouse_pos()) if game.pad_index<0 else buttons.size()==game.pad_index
+	var ht=hover_t("ssec:"+str(act),focus)
+	rect(x,y,w,h,Color(0.042,0.068,0.096,0.84).lerp(Color(0.08,0.125,0.168,0.96),ht))
+	draw_rect(b,Color(1,1,1,0.28).lerp(t.accent,ht),false,1.5 if focus else 1.2)
+	if ht>0.02: rect(x,y,3.5,h,Color(t.accent.r,t.accent.g,t.accent.b,ht))
+	txt(x+w*0.5,y+h*0.5+8.5,label,fit_size(label,w-24.0,24,16,heading),Color("eef2f5").lerp(t.accent,ht*0.65),heading,0.5)
+	buttons.append([b,act])
+
+func draw_summary(g,t):
+	var s=g.run_summary
+	if s.is_empty():
+		s={"location":g.LOCATIONS[g.location],"difficulty":["Leicht","Normal","Schwer"][g.difficulty],"coop":g.coop.last_result,"cleared":g.cleared,"record":maxi(g.high,g.cleared),"new_record":g.cleared>g.high and g.cleared>0,"kills":g.kills,"head_kills":g.head_kills,"boss_kills":g.boss_kills,"damage":roundi(g.run_damage),"revives":g.run_revives,"assists":g.coop.assists if g.coop.last_result else 0,"marks_total":g.career.reward,"marks_rounds":2*g.cleared,"marks_kills":floori(g.kills/10.),"marks_tasks":g.career.extra,"balance_after":g.career.balance,"weapons":[],"unlocks":[],"team":[]}
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+46.0
+	var rx_end=right_edge-46.0
+	var span_w=rx_end-mx
+	fill_screen(Color(0.006,0.011,0.018,0.91))
+	# Top header matching Main Menu & Waffen-Editor visual language.
+	_draw_sector_badge(mx+20.0,46.0,t)
+	var mode_tag=("%s  /  %s  /  %s"%["KOOP-BERICHT" if s.coop else "EINSATZBERICHT",s.location,s.difficulty.to_upper()])
+	_tracked_txt(mx+52.0,51.0,mode_tag,13,Color("c0d0dc"),mono,2.4)
+	ink(mx-2.0,122.0,"SCHICHTENDE",68,Color("f4f1ea"),heading)
+	rect(mx,132.0,164.0,3.5,t.accent if s.new_record else t.danger)
+	if s.new_record:
+		var tw_title=heading.get_string_size("SCHICHTENDE",HORIZONTAL_ALIGNMENT_LEFT,-1,68).x
+		var bx=minf(mx+tw_title+22.0,rx_end-500.0)
+		draw_colored_polygon(PackedVector2Array([Vector2(bx,82),Vector2(bx+152,82),Vector2(bx+142,112),Vector2(bx,112)]),t.accent)
+		txt(bx+72.0,103.0,"NEUER REKORD",15,DARK,heading,0.5)
+	if s.coop and g.coop.note!="":
+		txt(mx+182.0,141.0,g.coop.note,fit_size(g.coop.note,520.0,13,10,mono),t.accent2,mono)
+	# Top-right balance & record telemetry.
+	_tracked_txt(rx_end,48.0,"TEST-ACCOUNT" if g.test_account else "GUTHABEN",12,t.accent if g.test_account else Color("a4b6c4"),mono,2.2,1.0)
+	ink(rx_end,86.0,"∞ MARKEN" if g.career.infinite_marks else "%d MARKEN"%g.career.balance,38,t.accent,heading,1.0)
+	txt(rx_end,112.0,"REKORD RUNDE %02d   ·   +%d MARKEN VERDIENT"%[s.record,s.marks_total],12,Color("9fb2c0"),mono,1)
+	# Clean open 5-column KPI bar (floating typography separated by crisp 1px hairlines).
+	var kpi_y=156.0
+	var kpi_h=88.0
+	rect(mx,kpi_y,span_w,1.2,Color(1,1,1,0.30))
+	rect(mx,kpi_y+kpi_h,span_w,1.2,Color(1,1,1,0.22))
+	var boss_lbl="%d Boss" if s.boss_kills==1 else "%d Bosse"
+	var kpis=[
+		["RUNDEN",str(s.cleared),"Neuer Rekord!" if s.new_record else "Rekord %d"%s.record,t.accent2],
+		["ABSCHÜSSE",format_num(s.kills),"%d Kopf · "%s.head_kills+(boss_lbl%s.boss_kills),Color("f4f1ea")],
+		["SCHADEN",format_num(s.damage),("%d Vorlagen"%s.assists if s.coop else "Verursacht"),Color("f4f1ea")],
+		["WIEDERBELEBUNGEN",str(s.revives),"Team-Rettungen" if s.coop else "Selbstrettungen",t.accent2 if s.revives>0 else Color("8fa2b0")],
+		["MARKEN","+%d"%s.marks_total,"%d R · %d K · %d A"%[s.marks_rounds,s.marks_kills,s.marks_tasks],t.accent],
+	]
+	var kw=span_w/float(kpis.size())
+	for i in kpis.size():
+		var kx=mx+i*kw
+		var k=kpis[i]
+		if i>0: rect(kx,kpi_y+14.0,1.0,kpi_h-28.0,Color(1,1,1,0.22))
+		_tracked_txt(kx+18.0,kpi_y+24.0,k[0],11,Color("9fb2c0"),mono,2.0)
+		ink(kx+18.0,kpi_y+60.0,k[1],fit_size(k[1],kw-32.0,36,22,heading),k[3],heading)
+		txt(kx+18.0,kpi_y+78.0,k[2],fit_size(k[2],kw-30.0,12,10,font),Color("8ea0ae"),font)
+	# Two clean open detail columns below KPI bar.
+	var col_gap=44.0
+	var lw=(span_w-col_gap)*0.5
+	var lx=mx
+	var rx=mx+lw+col_gap
+	var body_y=266.0
+	var body_h=316.0
+	rect(mx+lw+col_gap*0.5,body_y,1.0,body_h,Color(1,1,1,0.20))
+	# Left Column: Team Breakdown (in Co-op) + Weapon XP Progress.
+	var cur_y=body_y+16.0
+	var max_weapons=4
+	if s.coop and not s.team.is_empty():
+		_tracked_txt(lx,cur_y,"TEAM-ABRECHNUNG",13,t.accent,mono,2.2)
+		txt(lx+lw*0.58,cur_y,"KILLS",11,Color("8ea0ae"),mono,1)
+		txt(lx+lw*0.80,cur_y,"SCHADEN",11,Color("8ea0ae"),mono,1)
+		txt(lx+lw,cur_y,"RETT.",11,Color("8ea0ae"),mono,1)
+		rect(lx,cur_y+8.0,lw,1.0,Color(1,1,1,0.20))
+		cur_y+=16.0
+		for row_i in mini(4,s.team.size()):
+			var m=s.team[row_i]
+			rect(lx,cur_y,lw,26.0,Color(1,1,1,0.08 if m.me else (0.03 if row_i%2==0 else 0.015)))
+			rect(lx,cur_y,3.5,26.0,Color(g.coop.Avatar.COLORS[clampi(int(m.slot),0,3)]))
+			var nlabel=m.nick+(" (Du)" if m.me else "")
+			txt(lx+12.0,cur_y+18.0,nlabel,fit_size(nlabel,lw*0.46,14,11,font),Color("f4f1ea"),font)
+			txt(lx+lw*0.58,cur_y+18.0,str(m.kills),14,Color("f4f1ea"),mono,1)
+			txt(lx+lw*0.80,cur_y+18.0,format_num(m.damage),14,Color("f4f1ea"),mono,1)
+			txt(lx+lw-6.0,cur_y+18.0,str(m.revives),14,t.accent2 if m.revives>0 else Color("8ea0ae"),mono,1)
+			cur_y+=29.0
+		cur_y+=14.0
+		max_weapons=2
+	_tracked_txt(lx,cur_y,"WAFFENFORTSCHRITT",13,Color("d4dfe8"),mono,2.2)
+	txt(lx+lw,cur_y,"GESPEICHERT IM PROFIL",11,Color("7f92a0"),mono,1)
+	rect(lx,cur_y+8.0,lw,1.0,Color(1,1,1,0.20))
+	cur_y+=18.0
+	var wlist=s.weapons
+	if wlist.is_empty():
+		var fallback_id=clampi(g.weapons[0].id if not g.weapons.is_empty() else g.starter,0,R.NAMES.size()-1)
+		var fxp=int(g.weapon_xp.get(fallback_id,0))
+		var fprog=Arsenal.xp_progress(fxp)
+		wlist=[{"id":fallback_id,"name":R.NAMES[fallback_id],"gained":0,"old_level":fprog.level,"new_level":fprog.level,"cur":fprog.cur,"need":fprog.need,"maxed":fprog.maxed}]
+	for wi in mini(max_weapons,wlist.size()):
+		var w=wlist[wi]
+		var rh=56.0 if max_weapons==4 else 52.0
+		var leveled=w.new_level>w.old_level
+		rect(lx,cur_y,lw,rh,Color(1,1,1,0.045 if wi%2==0 else 0.02))
+		rect(lx,cur_y,3.5,rh,t.accent if leveled else t.accent2)
+		txt(lx+14.0,cur_y+18.0,w.name,fit_size(w.name,lw*0.44,16,12,font),Color("f4f1ea"),font)
+		var lvl_txt=("LVL %d → %d"%[w.old_level,w.new_level]) if leveled else ("LVL %d / %d"%[w.new_level,Arsenal.MAX_LEVEL])
+		txt(lx+lw-96.0,cur_y+18.0,lvl_txt,13,t.accent if leveled else t.accent2,mono,1)
+		var xp_txt="+%d XP"%w.gained if w.gained>0 else "0 XP"
+		txt(lx+lw-10.0,cur_y+18.0,xp_txt,13,t.accent if w.gained>0 else Color("8ea0ae"),mono,1)
+		var ratio=1.0 if w.maxed else clampf(float(w.cur)/maxf(1.0,float(w.need)),0.0,1.0)
+		rect(lx+14.0,cur_y+26.0,lw-26.0,4.5,Color(1,1,1,0.14))
+		rect(lx+14.0,cur_y+26.0,(lw-26.0)*ratio,4.5,t.accent if (w.maxed or leveled) else Color("7ce8c8"))
+		var bar_lbl="MAXIMALLEVEL ERREICHT" if w.maxed else ("%d / %d XP bis Level %d"%[w.cur,w.need,w.new_level+1])
+		txt(lx+14.0,cur_y+rh-6.0,bar_lbl,11,Color("8ea0ae"),mono)
+		cur_y+=rh+8.0
+	if wlist.size()>max_weapons:
+		txt(lx,body_y+body_h-4.0,"+%d weitere Waffen mit XP-Zuwachs"%[wlist.size()-max_weapons],11,Color("8ea0ae"),mono)
+	# Right Column: New Unlocks & Milestones.
+	_tracked_txt(rx,body_y+16.0,"FREISCHALTUNGEN & AUFTRÄGE",13,t.accent if not s.unlocks.is_empty() else Color("d4dfe8"),mono,2.2)
+	txt(rx+lw,body_y+16.0,"%d NEU"%s.unlocks.size(),12,t.accent if not s.unlocks.is_empty() else Color("7f92a0"),mono,1)
+	rect(rx,body_y+24.0,lw,1.0,Color(1,1,1,0.20))
+	if s.unlocks.is_empty():
+		txt(rx,body_y+56.0,"Keine neuen Freischaltungen in dieser Partie.",15,Color("8ea0ae"),font)
+		_tracked_txt(rx,body_y+98.0,"NÄCHSTE MEILENSTEINE",12,t.accent2,mono,2.0)
+		var next_lines=[]
+		if g.unlocked()<5:
+			next_lines.append("Startpistole %s ab Runde %d"%[R.NAMES[g.unlocked()],g.unlocked()*5])
+		if not g.career.unlocked(1):
+			next_lines.append("Tarnung Gletscher: 50 Abschüsse in einer Partie (Bestwert %d)"%g.career.best[0])
+		if not g.career.unlocked(2):
+			next_lines.append("Tarnung Glut: Einen Boss besiegen")
+		for ti in g.career.TASKS.size():
+			var task=g.career.TASKS[ti]
+			if g.career.progress[ti]<task[1]:
+				next_lines.append("Auftrag %s: %d / %d (+%d Marken)"%[task[0],g.career.progress[ti],task[1],task[2]])
+				break
+		for ni in mini(4,next_lines.size()):
+			var ny=body_y+124.0+ni*38.0
+			rect(rx,ny-12.0,3.0,24.0,Color(1,1,1,0.26))
+			txt(rx+14.0,ny+4.0,next_lines[ni],fit_size(next_lines[ni],lw-20.0,14,11,font),Color("dde6ec"),font)
+	else:
+		var uy=body_y+36.0
+		var max_u=6
+		for ui in mini(max_u,s.unlocks.size()):
+			var u=s.unlocks[ui]
+			var tag="AUFSATZ"
+			var ucol=t.accent2
+			match u.kind:
+				"starter": tag="STARTWAFFE"; ucol=t.accent
+				"camo": tag="TARNUNG"; ucol=t.accent
+				"task": tag="AUFTRAG"; ucol=Color("52e596")
+			rect(rx,uy,lw,38.0,Color(1,1,1,0.045 if ui%2==0 else 0.02))
+			rect(rx,uy,3.5,38.0,ucol)
+			rect(rx+12.0,uy+9.0,90.0,20.0,Color(ucol.r,ucol.g,ucol.b,0.16))
+			txt(rx+57.0,uy+23.0,tag,10,ucol,mono,0.5)
+			txt(rx+114.0,uy+17.0,u.title,fit_size(u.title,lw-124.0,14,11,font),Color("f4f1ea"),font)
+			txt(rx+114.0,uy+33.0,u.detail,fit_size(u.detail,lw-124.0,11,9,mono),Color("8ea0ae"),mono)
+			uy+=43.0
+		if s.unlocks.size()>max_u:
+			txt(rx,body_y+body_h-4.0,"+%d weitere Freischaltungen im Profil gespeichert"%[s.unlocks.size()-max_u],11,t.accent2,mono)
+	# Bottom Action Bar (strict 3-button order preserved for phase6 keyboard flow: restart/party, menu, career!).
+	rect(mx,598.0,span_w,1.0,Color(1,1,1,0.22))
+	var act_y=616.0
+	var btn_h=46.0
+	var primary_w=318.0
+	var sec_w=minf(280.0,(span_w-primary_w-48.0)*0.5)
+	_menu_primary_cta(mx,act_y,primary_w,btn_h,"NEUE LOBBY" if s.coop else "NEUE PARTIE","net/party" if s.coop else "restart",t)
+	_summary_sec_btn(mx+primary_w+24.0,act_y,sec_w,btn_h,"HAUPTMENÜ","menu",t)
+	_summary_sec_btn(rx_end-sec_w,act_y,sec_w,btn_h,"KARRIERE  ·  "+("∞ M" if g.career.infinite_marks else "%d M"%g.career.balance),"career",t)
+	txt(mx,692.0,"↑ ↓ / Tab  Wählen   ·   Enter  Bestätigen   ·   Esc  Hauptmenü",12,Color("7f92a0"),mono)
 
 func draw_active_bonuses(g,t):
 	var list=g.augments.counts
 	var rows=0
 	for value in list:
 		if value>0: rows+=1
-	if rows==0 and g.wave<5 and not g.levels[11]: return
-	styled_panel(545,110,670,175+rows*21,t,false,t.border,14.)
-	txt(570,143,"ZOMBIE-BONI   /   BIS SCHICHTENDE",17,t.danger,mono)
-	if g.wave<5: txt(570,175,"Der erste Bonus beginnt in Runde 5.",17,t.text,dial)
+	var active_buffs=[]
 	for id in g.buffs.size():
-		if not g.buffs[id]: continue
-		var label=R.THREATS[id][0]+"   "+R.buff_label(id,g.buffs[id])
-		txt(570+(id%2)*315,169+floori(id/2.)*22,label,16,t.text,dial)
-	txt(570,225,"AKTIVE ZUSATZEFFEKTE",19,t.accent,heading)
-	var y=250
-	for i in list.size():
-		if not list[i]: continue
-		var tier=i%3+1
-		txt(570,y,Aug.NAMES[tier].to_upper(),14,Color(Aug.COLORS[tier]),mono)
-		txt(691,y,Aug.EFFECTS[i],16,t.text,dial)
-		txt(1186,y,"×%d"%list[i],15,t.accent2,dial,1)
-		y+=21
-	txt(570,y+9,"Abschüsse heilen zusammen höchstens %d LP pro Sekunde."%Aug.KILL_HEAL_LIMIT,15,t.muted,dial)
+		if g.buffs[id]: active_buffs.append([id,g.buffs[id]])
+	if rows==0 and g.wave<5 and active_buffs.is_empty(): return
+	var right_edge=1280.0+ui_offset.x
+	var bx=maxf(440.0,right_edge-640.0)
+	var bw=right_edge-46.0-bx
+	var buff_rows=maxi(1,ceili(active_buffs.size()/2.0))
+	var aug_y=214.0+buff_rows*24.0
+	var panel_h=minf(510.0,(aug_y-146.0)+66.0+maxi(1,rows)*26.0)
+	rect(bx-22.0,146.0,bw+40.0,panel_h,Color(0.008,0.014,0.022,0.74))
+	rect(bx-22.0,146.0,bw+40.0,1.0,Color(1,1,1,0.18))
+	rect(bx-22.0,146.0+panel_h,bw+40.0,1.0,Color(1,1,1,0.14))
+	rect(bx-22.0,146.0,2.5,panel_h,Color(t.accent.r,t.accent.g,t.accent.b,0.55))
+	_tracked_txt(bx,172.0,"ZOMBIE-BONI  /  BIS SCHICHTENDE",13,t.danger,mono,2.2)
+	rect(bx,182.0,bw,1.0,Color(t.danger.r,t.danger.g,t.danger.b,0.45))
+	if active_buffs.is_empty():
+		txt(bx,208.0,"Der erste Zombie-Bonus startet ab Runde 5.",14,Color("a4b6c4"),font)
+	else:
+		for bi in active_buffs.size():
+			var id=active_buffs[bi][0]
+			var label=R.THREATS[id][0]+"  "+R.buff_label(id,active_buffs[bi][1])
+			txt(bx+(bi%2)*(bw*0.5),208.0+floori(bi/2.)*24.0,label,14,Color("edf2f6"),font)
+	_tracked_txt(bx,aug_y,"AKTIVE AUGMENTS",13,t.accent,mono,2.2)
+	rect(bx,aug_y+10.0,bw,1.0,Color(1,1,1,0.20))
+	var y=aug_y+34.0
+	if rows==0:
+		txt(bx,y,"Noch keine Augments gewählt.",14,Color("8ea0ae"),font)
+		y+=24.0
+	else:
+		for i in list.size():
+			if not list[i]: continue
+			var tier=i%3+1
+			var col=Color(Aug.COLORS[tier])
+			rect(bx,y-14.0,3.0,20.0,col)
+			txt(bx+12.0,y,Aug.NAMES[tier].to_upper(),12,col,mono)
+			txt(bx+102.0,y,Aug.EFFECTS[i],fit_size(Aug.EFFECTS[i],bw-148.0,14,11,font),Color("edf2f6"),font)
+			txt(bx+bw,y,"×%d"%list[i],14,t.accent2,mono,1)
+			y+=26.0
+	txt(bx,y+10.0,"Abschüsse heilen zusammen höchstens %d LP pro Sekunde."%Aug.KILL_HEAL_LIMIT,12,Color("8ea0ae"),font)

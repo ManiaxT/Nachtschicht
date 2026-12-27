@@ -751,7 +751,7 @@ static func zombie(y,kind,at,scale_hp,serial=-1):
 				if y.environment.glow_enabled: item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var shadow=null
 	if RenderingServer.get_current_rendering_method()=="forward_plus": shadow=contact_shadow(root)
-	var hp=86.0*scale_hp*(10 if boss else (2.7 if kind=="Brecher" else (0.8 if kind=="Läufer" else 1.0)))
+	var hp=120.0*scale_hp*(14.0 if boss else (3.0 if kind=="Brecher" else (0.85 if kind=="Läufer" else (1.15 if kind!="Infizierter" else 1.0))))
 	return {"node":root,"kind":kind,"body":body,"lean":(wear-.5)*.24,"head":head,"knees":knees,"elbows":elbows,"legs":legs,"arms":arms,"shadow":shadow,"hp":hp,"max":hp,"scale":scale,"boss":boss,"t":randf()*6,"wind":0.0,"delay":0.3,"speed":randf_range(1.38,1.92),"crawl":false,"fire":0.0,"slow":0.0,"rime":0.0,"ember":0.0,"burn_dps":0.0,"burn_source":-1,"push":Vector3.ZERO,"hurt":0.0,"special":randf_range(3,6),"charge":Vector3.ZERO,"rush":0.0,"lost":0.0,"rising":0.0,"exit_point":null,"recover":0.0,"mark":at,"arm":false}
 
 # The sole is part of the shin mesh. Use the lowest corner of the boot

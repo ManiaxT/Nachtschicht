@@ -7,9 +7,9 @@ const Augments=preload("res://augments.gd")
 # and wave so a reconnect or restart of the same wave cannot award it twice.
 enum { TOUGH, FAST, BRUTAL, FRENZY }
 const THREATS=[
-	["Panzerhaut","Leben",20],
-	["Jagdtrieb","Lauftempo",8],
-	["Blutrausch","Schaden",12],
+	["Panzerhaut","Leben",25],
+	["Jagdtrieb","Lauftempo",9],
+	["Blutrausch","Schaden",15],
 	["Raserei","Schlagtempo",10]]
 const SPEED_RANKS=4
 const MELEE_INTERVAL=.90
@@ -89,22 +89,22 @@ const REACH=[
 	.796,.846,.657,.620,.632,.644]
 # Damage, magazine, scatter, pellets. Timings are per model in ReloadPlan.
 const STATS = [
-	[44,12,0.010,1],
-	[29,32,0.022,1],
-	[22,7,0.078,9],
-	[54,27,0.014,1],
-	[191,8,0.004,1],
-	[51,78,0.025,1],
-	[132,10,0.012,1]]
+	[38,12,0.010,1],
+	[24,32,0.022,1],
+	[19,7,0.078,9],
+	[45,27,0.014,1],
+	[168,8,0.004,1],
+	[43,78,0.025,1],
+	[120,10,0.012,1]]
 const COLORS = ["597789","21776d","af502d","526653","495474","786142","912f4a"]
 const CARDS = [
-	["Hartkern","+12 % Grundschaden"],["Ruhige Hand","10 % weniger Streuung"],
+	["Hartkern","+10 % Grundschaden"],["Ruhige Hand","10 % weniger Streuung"],
 	["Flinke Finger","10 % schneller nachladen"],["Schrittmacher","+5 % Lauftempo"],
 	["Erste Hilfe","+15 maximales Leben und Heilung"],["Nachschub","+15 % Magazingröße"],
-	["Kopfgeld","+20 Punkte je Kopfschuss-Kill"],["Klingenstahl","+45 % Messerschaden"],
-	["Dauerfeuer","+8 % Feuerrate"],["Präzision","+25 % Kopfschaden"],
+	["Kopfgeld","+20 Punkte je Kopfschuss-Kill"],["Klingenstahl","+40 % Messerschaden"],
+	["Dauerfeuer","+8 % Feuerrate"],["Präzision","+20 % Kopfschaden"],
 	["Vorrat","+25 % Munitionsreserve"],["Adrenalin","1 LP je Abschuss"],
-	["Fernwirkung","+20 % Schaden ab 10 Metern"],["Nahbereich","+15 % Schaden bis 5 Meter"],
+	["Fernwirkung","+16 % Schaden ab 10 Metern"],["Nahbereich","+12 % Schaden bis 5 Meter"],
 	["Schutzweste","8 % weniger erlittener Schaden"],["Wundheilung","25 % schnellere Regeneration"],
 	["Hafenlohn","+10 Punkte je Abschuss"],["Durchbruch","+1 durchschlagenes Ziel"],
 	["Bajonett","+40 cm Messerreichweite"],["Ausweichschritt","+10 % Sprinttempo"]]
@@ -124,9 +124,9 @@ static func gun(id, loadout = {},quality=Augments.COMMON):
 	var variant = id - [0,5,11,16,22,26,29][group]
 	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":s[0]*(1+0.125*variant),"delay":60.0/RPM[id],"reload":ReloadPlan.PROFILES[Arsenal.spec(id).style][0],"spread":s[2],"pellets":s[3],"length":REACH[id],"mag":s[1]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1}
 	if id == 30:
-		g.mag=25; g.dmg=63
+		g.mag=25; g.dmg=52
 	if id == 31:
-		g.mag=4; g.dmg=70; g.pellets=6; g.spread=0.06
+		g.mag=4; g.dmg=62; g.pellets=6; g.spread=0.06
 	g.atts = Arsenal.normalized_loadout(id, loadout)
 	g.quality=quality
 	g.camo=0
@@ -172,7 +172,7 @@ static func reserve_size(g,bonus,belt=0):
 	return maxi(1,roundi(base*(1.+.25*bonus+.10*g.level+.05*belt)))
 
 static func damage(g,bonus):
-	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.12*bonus)*(1.+.01*Augments.WEAPON_DAMAGE[g.quality])
+	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.10*bonus)*(1.+.01*Augments.WEAPON_DAMAGE[g.quality])
 
 static func shot_delay(g,bonus):
 	return g.delay/(g.mods.rpm_mul*(1.+.04*g.level+.08*bonus))
@@ -200,7 +200,7 @@ static func wave(n, difficulty,run_seed=0):
 			queue.append(focus if focus!="" else kinds[(j+n)%unlocked])
 			j+=1
 		else: queue.append("Infizierter")
-	var scale=1.0+0.08*(n-1)+0.004*maxf(0.,n-10.)*maxf(0.,n-10.)
+	var scale=1.0+0.11*(n-1)+0.0065*maxf(0.,n-8.)*maxf(0.,n-8.)
 	scale*=buff_factor(buff_ranks(n,run_seed),TOUGH)
 	return {"queue":queue,"boss":boss,"scale":scale}
 

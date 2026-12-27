@@ -46,7 +46,7 @@ static func draw(h,g,on_map=false):
 			continue
 		var local=g.cam.to_local(m.pos)
 		var behind=local.z>=-.01
-		var offset=g.cam.unproject_position(m.pos)-CENTER if not behind else Vector2(local.x,-local.y)
+		var offset=g.cam.unproject_position(m.pos)-h.ui_offset-CENTER if not behind else Vector2(local.x,-local.y)
 		if behind:
 			# Behind the player, indicate which way to turn even at equal height.
 			offset.x=signf(offset.x)*maxf(absf(offset.x),absf(local.z)) if absf(offset.x)>.01 else 0.

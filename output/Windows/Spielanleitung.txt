@@ -13,7 +13,8 @@ Die Auswahl bleibt gespeichert. Rekorde zählen je Karte und Schwierigkeit.
 
 KOOP ÜBER LAN ODER HAMACHI
 Alle verwenden dieselbe Spielversion und verbinden sich mit demselben LAN
-oder demselben Hamachi-Netz. Jeder wählt im Hauptmenü Startwaffe und Element.
+oder demselben Hamachi-Netz. Wähle deine Startpistole im Waffen-Editor
+und das Element im Hauptmenü.
 
 1. Host wählt Koop, trägt seinen Namen und optional ein Passwort ein und
    klickt auf Erstellen. Das Feld für die Host-IP bleibt leer.
@@ -210,9 +211,9 @@ Runde erscheint mindestens eine seltene oder bessere Karte.
 Alle fünf Runden erhalten Zombies und Bosse einen zusätzlichen Bonus.
 Alle Boni bleiben bis Schichtende aktiv. Gleiche Boni addieren sich.
 Die Kartenwahl kündigt den nächsten Bonus an. Esc zeigt die Gesamtwerte.
-Panzerhaut      +20 % Leben
-Jagdtrieb       +8 % Lauftempo
-Blutrausch      +12 % Schaden
+Panzerhaut      +25 % Leben
+Jagdtrieb       +9 % Lauftempo
+Blutrausch      +15 % Schaden
 Raserei         +10 % Schlagtempo
 In Runde 20 ist jeder Bonus einmal aktiv, in Runde 40 zweimal.
 Ab Runde 80 sind beide Tempoboni auf vier Stufen begrenzt. Danach
@@ -232,8 +233,8 @@ und Metall trifft Bosse besonders hart. Mit passender Infusion lädt
 der Schmiedeeffekt 15 % schneller.
 
 WAFFENFUNDE
-Die Startwaffe ist gewöhnlich. Seltene Waffen verursachen 10 % mehr
-Schaden, epische 20 % und legendäre 35 %. Die Anzeige zeigt den Bonus
+Die Startwaffe ist gewöhnlich. Seltene Waffen verursachen 8 % mehr
+Schaden, epische 16 % und legendäre 28 %. Die Anzeige zeigt den Bonus
 vor der Übernahme. Die Qualität jeder Wandwaffe bleibt pro Partie fest.
 Die Mystery Box würfelt bei jeder Ziehung neu. Die Qualität bleibt beim
 Schmieden erhalten und wirkt zusammen mit Aufsätzen und Klassenboni.
@@ -271,8 +272,13 @@ Wöchentlich gibt es 20 Marken für 30 überlebte Runden und 12 für zwei
 Bossabschüsse. Die Abrechnung erfolgt bei Schichtende. Jeder Auftrag
 zahlt einmal je Zeitraum. Der Tag wechselt um 00 Uhr UTC, die Woche
 am Montag. 50 Abschüsse in einer Partie schalten Gletscher frei,
-ein Bossabschuss Glut. Wechsle die Tarnung unter Aufgaben oder im
-Waffen-Editor. Geschmiedete Waffen verwenden ihren Pack-a-Punch-Skin.
+ein Bossabschuss Glut. Unter Tarnung im Waffen-Editor siehst du die
+Anforderungen je Waffe. Alle sechs Waffentarnungen ergeben Gold. Gold
+auf allen Waffen einer Klasse ergibt Diamant. Mit „Ohne PaP-Skin“ bleibt
+die ausgewählte Tarnung auch nach dem Schmieden sichtbar.
+
+Über Profil im Hauptmenü kannst du in ein separates Testprofil mit
+unbegrenzten Marken und allen Tarnungen wechseln.
 
 Prestige I ist ab zehn gekauften Rängen einmalig möglich. Nach der
 Bestätigung werden alle Upgraderänge ohne Rückzahlung auf null gesetzt.
@@ -336,5 +342,5 @@ Rekorde, Startwaffe und Optionen liegen in
 Ab den abgeschlossenen Runden 5, 10, 15 und 20 lässt sich jeweils eine
 weitere Startpistole auswählen. Eine laufende Partie wird nicht fortgesetzt.
 
-Die Grafiken und Geräusche werden im Spiel erzeugt.
+Die Grafiken sowie UI-, Umgebungs- und Energieklänge werden im Spiel erzeugt; die Waffengeräusche liegen als WAV-Dateien im Spielpaket vor.
 Engine und Bibliotheken sind in Godot-Lizenzen.txt aufgeführt.

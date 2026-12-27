@@ -24,11 +24,13 @@ var paid=true
 var reward=0
 var extra=0
 var news=[]
+var completed_tasks=[]
 var best=[0,0,0,0]
 var progress=[0,0,0,0]
 var periods=[-1,-1]
 var prestige=false
 var camo=0
+var infinite_marks=false
 
 func _init():
 	ranks.resize(COUNT)
@@ -73,6 +75,7 @@ func begin_run():
 	reward=0
 	extra=0
 	news.clear()
+	completed_tasks.clear()
 	paid=false
 
 func refresh(now=-1):
@@ -96,13 +99,16 @@ func settle(cleared,kills,heads=0,bosses=0,now=-1):
 		var goal=TASKS[i][1]
 		if progress[i]>=goal: continue
 		progress[i]=mini(goal,progress[i]+values[i])
-		if progress[i]==goal: extra+=TASKS[i][2]
+		if progress[i]==goal:
+			extra+=TASKS[i][2]
+			completed_tasks.append({"name":TASKS[i][0],"period":"Täglich" if i<2 else "Wöchentlich","reward":TASKS[i][2]})
 	for i in 2:
 		if not old[i] and unlocked(i+1): news.append(CAMOS[i+1])
 	reward=2*cleared+floori(kills/10.)+extra
 	balance+=reward
 
 func unlocked(index):
+	if infinite_marks and index>=0 and index<CAMOS.size(): return true
 	match index:
 		0: return true
 		1: return best[0]>=50
@@ -126,8 +132,10 @@ func cost(id):
 func buy(id):
 	if id<0 or id>=COUNT: return false
 	var price=cost(id)
-	if price==0 or price>balance: return false
-	balance-=price
+	if price==0: return false
+	if not infinite_marks:
+		if price>balance: return false
+		balance-=price
 	ranks[id]+=1
 	return true
 

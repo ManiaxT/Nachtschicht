@@ -97,7 +97,9 @@ func emit(game,g,left,index=0):
 func tick(game,dt):
 	if delay>0.:
 		delay=maxf(0.,delay-dt)
-		if delay<=0.: emit(game,game.gun(),false)
+		if delay<=0.:
+			emit(game,game.gun(),false)
+			game.audio.play_sfx("pump",1.,.72)
 	if pool.is_empty(): return
 	var state=game.get_world_3d().direct_space_state
 	for c in pool:
@@ -119,8 +121,11 @@ func tick(game,dt):
 		c.obj.global_position=hit.position+hit.normal*(.012 if c.shell else .007)
 		var material=game.yard.casing_surface(hit)
 		if c.hits==0:
-			var volume=clampf(1.-game.cam.global_position.distance_to(hit.position)/8.,.06,.36)
-			game.audio.play_sfx("case_"+material,.74 if c.shell else 1.,volume)
+			var distance=game.cam.global_position.distance_to(hit.position)
+			var impact_speed=absf(c.velocity.dot(hit.normal))
+			var volume=.45*clampf(1.-distance/8.,0.,1.)*clampf(impact_speed/5.,.25,1.)
+			if volume>.01:
+				game.audio.play_sfx(("hull_" if c.shell else "case_")+material,1.,volume)
 		c.velocity=c.velocity.bounce(hit.normal)*(.13 if material=="soft" else .32)
 		c.spin*=.48
 		if floor_hit:
