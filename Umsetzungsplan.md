@@ -1,12 +1,14 @@
 # Nachtschicht – Umsetzungsplan
 
-Godot 4.5.1 · Windows · Solo und Koop für bis zu vier Spieler · Frostwacht, Nuketown und Hafen
+Godot 4.5.x · Windows (Forward+) und Chromebook (OpenGL) · Solo und Koop für bis zu vier Spieler · Frostwacht, Nuketown und Hafen
 
 Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md). Abgehakte Punkte sind umgesetzt. Offene Punkte beschreiben den nächsten Ausbau oder eine noch ausstehende Prüfung.
 
 ## Aktueller Stand
 
-**Die Funktionen der Phasen 1 bis 4 sind umgesetzt.** Koop-Protokoll 8 stellt sicher, dass alle Spieler dieselben Regeln für Heilung und Zombie-Boni verwenden. Die lokalen Tests liefen mit bis zu vier Instanzen. Für die Abnahme von Phase 3 fehlen noch die Partien auf getrennten PCs im LAN und über Hamachi.
+Die Phasen 1 bis 4 und die Kernfunktionen von Phase 6 sind spielbar. Die bisherige Frostwacht bleibt aktiv. **Frostwacht V2 ist ein Entwurf.** Phase 5 ist teilweise umgesetzt. Der Android-Port ist offen.
+
+Für Koop gilt Protokoll 8. Der gemeinsame Spieltest auf getrennten PCs mit einem Mitspieler ist abgeschlossen. Für den neuen Stand sind gezielte Prüfungen der Lobby und der Fortschrittsspeicherung vorgesehen.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -17,26 +19,35 @@ Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtsc
 | Fortschritt | Vier Seltenheiten für Augmente und Waffen, fünf Elemente, 20 Schmiedestufen, 22 dauerhafte Verbesserungen, Aufträge, Erfolge, Tarnungen und Prestige I |
 | Bedienung | Frei belegbare Tasten, Maus- und Zielempfindlichkeit, kompaktes HUD mit Perks und Fähigkeiten, Übersichtskarte und direkte Käufe |
 
-### Geprüft für dieses Update
+### Prüfung dieses Quellstands
+
+- [x] Godot 4.5 unter Linux ohne Grafikfenster. `--verify` und die zehn [Einzeltests](README.md#lokale-prüfung-mit-powershell) liefen erfolgreich. Die Prüfung umfasst alle drei Karten und die Berechnung von 1.000 Wellen.
+- [x] Phase 4 und Phase 6 zusätzlich mit den OpenGL-Quellen des Chromebook-Projekts ohne Grafikfenster geprüft. Der Speichertest vergleicht auch die Statistik der Startwaffe nach dem Neuladen.
+
+### Bisherige Prüfungen über mehrere Entwicklungsstände
+
+Die folgenden Nachweise stammen aus verschiedenen Versionen. Für den aktuellen Quellstand stehen der Windows-Export und die visuelle Abnahme am Hauptrechner noch aus.
 
 - [x] Windows-Version exportiert und die eingebauten Spieltests bestanden. Sie prüfen unter anderem alle drei Karten, die Berechnung von 1.000 Wellen, Nachladen, Inspektion, Bewegung und Fortschritt.
 - [x] Vier lokale Koop-Instanzen auf Nuketown bis Welle 2 getestet, einschließlich Wiederbelebung, Abbruch und Abrechnung.
 - [x] Der [Flächentest](tests/weapon_surfaces.py) hat 32 Waffen mit je fünf Aufsatzvorgaben aus sechs Richtungen geprüft. Keiner der 160 Fälle erreichte die Warnschwelle. Der Test erfasst die sichtbaren Flächen im Ruhezustand.
 - [x] Bei 94 Kombinationen aus Langwaffe und Unterlauf die Position der Stützhand in der Ego- und Mitspieleransicht verglichen. Dazu die Pumpbewegung, den Messerwechsel mit Akimbo und die Landung bei 30, 60 und 120 Hz geprüft.
-- [x] Den Hülsenauswurf nach links, rechts und unten, die Entnahme beim Nachladen, Bodenkontakt, Lebensdauer und Obergrenze getestet. Der automatische Test prüft, ob die vier Klänge geladen werden. Der Hörvergleich verwendet eine reproduzierbare Mischung aus den Spielklängen.
+- [x] Den Hülsenauswurf nach links, rechts und unten, die Entnahme beim Nachladen, Bodenkontakt, Lebensdauer und Obergrenze getestet. Der automatische Test prüft alle 32 PCM-WAV-Waffen- und Hülsenklänge (inkl. getrennter `case_*`- und `hull_*`-Klänge) sowie die SFX-Zuordnung aller 32 Waffen (normal, Schalldämpfer und Pack-a-Punch) im Projekt und in der gepackten `.pck`.
 - [x] Vergleichsbilder für M4, P90, Bizon, Pumpgun, KSG, AX-50 und M249 mit verschiedenen Unterläufen sowie für den schnellen Messerangriff angesehen.
-- [ ] Dasselbe Update auf getrennten PCs im LAN und über Hamachi testen. Der lokale Test deckt die reale Netzwerkverbindung zwischen den Rechnern nicht ab.
+- [x] Koop-Tests auf getrennten PCs mit einem Mitspieler durchgeführt.
+- [x] Vollständige automatische Test-Suite (`--verify`, `phase2`, `phase2_combat`, `phase2_routes`, `phase2_fall`, `coop_actions`, `outfit`, `pings`, `phase3`, `phase4`, `phase6`, `coop.gd` 2-Spieler-Szenario, `casing_mix`) nach der Waffensound- und Phase-6-Überarbeitung bestanden.
 
 ## Reihenfolge der nächsten Arbeiten
 
-| Reihenfolge | Priorität | Spielbares Ergebnis | Voraussetzung |
-|---|---|---|---|
-| 1 | Sehr hoch | Hände greifen und bedienen jede Waffe glaubwürdig | Griff- und Modelltests bei Änderungen wiederholen |
-| 2 | Hoch | Treffer und Gegnerverhalten sind klar lesbar | Trefferzonen und Schaden eindeutig zuordnen |
-| 3 | Hoch | Koop bleibt auch bei Verbindungsproblemen konsistent | Aktionen aus 1 und 2 über das Netzwerk abbilden |
-| 4 | Mittel | Mehr Entscheidungen während und nach einem Lauf | Belohnungen pro Spieler verlässlich abrechnen |
-| 5 | Mittel | Karten wirken lebendiger und bleiben flüssig | Vergleichsszenen und Leistung vor dem Umbau messen |
-| 6 | Mittel | Ausrüstung, Gruppe und Fortschritt sind direkt sichtbar | Modelle aus 1 und 3 sowie Statistikdaten aus 4 wiederverwenden |
+| Priorität | Arbeitspaket | Wann ist es fertig? |
+|---|---|---|
+| 1 | [Profile und Freigabe prüfen](#8-qualität-und-veröffentlichung) | Fortschritt bleibt getrennt, der Windows-Export läuft mit Schriften und Ton |
+| 2 | [Leistung auf allen Karten messen](#5-grafik-umgebung-und-klang) | Für beide Geräte liegen vergleichbare Messungen mit großen Wellen vor |
+| 3 | [Frostwacht V2 als Rohbau erproben](#5a-frostwacht-v2) | Spieler und Gegner können alle drei Rundwege auf der richtigen Etage nutzen |
+| 4 | [Waffen-Editor verfeinern](#6-menüs-und-präsentation) | Aufsätze, Werte und Freischaltungen bleiben auch bei 960 × 540 lesbar |
+| 5 | [Android mit Controller testen](#7-android-port-mit-controller) | Eine vollständige Partie inklusive Neustart ist ohne Touch möglich |
+
+Die Nummern der folgenden Kapitel bleiben als Referenz für vorhandene Tests erhalten. [Weitere Spielideen](#9-weitere-spielideen) sind Vorschläge ohne feste Zusage.
 
 ## 1. Waffen, Hände und Animationen
 
@@ -143,18 +154,19 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 - [x] Im [Outfit-Test](tests/outfit.gd) die Vorschau, Speichern und Laden im Testprofil, ungültige Werte, Abbruch, Standardausstattung und die Ärmel an Waffe und Messer geprüft. Vier lokale Instanzen haben unterschiedliche Outfits einschließlich einer Änderung durch einen Gast in der Lobby korrekt übernommen.
 - [x] Im [Koop-Test](tests/coop.gd) den Gast zweimal getrennt. Beim ersten Wiedereinstieg waren Waffe, Munition, Perks, Tür, Strom, Mystery Box und Gegner korrekt. Der Gast erhielt die ausstehenden 100 Punkte einmal. Beim zweiten Wiedereinstieg nach dem Wellenwechsel blieben Geld und Inventar erhalten. Der Gast erhielt eine Karte.
 - [x] Der [Phase-3-Test](tests/phase3.gd) prüft 24 Wellenpläne, Bossleben, Paketgröße, Tastenübernahme und das Freigeben getrennter Plätze. [Teamübersicht](output/Teamuebersicht.png) und [Steuerung](output/Steuerung.png) im Spiel geprüft.
-- [ ] LAN auf getrennten PCs prüfen. Bisher nur lokale Instanzen auf einem Rechner.
-- [ ] Hamachi auf getrennten PCs prüfen. Bisher kein Test über ein virtuelles Netzwerk.
+- [x] Koop-Partien auf getrennten PCs mit einem Mitspieler geprüft.
 
 ## 4. Roguelike und langfristiger Fortschritt
 
-- [x] Gewöhnliche, seltene, epische und legendäre Waffen mit 0, 10, 20 und 35 % zusätzlichem Schaden. Der Bonus wirkt mit Aufsätzen, allen 20 Schmiedestufen und permanenten Klassenboni.
+- [x] Gewöhnliche, seltene, epische und legendäre Waffen mit 0, 8, 16 und 28 % zusätzlichem Schaden. Der Bonus wirkt mit Aufsätzen, allen 20 Schmiedestufen und permanenten Klassenboni.
 - [x] [Augmente](output/Augmente.png) in vier Seltenheitsstufen mit 18 eigenständigen Zusatzeffekten und drei Sofortboni. Der Grundrang steigt bei jeder Wahl um eins. Die Pause zeigt aktive Zusätze.
 - [x] Elementkarten verstärken die Schockwelle und beschleunigen das Aufladen passender Schmiedeeffekte. Flächenschaden, Kontrolle und Abklingzeit gegen dieselbe Gruppe verglichen.
 - [x] Alle fünf Runden einen weiteren [Zombie-Bonus](output/Gefahr.png) hinzufügen. Alle Stufen von Panzerhaut, Jagdtrieb, Blutrausch und Raserei bleiben bis zum Ende der Partie aktiv. Ab Runde 80 sind beide Tempoboni ausgereizt. Danach erhöhen sich Leben und Schaden abwechselnd.
 - [x] Abschussheilung auf insgesamt 6 LP pro Sekunde begrenzen. Die Regeneration beginnt nach 4 Sekunden. Normale Nahkampftreffer verursachen 22 LP Schaden, Boss-Schläge 32 LP. Das kürzere Ausholen folgt dem neuen Trefferzeitpunkt.
 - [x] Startpunkte, Startleben, Reserve und Dash über Marken verbessern. Kosten, aktuelle Stufe und nächsten Bonus vor dem Kauf anzeigen.
-- [x] Je zwei tägliche und wöchentliche [Aufgaben](output/Karriere.png), persönliche Bestwerte und Erfolge mit drei freischaltbaren Tarnungen.
+- [x] Je zwei tägliche und wöchentliche [Aufgaben](output/Karriere.png), persönliche Bestwerte und Erfolge mit drei freischaltbaren Karrieretarnungen.
+- [x] Pro Waffe sechs zusätzliche Tarnungen über Abschüsse, Kopftreffer, Schmiede- und Bossabschüsse freischalten. Gold erfordert alle sechs auf dieser Waffe, Diamant erfordert Gold auf allen Waffen ihrer Klasse. Mit Standard gibt es zwölf Einträge.
+- [x] Ein getrenntes Testprofil mit unbegrenzten Marken und allen Tarnungen anbieten. Standardprofil und Testprofil verwenden `profil.cfg` und `profil_test.cfg`.
 - [x] Einmaliges freiwilliges [Prestige I](output/Prestige.png) ab zehn gekauften Rängen. Vor der Bestätigung zeigt das Spiel den Verlust der Ränge und die erhaltenen Werte an. Die erste Übernahme sichert ältere Profile zusätzlich als `profil.cfg.vor-phase4`.
 
 **Abnahme**
@@ -165,19 +177,38 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 - [x] Mit zwei lokalen Instanzen die Wellenwechsel bis Welle 11 beschleunigt geprüft. Beide Instanzen erhielten dieselben Gefahren und Gegnerwerte in Welle 5 und 10. Separate Tests prüften die Qualität aus der Mystery Box, das Gastinventar, die Zusatzeffekte und den Wiedereinstieg. Der Aktionstest lief auch mit vier lokalen Instanzen.
 - [x] Windows-Export mit eingebauten Spieltests gestartet und neue Anzeigen bei 1280 × 720 im Godot-Projekt geprüft.
 
-**Vergleich auf Nuketown** mit Startwert 104, normaler Schwierigkeit und einer ungeschmiedeten Glock ohne Aufsätze oder Boni. Die Schusszahlen beziehen sich auf Körpertreffer mit 44 bzw. 59,4 Schaden. Für die Überlebenszeit stand die Figur mit 100 LP still, ein normaler Infizierter startete drei Meter entfernt mit derselben Grundgeschwindigkeit. Die Marken sind eine getrennte Abrechnung für 100 Abschüsse, die angegebene Zahl überlebter Wellen und ein frisches Aufgabenkonto.
+**Vergleich auf Nuketown** mit Startwert 104, normaler Schwierigkeit und einer ungeschmiedeten Glock ohne Aufsätze oder Boni. Die Schusszahlen beziehen sich auf Körpertreffer mit 38 bzw. 48,64 Schaden. Für die Überlebenszeit stand die Figur mit 100 LP still, ein normaler Infizierter startete drei Meter entfernt mit derselben Grundgeschwindigkeit. Die Marken sind eine getrennte Abrechnung für 100 Abschüsse, die angegebene Zahl überlebter Wellen und ein frisches Aufgabenkonto.
 
 | Welle | Aktive Boni | Gegner-LP | Schüsse gewöhnlich / legendär | Überlebt | Marken |
 |---|---|---:|---:|---:|---:|
-| 1 | Keine | 86 | 2 / 2 | 4,62 s | 18 |
-| 15 | Panzerhaut, Jagdtrieb, Blutrausch | 229,10 | 6 / 4 | 4,35 s | 46 |
-| 40 | Alle vier auf Stufe 2 | 929,49 | 22 / 16 | 2,93 s | 116 |
+| 1 | Keine | 120 | 4 / 3 | 4,62 s | 18 |
+| 15 | Panzerhaut, Jagdtrieb, Blutrausch | 428,78 | 12 / 9 | 3,43 s | 46 |
+| 40 | Alle vier auf Stufe 2 | 2.150,28 | 57 / 45 | 2,93 s | 116 |
 
 Bei 60 Hz sank der gemessene Abstand zwischen zwei Treffern von 0,92 s in Welle 1 über 0,83 s und 0,77 s in den Wellen 20 und 40 auf 0,65 s in Welle 80. Der Kampftest prüft die benötigten Treffer, die Zeit bis zum ersten Angriff und den Schlagabstand.
 
 Der Vergleich misst einzelne Mechaniken. Wie sich ein vollständiger Lauf mit verschiedenen Kombinationen spielt, bleibt Gegenstand weiterer Spieltests.
 
 ## 5. Grafik, Umgebung und Klang
+
+- [x] 32 WAV-Clips für Schüsse, Nachladen und Hülsen integrieren. Metall, Stein, Holz und weicher Boden haben getrennte Aufprallgeräusche für Patronen- und Schrotflintenhülsen.
+- [x] [Separates Chromebook-Projekt](Chromebook/README.md) mit OpenGL, gebündelten Beschlägen, vereinfachten entfernten Tannen und begrenzter 3D-Auflösung bei großen Fenstern bereitstellen. Die Oberfläche bleibt in Fensterauflösung.
+
+### Referenzmessung auf dem Chromebook
+
+Frostwacht, Godot 4.5, OpenGL über virgl, Intel ADL GT2, Fenster 960 × 540. Der [Benchmark](Chromebook/benchmark.gd) lief mit deaktivierter Audioausgabe, ohne FPS-Limit und mit festem Startwert 9214. Pro Szene wurden nach sechs Aufwärmbildern 240 Bilder gemessen. Im Kampf waren am Ende neun Gegner aktiv.
+
+| Szene | FPS vorher → nachher | Bildzeit im 95. Perzentil vorher → nachher |
+|---|---|---|
+| Hauptmenü | 64,4 → 88,1 | 27,8 → 16,7 ms |
+| Waffen-Editor | 63,7 → 71,7 | 23,7 → 18,5 ms |
+| Kampf | 67,9 → 83,6 | 27,3 → 18,6 ms |
+
+Im normalen Betrieb gilt das Limit von 60 FPS. Ein kurzer Zusatztest mit 24 Gegnern bei 1280 × 720 ergab rund 60 FPS. Die Messungen decken weder den Kaltstart noch längere Partien ab.
+
+### Offene Arbeiten
+
+- [ ] Pro Karte einen 30-Minuten-Lauf mit großer Welle, mehreren Elementeffekten und Boss durchführen. Nach 5, 15 und 30 Minuten Bildzeiten, Speicherverbrauch und Ruckler beim ersten Einsatz eines Effekts erfassen. Chromebook und Windows getrennt auswerten.
 
 - [ ] Je Karte feste Vergleichspositionen bei Tag und Nacht aufnehmen. Bildzeiten und Speicherverbrauch in einer ruhigen Szene und einer großen Welle erfassen.
 - [ ] Physikalisch basierte Materialien mit Oberflächenstruktur, Rauheit und Gebrauchsspuren erstellen. Zuerst Waffen, Wandkäufe, Mystery Box und Perkautomaten bearbeiten.
@@ -189,16 +220,86 @@ Der Vergleich misst einzelne Mechaniken. Wie sich ein vollständiger Lauf mit ve
 **Abnahme**
 Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die durchschnittlichen und langsamsten Bildzeiten dokumentieren. Sichtbarkeit, Deckung und Kollisionsgrenzen auf allen Karten bei niedrigen und hohen Einstellungen kontrollieren.
 
+## 5a. Frostwacht V2
+
+**Frostwacht V2 ist ein Kartenentwurf.** Die neue Burg entsteht zunächst als eigene Testkarte parallel zur bisherigen Frostwacht. Der Festungsplan zeigt die Lage der Bereiche. Laufdistanzen, Türpreise, die genaue Lage der Treppen und die Größe der Kampfzonen legen wir im spielbaren Rohbau fest.
+
+![Frostwacht V2 aus der Vogelperspektive mit Torhaus im Süden, Burghof, Bergfried und den beiden Seitenwegen](output/Frostwacht-V2-Festungsplan.png)
+
+### Grundriss und Spielwege
+
+Eine mittelalterliche Bergfestung dient im Winter als abgelegener militärischer Horchposten. Der geschlossene Mauerring folgt dem Felsgrat. Stallungen, Werkstätten und Wohnflügel teilen sich Mauern und Höfe. Der Brunnen, der Bergfried und die Kuppel der Sternwarte dienen auch aus der Ego-Perspektive als Orientierungspunkte.
+
+| Bereich | Funktion und Anschlüsse |
+|---|---|
+| Torhaus und Zugangsbrücke | Südlicher Zugang mit zwei Wachtürmen, roter Warnleuchte und der Nummer 12 aus dem Menübild. Die Brücke überspannt die Schlucht. Vom Tor führen Treppen auf den Wehrgang. |
+| Burghof | Start am Brunnen. Wagen, Kisten und niedrige Deckung unterbrechen Sichtlinien. Um den Brunnen bleibt Platz zum Ausweichen und Wiederbeleben. Von hier sind beide Flanken und die Haupttreppe erkennbar. |
+| Stallungen | Westlicher Einstieg mit einem frühen Wandkauf. Durch die Stallgasse zur Schmiede oder über die Außentreppe auf die Mauer. |
+| Schmiede | Offene Feuerstelle unter einem Holzdach. Hier steht die Resonanzschmiede (Pack-a-Punch). Ein zweiter Ausgang führt zur Rampe am Zeughaus. |
+| Zeughaus | Waffen und Munition am oberen Westweg. Eine freischaltbare Seitentür verbindet das Gebäude mit dem Bergfried. |
+| Bergfried | Zentraler Aufstieg über die breite Treppe und das innere Fallgitter. Stromversorgung im Turm, Bossarena im oberen Hof mit Deckung und Ausweichwegen zu beiden Flanken. |
+| Kapelle | Östlicher Weg über den Kreuzgang. Säulen, Bänke und Seitenschiffe bilden enge Kampfbereiche. Seitenausgänge zur Gruft und zur Ostbastei. |
+| Gruft und Katakomben | Abstieg unter der Kapelle. Verzweigungen zu Schmiede und Bergfried mit von innen zu öffnenden Abkürzungen. |
+| Ostbastei | Offene Verteidigungsplattform mit Blick über den Hof. Treppen zum Kreuzgang und zum südlichen Wehrgang. |
+| Sternwarte | Hoch gelegener Abschluss des Ostwegs mit Kupferkuppel und Funkantennen. Verbindung zum Bergfried und Ziel des optionalen Rätsels. |
+
+**Drei begehbare Ebenen** verbinden die unterirdische Gruft, den Burghof mit seinen Gebäuden und den oberen Mauerring mit dem Bergfried. Die Wehrgänge schließen sich zu einem Rundweg mit mehreren Abgängen. Alle im Plan vorgesehenen Gebäude erhalten begehbare Innenräume.
+
+- [ ] Im Rohbau zuerst drei Schleifen spielbar machen. Westlich vom Brunnen über Stallungen, Schmiede und Zeughaus zurück über die Haupttreppe. Östlich über Kapelle, Ostbastei und Sternwarte zurück über den Bergfried. Unterirdisch von der Gruft zur Schmiede und durch die Stallgasse zurück in den Hof.
+- [ ] Mit den Startpunkten und den Einnahmen der ersten Wellen prüfen, wann sich Westweg, Ostweg und direkter Aufstieg öffnen lassen. Beide Flanken sollen eigenständig zum Strom führen. Nach dem Einschalten lohnt sich der Rückweg zur Schmiede.
+- [ ] Wandkäufe, Munitionsstationen, Mystery Box und sechs Perkautomaten über die Wege verteilen. Käufe, Rettungen und Rückzüge auch bei vier Spielern ermöglichen. Fenster, Gitter und Grufteingänge als erkennbare Gegnerzugänge nutzen.
+- [ ] **Easter-Egg-Vorschlag** – Nach dem Einschalten des Stroms in der Kapelle eine Symbolfolge entdecken, passende Siegel in den Katakomben aktivieren und das Teleskop in der Sternwarte ausrichten. Dadurch öffnet sich ein verborgener Raum im Bergfried. Das Rätsel muss solo lösbar und für den normalen Wellenverlauf optional sein.
+
+### Technik und Abnahme
+
+Die aktuelle [Frostwacht](Nachtschicht/frost.gd) besteht aus 16 Bereichen und nutzt mit dem Hafen gemeinsame [Übergänge](Nachtschicht/crossings.gd). Die [Wegfindung](Nachtschicht/routes.gd) kennt pro horizontaler Position nur eine begehbare Fläche. Der wichtigste frühe Test ist deshalb eine Treppe, die zwei direkt übereinanderliegende Wege verbindet.
+
+- [ ] Eine eigene Burgszene mit benannten Zonen, Türverbindungen und Startpunkten anlegen. Bestehende Annahmen über 16 Räume und Startbereich 9 in Gegnerzugängen, Interaktionen, Menü, Lobby und Übersichtskarte prüfen.
+- [ ] Für den ersten Test Wehrgang, Torbogen und Keller übereinander bauen. Godots `NavigationRegion3D` mit begehbaren Flächen pro Ebene und schaltbaren Verbindungen an Türen erproben. Bodenhöhe, Zielauswahl, Nahkampf, Flächeneffekte und Rettungen müssen die richtige Etage berücksichtigen.
+- [ ] Kollisionen, Treppen, Rampen, Fenster und Mauerkronen mit Sprint, Slide, Sprung und Dash prüfen. Nach einem Sturz auf die letzte sichere Fläche zurücksetzen. Jede erreichbare Zone braucht bei jedem zulässigen Türzustand einen gültigen Gegnerweg.
+- [ ] Auf der Übersichtskarte die aktuelle Etage hervorheben. Auf- und Abstiege, Pings, Teammitglieder und Stationen oberhalb oder unterhalb des Spielers kennzeichnen.
+- [ ] Türen, Fallgitter, Strom, Käufe und Rätselzustand über den Host synchronisieren. Stabile Kennungen für Karte, Stationen und Schalter vergeben. Bei inkompatiblen Änderungen die Koop-Protokollversion erhöhen. Auch beim Wiedereinstieg müssen alle geöffneten Wege und Rätselschritte stimmen.
+- [ ] Solo und mit zwei bis vier Spielern beide Freischaltrichtungen, Bosswellen, getrennte Gruppen auf mehreren Etagen, Wiederbelebung und Wiedereinstieg testen. Eine große Horde durch alle drei Schleifen führen und stecken gebliebene Gegner erfassen.
+- [ ] Vor der Ablösung der bisherigen Karte die Zuordnung alter Rekorde und gespeicherter Kartenauswahl festlegen. Bestehende Profile laden und die übrigen Karten auf Regressionen prüfen.
+
+### Gestaltung und Leistung
+
+- [ ] Ein modulares Burgset für Mauern, Zinnen, Türme, Bögen, Treppen und Gewölbe auswählen. Passende Fachwerk-, Kapellen- und Felsmodelle ergänzen. Fab, Poly Haven, ambientCG und Kenney als mögliche Quellen prüfen. Herkunft, Lizenz und erforderliche Namensnennung je Asset festhalten.
+- [ ] Maßstab, Texeldichte und Materialfarben an einem Musterabschnitt mit Torhaus und Schmiede abstimmen. In Blender fehlende Übergänge und markante Einzelstücke modellieren. Bestehende Automaten und Waffenstationen in die Architektur integrieren.
+- [ ] Verwitterten Stein, Holz und Metall mit PBR-Materialien, Schneeauflagen, vereisten Fugen und nassem Pflaster ausarbeiten. Kaltes Mondlicht und Polarlicht mit warmen Fackeln, Feuertonnen, roten Warnleuchten und zerrissenen Bannern kombinieren. Schneetreiben, Bodennebel und Funken nach Grafikprofil begrenzen.
+- [ ] Wind auf dem Wehrgang, Feuer in der Schmiede, Hall in der Gruft und Schritte je Untergrund abstimmen. Gegner müssen auch hinter dem nächsten Tor ortbar bleiben.
+- [ ] Auf dem Chromebook den Rohbau, die Navigation und die reduzierte OpenGL-Darstellung prüfen. Wiederholte Bauteile bündeln, entfernte Modelle vereinfachen und verdeckte Räume ausblenden. Am Hauptrechner auf der RX 6700 XT Beleuchtung, Schatten und Nebel mit Forward+ abstimmen.
+- [ ] An Brunnen, Wehrgang, Gruft und Bossarena je eine feste Vergleichskamera setzen. Pro Gerät und Grafikprofil bei Tag und Nacht im leeren Hof und mit großer Welle Bildzeiten, Speicherverbrauch und Sichtbarkeit messen. Die Ergebnisse mit Phase 5 abgleichen.
+
+### Aufwandsschätzung
+
+Grobe Planungswerte für eine erfahrene Person mit passenden, bereits verfügbaren modularen 3D-Assets. Nach dem Navigationstest und dem Musterabschnitt neu schätzen. Umfangreiche Eigenmodellierung und der genaue Umfang des Rätsels können den Aufwand erhöhen.
+
+| Arbeitspaket | Stunden |
+|---|---:|
+| Grundriss und spielbarer Rohbau | 8–16 |
+| Architektur und Asset-Integration | 20–40 |
+| Innenräume und Dekoration | 15–30 |
+| Beleuchtung, Wetter und Atmosphäre | 8–16 |
+| Navigation und Kollisionen | 16–32 |
+| Spielmechaniken und Koop | 10–20 |
+| Optimierung und Tests | 12–24 |
+| **Gesamt** | **89–178** |
+
 ## 6. Menüs und Präsentation
 
-- [ ] Animiertes 3D-Hauptmenü mit dem eigenen Charakter und der gewählten Ausrüstung erstellen.
-- [ ] Alle verbundenen Spieler in der Lobby mit Modell, Name und Bereitschaft anzeigen. Kartenwahl und Verbindungsstatus sichtbar halten.
+- [x] Die gewählte Karte im [Hauptmenü](output/Hauptmenue-OpenGL.png) mit Kamerafahrt und wechselndem Licht ohne Spielfigur zeigen ([menu_stage.gd](Nachtschicht/menu_stage.gd)).
+- [x] Alle verbundenen Spieler in der Lobby mit Modell, Name und Bereitschaft anzeigen. Kartenwahl und Verbindungsstatus sichtbar halten ([coop_ui.gd](Nachtschicht/coop_ui.gd), [menu_stage.gd](Nachtschicht/menu_stage.gd)).
 - [x] Alle 32 Waffen im Gunsmith dreh- und zoombar darstellen und die Aufsätze in der Vorschau zeigen.
-- [x] Die Vorschau um freischaltbare [Tarnungen](output/Goldader.png) und eine Auswahl der Schmiedeeffekte erweitern.
-- [ ] Nach der Partie Schaden, Abschüsse, Wiederbelebungen, Währung, Waffenfortschritt und neue Freischaltungen übersichtlich zusammenfassen.
+- [x] Im [Waffen-Editor](output/Waffen-Editor-OpenGL.png) eine freigeschaltete Startpistole auswählen. [Tarnungen](output/Tarnungen-OpenGL.png) pro Waffe ansehen und zwischen Galaxy, Energierissen und „Ohne PaP-Skin“ wechseln.
+- [x] Nach der Partie Schaden, Abschüsse, Wiederbelebungen, Währung, Waffenfortschritt und neue Freischaltungen übersichtlich zusammenfassen ([hud.gd](Nachtschicht/hud.gd)).
 
-**Abnahme**
-Vom Hauptmenü über Ausrüstung und Lobby bis zur nächsten Runde mit Maus und Tastatur navigieren. Bei 720p, 1080p und Ultrawide auf abgeschnittene Texte prüfen. Die Endabrechnung muss mit den gespeicherten Werten übereinstimmen.
+**Abnahme und Feinschliff**
+
+- [x] Der [Phase-6-Test](tests/phase6.gd) prüft unter anderem die Menüszene auf drei Karten, die Vierer-Lobby, Freischaltungen und die Abrechnung. Layout und Bildschirmfotos benötigen einen Durchlauf mit Grafik.
+- [ ] Am Hauptrechner 720p, 1080p und 21:9 prüfen. Auf dem Chromebook bei 960 × 540 die FPS-Anzeige vom Profil- und Leveltext trennen und die kleinsten Beschriftungen vergrößern.
+- [ ] Den [Editorentwurf](output/Waffen-Editor-Entwurf-V2.png) mit einer beleuchteten Waffenkammer erproben. Vorschaubilder einmal aus den vorhandenen 3D-Modellen rendern und wiederverwenden. Bei der Visierwahl den Bildausschnitt auf die Optik bewegen und die ursprüngliche Ansicht beim Zurückgehen wiederherstellen.
+- [ ] Beim Vergleich eines Aufsatzes dessen Vor- und Nachteile mit Zahlen und Symbolen anzeigen. Gesperrte Teile dürfen sich ansehen lassen, ohne die gespeicherte Ausrüstung zu verändern.
 
 ## 7. Android-Port mit Controller
 
@@ -233,6 +334,24 @@ Erstes Zielgerät ist das CMF Phone 2 Pro von Nothing mit dem VOYEE S08 über Bl
 
 **Abnahme**
 Die APK auf dem Zielgerät installieren und vom Hauptmenü bis zum Start einer zweiten Partie ohne Touch-Eingaben spielen. Nach einer Bluetooth-Unterbrechung die Steuerung erneut prüfen. Zuerst stabile 30 FPS mit vielen Zombies und aktiven Schmiedeeffekten anstreben. Bildrate und Erwärmung über längere Partien messen, bevor die höheren FPS-Ziele bewertet werden.
+
+## 8. Qualität und Veröffentlichung
+
+- [ ] **Profilwechsel** – Im Standardprofil Fortschritt und Ausrüstung sichern, im Testprofil einkaufen und Diamant anlegen, neu starten und zurückwechseln. Marken, Waffenstatistik, Rekorde und Tarnungen im Standardprofil müssen unverändert sein. Auch den ersten Wechsel ohne vorhandenes Testprofil prüfen.
+- [ ] **Tarnungen** – Bei zwei Waffen unterschiedliche Tarnungen wählen, eine auf Standard setzen und neu laden. Waffenspezifische Auswahl und globale Karrieretarnung dürfen sich nicht unbeabsichtigt überschreiben.
+- [ ] **Koop** – Nach Kartenwechsel und Wiedereinstieg Startwaffe, Tarnung und Bereitschaft auf Host und Gast vergleichen. Einen Bossabschuss mit geschmiedeter Waffe genau einem Spieler zurechnen und dessen Fortschritt nach Neustart prüfen.
+- [ ] **Automatische Tests** – Bei Änderungen an Spiel oder Menüs die Prüfungen aus der [README](README.md#lokale-prüfung-mit-powershell) auf einer frischen Arbeitskopie starten. Fehlerprotokolle je Test aufbewahren. Einen Test mit Grafik für Layout und Shader ergänzen.
+- [ ] **Wartbarkeit** – Waffen-Editor und Endabrechnung schrittweise aus `hud.gd` auslagern. Vor und nach jedem Schritt Navigation, Tastaturfokus und Ergebniswerte vergleichen.
+- [ ] **Windows-Paket** – Aus einem frischen Checkout exportieren. Auf einem System ohne Godot Schriften, 32 Soundclips, Profilsicherung und Start einer zweiten Runde prüfen. Schriftlizenzen beilegen und Version sowie Änderungen dokumentieren.
+
+## 9. Weitere Spielideen
+
+| Vorschlag | Nutzen | Erster spielbarer Test |
+|---|---|---|
+| Schießstand im Zeughaus | Aufsätze vor dem Kauf vergleichen | Dieselbe Waffe auf 10 und 30 Meter testen. Munition, EP und Aufträge bleiben unverändert. |
+| Freiwillige Evakuierung | Zwischen sicherem Abschluss und der nächsten Welle entscheiden | Nach einer Bosswelle am Torhaus 60 Sekunden durchhalten. Im Koop stimmt die Gruppe ab. Belohnungen nur einmal auszahlen. |
+| Tagesherausforderung | Wiederholbare Läufe unter gleichen Bedingungen | Karte, Startwaffe und Augmentangebot aus dem Tagesdatum ableiten. Ergebnisse getrennt von normalen Rekorden speichern. |
+| Nebenauftrag in der Burg | Die Seitenwege der neuen Festung spielerisch nutzen | In der Schmiede eine Sicherung holen und das Funkgerät in der Sternwarte aktivieren. Der normale Wellenablauf bleibt auch bei Abbruch spielbar. |
 
 ## Prüfung vor jedem größeren Update
 

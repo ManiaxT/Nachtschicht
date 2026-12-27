@@ -10,6 +10,12 @@ Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesa
 
 [Brunnen](output/Brunnen.png) · [Gruft](output/Gruft.png) · [Bastei](output/Bastei.png) · [Ostweg](output/Ostweg.png) · [Sternwarte](output/Sternwarte.png) · [Hafen bei Sonnenuntergang](output/Hafen-Tag.png) · [Hafen bei Nacht](output/Hafen-Nacht.png)
 
+## Chromebook mit Linux und OpenGL
+
+Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen.
+
+![Hauptmenü auf Frostwacht im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
+
 ## Koop im LAN oder über Hamachi
 
 ![Koop-Charakter mit Schrotflinte auf Nuketown](output/Koop-Charakter.png)
@@ -36,7 +42,7 @@ Pro Spieler bleibt ein Ping bis zu sechs Sekunden aktiv. Nach einer Sekunde kann
 
 ### Lobby und Spielstart
 
-1. Verbindet euch mit demselben lokalen Netzwerk oder tretet demselben Hamachi-Netz bei. Wählt eure Startwaffe und das Element im Hauptmenü.
+1. Verbindet euch mit demselben lokalen Netzwerk oder tretet demselben Hamachi-Netz bei. Wählt die Startpistole im Waffen-Editor und das Element im Hauptmenü.
 2. Der Host öffnet **Koop**, trägt einen Namen und bei Bedarf ein Passwort ein und klickt auf **Erstellen**. Das Feld für die Host-IP bleibt leer.
 3. Der Host kann in der Lobby durch die verfügbaren IPv4-Adressen schalten und die passende kopieren. Für Hamachi teilt er die virtuelle IPv4-Adresse mit der Gruppe.
 4. Die Gäste geben unter **Koop** die Adresse, ihren Namen und gegebenenfalls das Passwort ein und klicken auf **Beitreten**.
@@ -75,7 +81,7 @@ Für den Test der neuen Regeln fügt ihr bei beiden Instanzen `phase4` ans Ende 
 ## Neue Features & Bedienung
 
 ### Kompaktes HUD & Fähigkeiten
-Im [Hauptmenü](output/Nuketown-Menue.png) wählst du mit ↑ und ↓ oder Tab einen Eintrag und bestätigst mit Enter. Karte, Schwierigkeit, Startwaffe und Element kannst du mit ← und → oder dem Mausrad ändern. Linksklick schaltet vorwärts, Rechtsklick zurück.
+Im [Hauptmenü](output/Hauptmenue-OpenGL.png) wählst du mit ↑ und ↓ oder Tab einen Eintrag und bestätigst mit Enter. Karte, Schwierigkeit und Element kannst du mit ← und → oder dem Mausrad ändern. Linksklick schaltet vorwärts, Rechtsklick zurück.
 
 ![HUD mit Fähigkeiten auf Nuketown](output/HUD-Faehigkeiten.png)
 
@@ -92,10 +98,10 @@ Nach jeder Runde wählst du mit `1`, `2` oder `3` ein Augment. Jede Wahl erhöht
 
 | Seltenheit | Grundchance | Beispiel für Hartkern | Schaden einer gefundenen Waffe |
 |---|---:|---|---:|
-| Gewöhnlich | 55 % | +12 % Grundschaden | +0 % |
-| Selten | 30 % | Zusätzlich 2 Schuss Reserve je Kopf-Kill | +10 % |
-| Episch | 12 % | Zusätzlich 25 % Schaden gegen Ziele unter 35 % Leben | +20 % |
-| Legendär | 3 % | Kopf-Kills verursachen zusätzlich 50 Schaden im Umkreis von 4 m | +35 % |
+| Gewöhnlich | 55 % | +10 % Grundschaden | +0 % |
+| Selten | 30 % | Zusätzlich 2 Schuss Reserve je Kopf-Kill | +8 % |
+| Episch | 12 % | Zusätzlich 20 % Schaden gegen Ziele unter 35 % Leben | +16 % |
+| Legendär | 3 % | Kopf-Kills verursachen zusätzlich 50 Schaden im Umkreis von 4 m | +28 % |
 
 Nach Runde 1 und jeder fünften Runde ist mindestens ein Angebot selten oder besser. Pro fünf geschafften Runden wandert ein Prozentpunkt von gewöhnlich zu legendär, bis höchstens 9 % legendär erreicht sind. Es gibt 18 Zusatzeffekte. Bei ausgeschöpften Rängen bieten Versorgungskarten sofortige Boni.
 
@@ -105,12 +111,12 @@ Nach Runde 1 und jeder fünften Runde ist mindestens ein Angebot selten oder bes
 
 | Zombie-Bonus | Pro Stufe |
 |---|---|
-| Panzerhaut | +20 % Leben |
-| Jagdtrieb | +8 % Lauftempo |
-| Blutrausch | +12 % Schaden |
+| Panzerhaut | +25 % Leben |
+| Jagdtrieb | +9 % Lauftempo |
+| Blutrausch | +15 % Schaden |
 | Raserei | +10 % Schlagtempo |
 
-Die Reihenfolge hängt von der Partie ab. In Welle 20 ist jeder Bonus einmal aktiv, in Welle 40 zweimal. Gleiche Boni addieren sich. Nach Welle 80 bleiben Lauftempo und Schlagtempo bei +32 % und +40 %. Alle fünf Wellen steigen dann abwechselnd Leben und Schaden.
+Die Reihenfolge hängt von der Partie ab. In Welle 20 ist jeder Bonus einmal aktiv, in Welle 40 zweimal. Gleiche Boni addieren sich. Nach Welle 80 bleiben Lauftempo und Schlagtempo bei +36 % und +40 %. Alle fünf Wellen steigen dann abwechselnd Leben und Schaden.
 
 Ein normaler Nahkampftreffer kostet anfangs **22 LP**, ein Boss-Schlag 32 LP. Der Schlagabstand beträgt anfangs rund 0,9 Sekunden. Nach einem Treffer schützt dich das Spiel 0,34 Sekunden vor weiterem Schaden. Ohne Perks und Karten setzt die Regeneration nach vier Sekunden ein und heilt 8 LP pro Sekunde.
 
@@ -125,7 +131,13 @@ Im **Waffen-Editor** kannst du alle 32 Waffen drehen und zoomen. Abschüsse gebe
 
 Auf Level 35 wird der Wirbeldämpfer frei. Im neuen Munitionsplatz kannst du Hohlspitz (15), Hartkern (25), Hochgeschwindigkeit (45), Überdruck (70) oder Meisterladung (100) auswählen.
 
-![Waffen-Editor mit 3D-Vorschau](output/Waffen-Editor.png)
+Wähle bei einer freigeschalteten Pistole **Als Startwaffe wählen**. Im Bereich **Tarnung** siehst du die Anforderungen der einzelnen Muster. Alle sechs waffenspezifischen Tarnungen ergeben **Gold**. Gold auf allen Waffen einer Klasse ergibt **Diamant**.
+
+![Waffen-Editor mit 3D-Vorschau](output/Waffen-Editor-OpenGL.png)
+
+[Gold und weitere Tarnungen im Editor](output/Tarnungen-OpenGL.png) · [Gestaltungsvorschlag für die Waffenkammer](output/Waffen-Editor-Entwurf-V2.png)
+
+Über **Profil** im Hauptmenü wechselst du zwischen dem Standardprofil und einem separaten Testprofil. Das Testprofil bietet unbegrenzte Marken und alle Tarnungen.
 
 ![Akimbo im Spiel](output/Akimbo.png)
 
@@ -140,7 +152,7 @@ Eine Niederlage oder **Pause → Partie abrechnen** zahlt zwei Marken je überle
 
 Unter **Karriere & Upgrades → Aufgaben** siehst du [Rekorde, Erfolge und Tarnungen](output/Karriere.png). Für 50 Abschüsse und 15 Kopf-Kills gibt es täglich 6 und 4 Marken. Für 30 überlebte Wellen und zwei eigene Bossabschüsse gibt es wöchentlich 20 und 12 Marken. Es zählt die Abrechnung bei Schichtende. Jede Aufgabe zahlt einmal pro Zeitraum aus. Der Tag wechselt um 00 Uhr UTC, die Woche am Montag.
 
-50 Abschüsse in einer Partie schalten **Gletscher** frei, ein Bossabschuss **Glut**. Du kannst im Waffen-Editor die Tarnung aller ungeschmiedeten Waffen wechseln. Beim Schmieden übernimmt der gewählte Pack-a-Punch-Skin.
+50 Abschüsse in einer Partie schalten **Gletscher** frei, ein Bossabschuss **Glut**. Im Waffen-Editor kannst du eine Tarnung pro Waffe auswählen. Mit **Ohne PaP-Skin** bleibt sie nach dem Schmieden sichtbar.
 
 **Prestige I** ist freiwillig und einmalig ab zehn gekauften Rängen möglich. Die [Vorschau](output/Prestige.png) zeigt vor der Bestätigung, was sich ändert. Du erhältst die Tarnung **Goldader** und setzt alle gekauften Ränge ohne Rückzahlung zurück. Übrige Marken, Waffen-EP, Aufsätze, Startwaffen, Erfolge, Aufgaben, Einstellungen und Rekorde bleiben erhalten. Vor der ersten Übernahme eines älteren Profils legt das Spiel eine separate Kopie `profil.cfg.vor-phase4` an.
 
@@ -166,9 +178,7 @@ Du kannst im Hauptmenü und im Spiel deine **eigenen `.mp3`-Dateien** abspielen 
 - `music/nuketown/`, `music/frostwacht/`, `music/hafen/` → optional eigene Playlist nur für die jeweilige Karte (fällt auf `music/game/` zurück, wenn leer)
 - Alternativ funktionieren auch Einzeldateien direkt in `music/` (`menu.mp3`, `game.mp3`/`ingame.mp3`, `nuketown.mp3`, `frostwacht.mp3`, `hafen.mp3`).
 
-Mehrere Tracks pro Ordner werden zufällig gemischt und per Crossfade abgespielt; in Pause, Draft und Einstellungen regelt die Musik automatisch leiser. Im **Hauptmenü** (unten rechts) und im **Pause-Menü** gibt es separate Lautstärke für **SFX** und **Musik**, **„Ordner“**, **„Neu laden“** und **„Weiter ›“**.
-
-![Hauptmenü auf Nuketown mit MP3-Musikleiste](output/Nuketown-Menue.png)
+Mehrere Tracks pro Ordner werden zufällig gemischt und überblendet. In den Einstellungen kannst du die Musiklautstärke ändern, den Musikordner öffnen und Titel neu laden. Diese Funktionen sind auch im Pause-Menü verfügbar.
 
 ## Infizierte und Spezialangriffe
 
@@ -205,7 +215,7 @@ Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870`
 
 Schalte den Strom ein und suche auf der Karte (`M`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
 
-Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard) und **Energierisse**. Mit **Für alle übernehmen** überträgst du den gewählten Skin einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
+Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard), **Energierisse** und **Ohne PaP-Skin**. Mit **Für alle übernehmen** überträgst du den gewählten Skin einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
 
 In der Vorschau kannst du die fünf Elemente durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Das Element für die Runde bestimmst du weiterhin an der Schmiede.
 
@@ -268,8 +278,9 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | sculpt.gd | Gemeinsame Geometrie für Körperteile und Waffen |
 | shipyard.gdshader, sky.gdshader, vapor.gdshader | Verwitterte Oberflächen, Pfützen, Wolken und Rauchfahnen |
 | arrivals.gd, hatch.gdshader | Bodenluken, Sicherheitsabstände, Warnung und Einstiegsanimation |
-| sound.gd | Synthetische Soundeffekte, räumliche Warnsignale und eigener MP3-Musik-Player |
-| hud.gd | Hauptmenü, kompaktes Karten-HUD, leuchtende Fähigkeitsbalken, Level-Up-Karten, Editor und Übersichtskarte |
+| sound.gd, weapon_audio/ | 32 PCM-WAV-Waffen- und Hülsenklänge, PaP-/Spezialmischung, räumliche Warnsignale und MP3-Musik-Player |
+| menu_stage.gd | Animierte Kartenansicht im Hauptmenü sowie 3D-Koop-Lobby für bis zu vier Spieler |
+| hud.gd | 3D-Hauptmenü-UI, kompaktes HUD, Level-Up-Karten, Editor, Endabrechnung, Übersichtskarte und Ultrawide-Framing |
 
 ## Lokale Prüfung mit PowerShell
 
@@ -277,7 +288,7 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 
 ```powershell
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht -- --verify
-foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3', 'phase4') {
+foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3', 'phase4', 'phase6') {
     & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --script "../tests/$test.gd" -- --verify
     if ($LASTEXITCODE -ne 0) { throw "$test fehlgeschlagen" }
 }
