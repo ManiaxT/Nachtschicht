@@ -2,7 +2,9 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 
 uniform sampler2D strata : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform int tod = 0;
+uniform float dusk;
+uniform float night;
+uniform vec3 sun_dir = vec3(-.56,.63,-.65);
 
 varying vec3 world_p;
 varying vec3 world_n;
@@ -75,32 +77,25 @@ void fragment(){
 	rock_base*=0.74+0.36*detail+0.18*micro;
 
 	// Time-of-day aware Nevada lighting matching town.gd directional light & sky dome.
-	vec3 sun_dir=normalize(vec3(-0.56,0.63,-0.65));
+
 	vec3 shadow_tint=vec3(0.30,0.23,0.31); // Cool dusty violet-ochre desert canyon shadow
 	vec3 sun_tint=vec3(1.18,1.02,0.86);    // Warm Nevada afternoon sunlight
 	vec3 rim_col=vec3(0.18,0.13,0.08);
 	vec3 valley_air=vec3(0.80,0.65,0.50);
 	vec3 far_air=vec3(0.68,0.61,0.62);
 	vec3 desert_floor=vec3(0.55,0.38,0.23)*(0.86+0.24*micro);
-	if(tod==1){
-		// Mojave Golden Sunset (Abend)
-		sun_dir=normalize(vec3(-0.82,0.22,-0.52));
-		shadow_tint=vec3(0.20,0.13,0.24);
-		sun_tint=vec3(1.26,0.66,0.38);
-		rim_col=vec3(0.32,0.14,0.06);
-		valley_air=vec3(0.76,0.44,0.32);
-		far_air=vec3(0.46,0.28,0.38);
-		desert_floor=vec3(0.44,0.25,0.17)*(0.86+0.24*micro);
-	}else if(tod==2){
-		// Starlit Moonlit Mojave Night (Nacht)
-		sun_dir=normalize(vec3(-0.48,0.55,-0.68));
-		shadow_tint=vec3(0.055,0.075,0.135);
-		sun_tint=vec3(0.22,0.29,0.44);
-		rim_col=vec3(0.06,0.09,0.16);
-		valley_air=vec3(0.075,0.11,0.185);
-		far_air=vec3(0.045,0.07,0.135);
-		desert_floor=vec3(0.095,0.11,0.145)*(0.86+0.24*micro);
-	}
+	shadow_tint=mix(shadow_tint,vec3(0.20,0.13,0.24),dusk);
+	sun_tint=mix(sun_tint,vec3(1.26,0.66,0.38),dusk);
+	rim_col=mix(rim_col,vec3(0.32,0.14,0.06),dusk);
+	valley_air=mix(valley_air,vec3(0.76,0.44,0.32),dusk);
+	far_air=mix(far_air,vec3(0.46,0.28,0.38),dusk);
+	desert_floor=mix(desert_floor,vec3(0.44,0.25,0.17)*(0.86+0.24*micro),dusk);
+	shadow_tint=mix(shadow_tint,vec3(0.055,0.075,0.135),night);
+	sun_tint=mix(sun_tint,vec3(0.22,0.29,0.44),night);
+	rim_col=mix(rim_col,vec3(0.06,0.09,0.16),night);
+	valley_air=mix(valley_air,vec3(0.075,0.11,0.185),night);
+	far_air=mix(far_air,vec3(0.045,0.07,0.135),night);
+	desert_floor=mix(desert_floor,vec3(0.095,0.11,0.145)*(0.86+0.24*micro),night);
 	float ndl=dot(n,sun_dir);
 	float sun_lit=smoothstep(-0.18,0.82,ndl+(crag-0.5)*0.24);
 	float cavity=clamp(0.48+0.52*smoothstep(0.05,0.55,elev)+0.22*(gully-0.5)-0.20*varnish,0.35,1.15);

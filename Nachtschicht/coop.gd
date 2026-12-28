@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=10
+const VERSION=11
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -162,7 +162,7 @@ func fields(active):
 func sync_lobby_world():
 	if playing or not g or not g.yard or phase!="room": return
 	var want_loc=clampi(options[0],0,g.LOCATIONS.size()-1)
-	var want_tod=clampi(options[2],0,g.TOD_NAMES.size()-1)
+	var want_tod=clampi(options[2],0,g.tod_count(want_loc)-1)
 	if g.location!=want_loc:
 		g.location=want_loc
 		g.time_of_day=want_tod
@@ -200,7 +200,8 @@ func lobby():
 
 func update_option(i):
 	if phase=="room" and not host: return
-	options[i]=(options[i]+1)%[3,3,4][i]
+	options[i]=(options[i]+1)%[3,3,g.tod_count(options[0])][i]
+	options[2] %= g.tod_count(options[0])
 	if phase=="room":
 		for p in roster.values(): p.ready=false
 		publish()

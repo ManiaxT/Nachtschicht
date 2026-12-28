@@ -3,6 +3,7 @@ extends RefCounted
 # Street furniture, carpentry and planting in metres. The local front of each
 # assembly faces +Z. All details share the workshop material and cached meshes.
 const H=preload("res://workshop.gd")
+const Plants=preload("res://house_plants.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -28,12 +29,15 @@ static func install(y):
 			var x=18. if f<0 else 38.
 			var face=y.frame(s)*Basis(U,f*PI*.5)
 			var window=y.at(s,x,1.55)
-			awning(y,window+U*6.16+face.z*.21,face,color)
+			# Clear the new head flashing and seat the awning rail against the wall.
+			var anchor = U*6.25+face.z*.224
+			awning(y,window+anchor,face,color)
 			window_box(y,window+U*3.93+face.z*.42,face,s)
 			gable(y,y.at(s,x,5.,7.43)+face.z*.17,face,color)
 			porch(y,y.at(s,x,1.16)+face.z*2.35,face,color)
+			entrance(y,y.at(s,x,1.02)+face.z*.16,face,color,f)
 		for v in [3.81,10.48]:
-			garden(y,y.at(s,17.451,v,.617),street,s)
+			garden(y,y.at(s,17.451,v,.6145),street,s)
 		for x in [22.,28.,34.]:
 			window_box(y,y.at(s,x,12.41,.56),y.frame(s),s)
 		# Low plantings stay beside walls and leave the paving and hatch exits open.
@@ -102,29 +106,104 @@ static func gable(y,p,b,color):
 				m.box(Vector3(s*(.55+length*.5),.05-j*.119,.042),Vector3(length,.066,.056),IVORY,H.ENAMEL,.025)
 	mount(y,m,key,p,b)
 
+# The origin is at the line of veranda posts. +Z faces the street or yard.
 static func porch(y,p,b,color):
-	var key="porch "+color
+	var key="House porch "+color
 	var m=H.new()
 	if not H.cache.has(key):
-		for k in [-1,1]:
-			var foot=X*2.10*k
-			for h in [.56,.645,2.88,2.98]:
-				var sz=.406 if h<.6 or h>2.9 else .286
-				m.box(foot+U*h,Vector3(sz,.078,sz),IVORY,H.ENAMEL,.021,I,.013)
-			m.box(foot+U*1.76+Z*.09,Vector3(.066,2.17,.026),color,H.ENAMEL,.009)
-			for j in 5:
-				m.ring(foot-X*k*.14+U*(.76+j*.46),.115,.103,.038,color,H.ENAMEL,I,16)
-			for j in 3:
-				var side=X*k*(2.62+.122*j)
-				m.box(side+U*3.13+Z*.065,Vector3(.068,.27,.12),IVORY,H.ENAMEL,.01,Basis(Z,-.32*k))
-		m.box(U*3.015+Z*.697,Vector3(5.05,.049,.223),IVORY,H.ENAMEL,.018)
+		# The ceiling starts at the wall (-2.19) and rests on the post caps.
+		m.box(Vector3(0,3.105,-.72),Vector3(5.,.13,2.94),IVORY,H.PAINT)
+		m.box(Vector3(0,3.183,-.72),Vector3(5.056,.026,2.94),IRON,H.STEEL)
+		m.box(Vector3(0,3.076,.798),Vector3(5.16,.24,.096),IVORY,H.PAINT,0.,I,.008)
+		m.box(Vector3(0,3.074,.859),Vector3(5.12,.128,.026),color,H.PAINT,0.,I,.004)
+		m.box(Vector3(0,2.977,.86),Vector3(5.12,.026,.028),ALLOY,H.STEEL)
 		for j in 11:
-			m.box(X*(j-5)*.436+U*3.027,Vector3(.081,.076,1.22),IVORY,H.WOOD,.012)
-		# Inlaid doormat, flush with the existing slab.
-		m.box(U*.042-Z*.87,Vector3(1.61,.017,.842),"644329",H.CLOTH)
-		m.box(U*.053-Z*.87,Vector3(1.52,.009,.762),"ba8a50",H.CLOTH)
-		for j in 5:
-			m.box(X*(j-2)*.253+U*.061-Z*.87,Vector3(.158,.008,.158),"735235",H.CLOTH,0.,Basis(U,PI*.25))
+			m.box(Vector3((j-5)*.363,3.02,-.56),Vector3(.059,.04,2.62),"cabca0",H.PAINT,0.,I,.005)
+		for k in [-1,1]:
+			m.box(Vector3(k*2.54,3.065,-.72),Vector3(.08,.21,2.94),IVORY,H.PAINT)
+			m.box(Vector3(k*2.588,3.074,-.72),Vector3(.016,.128,2.94),color,H.PAINT)
+			var foot=X*2.10*k
+			# Brick pier ends at .54. The shaft spans .64 to 2.90.
+			m.box(foot+U*.58,Vector3(.408,.08,.408),IVORY,H.PAINT,.012,I,.008,1)
+			m.box(foot+U*.63,Vector3(.256,.02,.256),IRON,H.STEEL)
+			m.box(foot+U*2.93,Vector3(.244,.06,.244),color,H.PAINT)
+			m.box(foot+U*3.,Vector3(.348,.08,.348),IVORY,H.PAINT,0.,I,.007)
+			m.box(foot+U*1.77+Z*.094,Vector3(.062,2.26,.018),color,H.PAINT)
+			# Ironwork is bounded by the two uprights and fixed to the post.
+			var rail=foot-X*k*.305
+			m.rod(rail+U*.68,rail+U*2.86,.016,IRON,H.STEEL,8)
+			for h in [.68,2.86]:
+				m.rod(foot-X*k*.085+U*h,rail+U*h,.017,IRON,H.STEEL,8)
+			for j in 5:
+				var mid=foot-X*k*.195+U*(.898+j*.436)
+				m.ring(mid,.109,.094,.027,color,H.PAINT,I,16)
+				for v in [-1,1]:
+					m.rod(mid+U*(v*.108),mid+U*(v*.218),.012,IRON,H.STEEL,6)
+	mount(y,m,key,p,b)
+
+# The door leaves are parked flat on the inside faces. No new gameplay gate.
+# The opening extends from -1.48 to +1.48, the wall from -.32 to 0.
+static func entrance(y,p,b,color,f):
+	var key="House entry %s %s" % [color,f]
+	var m=H.new()
+	if not H.cache.has(key):
+		var dark="204744" if color=="13746e" else "723529"
+		for k in [-1,1]:
+			m.box(Vector3(k*1.462,1.405,-.16),Vector3(.036,2.718,.32),"ad906e",H.WOOD)
+			m.box(Vector3(k*1.54,1.416,.041),Vector3(.12,2.768,.082),IVORY,H.PAINT,0.,I,.008)
+			m.box(Vector3(k*1.505,1.416,.093),Vector3(.035,2.768,.022),dark,H.PAINT)
+			m.box(Vector3(k*1.54,.165,.095),Vector3(.12,.266,.026),ALLOY,H.STEEL)
+			# Open panels stay inside the 95 mm reveal by the kitchen fridge.
+			var leaf=X*(k*2.095)
+			m.box(leaf+Vector3(0,1.40,-.349),Vector3(1.25,2.69,.048),color,H.PAINT,0.,I,.006)
+			m.box(leaf+Vector3(0,1.42,-.379),Vector3(.91,2.25,.012),dark,H.PAINT)
+			m.box(leaf+Vector3(0,.84,-.391),Vector3(.82,.99,.012),"936044",H.WOOD)
+			m.box(leaf+Vector3(0,.177,-.378),Vector3(1.09,.132,.01),"96805c",H.BRASS,0.,I,.003)
+			for j in 3:
+				var glass=leaf+U*(1.60+j*.345)
+				m.box(glass-Z*.391,Vector3(.82,.252,.012),"8ca7a1",H.GLASS)
+				for edge in [-1,1]:
+					m.box(glass+Vector3(0,edge*.139,-.394),Vector3(.872,.026,.018),"decba3",H.PAINT,0.,I,.004)
+					m.box(glass+Vector3(edge*.423,0,-.394),Vector3(.026,.252,.018),"decba3",H.PAINT,0.,I,.004)
+			for edge in [-1,1]:
+				m.box(leaf+Vector3(edge*.424,.84,-.394),Vector3(.028,.99,.018),"b98b60",H.WOOD,0.,I,.003)
+				m.box(leaf+Vector3(0,.84+edge*.509,-.394),Vector3(.876,.028,.018),"b98b60",H.WOOD,0.,I,.003)
+			m.box(leaf+Vector3(k*.525,1.10,-.381),Vector3(.068,.27,.016),BRASS,H.BRASS)
+			m.cyl(leaf+Vector3(k*.525,1.12,-.399),.042,.02,BRASS,H.BRASS,I,12,.006)
+			for h in [.33,1.37,2.48]:
+				m.cyl(Vector3(k*1.46,h,-.33),.018,.15,BRASS,H.BRASS,H.VERTICAL,8)
+		m.box(Vector3(0,2.782,-.16),Vector3(2.96,.036,.32),IVORY,H.PAINT)
+		m.box(Vector3(0,2.86,-.35),Vector3(3.21,.192,.06),IVORY,H.PAINT,0.,I,.007)
+		m.box(Vector3(0,2.976,-.364),Vector3(3.30,.04,.088),"87573b",H.WOOD,0.,I,.005)
+		m.box(Vector3(0,2.89,.041),Vector3(3.20,.18,.082),IVORY,H.PAINT,0.,I,.007)
+		m.box(Vector3(0,2.887,.091),Vector3(2.96,.101,.018),dark,H.PAINT)
+		for i in 7:
+			m.box(Vector3((i-3)*.417,2.887,.106),Vector3(.389,.067,.012),"839a8c",H.GLASS)
+		m.box(Vector3(0,.039,-.093),Vector3(2.96,.014,.454),ALLOY,H.STEEL)
+		for j in 3:
+			m.box(Vector3(0,.048,.035+j*.034),Vector3(2.87,.004,.012),IRON,H.RUBBER)
+		m.box(Vector3(0,.04,.722),Vector3(1.78,.016,.87),"79533c",H.CLOTH)
+		m.box(Vector3(0,.051,.722),Vector3(1.66,.006,.764),"b28858",H.CLOTH)
+		for k in [-1,1]:
+			m.box(Vector3(0,.056,.722+k*.286),Vector3(1.57,.004,.044),dark,H.CLOTH)
+		for i in 5:
+			m.box(Vector3((i-2)*.24,.056,.722),Vector3(.132,.004,.132),dark,H.CLOTH,0.,Basis(U,PI*.25))
+		# Brass doorbell, shaded milk glass wall lantern and enamel street number.
+		var bell=X*1.725+U*1.31
+		m.box(bell+Z*.018,Vector3(.098,.198,.036),BRASS,H.BRASS,.012,I,.004,1)
+		m.cyl(bell+Z*.046,.028,.02,IVORY,H.ENAMEL,I,12)
+		var lamp=X*1.964+U*2.22
+		m.box(lamp+Z*.028,Vector3(.244,.47,.056),dark,H.PAINT,0.,I,.006)
+		m.cyl(lamp+Z*.163,.104,.36,"ffcf87",H.LIGHT,H.VERTICAL,16)
+		for k in [-1,1]:
+			m.cyl(lamp+U*(k*.207)+Z*.163,.142,.054,IRON,H.STEEL,H.VERTICAL,16,.008)
+			m.rod(lamp+X*(k*.114)+Z*.163-U*.18,lamp+X*(k*.114)+Z*.163+U*.18,.01,BRASS,H.BRASS,6)
+		if f<0:
+			var plaque=X*(-2.25)+U*1.86
+			m.box(plaque+Z*.022,Vector3(.965,.63,.044),BRASS,H.BRASS,.052,I,.009,3)
+			m.box(plaque+Z*.055,Vector3(.909,.574,.022),IRON,H.PAINT,.036,I,.005,3)
+			for k in [-1,1]:
+				m.cyl(plaque+X*(k*.402)+Z*.07,.016,.008,BRASS,H.BRASS,I,8)
 	mount(y,m,key,p,b)
 
 static func mailbox(y,p,b,color,number):
@@ -170,29 +249,18 @@ static func blossom(m,base,rng,tone,size):
 		sheet(m,center-b.x*.013*size,center+b.x*.013*size,center+(b.y*.074+b.x*.031+b.z*.02)*size,center+(b.y*.074-b.x*.031+b.z*.02)*size)
 	m.cyl(center+tilt.z*.012,.029*size,.029*size,"ffbc37",H.ENAMEL,tilt,7)
 
-static func planter(m,rng,s,width,depth,scale_factor):
-	var tones=["f05634","ffe9ad","da3630"] if s<0 else ["ab384b","ffe2a8","ff8334"]
-	for i in int(width*16):
-		var root=Vector3(rng.randf_range(-width,width)*.46,0,rng.randf_range(-depth,depth)*.45)
-		for j in 9:
-			var b=Basis(U,rng.randf()*TAU)
-			var size=rng.randf_range(.56,1.3)*scale_factor
-			leaf(m,root,(b.z*.095+U*.17)*size,b.x*.054*size,(b.z*.138+U*rng.randf_range(-.09,.11))*size,FOLIAGE[rng.randi()%6])
-		blossom(m,root,rng,tones[i%3],scale_factor*rng.randf_range(.8,1.18))
-
 static func garden(y,p,b,s):
 	var m=H.new()
 	var key="entry garden "+str(s)
 	if not H.cache.has(key):
 		var rng=RandomNumberGenerator.new()
 		rng.seed=1234+s
-		m.box(U*.005,Vector3(1.71,.033,.82),"503526",H.RUBBER,.014)
-		planter(m,rng,s,1.65,.72,1.3)
+		# The masonry cap ends at y=.6145. A recessed bed fits between four lips.
+		m.box(Z*.018+U*.011,Vector3(1.70,.022,.684),"4d3727",H.RUBBER)
 		for k in [-1,1]:
-			for j in 14:
-				var a=Basis(U,j*2.4)
-				var h=rng.randf_range(.20,.41)
-				leaf(m,X*k*.57,a.z*.133+U*h,a.x*.033,a.z*.12+U*.24,"99a144" if j%2 else "617c3c")
+			m.box(X*k*.875+Z*.018+U*.032,Vector3(.05,.064,.684),IVORY,H.PAINT,0.,I,.005)
+			m.box(Z*(k*.367+.018)+U*.032,Vector3(1.8,.064,.05),IVORY,H.PAINT,0.,I,.005)
+		Plants.bed(m,rng,s,1.59,.66,false,U*.022+Z*.018)
 	mount(y,m,key,p,b)
 
 static func window_box(y,p,b,s):
@@ -201,15 +269,18 @@ static func window_box(y,p,b,s):
 	if not H.cache.has(key):
 		var rng=RandomNumberGenerator.new()
 		rng.seed=429+s
-		m.box(-U*.128,Vector3(3.21,.26,.427),"5c4230",H.WOOD,.025,I,.012)
-		m.box(-U*.13+Z*.218,Vector3(3.23,.245,.039),"197870" if s<0 else OXIDE,H.ENAMEL,.016)
-		for h in [-.24,-.02]:
-			m.box(U*h,Vector3(3.31,.048,.493),IVORY,H.ENAMEL,.014,I,.008)
+		m.box(-U*.136,Vector3(3.21,.224,.414),"60432e",H.WOOD,0.,I,.008)
+		m.box(-U*.13+Z*.218,Vector3(3.21,.212,.022),"21665e" if s<0 else OXIDE,H.PAINT,0.,I,.005)
+		m.box(-U*.26,Vector3(3.28,.024,.47),IVORY,H.PAINT,0.,I,.005)
+		m.box(-U*.012,Vector3(3.12,.024,.34),"473124",H.RUBBER)
+		for k in [-1,1]:
+			m.box(X*k*1.6,Vector3(.08,.048,.34),IVORY,H.PAINT,0.,I,.005)
+			m.box(Z*k*.203,Vector3(3.28,.048,.066),IVORY,H.PAINT,0.,I,.005)
 		for j in [-1,0,1]:
 			var foot=X*1.35*j
-			m.rod(foot-U*.43-Z*.256,foot-U*.255+Z*.21,.023,IRON,H.STEEL,6)
-			m.box(foot-U*.128+Z*.24,Vector3(.058,.219,.023),BRASS,H.BRASS,.009)
-		planter(m,rng,s,3.09,.343,.84)
+			m.rod(foot-U*.43-Z*.256,foot-U*.272+Z*.21,.018,IRON,H.STEEL,6)
+			m.box(foot-U*.13+Z*.239,Vector3(.048,.212,.02),BRASS,H.BRASS,.005)
+		Plants.bed(m,rng,s,3.04,.34,true)
 	mount(y,m,key,p,b,true)
 
 static func hedge(y,p,b,width,depth):

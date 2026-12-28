@@ -1,6 +1,7 @@
 shader_type spatial;
 uniform sampler2D grain : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform int kind;
+uniform float course_m = .25;
 uniform vec3 tint : source_color;
 varying vec3 world;
 varying vec3 world_n;
@@ -112,7 +113,7 @@ void fragment(){
 		shine=.84;
 	} else if(kind==6){
 		// Detailed vintage painted clapboard wood siding: per-plank variation, real wood grain, knots & shadow lips!
-		float course=p.y/.25;
+		float course=p.y/course_m;
 		float cid=floor(course);
 		float lap=line(course,.028);
 		float plank=p.x*.28+.37*cid;

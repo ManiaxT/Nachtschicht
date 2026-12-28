@@ -44,7 +44,7 @@ for path in source.iterdir():
             out.write(local)
         os.replace(out.name, target)
 
-for asset_dir in ("weapon_audio", "fonts"):
+for asset_dir in ("weapon_audio", "fonts", "town_pbr"):
     asset_src = source / asset_dir
     asset_dst = project / asset_dir
     if asset_src.is_dir() and not asset_dst.exists() and not asset_dst.is_symlink():

@@ -327,7 +327,7 @@ func click(p,step=1):
 			elif act=="return": g.close_controls()
 			elif act=="reset": c.reset(); g.save()
 			elif act=="tod":
-				g.time_of_day=posmod(g.time_of_day+eff_step,g.TOD_NAMES.size())
+				g.time_of_day=posmod(g.time_of_day+eff_step,g.tod_count(g.location))
 				g.yard.apply_time_of_day(g.time_of_day)
 				g.save()
 				g.stage.sync(g,0.)
@@ -456,6 +456,7 @@ func click(p,step=1):
 		match act:
 			"location":
 				g.location=posmod(g.location+eff_step,g.LOCATIONS.size())
+				g.time_of_day %= g.tod_count(g.location)
 				g.save()
 				g.menu()
 			"endless": g.start()
@@ -477,7 +478,7 @@ func click(p,step=1):
 			"element": g.element=posmod(g.element+eff_step,5); g.save(); g.stage.sync(g,0.)
 			"starter": g.starter=posmod(g.starter+eff_step,g.unlocked()); g.save(); g.stage.sync(g,0.)
 			"detail": g.high_detail=not g.high_detail; g.yard.set_detail(g.high_detail); g.save()
-			"tod": g.time_of_day=posmod(g.time_of_day+eff_step,g.TOD_NAMES.size()); g.yard.apply_time_of_day(g.time_of_day); g.save(); g.stage.sync(g,0.)
+			"tod": g.time_of_day=posmod(g.time_of_day+eff_step,g.tod_count(g.location)); g.yard.apply_time_of_day(g.time_of_day); g.save(); g.stage.sync(g,0.)
 			"fps": g.show_fps=not g.show_fps; g.save()
 			"sandbox": g.toggle_sandbox()
 			"toggle_test_account": g.switch_account(not g.test_account); g.audio.play_sfx("buy" if g.test_account else "draw",1.08)

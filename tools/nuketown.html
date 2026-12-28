@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nuketown · Materialarchiv</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#141d20;color:#fff4d8;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1140px,94%);margin:3vh auto}header,footer,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-top:5px solid #73d5be;padding:16px 0}small,footer{font:13px/1.5 monospace;letter-spacing:.04em;color:#a6c1bd}
+h1,h2,p{margin:0}h1{font-size:clamp(24px,4vw,48px);letter-spacing:-.04em}h2{font-size:21px}
+section{display:grid;grid-template-columns:230px 1fr;gap:20px}nav{display:grid;gap:4px;align-content:start}
+button,select{background:#233337;color:inherit;font:inherit;border:1px solid transparent;padding:9px 13px;border-radius:4px;cursor:pointer;text-align:left}
+button[aria-pressed=true]{background:#86dac2;color:#132023}button:hover,select:hover{border-color:#86dac2}
+button span{font:13px monospace;margin-right:14px;opacity:.72}article{min-width:0}
+#sample{height:clamp(290px,55vh,620px);border:1px solid #61787b;margin:12px 0;background-position:center}
+a{color:#8adbc9}footer{margin-top:24px;padding-top:12px;border-top:1px solid #435355}
+#note{color:#c6d6d2;font-size:14px;margin-top:8px}label{display:flex;align-items:center;gap:8px}
+@media(max-width:750px){section{grid-template-columns:1fr}nav{grid-template-columns:1fr 1fr}button{padding:6px;font-size:14px}button span{margin-right:5px}}
+</style>
+<main>
+<header><div><small>NACHTSCHICHT &nbsp; / &nbsp; NEVADA 1957</small><h1>Nuketown · Materialarchiv</h1></div><small>10 SETS &nbsp; / &nbsp; 1024 × 1024</small></header>
+<section>
+<nav aria-label="Material"></nav>
+<article>
+<div class="row"><label>Kanal<select id="map"><option value="albedo">Grundfarbe</option><option value="normal">Normalen (OpenGL)</option><option value="orm">ORM</option></select></label>
+<label>Kachelung<select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></label></div>
+<div id="sample" role="img"></div>
+<div class="row"><h2 id="name"></h2><a id="origin" target="_blank" rel="noopener">Quelle bei Poly Haven ↗</a></div>
+<p id="note"></p>
+</article></section>
+<footer><span>Rohtexturen vor Einfärbung und Beleuchtung im Spiel</span><a href="https://polyhaven.com/license">Poly Haven · CC0</a></footer>
+</main>
+<script>
+const sets = [
+ ['asphalt','Asphalt','asphalt_02','Wendeplatz und Zufahrt'],
+ ['siding','Fassadenholz','weathered_plank_siding','Haus Mint, Haus Sonne und Feuerwache'],
+ ['brick','Ziegel','brick_wall_005','Schornsteine, Sockel und Mauerwerk'],
+ ['roof','Dacheindeckung','grey_roof_01','Dächer und Garagen'],
+ ['plaster','Putz','grey_plaster','Wände und Decken'],
+ ['concrete','Beton','brushed_concrete','Terrassen und Einfahrten'],
+ ['oak','Eiche','oak_wood_planks','Holzböden der Wohnhäuser'],
+ ['timber','Zaunholz','weathered_brown_planks','Zäune und Balken'],
+ ['steel','Riffelblech','metal_plate','Torverkleidungen'],
+ ['desert','Wüstenboden','dry_ground_01','Trockener Boden außerhalb der Siedlung']
+];
+const el=id=>document.getElementById(id);
+let active=0;
+function show(){
+ const [key,title,source,area]=sets[active];
+ const map=el('map').value;
+ const file='../Nachtschicht/town_pbr/'+key+'_'+map+'.jpg';
+ const sample=el('sample');
+ sample.style.backgroundImage='url("'+file+'")';
+ sample.style.backgroundSize=(100/el('scale').value)+'% auto';
+ sample.setAttribute('aria-label',title+' · '+el('map').selectedOptions[0].text);
+ el('name').textContent=title+' · '+area;
+ el('origin').href='https://polyhaven.com/a/'+source;
+ el('note').textContent={albedo:'Im Spiel bleiben die ursprünglichen Hausfarben erhalten.',normal:'Die Normalen verändern den Lichteinfall auf der Oberfläche.',orm:'Rot zeigt die Umgebungsverdeckung, Grün die Rauheit und Blau den Metallanteil.'}[map];
+ document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===active)));
+}
+sets.forEach((s,i)=>{
+ const b=document.createElement('button');
+ const n=document.createElement('span');
+ n.textContent=String(i+1).padStart(2,'0');
+ b.append(n,s[1]);
+ b.onclick=()=>{active=i;show()};
+ document.querySelector('nav').append(b);
+});
+el('map').onchange=el('scale').onchange=show;
+show();
+</script>
+</html>

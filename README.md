@@ -20,13 +20,26 @@ Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. 
 
 ![Hauptmenü auf Frostwacht V2 im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
 
+## Nuketown bei wechselndem Licht
+
+Wähle für **Nuketown** im Menü unter Tageszeit **Dynamisch**. Im Koop stellt der Host die Tageszeit ein. Beim Wechsel zu einer anderen Karte springt die dynamische Auswahl auf Standard zurück.
+
+| Wellen | Licht |
+|---|---|
+| 1–9 | Klarer Morgen mit steigender Sonne |
+| 10–19 | Staubiger Nachmittag, zunehmend warmes Licht |
+| 20–24 | Abendrot und einsetzende Dämmerung |
+| ab 25 | Mondlicht und beleuchtetes Ortsschild |
+
+Die Übergänge dauern sechs Sekunden Spielzeit. Zu Beginn einer Bosswelle leuchtet der nordöstliche Horizont einmal kurz auf. Das Licht folgt dem Wellenstand, auch nach einem Wiedereinstieg. Eine Solo-Pause hält den Verlauf an. Die festen Tageszeiten bleiben verfügbar.
+
 ## Koop im LAN oder über Hamachi
 
 ![Koop-Charakter mit Schrotflinte auf Nuketown](output/Koop-Charakter.png)
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 10**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 11**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 

@@ -4,11 +4,15 @@ Godot 4.5.x · Windows (Forward+) und Chromebook (OpenGL) · Solo und Koop für 
 
 Dieser Plan ersetzt die Reihenfolge im [früheren Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md). Abgehakte Punkte sind umgesetzt. Offene Punkte beschreiben den nächsten Ausbau oder eine noch ausstehende Prüfung.
 
+Für alle sichtbaren Änderungen gilt der [gemeinsame Grafikleitfaden für Codex und Gemini](Grafikleitfaden.md).
+
 ## Aktueller Stand
+
+**Aktueller Fokus:** Alle nächsten Arbeiten konzentrieren sich zunächst ausschließlich auf **Nuketown** (als am weitesten ausgearbeitete Vorzeige-Karte) sowie auf den **Kern-Gameplay-Loop** und die **Grafikqualität** (siehe [Kapitel 5b](#5b-aktueller-fokus-nuketown-gameplay-loop-und-grafik)). Der weitere Ausbau von Frostwacht V2, den übrigen Karten und dem Android-Port ruht bis dahin.
 
 Die Phasen 1 bis 4 und die Kernfunktionen von Phase 6 sind spielbar. Die bisherige Frostwacht bleibt aktiv. **[Frostwacht V2](#5a-frostwacht-v2) ist als vierte Karte im Solo-Menü spielbar.** Phase 5 ist teilweise umgesetzt. Der Android-Port ist offen.
 
-Für Koop gilt Protokoll 10 mit individuellen Augmentvarianten. Der frühere Spieltest auf zwei getrennten PCs bleibt dokumentiert. Für Protokoll 9 haben zwei lokale Godot-Instanzen den Kauf von Funkenschlag, den Nachladeschock und zwei Wiederverbindungen einschließlich Wellenwechsel und Abrechnung geprüft. Beide Spieler benötigen dieselbe Spielversion.
+Für Koop gilt Protokoll 11 mit individuellen Augmentvarianten und der dynamischen Tageszeit auf Nuketown. Der frühere Spieltest auf zwei getrennten PCs bleibt dokumentiert. Für Protokoll 9 haben zwei lokale Godot-Instanzen den Kauf von Funkenschlag, den Nachladeschock und zwei Wiederverbindungen einschließlich Wellenwechsel und Abrechnung geprüft. Beide Spieler benötigen dieselbe Spielversion.
 
 | Bereich | Bereits spielbar |
 |---|---|
@@ -41,11 +45,12 @@ Die folgenden Nachweise stammen aus verschiedenen Versionen. Für den aktuellen 
 
 | Priorität | Arbeitspaket | Wann ist es fertig? |
 |---|---|---|
-| 1 | [Profile und Freigabe prüfen](#8-qualität-und-veröffentlichung) | Fortschritt bleibt getrennt, der Windows-Export läuft mit Schriften und Ton |
-| 2 | [Leistung auf allen Karten messen](#5-grafik-umgebung-und-klang) | Für beide Geräte liegen vergleichbare Messungen mit großen Wellen vor |
-| 3 | [Frostwacht V2 als Rohbau erproben](#5a-frostwacht-v2) | Spieler und Gegner können alle drei Rundwege auf der richtigen Etage nutzen |
-| 4 | [Waffen-Editor verfeinern](#6-menüs-und-präsentation) | Aufsätze, Werte und Freischaltungen bleiben auch bei 960 × 540 lesbar |
-| 5 | [Android mit Controller testen](#7-android-port-mit-controller) | Eine vollständige Partie inklusive Neustart ist ohne Touch möglich |
+| 1 | [Nuketown & Gameplay-Loop: Paket 1 (Drops, Spezialwellen, Exfil, Juice)](#5b-aktueller-fokus-nuketown-gameplay-loop-und-grafik) | Power-Up-Drops, Hetzjagd-Wellen, Augment-Kill-Fix und Trefferfeedback laufen solo und im Koop sauber |
+| 2 | [Nuketown interaktiv: Paket 2 (Strom, Falle, Box, Mannequins, Flow)](#5b-aktueller-fokus-nuketown-gameplay-loop-und-grafik) | Strom-Inszenierung, Feuerwache-Falle, wandernde Mystery Box, Mannequin-Event und glatte Train-Routen sind spielbar |
+| 3 | [Nuketown-Grafik & Atmosphäre: Paket 3 (PBR, Dynamik, Innenräume)](#5b-aktueller-fokus-nuketown-gameplay-loop-und-grafik) | Dynamischer Tageszeit-Verlauf, überarbeitete Materialien, Innenraum-Details und 60 FPS auf dem Chromebook sind abgenommen |
+| 4 | [Profile, Waffen-Editor & Windows-Freigabe prüfen](#8-qualität-und-veröffentlichung) | Fortschritt bleibt getrennt, UI ist bei 960 × 540 bis 21:9 lesbar und der Windows-Export läuft mit Schriften und Ton |
+| 5 | *(Pausiert)* [Frostwacht V2 weiter ausbauen](#5a-frostwacht-v2) | Erst wieder aufnehmen, wenn Nuketown in Gameplay und Grafik rund ist |
+| 6 | *(Später)* [Android mit Controller testen](#7-android-port-mit-controller) | Eine vollständige Partie inklusive Neustart ist ohne Touch möglich |
 
 Die Nummern der folgenden Kapitel bleiben als Referenz für vorhandene Tests erhalten. [Weitere Spielideen](#9-weitere-spielideen) sind Vorschläge ohne feste Zusage.
 
@@ -228,7 +233,9 @@ Identische Szenen vor und nach dem Umbau vergleichen. Auf derselben Hardware die
 
 ## 5a. Frostwacht V2
 
-**Spielbarer Solo-Rohbau.** Im Hauptmenü unter „Karte“ Frostwacht V2 wählen und „Solo starten“. Die bisherige Frostwacht bleibt mit ihren Rekorden separat erhalten. Die Koop-Lobby bietet weiterhin die bisherigen drei Karten an. [28 Aufnahmen der erweiterten Burg](output/Frostwacht-V2-Ausbau/README.md) · [Früherer Rohbau](output/Frostwacht-V2/README.md) · [Kartenaufbau](Nachtschicht/frost_v2.gd) · [Lauf- und Wegtests](tests/frost_v2.gd)
+> **Status: vorerst pausiert.** Weitere Arbeiten an Frostwacht V2 ruhen vorerst zugunsten von [Kapitel 5b (Fokus Nuketown, Gameplay-Loop & Grafik)](#5b-aktueller-fokus-nuketown-gameplay-loop-und-grafik). Der bestehende Solo-Rohbau bleibt unverändert spielbar.
+
+**Spielbarer Solo-Rohbau.** Im Hauptmenü unter „Karte“ Frostwacht V2 wählen und „Solo starten“. Die bisherige Frostwacht bleibt mit ihren Rekorden separat erhalten. Die Koop-Lobby bietet weiterhin die bisherigen drei Karten an. [Aufnahmen der erweiterten Burg](output/Frostwacht-V2-Ausbau/README.md) · [Kartenaufbau](Nachtschicht/frost_v2.gd) · [Lauf- und Wegtests](tests/frost_v2.gd)
 
 **Maßstab und Spielfluss.** Der Grundriss mit Zugbrücke umfasst 100 × 105 m. Im Meterraster sind mit offenem Fallgitter 5.857 m² über alle Ebenen erreichbar. Der erste Rohbau hatte rund 3.025 m² und Nuketown rund 3.407 m². Die Raster unterscheiden sich, deshalb sind die Flächen Näherungen. Der Untergrund liegt 4 m unter dem Hof, der Wehrgang 5 m darüber. Beide Flanken sind sofort offen. Zum oberen Hof sind es auf den geprüften Wegen vom Brunnen über die Schmiede 77 m, über die Kapelle mit Abstecher in die Sternwarte 79 m. Die Schleife durch die Katakomben zurück zum Brunnen misst 120 m. Das Fallgitter an der Haupttreppe kostet 1.200 Punkte oder öffnet sich kostenlos mit dem Strom im Bergfried.
 
@@ -303,6 +310,95 @@ Grobe Planungswerte für eine erfahrene Person mit passenden, bereits verfügbar
 | Spielmechaniken und Koop | 10–20 |
 | Optimierung und Tests | 12–24 |
 | **Gesamt** | **89–178** |
+
+## 5b. Aktueller Fokus: Nuketown, Gameplay-Loop und Grafik
+
+**Leitlinie.** Alle neuen Gameplay-Systeme, interaktiven Kartenmechaniken und Grafikverbesserungen werden vorerst ausschließlich auf **Nuketown** ([town.gd](Nachtschicht/town.gd), [nevada_details.gd](Nachtschicht/nevada_details.gd), [test_vehicles.gd](Nachtschicht/test_vehicles.gd), [interiors.gd](Nachtschicht/interiors.gd)) umgesetzt und abgenommen — sowohl für Solo als auch für Koop (Windows Forward+ und Chromebook OpenGL).
+
+### Paket 1 – Kern-Gameplay-Loop (Spielspaß & Wiederspielwert)
+
+- [ ] **Zombie-Power-Up-Drops** – Leuchtende 3D-Pickups mit klarer Silhouette, Sound und HUD-Timer (host-authoritativ im Koop synchronisiert): *Volle Munition* (Reserve & Magazine), *Doppelte Punkte* (2× für 25 s), *Sofort-Kill* (20 s, inklusive Messer) und *Atomblitz / Nuke* (Druckwelle gegen normale Gegner + 400 Punkte). Bosse lassen garantiert ein Power-Up fallen.
+- [ ] **Spezialwellen & Runden-Pacing** – Alle fünf Runden (Welle 5, 15, 25 …) eine *Hetzjagd*-Spezialwelle mit schnellen Läufern/Kletterern, Sirenen-Cue und leichtem Staub-/Nebelwechsel; Abschluss belohnt garantiert *Volle Munition* und höhere Augment-Seltenheit. Dazu ein kurzes 3-Sekunden-Übergangsfenster mit Audio-Cue nach dem Augment-Draft.
+- [ ] **Exfiltration (freiwilliges Run-Finale)** – Ab Welle 15 alle fünf Runden am Wendeplatz bzw. der Feuerwache startbar (im Koop per Gruppenabstimmung): 60-Sekunden-Abschlusswelle inklusive Boss; Erfolg vergibt +50 % Karriere-Marken und Waffen-XP sowie einen eigenen Sieg-Abschluss.
+- [ ] **Treffer-Juice & Pack-a-Punch-Identität** – Optional umschaltbare Schadenszahlen/Crit-Popups, prägnanteres Headshot-/Multi-Kill-Feedback sowie spürbare Pack-a-Punch-Effekte ab Schmiedestufe 1+ (deutliche Element-Tracer, stärkere Spezialwaffen-Effekte und klangliche Abgrenzung).
+- [ ] **Augment-Kill-Zurechnung korrigieren** – In [augments.gd](Nachtschicht/augments.gd) und [game.gd](Nachtschicht/game.gd) verhindern, dass sofortiger Elementschaden aus `imbue()`/`secondary_damage()` (Blitz/Metall bei *Kopfimpuls*, *Erstkontakt*, *Kaskade*, *Runenklinge*) den Kopf-/Messer-Bonus, Waffen-XP, Tarnungsfortschritt oder direkte Kill-Augments schluckt; per Unit-Test in [tests/augments.gd](tests/augments.gd) absichern.
+
+### Paket 2 – Nuketown interaktiv & lebendig machen
+
+- [ ] **Strom-Inszenierung** – Vor dem Einschalten sind Haus-, Garagen- und Schild-Beleuchtung gedimmt bzw. flackernd; beim Umlegen des Schalters in der Westgarage springen Lichter, das `Welcome to NUKETOWN`-Schild, Automatenbeleuchtung und ein Generator-/Sirenen-Sound an.
+- [ ] **Feuerwache-Falle** – Das rote Drehlicht auf dem Feuerwachendach ([town.gd](Nachtschicht/town.gd#L774)) für 1.000 Punkte (45 s Abklingzeit) aktivierbar machen: Sirene heult auf, Drehlicht rotiert und eine Hochspannungs-/Schockzone am Wendeplatz-Tor röstet durchlaufende Horden (host-synchronisiert im Koop).
+- [ ] **Wandernde Mystery Box** – Wechselt nach rund sechs Zügen zwischen vier festen Nuketown-Positionen (Feuerwache, West-Schuppen, Ost-Shelter, Haus Mint/Sonne) mit einer weithin sichtbaren vertikalen Lichtsäule zur Orientierung.
+- [ ] **Abschießbare Mannequins (Nuketown-Easter-Egg)** – Die sechs modellierten 1950er-Mannequins ([town.gd](Nachtschicht/town.gd#L1091)) erhalten abschießbare Köpfe; wer alle sechs trifft, löst ein kurzes 50er-Sirenen-/Funk-Event samt versteckter Belohnung am Wendeplatz aus.
+- [ ] **Fallout-Shelter-Mini-Aufgabe** – Nach dem Einschalten des Stroms lassen sich zwei Sicherungen in den Häusern aktivieren, die im `FALLOUT SHELTER` (Ostgarten) eine einmalige Bonus-Kiste (Gratis-Perk oder kostenlose Pack-a-Punch-Stufe) öffnen.
+- [ ] **Combat-Flow & Routen-Feinschliff** – Abgeschrägte unsichtbare Slide-Kollider an Bus, Umzugswagen und Autos am Wendeplatz gegen Hängenbleiben beim Kiten; sicherer, schneller Fenster-/Balkon-Abstieg aus den oberen Etagen von Haus Mint und Haus Sonne.
+
+### Paket 3 – Nuketown-Grafik, Beleuchtung & Asset-Pipeline (Forward+ & OpenGL)
+
+#### Nächster Grafikschritt – Haus Mint als Qualitätsreferenz
+
+Dieser Ablauf läuft parallel zu Geminis Gameplay-Arbeit. Maßgeblich sind der [Grafikleitfaden](Grafikleitfaden.md) und die [Vergleichsvorgaben für Haus Mint](Grafikleitfaden.md#5-erster-vergleich-an-haus-mint).
+
+- [x] [Entwurf 3](referenzen/Nuketown-Nacht-Zielbild-03.png) als verbindliche Referenz für Codex und Gemini festgelegt. Er bestimmt Formensprache, Materialtiefe, Nachthimmel und Beleuchtung. Das [Godot-Original](output/Nuketown-High/14-Nacht.png) dient dem Vergleich.
+- [x] **Fassadenvergleich** – [Drei Ansichten nebeneinander](output/Haus-Mint/index.html) mit [A · 18 cm](output/Haus-Mint/Mint-A-18cm.png), [B · 23 cm](output/Haus-Mint/Mint-B-23cm.png) und [C · 28 cm](output/Haus-Mint/Mint-C-28cm.png). Kamera `02-Fassade`, Mittag, Hoch, 960 × 540, Seed 9214. Nur die sichtbare Bretthöhe an Haus Mint variiert. [Aufnahmen wiederholen](tools/Nuketown-Grafik.md#haus-mint).
+- [x] **Variante B** – Haus Mint und Haus Sonne verwenden auf beiden Grafikprofilen 23 cm sichtbare Bretthöhe. Garagen und Schuppen behalten ihre bisherigen Materialien.
+- [x] **Fenster und Gebäudehülle** – [Fensterrahmen, Eckleisten, Giebel und Dachanschlüsse](Nachtschicht/house_exterior.gd) angepasst. Das Erdgeschossfenster endet neben der Waffentafel. [Sieben Ansichten auf Hoch und Niedrig](output/Haus-Mint/Umbau/index.html) mit der ursprünglichen Variante B vergleichen. Der [Geometrietest](tests/house_exterior.gd) prüft die acht Wandseiten einschließlich Öffnungen, die Eingänge und Dachmaße beider Häuser. Alle 245 Kollisionsformen des statischen Hauptkörpers blieben beim Umbau unverändert. Im [Routentest](tests/phase2_routes.gd) erreichten auf jeder der drei Karten alle sechs Gegner ihr Ziel.
+- [x] **Häuser 61 und 62** – [Sockel, Türen und Veranden](output/Haeuser/index.html) mit offenen Flügeln, Türrahmen, Schwelle, Wandleuchten, Hausnummern und abgestimmten Vordächern. Haus Sonne übernimmt auch die Fenster, Eckleisten, Dachkanten und Materialübergänge von Haus Mint.
+- [x] **Tageslicht auf Niedrig** – [Direktes Sonnenlicht korrigiert](tools/Nuketown-Grafik.md#licht-auf-dem-chromebook). Die Korrektur gilt für Nuketown auf dem Chromebook und klingt bis zur Nacht aus.
+- [ ] Flackern bei Kamerafahrt und helle Sonnenflächen auf Niedrig im Spiel prüfen. Am [Seitenbeet von Haus Sonne](output/Einrichtung/Niedrig/Sonne-Seitenbeet.png) verlieren Einfassung und helle Blüten bei Mittag Zeichnung. Sprünge, Treppen und Kaufpunkte im laufenden Spiel kontrollieren.
+- [x] **Blumen und Wohnzimmer in beiden Häusern** – Beete, Fensterkästen, Bücher, Regalfächer, Raumteiler, Röhrenfernseher, Sofas und Beistelltische mit Lampe, Telefon und Tasse überarbeitet. [Neun Perspektiven pro Haus auf Hoch und Niedrig](output/Einrichtung/index.html) mit festem Mittagslicht.
+- [x] **Geometrietest für die Einrichtung** – [Auflagepunkte und Abstände](tests/house_props.gd) für die Bücher und Sofapolster sowie Bodenkontakt der Sofa- und Fernsehfüße prüfen. Pflanzen gegen Fassade und Fensterbank prüfen. [Befehle und Umfang](tools/Nuketown-Grafik.md#blumen-und-wohnzimmer).
+- [ ] Weitere Möbel in Küche und Obergeschoss prüfen. Den Test auf zusätzliche lose Gegenstände ausweiten. Kontaktschatten und Flimmern feiner Details beim Vorbeigehen im Spiel prüfen.
+- [ ] Nach Abnahme beider Häuser die bestätigten Regeln auf Garagen und Feuerwache übertragen. Kollisionen, Sprungwege und Navigation erhalten.
+
+#### Stufe 1 – PBR-Materialien, Licht und Atmosphäre
+
+**Technischer Stand** – Zehn [CC0-Materialsets](tools/town_assets.json) sind in [town_surface.gdshader](Nachtschicht/town_surface.gdshader) und [suburb.gdshader](Nachtschicht/suburb.gdshader) eingebunden. Forward+ High nutzt SSIL, SSR und drei Reflexionssonden. Aktuell blendet „Dynamisch“ bei Wellenwechseln sechs Sekunden lang zum nächsten Lichtstand über. Bis zum folgenden Wechsel bleibt das Licht stehen. Grillrauch, Staub und Straßenlicht sind profilabhängig. [Testanleitung und Aufnahmen](tools/Nuketown-Grafik.md).
+
+- [ ] Auf echter Hardware die 1K- und 512-Pixel-Varianten vergleichen. Texturmaßstab, Flimmern in Bewegung und Übergänge zwischen Asphalt, Beton, Gras und Sand prüfen.
+- [ ] Nachtlicht mit dem Entwurf vergleichen. Durchgänge, Gegner und Fahrzeugunterseiten müssen lesbar bleiben. Helle Leisten, Fenster und Lampen auf Überstrahlung prüfen.
+##### Spieluhr für Nuketown
+
+**Geplant für den nächsten Arbeitstag.** Die Umsetzung und sämtliche Tests sind offen. Der Fassadenvergleich an Haus Mint bleibt der erste gestalterische Arbeitsschritt und verwendet festes Tageslicht.
+
+| Aktive Spielzeit | Ortszeit im Spiel | Lichtstimmung |
+|---|---|---|
+| 0 min | 09:00 | Klarer Morgen |
+| 5 min | 12:00 | Mittagssonne |
+| 10 min | 15:00 | Warmer, staubiger Nachmittag |
+| 15 min | 17:30 | Goldene Stunde mit langen Schatten |
+| 20 min | 19:00 | Sonnenuntergang |
+| 23 min | 20:30 | Blaue Stunde |
+| 26 min | 22:00 | Nacht gemäß Entwurf 3 |
+| 35 min | 04:30 | Morgendämmerung |
+| 40 min | 09:00 | Nahtloser Beginn des nächsten Zyklus |
+
+**Umsetzung**
+
+- [ ] In [town_daylight.gd](Nachtschicht/town_daylight.gd) die Lichtposition aus der verstrichenen aktiven Spielzeit berechnen. Zwischen allen Zeitpunkten kontinuierlich interpolieren, auch über Mitternacht und die Zyklusgrenze. Wellenwechsel verändern die Uhr nicht. Das kurze Horizontleuchten bei Bosswellen bleibt ein separater Effekt.
+- [ ] In [game.gd](Nachtschicht/game.gd) die Uhr für „Dynamisch“ nur auf Nuketown fortschreiben. Jede neue Partie beginnt um 09:00 Uhr. Solo-Pause und gemeinsame Augmentauswahl halten die Zeit an. Ein lokales Koop-Menü hält die laufende Partie nicht an. Standard, Tag, Abend und Nacht erhalten ihr bisheriges Verhalten.
+- [ ] Sonnen- und Mondrichtung, Schatten, Himmelsfarben, Wolken, Sterne, Bergpanorama, Nebel, Staub und Belichtung fließend abstimmen. Hausbeleuchtung, Straßenlaternen, Grills und Schild gestaffelt ein- und ausblenden. Die Kosten der Reflexionssonden auf High begrenzen und das reduzierte Chromebook-Profil erhalten.
+- [ ] Der Host führt die Uhr. In [coop.gd](Nachtschicht/coop.gd) Zeitstände periodisch übertragen und kleine Abweichungen beim Gast sanft ausgleichen. In [recovery.gd](Nachtschicht/recovery.gd) den aktuellen Stand beim Wiedereinstieg direkt übernehmen. Mit der Änderung des Nachrichtenformats das Protokoll von 11 auf 12 anheben und README sowie Versionstests aktualisieren. Bis dahin bleibt Version 11 gültig.
+
+**Prüfung nach der Umsetzung**
+
+- [ ] Zeitpunkte, lange Einzelwelle, schnelle Wellenwechsel, Pause, Augmentauswahl, Neustart, Bossleuchten und zwei vollständige Zyklen beschleunigt ohne Fenster prüfen. Den Verlauf bei 30, 60 und 120 Hz vergleichen.
+- [ ] Host und Gast über einen Wellenwechsel und die Zyklusgrenze vergleichen. Wiedereinstieg bei Sonnenuntergang und nachts prüfen. Lokale Simulation und Test auf zwei Geräten getrennt dokumentieren.
+- [ ] Vergleichskameras auf feste Zeitpunkte umstellen. Sonnenuntergang und Morgendämmerung zusätzlich in Bewegung auf Helligkeitssprünge, Schattenflimmern und Gegnerlesbarkeit prüfen. Auf Chromebook und Hauptrechner die Leistung im Kampf messen.
+
+#### Stufe 2 – Gezielter `.glb`-Austausch (Hero-Assets, Häuser-Details & Gestrüpp)
+- [ ] **Gestrüpp, Hecken, Bäume & Wüstenfelsen** – Block-Hecken optisch durch echte CC0-Pflanzen, Büsche und Felsen (`.glb` mit Alpha-Blattkarten bzw. in Blender gebackenen Foliage-Cards + leichtem Wind-Shader) auf den bestehenden unsichtbaren Hecken-Kollidern ersetzen.
+- [ ] **Häuser-Nahbereich & Innenräume (*Haus Mint*, *Haus Sonne*, Feuerwache)** – Grundriss, Treppen, Fenster-Sprünge und Navmesh unverändert lassen; Nahbereich durch modulare Blender-`.glb`-Bauteile aufwerten (abgeschrägte Fensterrahmen, Türen, Veranda-Säulen, Dachrinnen, Küchenzeile, 50er-TV mit Testbild-Schimmer, Wanduhren, Vorhänge, Möbel) sowie dezente 1950er-Schablonen (`POWER →`, `FORGE →`, `SHELTER →`) zur schnellen Orientierung.
+- [ ] **Nuketown-Fahrzeuge als `.glb`-Hüllen** – Schulbus, Umzugswagen, Feuerwehrauto und 1–2 1950er-Autos als echte `.glb`-Modelle (~5k–12k Tris) exakt über die bestehenden Kletter- und Box-Kollider in [test_vehicles.gd](Nachtschicht/test_vehicles.gd) setzen, sodass alle Sprung- und Wegtests erhalten bleiben.
+- [ ] **Geriggte Zombies & Kernwaffen** – Ein einheitliches, sauber geriggtes Zombie-Basis-Skelett (`.glb`, ~4k–6k Tris) mit echten Animationen (`AnimationTree`, z. B. Mixamo: Laufen, Sprinten, Schlagen, Stagger, Sterben) und 3–4 Textur-/Kleidungsvarianten einführen; anschließend die meistgespielten Kernwaffen schrittweise als PBR-`.glb` unter Beibehaltung der Aufsatz-Sockets aufwerten.
+
+#### Stufe 3 – Werkzeug-Setup & Asset-Fabrik (für Gemini und Codex)
+- [ ] **Blender 4.x CLI als automatisierte Asset-Fabrik** – Lokales `blender --background --python ...` (optional zusätzlich interaktiv per Blender-MCP) für reproduzierbare Nachbearbeitung: einheitliche Skalierung/Ausrichtung, Poly-Budget & LOD-Erzeugung (*Props 0,5–2k Tris · Zombies 4–6k Tris · Fahrzeuge 5–12k Tris*), Bevels, 1K-ORM-Texturpacking, AO-/Foliage-Baking und Godot-`.glb`-Export.
+- [ ] **`raw_assets/`-Übergabeordner & Stil-Kalibrierung** – Roh-Assets aus kuratierten Quellen (**Poly Haven / ambientCG** CC0 per API, **Fab / Sketchfab** CC0/CC-BY, **Mixamo** sowie **3D-AI-Generatoren** wie Tripo/Meshy/Hunyuan3D für Nuketown-Unikate wie Atom-Mannequins, Sputnik-Schild oder Retro-Perk-Automaten) laufen vor dem Einbau immer durch dieselbe Blender-Pipeline zur Anpassung an die einheitliche, leicht eingestaubte 50er-Nevada-Palette; Herkunft und Lizenz werden je Asset dokumentiert.
+- [ ] **Feste Nuketown-Vergleichskameras** – Die vorhandenen [Vergleichskameras](tests/town_views.gd) und [High-Aufnahmen](tests/town_high.gd) um den A/B/C-Vergleich erweitern. Anschließend bei größeren Änderungen dieselben Ansichten auf beiden Profilen sichern.
+
+**Abnahme für Nuketown (Paket 1–3)**
+- Solo- und 2-Spieler-Koop-Läufe auf Nuketown inklusive Power-Up-Drops, Spezialwelle, Falle, Box-Wechsel, Strom-Event und Exfiltration testen; bei geänderten Koop-Nachrichten Protokollversion erhöhen.
+- Vergleichsbilder (Tag, Abend/Nacht, Innenräume, Gestrüpp, Kampf) auf Windows (Forward+) und Chromebook (OpenGL) sichern; Chromebook hält 60 FPS bei 960 × 540 / 720p (über VRAM-Kompression, Mipmaps und LODs).
 
 ## 6. Menüs und Präsentation
 

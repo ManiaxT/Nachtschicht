@@ -8,7 +8,12 @@ const Fortress=preload("res://frost_v2.gd")
 const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN","FROSTWACHT V2"]
 var fortress: bool:
 	get: return location==3
-const TOD_NAMES=["Standard","Tag","Abend","Nacht"]
+const DYNAMIC_TOD = preload("res://town_daylight.gd").DYNAMIC
+const TOD_NAMES=["Standard","Tag","Abend","Nacht","Dynamisch"]
+
+static func tod_count(map_id: int) -> int:
+	return TOD_NAMES.size() if map_id == 1 else TOD_NAMES.size()-1
+
 var location=0
 var time_of_day=0
 var winter: bool:
@@ -256,10 +261,10 @@ func load_profile_file():
 		high_detail=profile.get_value("option","grafik",true)
 		show_fps=profile.get_value("option","fps",false)
 		sandbox_mode=profile.get_value("option","testmodus",false)
-		time_of_day=clampi(int(profile.get_value("option","tageszeit",0)),0,TOD_NAMES.size()-1)
 		element=profile.get_value("option","element",0)
 		difficulty=profile.get_value("option","stufe",1)
 		location=clampi(profile.get_value("option","karte",0 if profile.get_value("option","frostwacht",true) else 2),0,LOCATIONS.size()-1)
+		time_of_day=posmod(clampi(int(profile.get_value("option","tageszeit",0)),0,TOD_NAMES.size()-1),tod_count(location))
 		starter=profile.get_value("option","startwaffe",0)
 		var restored=Arsenal.restore_from(profile)
 		weapon_xp=restored.xp
@@ -435,7 +440,7 @@ func new_map(value):
 	yard=Fortress.new() if fortress else Town.new() if town else (Frost.new() if winter else Yard.new())
 	add_child(yard)
 	yard.build(value)
-	yard.apply_time_of_day(0 if testing else time_of_day)
+	yard.apply_time_of_day(0 if testing and time_of_day != DYNAMIC_TOD else time_of_day)
 	yard.set_detail(high_detail)
 	if not blade.get_child_count(): blade.build(yard)
 	blade.set_fabric(coop.Avatar.FABRICS[coop.outfit.y])
@@ -2711,6 +2716,8 @@ func step(dt):
 	world_step(dt)
 
 func world_step(dt):
+	if town and time_of_day == DYNAMIC_TOD:
+		yard.daylight.tick(yard,wave,boss != "",dt)
 	last_threat-=dt
 	if last_threat<=0 and not enemies.is_empty():
 		audio.play_sfx("groan",randf_range(0.85,1.3))

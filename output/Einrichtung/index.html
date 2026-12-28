@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haus Mint und Haus Sonne · Einrichtung und Blumen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1990px;padding:clamp(14px,3vw,54px);font:16px/1.5 system-ui,sans-serif;color:#f8f2e7;background:#111917}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small,figcaption{color:#99dfcb;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:650}
+h1{font-size:clamp(26px,4vw,48px);letter-spacing:-.04em;margin:0}
+p{color:#b4c6bf;margin:.35rem 0}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:#99dfcb}
+nav{justify-content:flex-start;padding:12px 0;gap:6px;position:sticky;top:0;background:#111917}
+nav a{font-size:14px;text-decoration:none;padding:6px 12px;border:1px solid #416158;border-radius:5px}
+section{scroll-margin-top:125px;padding:14px 0 22px;border-top:1px solid #344640}
+h2{font-size:21px;margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure{margin:0}
+figcaption{padding:10px 0}
+img{display:block;width:100%;height:auto;border-radius:5px}
+@media(max-width:780px){.pair{grid-template-columns:1fr}nav{position:static}section{scroll-margin-top:4px}}
+
+.controls {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:15px 0 0}
+input{accent-color:#98dfca}
+label{cursor:pointer;display:inline-block;padding:7px 14px;border:1px solid #416158;border-radius:5px}
+input:checked+label{background:#99dfcb;color:#10221c}
+body:has(#high:checked) .low,body:has(#low:checked) .high{display:none}
+.low figcaption{color:#e2c38b}
+figcaption.sonne{color:#ffc976}
+footer{padding:10px 0;color:#b4c6bf}
+
+.controls {margin:0;padding:8px 0}
+.bar {position:sticky;top:0;background:#111917f7;border-bottom:1px solid #416158;z-index:1}
+nav{position:static;padding:0 0 10px}
+nav a {font-size:13px;padding:4px 9px}
+section {padding-top:18px}
+.pair{row-gap:0}
+figure.sonne{order:2}
+figure.mint{order:1}
+img{background:#1c2b26}
+input:focus-visible+label,a:focus-visible{outline:2px solid #ffc976}
+@media(max-width:900px){.bar{position:static}section{scroll-margin-top:0}}
+</style>
+
+<header><div><small>Nachtschicht · Nuketown · Häuser 61 und 62</small><h1>Einrichtung &amp; Blumen</h1></div>
+<p>Godot 4.5 · Mittag · 960 × 540<br>9 Perspektiven je Haus · 36 Aufnahmen</p></header>
+<p>Wähle ein Grafikprofil oder vergleiche beide Profile pro Haus. Ein Klick öffnet das Originalbild.</p>
+<div class="bar"><div class="controls" role="group" aria-label="Grafikprofil">
+<input type="radio" name="profile" id="high" checked><label for="high">Hoch</label>
+<input type="radio" name="profile" id="low"><label for="low">Niedrig</label>
+<input type="radio" name="profile" id="all"><label for="all">Beide Profile</label>
+</div>
+<nav><a href="#Wohnzimmer">Wohnzimmer</a><a href="#Blumen">Eingangsbeet</a><a href="#Seitenbeet">Beet am Fenster</a><a href="#Fenster">Fensterkasten</a><a href="#Regal">Bücherregal</a><a href="#Buecher">Buchdetails</a><a href="#Fernseher">Röhrenfernseher</a><a href="#Sofa">Sofa</a><a href="#Tisch">Beistelltisch</a></nav></div>
+<section id="Wohnzimmer"><h2>Wohnzimmer</h2><p>Vom Eingang aus sieht man den Röhrenfernseher, das Bücherregal und den offenen Raumteiler zur Küche.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Wohnzimmer.png"><img width="960" height="540" loading="lazy" src="Mint-Wohnzimmer.png" alt="Wohnzimmer · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Wohnzimmer.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Wohnzimmer.png" alt="Wohnzimmer · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Wohnzimmer.png"><img width="960" height="540" loading="lazy" src="Sonne-Wohnzimmer.png" alt="Wohnzimmer · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Wohnzimmer.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Wohnzimmer.png" alt="Wohnzimmer · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Blumen"><h2>Eingangsbeet</h2><p>Zwei versetzte Reihen mit fünf- und siebenblättrigen Blüten. Die Erde liegt etwas tiefer als der helle Rand.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Blumen.png"><img width="960" height="540" loading="lazy" src="Mint-Blumen.png" alt="Eingangsbeet · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Blumen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Blumen.png" alt="Eingangsbeet · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Blumen.png"><img width="960" height="540" loading="lazy" src="Sonne-Blumen.png" alt="Eingangsbeet · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Blumen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Blumen.png" alt="Eingangsbeet · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Seitenbeet"><h2>Beet am Fenster</h2><p>Der seitliche Blick zeigt den Abstand der hinteren Blütenreihe zur tiefen Fensterbank.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Seitenbeet.png"><img width="960" height="540" loading="lazy" src="Mint-Seitenbeet.png" alt="Beet am Fenster · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Seitenbeet.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Seitenbeet.png" alt="Beet am Fenster · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Seitenbeet.png"><img width="960" height="540" loading="lazy" src="Sonne-Seitenbeet.png" alt="Beet am Fenster · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Seitenbeet.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Seitenbeet.png" alt="Beet am Fenster · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Fenster"><h2>Fensterkasten</h2><p>Die schmalen Kästen oben an der Fassade tragen eine einzelne Reihe. Die Blüten neigen sich leicht nach außen.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Fenster.png"><img width="960" height="540" loading="lazy" src="Mint-Fenster.png" alt="Fensterkasten · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Fenster.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Fenster.png" alt="Fensterkasten · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Fenster.png"><img width="960" height="540" loading="lazy" src="Sonne-Fenster.png" alt="Fensterkasten · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Fenster.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Fenster.png" alt="Fensterkasten · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Regal"><h2>Bücherregal</h2><p>Die Regalböden enden an den Pfosten. Dazwischen stehen Bücher, eine Uhr und Keramik.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Regal.png"><img width="960" height="540" loading="lazy" src="Mint-Regal.png" alt="Bücherregal · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Regal.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Regal.png" alt="Bücherregal · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Regal.png"><img width="960" height="540" loading="lazy" src="Sonne-Regal.png" alt="Bücherregal · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Regal.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Regal.png" alt="Bücherregal · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Buecher"><h2>Buchdetails</h2><p>Der schräge Band steht auf einer Ecke. Einband, Papierblock und schmale Rückenprägungen sind einzeln modelliert.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Buecher.png"><img width="960" height="540" loading="lazy" src="Mint-Buecher.png" alt="Buchdetails · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Buecher.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Buecher.png" alt="Buchdetails · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Buecher.png"><img width="960" height="540" loading="lazy" src="Sonne-Buecher.png" alt="Buchdetails · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Buecher.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Buecher.png" alt="Buchdetails · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Fernseher"><h2>Röhrenfernseher</h2><p>Haus Mint zeigt ein farbiges Testbild, Haus Sonne ein Graustufenbild. Beide liegen direkt auf dem gewölbten Glas.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Fernseher.png"><img width="960" height="540" loading="lazy" src="Mint-Fernseher.png" alt="Röhrenfernseher · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Fernseher.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Fernseher.png" alt="Röhrenfernseher · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Fernseher.png"><img width="960" height="540" loading="lazy" src="Sonne-Fernseher.png" alt="Röhrenfernseher · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Fernseher.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Fernseher.png" alt="Röhrenfernseher · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Sofa"><h2>Sofa</h2><p>Die Rauten auf den Kissen greifen das Teppichmuster auf. Die Aufnahme zeigt Sitzpolster, Armlehnen und den Übergang zum Holzrahmen.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Sofa.png"><img width="960" height="540" loading="lazy" src="Mint-Sofa.png" alt="Sofa · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Sofa.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Sofa.png" alt="Sofa · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Sofa.png"><img width="960" height="540" loading="lazy" src="Sonne-Sofa.png" alt="Sofa · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Sofa.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Sofa.png" alt="Sofa · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Tisch"><h2>Beistelltisch</h2><p>Ein gemeinsamer Fuß trägt Lampe und Tischplatte. Auf dem Holz stehen ein Telefon mit Wählscheibe und eine Kaffeetasse.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Tisch.png"><img width="960" height="540" loading="lazy" src="Mint-Tisch.png" alt="Beistelltisch · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Tisch.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Tisch.png" alt="Beistelltisch · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Tisch.png"><img width="960" height="540" loading="lazy" src="Sonne-Tisch.png" alt="Beistelltisch · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Tisch.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Tisch.png" alt="Beistelltisch · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<footer>Hoch mit Forward+ und Vulkan · Niedrig mit Compatibility und OpenGL · Chromebook mit Mesa-Softwarerendering<br>
+Identische lokale Kamera und Tageszeit. Die Häuser stehen unterschiedlich zur Sonne. Die Bilder zeigen die Grafik ohne HUD und Kampf.<br>
+<a href="../Haeuser/index.html">Frühere Außenansichten beider Häuser</a> · <a href="#Wohnzimmer">Zum Anfang</a></footer>
+</html>

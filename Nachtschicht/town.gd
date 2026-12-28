@@ -7,6 +7,7 @@ const U=Vector3.UP
 const Z=Vector3.BACK
 const I=Basis.IDENTITY
 const H=preload("res://workshop.gd")
+const HouseExterior=preload("res://house_exterior.gd")
 const Details=preload("res://nevada_details.gd")
 const Vehicles=preload("res://test_vehicles.gd")
 const NAMES=["Westgarten","Gartenhaus","Haus Mint","Mint · oben","Westgarage","Heckenweg","Westzufahrt","Feuerwache","Wendeplatz","Südtor","Ostzufahrt","Haus Sonne","Sonne · oben","Ostgarage","Ostgarten","Schutzraum"]
@@ -35,6 +36,8 @@ var pending_rails=[]
 var pop_label: Label3D
 var mesa_mat: ShaderMaterial
 var current_tod=0
+var town_fx: Node3D
+var town_detail := false
 static var desert_ridge: ArrayMesh
 
 func frame(s): return frames[s]
@@ -93,8 +96,33 @@ func casing_surface(hit):
 		elif room(p) in [2,3,11,12]: return "wood"
 	return super.casing_surface(hit)
 
+var town_surfaces = preload("res://town_pbr.gd").new()
+const MINT_FACADE = "mint_facade"
+const SUN_FACADE = "sun_facade"
+const HOUSE_BOARD_CM = 23
+const SIDING_ROWS = 14 # Complete courses per siding texture.
+var mint_board_height_cm := HOUSE_BOARD_CM # Visible height, set before building the map.
+
 func material(code):
 	if materials.has(code): return materials[code]
+	if code in [MINT_FACADE,SUN_FACADE]:
+		var siding = material(MINT if code == MINT_FACADE else YELLOW)
+		var course_cm: int = mint_board_height_cm if code == MINT_FACADE else HOUSE_BOARD_CM
+		if course_cm <= 0:
+			return siding
+		var facade = siding.duplicate()
+		var height_m := SIDING_ROWS * course_cm / 100.0
+		if siding.shader == town_surfaces.SURFACE:
+			facade.set_shader_parameter("vertical_scale", siding.get_shader_parameter("repeat_m") / height_m)
+		else:
+			facade.set_shader_parameter("course_m", course_cm / 100.0)
+		materials[code] = facade
+		return facade
+	if code == "435663":
+		var panel = town_surfaces.surface("steel", Color(code))
+		if panel == null: return super.material(code)
+		materials[code] = panel
+		return panel
 	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","e2c28e","efe5cd","407574","374457","c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: return super.material(code)
 	var m=ShaderMaterial.new()
 	m.shader=preload("res://siding.gdshader")
@@ -111,6 +139,10 @@ func material(code):
 	elif code==HEDGE: kind=5
 	elif code in [MINT,YELLOW,RED,"c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: kind=6
 	m.set_shader_parameter("kind",kind)
+	var finishes = {0:"plaster", 1:"brick", 2:"roof", 3:"timber", 6:"siding", 7:"oak"}
+	if finishes.has(kind):
+		var surface = town_surfaces.surface(finishes[kind], Color(code))
+		if surface != null: m = surface
 	materials[code]=m
 	return m
 
@@ -147,9 +179,22 @@ func build(value):
 	for col in solid_body.get_children():
 		if col.has_meta("upper_furniture"): lanes.paint(col.transform,col.shape.size,false)
 	repath(START)
+	town_fx = preload("res://town_atmosphere.gd").new()
+	town_fx.install(self)
+	town_fx.configure(town_detail, current_tod)
+
+func set_detail(high):
+	town_detail = high and not town_surfaces.compact
+	super.set_detail(high)
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		environment.ssil_enabled = town_detail
+		environment.ssil_radius = 2.2
+		environment.ssil_intensity = .72
+		environment.ssr_enabled = town_detail
+	if town_fx: town_fx.configure(town_detail, current_tod)
 
 func sunlight():
-	use_ssr=false
+	use_ssr=true
 	use_vol_fog=false
 	var sky=ShaderMaterial.new()
 	sky.shader=preload("res://fallout.gdshader")
@@ -158,68 +203,10 @@ func sunlight():
 	default_sky_mat=sky
 	apply_time_of_day(0)
 
-func apply_time_of_day(mode:int):
-	if environment==null or environment.sky==null: return
-	var sky=environment.sky.sky_material as ShaderMaterial
-	var sun:DirectionalLight3D=null
-	for n in get_children():
-		if n is DirectionalLight3D: sun=n; break
-	var effective=0 if mode in [0,1] else (1 if mode==2 else 2)
-	current_tod=effective
-	if sky: sky.set_shader_parameter("tod",effective)
-	if mesa_mat: mesa_mat.set_shader_parameter("tod",effective)
-	if effective==1:
-		# Mojave Golden Sunset (Abend)
-		if sky: sky.set_shader_parameter("sun_dir",Vector3(-.82,.22,-.52))
-		environment.ambient_light_color=Color("b87b68")
-		environment.ambient_light_energy=.42
-		environment.fog_density=.0040
-		environment.fog_light_color=Color("b37359")
-		environment.fog_sky_affect=.08
-		environment.glow_intensity=.48
-		environment.tonemap_exposure=.85
-		if sun:
-			sun.basis=Basis.looking_at(Vector3(.82,-.22,.52).normalized(),U)
-			sun.light_energy=1.45
-			sun.light_color=Color("ff9a52")
-			sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun.directional_shadow_split_1=.26
-			sun.directional_shadow_max_distance=76.
-	elif effective==2:
-		# Starlit Moonlit Mojave Night (Nacht) — streetlamps, marquee & house lights pop dramatically!
-		if sky: sky.set_shader_parameter("sun_dir",Vector3(-.48,.55,-.68))
-		environment.ambient_light_color=Color("355078")
-		environment.ambient_light_energy=.28
-		environment.fog_density=.0048
-		environment.fog_light_color=Color("18263b")
-		environment.fog_sky_affect=.10
-		environment.glow_intensity=.62
-		environment.tonemap_exposure=.94
-		if sun:
-			sun.basis=Basis.looking_at(Vector3(.48,-.55,.68).normalized(),U)
-			sun.light_energy=.58
-			sun.light_color=Color("8ab8ff")
-			sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun.directional_shadow_split_1=.26
-			sun.directional_shadow_max_distance=72.
-	else:
-		# Bright Sunny Nevada Afternoon (Standard / Tag)
-		if sky: sky.set_shader_parameter("sun_dir",Vector3(-.56,.63,-.65))
-		environment.ambient_light_color=Color("ccd9e9")
-		environment.ambient_light_energy=.54
-		environment.fog_density=.0035
-		environment.fog_light_color=Color("c7b097")
-		environment.fog_sky_affect=.055
-		environment.glow_intensity=.38
-		environment.tonemap_exposure=.786
-		environment.volumetric_fog_density=.0018
-		if sun:
-			sun.basis=Basis.looking_at(Vector3(.56,-.63,.65).normalized(),U)
-			sun.light_energy=1.72
-			sun.light_color=Color("ffdfb8")
-			sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun.directional_shadow_split_1=.26
-			sun.directional_shadow_max_distance=72.
+var daylight = preload("res://town_daylight.gd").new()
+
+func apply_time_of_day(mode: int):
+	if environment and environment.sky: daylight.select(self,mode)
 
 func mark(p,size,b,col):
 	var poly=PackedVector2Array()
@@ -277,6 +264,8 @@ func terrain():
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://suburb.gdshader")
 	mat.set_shader_parameter("grain",paint)
+	mat.set_shader_parameter("has_road", town_surfaces.bind_maps(mat, "asphalt", "road_"))
+	mat.set_shader_parameter("has_desert", town_surfaces.bind_maps(mat, "desert", "soil_"))
 	plane.mesh.material=mat
 	add_child(plane)
 	var col=CollisionShape3D.new()
@@ -391,124 +380,72 @@ func rail(s,x1,x2,v,h1,h2):
 	var ground_mid=at(s,(x1+x2)*.5,v)
 	pending_rails.append([Transform3D(frame(s),ground_mid),Vector3(absf(dx)+.08,1.2,.16)])
 
-func window(s,x,y,v,w,h,facing,open=false):
-	# Tall picture windows set in cream aluminium frames with projecting sill & drip cap.
-	var dx=.17*facing
-	if not open: part(s,x+dx,y,v,.08,h,w,PANE)
-	for k in [-1,1]:
-		part(s,x+dx*1.35,y+h*.5*k,v,.25,.115,w+.28,CREAM)
-		part(s,x+dx*1.3,y,v+w*.5*k,.17,h,.116,CREAM)
-	part(s,x+dx*1.85,y-h*.5-.065,v,.34,.085,w+.42,CREAM)
-	part(s,x+dx*1.65,y+h*.5+.085,v,.29,.075,w+.38,CREAM)
-	if not open:
-		for j in [-1,1]:
-			part(s,x+dx*1.36,y,v+w*.222*j,.061,h,.075,CREAM)
-		part(s,x+dx*1.32,y+.21,v,.076,.058,w,CREAM)
-		for j in range(5):
-			part(s,x+dx*1.29,y+h*.41-j*.102,v,.046,.048,w-.08,"afb198")
+# Keep the original colliders and nav markers. Only fit the visible box to
+# its neighbours. Bounds are along the wall and measured from ground level.
+func house_panel(s,x,y,z,w,h,d,code,left,right,bottom,top):
+	part(s,x,y,z,w,h,d,code,true)
+	var centre = (left+right)*.5
+	var mid = (bottom+top)*.5
+	var end_wall = x==18. or x==38.
+	var size = Vector3(.32,top-bottom,right-left) if end_wall else Vector3(right-left,top-bottom,.299)
+	var pos = at(s,x,centre,mid) if end_wall else at(s,centre,z,mid)
+	batches[code][-1] = Transform3D(frame(s)*Basis.from_scale(size),pos)
 
 func home(s):
 	var b=frame(s)
-	var wall=MINT if s<0 else YELLOW
+	var paint_code=MINT if s<0 else YELLOW
+	var wall=MINT_FACADE if s<0 else SUN_FACADE
 	# Front porch, rear kitchen door and the ribbon of windows on the upper floor.
 	for x in [18.,38.]:
 		var f=-1 if x==18 else 1
-		part(s,x,1.58,-1.23,.32,3.16,1.54,BRICK,true)
-		part(s,x,1.58,3.76,.32,3.16,2.52,STUCCO,true)
-		part(s,x,3.11,1.,.32,.62,3.13,wall,true)
+		house_panel(s,x,1.58,-1.23,.32,3.16,1.54,BRICK,-2.1495,-.46,0.,3.16)
+		house_panel(s,x,1.58,3.76,.32,3.16,2.52,STUCCO,2.5,5.,0.,3.16)
+		house_panel(s,x,3.11,1.,.32,.62,3.13,wall,-.46,2.5,2.8,3.16)
 		solid_body.get_child(-1).set_meta("nav_skip",true)
-		for k in [-1,1]: part(s,x,1.4,1.+1.47*k,.39,2.8,.098,CREAM)
-		part(s,x,5.04,1.5,.32,3.88,7.,wall,true)
+		house_panel(s,x,5.04,1.5,.32,3.88,7.,wall,-2.1495,5.,3.16,6.9)
 		solid_body.get_child(-1).set_meta("nav_skip",true)
 		if f<0:
-			part(s,x,1.71,8.5,.32,3.42,7.,wall,true)
+			house_panel(s,x,1.71,8.5,.32,3.42,7.,wall,5.,12.1495,0.,3.42)
 			# Sill 44 cm above the floor, with clearance for a full jump.
-			part(s,x,3.65,8.5,.34,.48,7.,wall,true)
+			house_panel(s,x,3.65,8.5,.34,.48,7.,wall,5.,12.1495,3.42,3.89)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
-			part(s,x,6.69,8.5,.34,.66,7.,wall,true)
+			house_panel(s,x,6.69,8.5,.34,.66,7.,wall,5.,12.1495,6.36,6.9)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
 			for k in [-1,1]:
-				part(s,x,5.125,8.5+2.89*k,.34,2.47,1.25,wall,true)
+				house_panel(s,x,5.125,8.5+2.89*k,.34,2.47,1.25,wall,5. if k<0 else 10.765,6.235 if k<0 else 12.1495,3.89,6.36)
 				solid_body.get_child(-1).set_meta("nav_skip",true)
-			window(s,x,5.125,8.5,4.55,2.47,f,true)
-			window(s,x,1.71,8.5,4.,1.62,f)
 		else:
 			# Keep z∈[8,12] clear of wall nav blockers so the rear stairs stay open.
-			part(s,x,1.71,6.5,.32,3.42,3.,wall,true)
-			part(s,x,4.94,6.5,.32,4.12,3.,wall,true)
+			house_panel(s,x,1.71,6.5,.32,3.42,3.,wall,5.,8.,0.,3.42)
+			house_panel(s,x,4.94,6.5,.32,4.12,3.,wall,5.,8.,3.42,6.9)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
-			part(s,x,6.55,10,.32,.94,4.,wall,true)
+			house_panel(s,x,6.55,10,.32,.94,4.,wall,8.,12.1495,6.08,6.9)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
-		window(s,x,5.16,1.55,4.64,1.69,f)
-		part(s,x+f*.42,3.32,5,1.27,.18,14.4,CREAM)
-		part(s,x+f*1.01,3.23,5,.12,.19,14.42,WOOD)
-		for v in [-1.94,12.]:
-			part(s,x,3.46,v,.46,6.92,.298,CREAM)
 		for v in [-.94,3.26]:
 			part(s,x+f*2.35,1.55,v,.17,3.1,.17,CREAM,true)
-			part(s,x+f*2.35,.27,v,.34,.54,.34,BRICK)
-			# Decorative mid-century wrought-iron porch filigree column (non-blocking, inward of post).
-			var fv=v+(.28 if v<1. else -.28)
-			pipe(at(s,x+f*2.35,fv,.54),at(s,x+f*2.35,fv,3.04),.018,INK)
-			for ji in 5:
-				var fy=.76+ji*.46
-				pipe(at(s,x+f*2.35,v,fy-.18),at(s,x+f*2.35,fv,fy+.18),.013,INK)
-				pipe(at(s,x+f*2.35,fv,fy-.18),at(s,x+f*2.35,v,fy+.18),.013,INK)
-		part(s,x+f*1.6,3.12,1.16,3.01,.156,4.99,CREAM)
-		part(s,x+f*3.06,3.06,1.16,.16,.21,5.,wall)
-		part(s,x+f*1.42,.017,1.16,3.,.03,4.95,STUCCO)
-		part(s,x+f*.24,2.22,2.984,.21,.43,.21,"!ffbd6e")
-		light(at(s,x+f*1.1,2.98,2.18),"ffb66c",.97,3.3)
+			# Leave the post collider intact. Seat the visible shaft on its plinth.
+			batches[CREAM][-1]=Transform3D(b*Basis.from_scale(Vector3(.17,2.26,.17)),at(s,x+f*2.35,v,1.77))
+			part(s,x+f*2.35,.286,v,.34,.508,.34,BRICK)
+		# The canopy, pilasters and entrance assembly are detailed in nevada_details.
+		part(s,x+f*1.65,.017,1.16,2.98,.03,4.95,STUCCO)
+		light(at(s,x+f*.79,1.02-f*1.964,2.22),"ffb66c",.82,3.1)
 	for z in [-2.,12.]:
 		if z<0:
 			# Split the shared house/garage wall cleanly around the 2.30m connecting door at x=29.0!
-			part(s,22.925,3.45,z,9.85,6.9,.299,wall,true)
-			part(s,34.075,3.45,z,7.85,6.9,.299,wall,true)
-			part(s,29.0,4.81,z,2.34,4.18,.299,wall,true)
+			house_panel(s,22.925,3.45,z,9.85,6.9,.299,wall,18.16,27.85,0.,6.9)
+			house_panel(s,34.075,3.45,z,7.85,6.9,.299,wall,30.15,37.84,0.,6.9)
+			house_panel(s,29.0,4.81,z,2.34,4.18,.299,wall,27.85,30.15,2.72,6.9)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
 			for k in [-1,1]:
 				part(s,29.0+k*1.12,1.37,z,.12,2.74,.37,CREAM)
 			part(s,29.0,2.75,z,2.36,.14,.38,CREAM)
 		else:
 			# Split the outside wall at each accessible upstairs window.
-			part(s,28.,1.945,z,20.,3.89,.299,wall,true)
-			part(s,28.,6.63,z,20.,.54,.299,wall,true)
+			house_panel(s,28.,1.945,z,20.,3.89,.299,wall,18.16,37.84,0.,3.89)
+			house_panel(s,28.,6.63,z,20.,.54,.299,wall,18.16,37.84,6.36,6.9)
 			for post in [[19.125,2.25],[25.,2.5],[31.,2.5],[36.875,2.25]]:
-				part(s,post[0],5.125,z,post[1],2.47,.299,wall,true)
-		part(s,28.,3.39,z,20.36,.22,.441,CREAM)
-		for xx in [22.,28.,34.]:
-			for h in [1.73,5.25]:
-				if z<0 and h<2: continue
-				if z>0 and h>2:
-					for k in [-1,1]:
-						part(s,xx,5.125+k*1.235,z,3.74,.11,.46,CREAM)
-						part(s,xx+1.75*k,5.125,z,.12,2.47,.42,CREAM)
-					continue
-				var side=signf(z)
-				part(s,xx,h,z+side*.16,3.5,1.53,.1,PANE)
-				for k in [-1,1]:
-					part(s,xx,h+k*.772,z+side*.23,3.65,.095,.15,CREAM)
-					part(s,xx+1.79*k,h,z+side*.23,.108,1.58,.15,CREAM)
-				part(s,xx,h-.835,z+side*.30,3.82,.08,.24,CREAM)
-				part(s,xx,h+.845,z+side*.27,3.78,.07,.20,CREAM)
-				part(s,xx,h,z+side*.212,.061,1.53,.062,CREAM)
-				part(s,xx,h+.135,z+side*.212,3.5,.053,.062,CREAM)
-	# A shallow pitched roof with bargeboards, gutters, downspouts, chimney flues & aerial.
-	for k in [-1,1]:
-		var pitch=Basis(X,k*.189)
-		part(s,28,7.61,5+k*3.94,21.64,.211,8.17,ROOF,false,pitch)
-		part(s,28,6.84,5+k*7.9,21.78,.27,.189,CREAM)
-		part(s,28,6.72,5+k*8.02,21.82,.16,.20,CREAM)
-		for f in [-1,1]:
-			part(s,28+f*10.83,7.56,5+k*3.91,.158,.428,8.24,CREAM,false,pitch)
-			for j in 7:
-				var hh=j*.19
-				part(s,28+f*10,6.97+hh,5,.31,.215,14.-hh*10.,wall)
-	for cx in [18.08,37.92]:
-		for cz in [-2.14,12.14]:
-			pipe(at(s,cx,cz,6.72),at(s,cx,cz,.22),.055,CREAM)
-			pipe(at(s,cx,cz,.24),at(s,cx+(-0.35 if cx<28. else 0.35),cz,.12),.05,CREAM)
-	part(s,28,8.38,5,21.8,.19,.29,INK)
+				house_panel(s,post[0],5.125,z,post[1],2.47,.299,wall,maxf(18.16,post[0]-post[1]*.5),minf(37.84,post[0]+post[1]*.5),3.89,6.36)
+	HouseExterior.new(s).install(self,wall)
 	part(s,33.5,7.68,1.66,1.54,3.12,1.15,BRICK)
 	part(s,33.5,9.08,1.66,1.72,.18,1.32,BRICK)
 	part(s,33.5,9.25,1.66,1.8,.22,1.39,CREAM)
@@ -550,6 +487,7 @@ func home(s):
 	for x in [23.,31.]:
 		light(at(s,x,10.,5.65),"ffe6c4",.56,8.0)
 	light(at(s,28.,6.5,5.40),"ffcc91",.56,6.4)
+	wall=paint_code
 	lounge(s,wall)
 	# Single car garage with front roller shutter AND rear backyard service door at z=-9.7!
 	var id=4 if s<0 else 13
@@ -620,16 +558,11 @@ func lounge(s,wall):
 func accents(s):
 	var b=frame(s)
 	var f=-b.x
-	var color="197870" if s<0 else "ae542a"
-	# Louvred shutters, timber skirt and a contrasting planter beside the entry.
-	for z in [-1.23,4.27,5.69,11.31]:
-		part(s,17.737,5.24,z,.163,2.06,.646,color)
-		for i in 12: part(s,17.634,4.334+i*.161,z,.063,.071,.584,WOOD)
+	# Planters flanking the entry and the ground floor window.
 	for v in [3.81,10.48]:
 		part(s,17.451,.282,v,.837,.564,1.74,BRICK,true)
 		part(s,17.451,.574,v,.917,.081,1.82,CREAM)
-	part(s,17.79,1.86,-1.23,.192,.939,1.046,INK)
-	signboard(at(s,17.673,-1.23,1.9),f,"61" if s<0 else "62",.75)
+	signboard(at(s,17.766,-1.23,1.86),f,"61" if s<0 else "62",.61)
 	# Small details on the street side. Keep the centre of each drive clear.
 	var post=at(s,13.,-2.62)
 	block(post+U*.581,Vector3(.116,1.162,.116),CREAM,b,true)
@@ -1602,7 +1535,7 @@ func surroundings():
 	var m_mat=ShaderMaterial.new()
 	m_mat.shader=preload("res://mesa.gdshader")
 	m_mat.set_shader_parameter("strata",paint)
-	m_mat.set_shader_parameter("tod",current_tod)
+	m_mat.set_shader_parameter("sun_dir",Vector3(-.56,.63,-.65).normalized())
 	mesa_mat=m_mat
 	ridge.material_override=m_mat
 	ridge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

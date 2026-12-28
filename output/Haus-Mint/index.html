@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haus Mint · Fassadenvergleich</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(14px,3vw,44px);max-width:1620px;background:#111917;color:#f5f1e7;font:16px/1.45 system-ui,sans-serif}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+small{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#92d8c6;font-weight:650}
+h1{font-size:clamp(26px,3vw,46px);margin:0;letter-spacing:-.04em}
+p,footer{color:#b4c6bf;font-size:14px}
+nav{margin:18px 0;justify-content:flex-start;gap:6px}
+button,a{color:inherit;font:inherit}
+button{cursor:pointer;background:#1a2825;border:1px solid #3c514b;border-radius:6px;padding:8px 14px}
+button:hover,a:hover{color:white;border-color:#94d4c3}
+button[aria-pressed=true]{color:#10221c;background:#99dfcb;border-color:#99dfcb}
+button:focus-visible,a:focus-visible{outline:3px solid #ffe3af}
+main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,1vw,18px)}
+figure{margin:0}
+figcaption{padding:10px 0;font-weight:600;letter-spacing:.02em}
+figcaption b{color:#99dfcb;margin-right:8px}
+img{display:block;width:100%;height:auto;border-radius:4px}
+.detail{display:block;position:relative;overflow:hidden;margin-top:12px;aspect-ratio:320/365;border-radius:4px}
+.detail img{position:absolute;width:300%;left:-181%;top:-36%;border-radius:0}
+.single{display:block;max-width:960px;margin:auto}
+.single .detail,.single figcaption{display:none}
+footer{margin-top:20px;padding-top:12px;border-top:1px solid #344640}
+@media(max-width:650px){body{padding:10px}button{padding:7px;font-size:13px}figcaption{font-size:14px}p{margin:0}figcaption b{margin-right:4px}}
+</style>
+<header>
+ <div><small>Nachtschicht · Nuketown</small><h1>Haus Mint</h1></div>
+ <p>Fassadenbretter · sichtbare Höhe je Reihe<br>Mittag · Hoch · Forward+ · 960 × 540</p>
+</header>
+<nav aria-label="Ansicht">
+ <button aria-pressed="true">Vergleich</button>
+ <button aria-pressed="false">A · 18 cm</button>
+ <button aria-pressed="false">B · 23 cm</button>
+ <button aria-pressed="false">C · 28 cm</button>
+</nav>
+<main>
+ <figure><figcaption><b>A</b>18 cm</figcaption><a href="Mint-A-18cm.png"><img src="Mint-A-18cm.png" width="960" height="540" alt="Haus Mint mit 18 cm hohen Brettern"></a></figure>
+ <figure><figcaption><b>B</b>23 cm</figcaption><a href="Mint-B-23cm.png"><img src="Mint-B-23cm.png" width="960" height="540" alt="Haus Mint mit 23 cm hohen Brettern"></a></figure>
+ <figure><figcaption><b>C</b>28 cm</figcaption><a href="Mint-C-28cm.png"><img src="Mint-C-28cm.png" width="960" height="540" alt="Haus Mint mit 28 cm hohen Brettern"></a></figure>
+</main>
+<footer><span id="hint">Unten siehst du jeweils denselben Ausschnitt am rechten Fenster.</span><span>← → wechseln · 0 Vergleich · Bild anklicken für das Original</span></footer>
+<script>
+const buttons = [...document.querySelectorAll('button')]
+const photos = [...document.querySelectorAll('figure')]
+let active = 0
+photos.forEach(figure => {
+  const detail = document.createElement('div')
+  detail.className = 'detail'
+  detail.setAttribute('aria-hidden','true')
+  detail.append(figure.querySelector('img').cloneNode())
+  figure.append(detail)
+})
+function show(index) {
+  active = index
+  document.querySelector('main').classList.toggle('single',index !== 0)
+  buttons.forEach((button,i) => button.setAttribute('aria-pressed',String(i === index)))
+  photos.forEach((figure,i) => figure.hidden = index !== 0 && i+1 !== index)
+  document.querySelector('#hint').textContent = index ? buttons[index].textContent : 'Unten siehst du jeweils denselben Ausschnitt am rechten Fenster.'
+}
+buttons.forEach((button,i) => button.addEventListener('click',() => show(i)))
+document.addEventListener('keydown',event => {
+  if(event.ctrlKey || event.altKey || event.metaKey) return
+  if(event.key === 'ArrowRight') show(active % 3 + 1)
+  if(event.key === 'ArrowLeft') show(active <= 1 ? 3 : active-1)
+  if(/^[0-3]$/.test(event.key)) show(Number(event.key))
+})
+</script>
+</html>

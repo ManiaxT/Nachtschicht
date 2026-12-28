@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haus Mint und Haus Sonne · Außenansichten</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1990px;padding:clamp(14px,3vw,54px);font:16px/1.5 system-ui,sans-serif;color:#f8f2e7;background:#111917}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small,figcaption{color:#99dfcb;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:650}
+h1{font-size:clamp(26px,4vw,48px);letter-spacing:-.04em;margin:0}
+p{color:#b4c6bf;margin:.35rem 0}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:#99dfcb}
+nav{justify-content:flex-start;padding:12px 0;gap:6px;position:sticky;top:0;background:#111917}
+nav a{font-size:14px;text-decoration:none;padding:6px 12px;border:1px solid #416158;border-radius:5px}
+section{scroll-margin-top:74px;padding:14px 0 22px;border-top:1px solid #344640}
+h2{font-size:21px;margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure{margin:0}
+figcaption{padding:10px 0}
+img{display:block;width:100%;height:auto;border-radius:5px}
+@media(max-width:780px){.pair{grid-template-columns:1fr}nav{position:static}section{scroll-margin-top:4px}}
+
+.controls {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:15px 0 0}
+input{accent-color:#98dfca}
+label{cursor:pointer;display:inline-block;padding:7px 14px;border:1px solid #416158;border-radius:5px}
+input:checked+label{background:#99dfcb;color:#10221c}
+body:has(#high:checked) .low,body:has(#low:checked) .high{display:none}
+.low figcaption{color:#e2c38b}
+figcaption.sonne{color:#ffc976}
+footer{padding:10px 0;color:#b4c6bf}
+</style>
+<header><div><small>Nachtschicht · Nuketown</small><h1>Haus Mint &amp; Haus Sonne</h1></div>
+<p>23 cm Bretthöhe · Godot 4.5 · Mittag<br>Gleiche Kameraposition am jeweiligen Haus · 960 × 540</p></header>
+<div class="controls" role="group" aria-label="Grafikprofil">
+<input type="radio" name="profile" id="high" checked><label for="high">Hoch</label>
+<input type="radio" name="profile" id="low"><label for="low">Niedrig</label>
+<input type="radio" name="profile" id="all"><label for="all">Beide Profile</label>
+</div>
+<nav><a href="#Strasse">Straße</a><a href="#Eingang">Eingänge</a><a href="#Veranda">Veranden</a><a href="#Innen">Türen von innen</a><a href="#Garten">Gartenseite</a><a href="#Ecke">Hausecken</a><a href="#Dach">Dachkanten</a></nav>
+<section id="Strasse"><h2>Straße</h2><p>Hausnummern 61 und 62. Die Farbakzente wiederholen sich an Fensterläden, Markisen und Veranden.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Strasse.png"><img width="960" height="540" loading="lazy" src="Mint-Strasse.png" alt="Straße · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Strasse.png"><img width="960" height="540" loading="lazy" src="Sonne-Strasse.png" alt="Straße · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Strasse.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Strasse.png" alt="Straße · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Strasse.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Strasse.png" alt="Straße · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Eingang"><h2>Eingänge</h2><p>Emailliertes Nummernschild, gerahmtes Oberlicht, Klingel, Wandleuchte und Metallschwelle.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Eingang.png"><img width="960" height="540" loading="lazy" src="Mint-Eingang.png" alt="Eingänge · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Eingang.png"><img width="960" height="540" loading="lazy" src="Sonne-Eingang.png" alt="Eingänge · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Eingang.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Eingang.png" alt="Eingänge · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Eingang.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Eingang.png" alt="Eingänge · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Veranda"><h2>Veranden</h2><p>Gemauerte Pfeilerfüße mit Abdeckplatten, Metallornamenten und einem gesäumten Vordach.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Veranda.png"><img width="960" height="540" loading="lazy" src="Mint-Veranda.png" alt="Veranden · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Veranda.png"><img width="960" height="540" loading="lazy" src="Sonne-Veranda.png" alt="Veranden · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Veranda.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Veranda.png" alt="Veranden · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Veranda.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Veranda.png" alt="Veranden · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Innen"><h2>Türen von innen</h2><p>Die Türflügel liegen an der Innenwand. Der Durchgang bleibt frei.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Innen.png"><img width="960" height="540" loading="lazy" src="Mint-Innen.png" alt="Türen von innen · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Innen.png"><img width="960" height="540" loading="lazy" src="Sonne-Innen.png" alt="Türen von innen · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Innen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Innen.png" alt="Türen von innen · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Innen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Innen.png" alt="Türen von innen · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Garten"><h2>Gartenseite</h2><p>Der rückwärtige Eingang führt in die Küche. Die Leuchte sitzt auf der Ziegelseite.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Garten.png"><img width="960" height="540" loading="lazy" src="Mint-Garten.png" alt="Gartenseite · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Garten.png"><img width="960" height="540" loading="lazy" src="Sonne-Garten.png" alt="Gartenseite · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Garten.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Garten.png" alt="Gartenseite · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Garten.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Garten.png" alt="Gartenseite · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Ecke"><h2>Hausecken</h2><p>Eckbretter, Sockel, Regenrohr und die Anschlüsse der Fensterbänke.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Ecke.png"><img width="960" height="540" loading="lazy" src="Mint-Ecke.png" alt="Hausecken · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Ecke.png"><img width="960" height="540" loading="lazy" src="Sonne-Ecke.png" alt="Hausecken · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Ecke.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Ecke.png" alt="Hausecken · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Ecke.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Ecke.png" alt="Hausecken · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<section id="Dach"><h2>Dachkanten</h2><p>Geschlossene Giebel und Dachuntersichten mit farbiger Leiste unter dem Ortgang.</p>
+<div class="pair high">
+<figure><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Dach.png"><img width="960" height="540" loading="lazy" src="Mint-Dach.png" alt="Dachkanten · Haus Mint · Hoch"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Dach.png"><img width="960" height="540" loading="lazy" src="Sonne-Dach.png" alt="Dachkanten · Haus Sonne · Hoch"></a></figure>
+</div>
+<div class="pair low">
+<figure><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Dach.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Dach.png" alt="Dachkanten · Haus Mint · Niedrig"></a></figure>
+<figure><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Dach.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Dach.png" alt="Dachkanten · Haus Sonne · Niedrig"></a></figure>
+</div>
+</section>
+<footer>Alle Aufnahmen sind unveränderte PNGs. Ein Klick öffnet das Original. · <a href="../Haus-Mint/Umbau/index.html">Frühere Ansicht von Haus Mint</a></footer>
+</html>

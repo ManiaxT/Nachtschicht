@@ -29,12 +29,19 @@ class Sample:
 		print("PASS controls, 24 wave plans, boss health and network packet budget")
 		coop.me=1
 		coop.host=true
-		coop.options=[1,1,1]
+		coop.options=[1,1,3]
+		coop.update_option(2)
+		if coop.options[2]!=4: return fail("dynamic lobby option")
+		coop.update_option(0)
+		if coop.options[2]!=0: return fail("non-town default")
+		coop.options=[1,1,4]
 		for i in 4: coop.add_member(i+1,coop.DEFAULT_NAMES[i],Vector3i.ZERO)
 		coop.load_world()
 		coop.begin_wave()
+		world_step(0.)
+		if not yard.daylight.dynamic or yard.daylight.wave != 1: return fail("dynamic game clock")
 		if not check_shock(): return fail("protocol or Funkenschlag")
-		print("PASS protocol 10, perk ownership, spent rounds, cooldown, repeated actions")
+		print("PASS protocol 11, perk ownership, spent rounds, cooldown, repeated actions")
 		for i in 4:
 			var p=coop.actors[i+1]
 			p.kills=[23,19,17,8][i]
@@ -64,7 +71,7 @@ class Sample:
 	func check_shock():
 		var p=coop.actors[2]
 		var current=coop.last_loadout.duplicate(true)
-		if coop.VERSION!=10 or current.size()!=11: return false
+		if coop.VERSION!=11 or current.size()!=11: return false
 		var old_groups=current.duplicate(true)
 		old_groups[9].resize(18)
 		coop.set_gear(2,old_groups)

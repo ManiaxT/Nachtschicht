@@ -2,6 +2,11 @@ extends RefCounted
 
 # Build one cached furnishing mesh in each house's local coordinate system.
 const H=preload("res://workshop.gd")
+const Plants=preload("res://house_plants.gd")
+const CRT=preload("res://house_crt.gd")
+const TV=Vector3(21.59,0,-1.15)
+const SCREEN_CENTRE=TV+Vector3(-.245,.849,.598)
+const FLOOR=.039
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -20,6 +25,7 @@ var mint
 var accent
 var contrast
 static var art_mats={}
+static var compact_finish: ShaderMaterial
 
 static func _art_mat(id:String) -> StandardMaterial3D:
 	if art_mats.has(id): return art_mats[id]
@@ -181,6 +187,12 @@ func install(y,s):
 		decor()
 		trim()
 	var node=m.attach(y,key)
+	if RenderingServer.get_current_rendering_method()=="gl_compatibility":
+		if not compact_finish:
+			compact_finish=ShaderMaterial.new()
+			compact_finish.shader=preload("res://house_finish_gl.gdshader")
+			compact_finish.set_shader_parameter("wear",H.pattern)
+		node.material_override=compact_finish
 	node.basis=y.frame(s)
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end=54.0
@@ -204,204 +216,267 @@ func install(y,s):
 	y.light(y.at(s,19.95,4.18,1.71),"ffb256",.75,2.6)
 	y.signboard(y.at(s,36.803,-.451,2.14),node.basis.z,"Glacier",.492,IVORY,"script")
 	y.signboard(y.at(s,37.217,-.427,1.297),node.basis.z,"TEST  06",.238,INK,"mono")
-	y.signboard(y.at(s,21.345,-.509,.841),node.basis.z,"PLEASE STAND BY" if mint else "NO SIGNAL",1.01,"ffe6be","mono")
+	CRT.install(node,SCREEN_CENTRE,mint)
+
+func leg(top,splay):
+	# A horizontal cut at both ends keeps the ferrules flat on the floor.
+	var bottom=Vector3(top.x+splay,FLOOR,top.z)
+	var joint=bottom.lerp(top,.31)
+	var a=m.circle(bottom,V,.033,10)
+	var b=m.circle(joint,V,.04,10)
+	var c=m.circle(top,V,.054,10)
+	m.ink(WOOD,H.WOOD)
+	m.bridge(c,b)
+	m.ink(GOLD,H.BRASS)
+	m.bridge(b,a)
+	a.reverse()
+	m.face(a,-U)
 
 func seating():
 	var p=Vector3(23.,0,4.09)
-	var cloth="358e83" if mint else "ce6038"
+	var cloth="48877c" if mint else "b86043"
 	m.box(p+U*.315,Vector3(4.21,.226,1.195),WOOD,H.WOOD,.06,I,.029)
-	m.box(p+U*.881+Z*.455,Vector3(4.19,1.095,.252),accent,H.CLOTH,.115,I,.061)
+	m.box(p+U*.342-Z*.601,Vector3(4.09,.014,.007),"be895a",H.WOOD)
+	m.box(p+U*.924+Z*.539,Vector3(4.19,.992,.136),accent,H.CLOTH,.066,I,.038)
 	for k in [-1,1]:
 		for t in [-1,1]:
-			var foot=p+X*k*1.854+Z*t*.46
-			m.rod(foot+U*.25,foot+X*k*.084,.054,WOOD,H.WOOD)
-			m.rod(foot+X*k*.05+U*.09,foot+X*k*.084,.056,GOLD,H.BRASS)
-		m.box(p+X*k*1.969+U*.709,Vector3(.32,.68,1.232),accent,H.CLOTH,.14,I,.089)
-		m.box(p+X*k*1.969+U*1.03,Vector3(.33,.077,1.24),WOOD,H.WOOD,.038,I,.016)
+			leg(p+X*k*1.854+Z*t*.46+U*.202,k*.068)
+		var arm=p+X*k*1.966-Z*.065
+		m.box(arm+U*.723,Vector3(.314,.59,1.07),accent,H.CLOTH,.098,I,.063)
+		m.box(arm+U*1.054,Vector3(.325,.072,1.07),WOOD,H.WOOD,.033,I,.016)
+	var recline=Basis(X,.117)
 	for i in [-1,0,1]:
 		var a=p+X*1.19*i
-		m.box(a+U*.555-Z*.153,Vector3(1.183,.305,.919),cloth,H.CLOTH,.113,I,.061)
-		m.box(a+U*.69-Z*.57,Vector3(1.08,.026,.028),IVORY,H.CLOTH,.009)
-		m.box(a+U*.43-Z*.57,Vector3(1.08,.024,.024),IVORY,H.CLOTH,.008)
-		m.box(a+U*1.112+Z*.248,Vector3(1.179,.855,.352),cloth,H.CLOTH,.129,Basis(X,.117),.081)
-		for k in [-1,1]:
-			m.cyl(a+X*.266*k+U*1.119+Z*.062,.031,.034,accent,H.CLOTH)
+		m.box(a+U*.562-Z*.131,Vector3(1.17,.268,.929),cloth,H.CLOTH,.10,I,.05)
+		for y in [.495,.625]:
+			m.rod(a+U*y-Z*.599-X*.499,a+U*y-Z*.599+X*.499,.006,accent,H.CLOTH,6)
+		var back=a+U*(.696+.39*recline.y.y-.0805*recline.z.y)+Z*.263
+		m.box(back,Vector3(1.17,.78,.285),cloth,H.CLOTH,.125,recline,.062)
+		for x in [-.315,0.,.315]:
+			for y in [-.139,.139]:
+				m.cyl(back+recline*Vector3(x,y,-.149),.021,.013,accent,H.CLOTH,recline,10,.003)
 	for k in [-1,1]:
-		var b=Basis(Z,-k*.23)*Basis(X,.28)
-		var a=p+X*1.413*k+U*1.037-Z*.136
-		m.box(a,Vector3(.668,.633,.25),contrast if k<0 else IVORY,H.CLOTH,.157,b,.099)
-		m.box(a-b.z*.133,Vector3(.238,.238,.027),accent,H.CLOTH,.028,b*Basis(Z,.785))
-	# Floor lamp with a tapered shade, brass ferrules & mid-century round walnut side table.
-	var base=Vector3(19.95,0,4.18)
-	m.cyl(base+U*.074,.321,.083,DARK,H.WOOD,V)
-	m.rod(base,base+U*1.77,.035,GOLD,H.BRASS)
-	m.turned(base,V,[[2.08,.24],[1.582,.396]],"ffc36a",H.LIGHT)
-	for a in [1.587,2.079]: m.cyl(base+U*a,.405 if a<2 else .25,.033,GOLD,H.BRASS,V)
-	# Round walnut side table tucked neatly around lamp post inside existing collider.
-	m.cyl(base+U*.61,.34,.044,WOOD,H.WOOD,V,24,.012)
-	m.ring(base+U*.61,.342,.325,.030,GOLD,H.BRASS,V,24)
-	for j in 3:
-		var ang=j*TAU/3.+.45
-		var top=base+U*.59+Vector3(cos(ang)*.22,0,sin(ang)*.22)
-		var tip=base+Vector3(cos(ang)*.31,0,sin(ang)*.31)
-		m.rod(top,tip,.024,WOOD,H.WOOD,8)
-		m.rod(tip.lerp(top,.20),tip,.026,GOLD,H.BRASS,8)
-	# Retro 1950s black rotary telephone & ceramic coffee mug atop the side table.
-	var ph=base+Vector3(.15,.635,-.14)
-	m.box(ph+U*.052,Vector3(.16,.09,.15),INK,H.ENAMEL,.024,Basis(U,-.35),.014)
-	m.cyl(ph+Vector3(-.02,.088,-.062),.044,.018,IVORY,H.DIAL,Basis(U,-.35)*Basis(X,.62),14)
-	m.rod(ph+Vector3(-.06,.12,.01),ph+Vector3(.08,.12,.01),.021,INK,H.ENAMEL,10)
-	for k in [-1,1]:
-		m.cyl(ph+Vector3(.01+k*.07,.105,.01),.032,.038,INK,H.ENAMEL,V,12,.008)
-	var mug=base+Vector3(-.16,.632,-.12)
-	m.turned(mug,V,[[.095,.040],[.085,.042],[.005,.036]],contrast,H.ENAMEL,14,true)
-	m.ring(mug+X*.042+U*.05,.026,.016,.012,contrast,H.ENAMEL,H.FRONT,12)
-	# Woven rug, with contrasting borders and a row of nested diamonds.
-	var rug=Vector3(22.76,.046,1.71)
+		var b=Basis(Z,-k*.14)*Basis(X,.21)
+		var a=p+X*1.389*k-Z*.078
+		var first=m.verts.size()
+		m.box(a,Vector3(.53,.52,.205),contrast if k<0 else IVORY,H.CLOTH,.121,b,.071)
+		# Sit the curved corner, rather than its enclosing box, on the cushion.
+		var bottom=0.
+		for j in range(first,m.verts.size()): bottom=minf(bottom,m.verts[j].y)
+		var lift=U*(.696-bottom)
+		for j in range(first,m.verts.size()): m.verts[j]+=lift
+		for j in 3:
+			var width=.235-.074*j
+			m.box(a+lift-b.z*(.1035+.002*j),Vector3(width,width,.002),[accent,IVORY,contrast][j],H.CLOTH,.012,b*Basis(Z,PI/4.),0.,2)
+	side_table()
+	# Successive woven borders meet at their surfaces.
+	var rug=Vector3(22.76,FLOOR+.0015,1.71)
 	for i in 4:
-		m.box(rug+U*.003*i,Vector3(5.58-i*.204,.005,3.01-i*.204),[accent,IVORY,contrast,accent][i],H.CLOTH)
+		m.box(rug+U*.003*i,Vector3(5.58-i*.204,.003,3.01-i*.204),[accent,IVORY,contrast,accent][i],H.CLOTH)
 	for i in range(-2,3):
 		for j in 3:
 			var size=.642-.18*j
-			m.box(rug+X*.911*i+U*(.013+j*.003),Vector3(size,.004,size),[IVORY,accent,contrast][j],H.CLOTH,0.,Basis(U,.7854))
+			m.box(rug+X*.911*i+U*(.012+j*.003),Vector3(size,.003,size),[IVORY,accent,contrast][j],H.CLOTH,0.,Basis(U,PI/4.))
+
+func side_table():
+	var base=Vector3(19.95,0,4.18)
+	m.turned(base,V,[[.103,.082],[.092,.194],[.071,.256],[FLOOR,.256]],DARK,H.WOOD)
+	m.turned(base,V,[[.588,.098],[.546,.033],[.13,.033],[.103,.059]],GOLD,H.BRASS)
+	m.cyl(base+U*.61,.334,.044,WOOD,H.WOOD,V,32,.008)
+	m.ring(base+U*.61,.34,.334,.021,GOLD,H.BRASS,V)
+	m.rod(base+U*.632,base+U*1.755,.024,GOLD,H.BRASS)
+	m.turned(base,V,[[2.08,.24],[1.582,.396],[1.582,.386],[2.08,.23]],"f6cd91",H.CLOTH,32,true)
+	for a in [1.573,2.089]:
+		var r=.399 if a<2 else .243
+		m.ring(base+U*a,r,r-.017,.018,GOLD,H.BRASS,V)
+	m.cyl(base+U*1.795,.071,.08,IVORY,H.LIGHT,V,16,.016)
+	for i in 3:
+		var dir=Basis(U,i*TAU/3.).x
+		m.rod(base+U*1.79+dir*.071,base+U*2.087+dir*.232,.005,GOLD,H.BRASS,6)
+	# Bakelite telephone with inset finger holes on the ivory dial.
+	var ph=base+Vector3(.135,.632,-.134)
+	var b=Basis(U,-.28)
+	m.box(ph+U*.038,Vector3(.172,.076,.164),INK,H.ENAMEL,.022,b,.013)
+	var dial=ph+b*Vector3(0,.08,-.021)
+	m.cyl(dial,.047,.008,IVORY,H.ENAMEL,V,24)
+	m.cyl(dial+U*.005,.021,.002,GOLD,H.BRASS,V,16)
+	for i in 10:
+		m.cyl(dial+U*.005+Basis(U,i*.54).x*.034,.006,.002,INK,H.RUBBER,V,8)
+	var grip=ph+b*Vector3(0,.123,.048)
+	m.rod(grip-b.x*.069,grip+b.x*.069,.016,INK,H.ENAMEL,10)
+	for k in [-1,1]:
+		var end=grip+b.x*(k*.069)
+		m.cyl(end-U*.037,.017,.02,GOLD,H.BRASS,V,10)
+		m.cyl(end-U*.006,.031,.042,INK,H.ENAMEL,V,12,.006)
+	var mug=base+Vector3(-.16,.632,-.12)
+	m.turned(mug,V,[[.095,.043],[.085,.044],[0.,.036],[0.,.031],[.095,.037]],contrast,H.ENAMEL,18,true)
+	m.cyl(mug+U*.079,.036,.006,DARK,H.ENAMEL,V,18)
+	m.ring(mug+X*.058+U*.05,.026,.016,.012,contrast,H.ENAMEL,H.FRONT,12)
 
 func television():
-	var p=Vector3(21.59,0,-1.15)
-	m.box(p+U*.832,Vector3(2.48,1.198,1.06),WOOD,H.WOOD,.115,I,.059)
-	m.box(p+U*.846+Z*.533,Vector3(2.317,1.038,.052),DARK,H.WOOD,.072)
-	var face=p+U*.849+Z*.569-X*.245
-	m.box(face,Vector3(1.673,.929,.058),GOLD,H.BRASS,.184,I,.014)
-	m.box(face+Z*.036,Vector3(1.584,.848,.048),"19393d",H.GLASS,.167,I,.022)
-	for j in range(-3,4):
-		m.box(face+Z*.063+X*j*.182+U*.168,Vector3(.181,.202,.008),[IVORY,GOLD,"53acb7",MOSS,"ae527b",ORANGE,"434d81"][j+3],H.ENAMEL)
-	for j in 9: m.box(face+Z*.064-U*(.089+.025*j),Vector3(1.278,.009,.009),accent,H.ENAMEL)
+	# Walnut cabinet on turned feet. The bezel is open through to the glass.
+	var p=TV
+	m.box(p+U*.832,Vector3(2.48,1.198,1.06),WOOD,H.WOOD,.102,I,.038)
+	m.box(p+U*.846+Z*.543,Vector3(2.327,1.067,.026),DARK,H.WOOD,.07,I,.008)
+	var face=SCREEN_CENTRE
+	var last
+	for strip in [[.859,.487,.208,-.042,WOOD,H.WOOD],[.852,.48,.201,-.009,GOLD,H.BRASS],[.821,.449,.185,.002,GOLD,H.BRASS],[.803,.436,.171,.002,INK,H.RUBBER],[.776,.411,.157,0.,INK,H.RUBBER]]:
+		var rim=m.corners(face+Z*strip[3],strip[0],strip[1],strip[2],I,5)
+		if last!=null:
+			m.ink(strip[4],strip[5])
+			m.bridge(rim,last)
+		last=rim
 	for k in [-1,1]:
 		for t in [-1,1]:
-			var a=p+X*k*1.007+Z*t*.351
-			m.rod(a+U*.29,a+X*k*.1,.057,WOOD,H.WOOD)
-			m.rod(a+X*k*.065+U*.10,a+X*k*.1,.058,GOLD,H.BRASS)
-		m.rod(p+U*1.443,p+U*2.087+X*k*.647,.016,STEEL,H.CHROME)
-		m.cyl(p+U*2.092+X*k*.652,.024,.024,STEEL,H.CHROME,V,10)
-		var knob=p+X*.861+U*1.14+Z*.589+X*k*.121
-		m.cyl(knob,.101,.063,GOLD,H.BRASS)
-		m.cyl(knob+Z*.031,.077,.022,INK,H.RUBBER)
-		m.rod(knob+Z*.05,knob+Z*.05+U*.06,.009,IVORY,H.ENAMEL)
-	# Dipole antenna base dome, dark speaker cloth backing & tabletop plant + mini photo frame.
-	m.cyl(p+U*1.44,.095,.055,INK,H.ENAMEL,V,14,.012)
-	m.box(p+Vector3(.856,.68,.548),Vector3(.48,.48,.018),"201b18",H.CLOTH)
-	for i in 10: m.box(p+Vector3(.856,.46+.049*i,.562),Vector3(.45,.019,.027),GOLD,H.BRASS)
-	var pot=p+Vector3(.88,1.43,.04)
-	m.turned(pot,V,[[.16,.098,.80],[.135,.104],[.0,.068]],"b85f3e",H.PAINT,16)
-	for j in 6:
-		var ang=j*TAU/6.
-		m.box(pot+U*.21+Vector3(cos(ang)*.05,0,sin(ang)*.05),Vector3(.06,.16,.042),MOSS,H.PAINT,.015,Basis(U,-ang)*Basis(Z,.45))
-	m.box(p+Vector3(.56,1.56,-.16),Vector3(.20,.26,.022),WOOD,H.WOOD,.006,Basis(U,-.28)*Basis(X,-.16))
-	m.box(p+Vector3(.56,1.56,-.148),Vector3(.16,.22,.010),IVORY,H.ENAMEL,.002,Basis(U,-.28)*Basis(X,-.16))
+			leg(p+Vector3(k*.992,.233,t*.349),k*.063)
+		var pin=p+U*1.488+X*k*.032
+		var tip=p+U*2.087+X*k*.647
+		m.rod(pin,tip,.012,STEEL,H.CHROME,8)
+		m.cyl(tip,.021,.029,STEEL,H.CHROME,V,10)
+	var controls=p+X*.866+Z*.556
+	m.box(controls+U*.845+Z*.012,Vector3(.485,.922,.024),"47332a",H.WOOD,.019,I,.006)
+	m.box(controls+U*.693+Z*.03,Vector3(.419,.494,.012),"201b18",H.CLOTH)
+	for i in 12:
+		m.box(controls+U*(.469+.04*i)+Z*.042,Vector3(.405,.014,.012),"ad8159",H.WOOD,0.,I,.003)
+	for k in [-1,1]:
+		var knob=controls+X*k*.114+U*1.135
+		m.cyl(knob+Z*.039,.087,.03,GOLD,H.BRASS,I,20,.005)
+		m.cyl(knob+Z*.07,.069,.032,INK,H.RUBBER,I,16,.006)
+		m.rod(knob+Z*.089,knob+Z*.089+U*.054+X*k*.018,.006,IVORY,H.ENAMEL,6)
+		for j in range(-4,5):
+			var dir=Basis(Z,j*.47).y
+			m.rod(knob+dir*.093+Z*.027,knob+dir*.105+Z*.027,.003,IVORY,H.PAINT,5)
+	m.cyl(controls+U*.995+Z*.03,.016,.012,"b35925",H.LIGHT,I,10)
+	m.turned(p,V,[[1.49,.051],[1.468,.095],[1.431,.11]],INK,H.ENAMEL,14)
+	Plants.pot(m,p+Vector3(.913,1.431,.171),"a95d39")
+	photo(p+Vector3(.49,1.431,-.201),-.28)
+
+func photo(base,angle):
+	var b=Basis(U,angle)*Basis(X,-.14)
+	var centre=base+U*(.108*cos(.14)+.012*sin(.14))
+	m.box(centre,Vector3(.172,.216,.024),WOOD,H.WOOD,.006,b,.003,1)
+	m.box(centre+b.z*.015,Vector3(.139,.18,.006),IVORY,H.PAINT,0.,b)
+	m.box(centre+b.z*.02,Vector3(.114,.129,.004),"647f81",H.PAINT,0.,b)
+	m.cyl(centre+b.z*.024+b.y*.027-b.x*.018,.023,.004,GOLD,H.PAINT,b,10)
+	m.box(centre+b.z*.024-b.y*.042,Vector3(.114,.045,.004),"96705a",H.PAINT,0.,b)
+	m.rod(centre-b.z*.012,base-Vector3(b.z.x,0,b.z.z)*.06+U*.004,.008,DARK,H.WOOD,6)
+
+# The cover boards flank the paper block. Only the spine wraps the back edge.
+# Local +Z points toward the reader, even when the volume is laid flat.
+func book(centre,b,w,h,d,color,style):
+	var board=.004
+	for k in [-1,1]:
+		m.box(centre+b.x*(k*(w-board)*.5)-b.z*.005,Vector3(board,h,d-.01),color,H.CLOTH,0.,b)
+	m.box(centre-b.z*.002,Vector3(w-2*board,h-.012,d-.016),IVORY,H.PAINT,0.,b)
+	var spine=centre+b.z*(d*.5-.005)
+	m.box(spine,Vector3(w,h,.01),color,H.CLOTH,0.,b,.003)
+	var face=spine+b.z*.006
+	if style in [0,2]:
+		for t in [-.32,.32]:
+			m.box(face+b.y*(h*t),Vector3(w-.008,.005,.002),GOLD,H.BRASS,0.,b)
+	if style in [0,1,3]:
+		var badge=face+b.y*(h*.135)
+		m.box(badge,Vector3(w-.009,.056,.002),IVORY if style==1 else DARK,H.PAINT,0.,b)
+		for j in [-1,1]:
+			m.box(badge+b.z*.002+b.y*(.009*j),Vector3(w*.49,.004,.002),INK if style==1 else GOLD,H.PAINT,0.,b)
+
+func stack(base,orientation,scale_factor):
+	var height=0.
+	for i in 3:
+		var w=[.049,.044,.037][i]*scale_factor
+		var b=orientation*Basis(U,[.04,-.058,.026][i])*Basis(Z,PI*.5)
+		book(base+U*(height+w*.5),b,w,(.392-i*.031)*scale_factor,(.299-i*.023)*scale_factor,[accent,"8c4835","394b60"][i],i)
+		height+=w
 
 func bookcase():
 	var p=Vector3(25.02,0,-1.56)
-	m.box(p+U*1.312-Z*.243,Vector3(2.67,2.575,.076),DARK,H.WOOD)
-	for i in [-1,0,1]: m.box(p+U*1.311+X*i*1.29,Vector3(.083,2.57,.571),WOOD,H.WOOD)
-	var palette=["1e5652","92362a","c98f3a","2b435c","583948","3e5d40","d8c9ac","b8582d","2f3840","754f32"]
+	# Recess the back and stop the shelves at the stiles, clear of the skirting.
+	m.box(p+U*1.3195-Z*.16,Vector3(2.664,2.561,.036),DARK,H.WOOD)
+	for i in [-1,0,1]:
+		m.box(p+U*1.3195+X*(1.298*i)+Z*.078,Vector3(.068,2.561,.44),WOOD,H.WOOD,0.,I,.006)
+	for k in [-1,1]:
+		m.box(p+X*(k*.649)+U*.065+Z*.056,Vector3(1.23,.052,.396),DARK,H.WOOD)
+	var palette=["255750","803e31","ae7834","34495c","684350","435738","d0b894","a85a37","334047","764f36"]
 	var rng=RandomNumberGenerator.new()
 	rng.seed=4091 if mint else 7723
 	for j in 6:
-		var h=.117+j*.489
-		m.box(p+U*h,Vector3(2.666,.067,.6),WOOD,H.WOOD)
-		if j==5: break
+		var top=.15+j*.49
 		for k in [-1,1]:
-			var shelf_y=h+.034
-			var bay_x=p.x+k*.65
-			var left_x=bay_x-.54
-			var right_x=bay_x+.54
+			var bay=p+X*(k*.649)+U*top
+			m.box(bay-U*.0295+Z*.074,Vector3(1.23,.059,.432),WOOD,H.WOOD,0.,I,.005)
+			m.box(bay-U*.043+Z*.293,Vector3(1.216,.009,.006),"be895a",H.WOOD)
+			if j==5: continue
 			var mode=(j*2+(0 if k<0 else 1))%5
 			if mode==1:
-				# Decorative bay: horizontal art-book stack + varied ceramic pitcher / vintage mantle clock!
-				for st in 3:
-					var bw=.46-st*.04
-					var bh=.055
-					m.box(Vector3(bay_x-.22,shelf_y+.028+st*bh,p.z+.02),Vector3(bw,bh,.36),palette[rng.randi()%palette.size()],H.CLOTH,.008,Basis(U,rng.randf_range(-.08,.08)))
-					m.box(Vector3(bay_x-.22,shelf_y+.028+st*bh,p.z+.202),Vector3(bw-.04,bh*.55,.012),IVORY,H.PAINT,.002)
+				stack(bay-X*.233+Z*.081,I,1.)
 				if j%2==0:
-					vase(Vector3(bay_x+.28,shelf_y,p.z+.02),contrast if k<0 else accent)
+					vase(bay+X*.248+Z*.066,contrast)
 				else:
-					# Retro mid-century brass & wood mantle clock.
-					var mc=Vector3(bay_x+.26,shelf_y,p.z+.04)
-					m.box(mc+U*.12,Vector3(.34,.22,.16),DARK,H.WOOD,.035,I,.014)
-					m.cyl(mc+Vector3(0,.13,.086),.082,.024,GOLD,H.BRASS,H.FRONT,18)
-					m.cyl(mc+Vector3(0,.13,.098),.068,.014,IVORY,H.DIAL,H.FRONT,16)
-					m.rod(mc+Vector3(0,.13,.108),mc+Vector3(.03,.175,.108),.006,INK,H.STEEL,6)
-					m.rod(mc+Vector3(0,.13,.108),mc+Vector3(-.04,.145,.108),.007,INK,H.STEEL,6)
+					var mc=bay+X*.235+U*.111+Z*.073
+					m.box(mc,Vector3(.34,.222,.16),DARK,H.WOOD,.036,I,.014,2)
+					m.cyl(mc+Z*.09,.085,.02,GOLD,H.BRASS,I,20)
+					m.cyl(mc+Z*.105,.071,.01,IVORY,H.DIAL,I,20)
+					m.rod(mc+Z*.114,mc+Vector3(.03,.055,.114),.004,INK,H.STEEL,6)
+					m.rod(mc+Z*.114,mc+Vector3(-.043,.014,.114),.005,INK,H.STEEL,6)
 				continue
-			# Organic library bay: varied widths, heights, depths, leaning books, brass bookends & varied spines!
-			var cur_x=left_x
-			var stop_x=right_x-(.28 if mode==3 else .04)
-			var bi=0
-			while cur_x<stop_x-.07:
-				var thick=rng.randf_range(.052,.108)
-				if cur_x+thick>stop_x: break
-				var tall=rng.randf_range(.24,.41)
-				var dep=rng.randf_range(.32,.43)
-				var bcol=palette[rng.randi()%palette.size()]
-				var sp=Vector3(cur_x+thick*.5,shelf_y+tall*.5,p.z+.04-(.43-dep)*.5)
-				m.box(sp,Vector3(thick-.006,tall,dep),bcol,H.CLOTH,.010)
-				# Cream paper block tucked visibly at top of hardcover.
-				m.box(sp+U*(tall*.5-.005),Vector3(thick-.018,.012,dep-.024),IVORY,H.PAINT,.002)
-				# Varied spine detailing: double gold foil, cream title patch, or contrasting cloth band.
-				var style_sp=(bi+j)%4
-				if style_sp==0:
-					for dy in [.06,-.08]: m.box(sp+Z*(dep*.5+.004)+U*dy,Vector3(thick-.012,.011,.009),GOLD,H.BRASS)
-				elif style_sp==1:
-					m.box(sp+Z*(dep*.5+.004)+U*(tall*.22),Vector3(thick-.014,.052,.009),IVORY,H.ENAMEL,.003)
-				elif style_sp==2:
-					m.box(sp+Z*(dep*.5+.004)+U*(tall*.14),Vector3(thick-.010,.028,.009),GOLD if bi%2==0 else contrast,H.BRASS,.002)
-				cur_x+=thick
-				bi+=1
-				# Occasional leaning book or mini horizontal stack inside a shelf!
-				if mode==2 and bi==4 and cur_x+.24<stop_x:
-					var l_tall=.32
-					var l_pos=Vector3(cur_x+.085,shelf_y+l_tall*.47,p.z+.04)
-					m.box(l_pos,Vector3(.068,l_tall,.38),palette[(bi+3)%palette.size()],H.CLOTH,.009,Basis(Z,.28))
-					cur_x+=.22
+			var cursor=-.572
+			var stop=[.545,0.,.302,.204,.51][mode]
+			var index=0
+			while cursor+.043<stop:
+				var w=rng.randf_range(.041,.079)
+				if cursor+w>stop: break
+				var h=rng.randf_range(.237,.375)
+				var d=rng.randf_range(.231,.304)
+				var tint=palette[rng.randi()%palette.size()]
+				var pos=bay+Vector3(cursor+w*.5,h*.5,rng.randf_range(.045,.094))
+				book(pos,I,w,h,d,tint,(index+j)%5)
+				cursor+=w+.003
+				index+=1
+			if mode==2:
+				# Reserve the full projection of the rotated cover and rest its
+				# lowest corner exactly on the shelf.
+				var b=Basis(Z,.28)
+				var half_size=(b.x.abs()*.059+b.y.abs()*.311)*.5
+				book(bay+Vector3(cursor+half_size.x,half_size.y,.075),b,.059,.311,.256,contrast,2)
+			else:
+				m.box(bay+Vector3(cursor+.009,.105,.069),Vector3(.018,.21,.232),GOLD,H.BRASS,0.,I,.003)
 			if mode==3:
-				# Brushed-brass bookend + small tilted framed photo or turquoise ceramic bowl.
-				m.box(Vector3(cur_x+.015,shelf_y+.11,p.z+.04),Vector3(.022,.22,.24),GOLD,H.BRASS,.005)
 				if j%2==0:
-					m.turned(Vector3(right_x-.11,shelf_y,p.z+.04),V,[[.11,.11],[.08,.12],[.02,.07],[.0,.06]],contrast,H.ENAMEL,16)
+					m.turned(bay+Vector3(.408,0,.068),V,[[.11,.115],[.083,.12],[.02,.07],[0.,.06]],contrast,H.ENAMEL,16)
 				else:
-					var fp=Vector3(right_x-.11,shelf_y+.12,p.z+.04)
-					m.box(fp,Vector3(.16,.21,.02),WOOD,H.WOOD,.006,Basis(U,-.32)*Basis(X,-.14))
-					m.box(fp+Z*.012,Vector3(.12,.17,.008),IVORY,H.ENAMEL,.002,Basis(U,-.32)*Basis(X,-.14))
+					photo(bay+Vector3(.395,0,.076),-.25)
 
-func vase(p,tint):
+func vase(p,tint,scale_factor=1.):
+	var first=m.verts.size()
 	m.turned(p,V,[[.349,.081],[.281,.064],[.201,.147],[.085,.152],[0.,.099]],tint,H.ENAMEL)
-	m.ring(p+U*.346,.089,.056,.021,GOLD,H.BRASS,V)
+	m.ring(p+U*.356,.089,.056,.014,GOLD,H.BRASS,V)
+	if scale_factor!=1.:
+		for i in range(first,m.verts.size()):
+			m.verts[i]=p+(m.verts[i]-p)*scale_factor
 
 func divider():
 	# Mid-century slatted walnut room divider replacing the old solid slab at x=27, z=-0.57.
 	var p=Vector3(27.,0,-.57)
 	# Slim walnut vertical uprights and lower credenza cabinet with cream sliding doors.
-	for dz in [-1.36,-.45,.45,1.36]:
-		m.box(p+U*1.61+Z*dz,Vector3(.22,3.22,.068),WOOD,H.WOOD,.012)
-	m.box(p+U*.46,Vector3(.30,.72,2.80),WOOD,H.WOOD,.018,I,.008)
+	m.box(p+U*.46+Z*.109,Vector3(.30,.72,2.572),WOOD,H.WOOD,0.,I,.008)
 	for k in [-1,1]:
-		m.rod(p+Vector3(-.10,.0,.88*k),p+Vector3(-.10,.12,.88*k),.022,GOLD,H.BRASS,8)
-		m.rod(p+Vector3(.10,.0,.88*k),p+Vector3(.10,.12,.88*k),.022,GOLD,H.BRASS,8)
-		m.box(p+Vector3(.155,.46,k*.64),Vector3(.03,.58,1.18),IVORY,H.ENAMEL,.008)
-		m.box(p+Vector3(-.155,.46,k*.64),Vector3(.03,.58,1.18),IVORY,H.ENAMEL,.008)
-		m.box(p+Vector3(.176,.46,k*.20),Vector3(.024,.12,.03),GOLD,H.BRASS,.006)
-		m.box(p+Vector3(-.176,.46,k*.20),Vector3(.024,.12,.03),GOLD,H.BRASS,.006)
+		for dx in [-.10,.10]:
+			m.rod(p+Vector3(dx,FLOOR,.88*k),p+Vector3(dx,.10,.88*k),.022,GOLD,H.BRASS,8)
+		m.box(p+Vector3(.165,.46,k*.574),Vector3(.03,.58,1.10),IVORY,H.ENAMEL,.008)
+		m.box(p+Vector3(-.165,.46,k*.574),Vector3(.03,.58,1.10),IVORY,H.ENAMEL,.008)
+		m.box(p+Vector3(.192,.46,k*.20),Vector3(.024,.12,.03),GOLD,H.BRASS,.006)
+		m.box(p+Vector3(-.192,.46,k*.20),Vector3(.024,.12,.03),GOLD,H.BRASS,.006)
 	# Open display shelves (y=1.24, 1.74, 2.24) and upper slatted walnut screen to ceiling.
 	for h in [1.24,1.74,2.24]:
-		m.box(p+U*h,Vector3(.28,.048,2.78),WOOD,H.WOOD,.008)
+		m.box(p+U*h+Z*.09,Vector3(.28,.048,2.61),WOOD,H.WOOD,0.,I,.006)
+	for dz in [-1.17,-.45,.45,1.36]:
+		for span in [[.82,1.216],[1.264,1.716],[1.764,2.216]]:
+			m.box(p+U*((span[0]+span[1])*.5)+Z*dz,Vector3(.22,span[1]-span[0],.068),WOOD,H.WOOD)
 	for k in 9:
-		var dz=-1.24+k*.31
-		m.box(p+U*2.72+Z*dz,Vector3(.11,.98,.052),WOOD,H.WOOD,.008)
-	# Ceramic vase, stacked hardcover books & miniature brass desk globe on open shelves.
-	vase(p+Vector3(0,1.264,.90),contrast)
-	for j in 3:
-		m.box(p+Vector3(0,1.29+j*.042,-.92),Vector3(.20,.038,.28),[accent,ORANGE,IVORY][j],H.CLOTH,.006,Basis(U,.08*j))
-	var gp=p+Vector3(0,1.98,.0)
+		m.box(p+U*2.742+Z*(-1.16+k*.31),Vector3(.11,.956,.052),WOOD,H.WOOD)
+	vase(p+Vector3(0,1.264,.90),contrast,.84)
+	stack(p+Vector3(0,1.264,-.82),Basis(U,-PI*.5),.79)
+	var gp=p+Vector3(0,1.975,.0)
 	m.cyl(gp-U*.20,.075,.022,GOLD,H.BRASS,V,14)
 	m.rod(gp-U*.19,gp-U*.12,.014,GOLD,H.BRASS,8)
 	m.ring(gp,.148,.134,.016,GOLD,H.BRASS,Basis(Z,.38)*Basis(X,.2),22)
