@@ -204,7 +204,7 @@ python3 tools/flora_views.py
 
 ### Straße und Fahrzeuge (Variante C)
 
-Die [Vorher/Nachher-Galerie](../output/Strasse-C/index.html) zeigt acht Perspektiven (7× Mittag, 1× Nacht) auf Hoch und Niedrig: Ortsschild, Cobra-Head-Straßenlaterne & Transformator, Briefkasten & Limousine, verzinkte Mülltonne & Holzzaun, Bordstein & Gully, Wendeplatz mit Bus/Lkw, Cabrio sowie Nachtlesbarkeit. Der [Blender-Generator](build_street_objects.py) erzeugt sechs geschlossene Straßenbauteile (`COBRA_ARM`, `COBRA_HOOD`, `COBRA_LENS`, `CERAMIC_BELL`, `MARQUEE_SOCKET`, `MARQUEE_BULB`; zusammen 1.072 Dreiecke) in [street_objects.gd](../Nachtschicht/street_objects.gd). Fahrzeuge, Briefkästen und Bordsteine/Gullys bleiben ohne Normalen-Weichzeichnung (`Detail.smooth`), damit die charakteristischen kantigen 1950er-Blech- und Fasenprofile erhalten bleiben.
+Die [Vorher/Nachher-Galerie](../output/Strasse-C/index.html) zeigt acht Perspektiven (7× Mittag, 1× Nacht) auf Hoch und Niedrig: Ortsschild, kantige 1950er-Rechteck-Straßenlaterne & Transformator, Briefkasten & Limousine, verzinkte Mülltonne & Holzzaun, Bordstein & Gully, Wendeplatz mit Bus/Lkw, Cabrio sowie Nachtlesbarkeit. Der [Blender-Generator](build_street_objects.py) erzeugt sechs geschlossene Straßenbauteile (`COBRA_ARM`, `COBRA_HOOD`, `COBRA_LENS`, `CERAMIC_BELL`, `MARQUEE_SOCKET`, `MARQUEE_BULB`; zusammen 844 Dreiecke) in [street_objects.gd](../Nachtschicht/street_objects.gd). Straßenlaternen, Fahrzeuge, Briefkästen und Bordsteine/Gullys bleiben ohne Normalen-Weichzeichnung (`Detail.smooth`), damit die charakteristischen kantigen 1950er-Blech- und Fasenprofile erhalten bleiben.
 
 ```sh
 blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_street_objects.py
@@ -213,4 +213,17 @@ python3 Chromebook/start.py --headless --script ../../tests/street_materials.gd
 python3 Chromebook/start.py --disable-render-loop --fixed-fps 60 --script ../../tests/street_views.gd -- "$PWD/output/Strasse-C/Nachher/Niedrig"
 bash ../.tools/virtual-screen/run.sh --path "$PWD/tmp/town-import" --disable-render-loop --fixed-fps 60 --script "$PWD/tests/street_views.gd" -- "$PWD/output/Strasse-C/Nachher/Hoch"
 python3 tools/street_views.py
+```
+
+### Gelände, Wüstenfelsen und Ferne (Variante C)
+
+Die [Vorher/Nachher-Galerie](../output/Gelaende-C/index.html) zeigt sieben Perspektiven (5× Mittag, 1× Abendrot, 1× Nacht / Entwurf-3-Abgleich) auf Hoch und Niedrig: Asphalt & Markierungen, Gehweg & Betonfugen, Mojave-Wüstensand, Sandsteinfelsen in der Nahansicht, 3-stufige Bergkette & Tageshimmel, Goldene Stunde sowie Nachtstimmung. Der [Blender-Generator](build_terrain_objects.py) erzeugt drei gebrochene Mojave-Sandsteinfelsen (`DESERT_ROCK_A/B/C`, zusammen `2.320` Dreiecke) in [terrain_objects.gd](../Nachtschicht/terrain_objects.gd) ([terrain_mesh.gd](../Nachtschicht/terrain_mesh.gd)) auf Variante-C-Profil `C.ROCK` (`exterior_material()`). [mesa.gdshader](../Nachtschicht/mesa.gdshader) und [fallout.gdshader](../Nachtschicht/fallout.gdshader) nutzen eine belichtungsabgestimmte sRGB-Tonwertkurve für konsistente Darstellung zwischen Forward+ und Chromebook/OpenGL.
+
+```sh
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_terrain_objects.py
+godot --headless --path Nachtschicht --script ../tests/terrain_materials.gd
+python3 Chromebook/start.py --headless --script ../../tests/terrain_materials.gd
+python3 Chromebook/start.py --disable-render-loop --fixed-fps 60 --script ../../tests/terrain_views.gd -- "$PWD/output/Gelaende-C/Nachher/Niedrig"
+bash ../.tools/virtual-screen/run.sh --path "$PWD/tmp/town-import" --disable-render-loop --fixed-fps 60 --script "$PWD/tests/terrain_views.gd" -- "$PWD/output/Gelaende-C/Nachher/Hoch"
+python3 tools/terrain_views.py
 ```

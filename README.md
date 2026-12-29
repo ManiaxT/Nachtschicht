@@ -33,7 +33,7 @@ Wähle für **Nuketown** im Menü unter Tageszeit **Dynamisch**. Im Koop stellt 
 
 Die Übergänge dauern sechs Sekunden Spielzeit. Zu Beginn einer Bosswelle leuchtet der nordöstliche Horizont einmal kurz auf. Das Licht folgt dem Wellenstand, auch nach einem Wiedereinstieg. Eine Solo-Pause hält den Verlauf an. Die festen Tageszeiten bleiben verfügbar.
 
-![Nuketown bei Mondlicht mit Cobra-Head-Straßenlaternen, beleuchteten Häusern und Fahrzeugen](output/Nuketown-Nacht.png)
+![Nuketown bei Mondlicht mit kantigen 1950er-Straßenlaternen, beleuchteten Häusern, Fahrzeugen und Bergpanorama](output/Nuketown-Nacht.png)
 
 ## Koop im LAN oder über Hamachi
 
@@ -307,9 +307,9 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | arsenal.gd, weapon_parts.gd | 32 Waffen-Spezifikationen, Aufsatz-Slots, XP-Fortschritt und 3D-Anbauteile |
 | forge.gd, element_effects.gd | Resonanzschmiede, Re-Infusion und Elementeffekte im Kampf |
 | town.gd, town_pbr.gd, town_daylight.gd, nevada_details.gd, test_vehicles.gd | Nuketown, PBR-Materialsets, dynamischer Tagesverlauf, Straßenobjekte, Fahrzeuge, Puppen, Außenkulisse und Lageplan |
-| house_exterior.gd, building_exterior.gd, interiors.gd, kitchen_detail.gd, house_plants.gd, flora_mesh.gd | Nuketown-Gebäudehüllen, Garagen, Feuerwache, Einrichtung (Variante C), Bepflanzung und Außenflora |
-| house_objects.gd, building_objects.gd, plant_objects.gd, flora_objects.gd, street_objects.gd | Vorgebackene Blender-4.5-Modelle für Küche/Möbel, Fassadenleuchten, Pflanzen, Bäume/Kakteen und Straßenhardware |
-| material_library.gd, material_c.gdshader, kitchen_aa.gdshader, siding.gdshader, suburb.gdshader | Variante-C-Materialbibliothek, Kantenglättung, Nuketown-Fassaden, Jalousie-Fenster, Dachschindeln, Rasen und Mojave-Wüste |
+| house_exterior.gd, building_exterior.gd, interiors.gd, kitchen_detail.gd, house_plants.gd, flora_mesh.gd, terrain_mesh.gd | Nuketown-Gebäudehüllen, Garagen, Feuerwache, Einrichtung (Variante C), Bepflanzung, Außenflora und Sandsteinfelsen |
+| house_objects.gd, building_objects.gd, plant_objects.gd, flora_objects.gd, street_objects.gd, terrain_objects.gd | Vorgebackene Blender-4.5-Modelle für Küche/Möbel, Fassadenleuchten, Pflanzen, Bäume/Kakteen, Straßenhardware und Wüstenfelsen |
+| material_library.gd, material_c.gdshader, kitchen_aa.gdshader, siding.gdshader, suburb.gdshader, mesa.gdshader, fallout.gdshader | Variante-C-Materialbibliothek, Kantenglättung, Nuketown-Fassaden, Gelände, Mojave-Bergkette und Himmel |
 | yard.gd | Hafen, Tore, Stationen, Beleuchtung und gemeinsame Kartentechnik |
 | crossings.gd | Versetzte Bereiche, geschwungene Brücken, Höhen und Weggabelungen |
 | courts.gd | Raumumrisse, Böden, Mauern und Nischen für Waffen und Automaten |

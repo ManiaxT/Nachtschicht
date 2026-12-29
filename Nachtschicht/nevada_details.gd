@@ -441,14 +441,13 @@ static func utility(y,p,b,bin_only):
 	mount(y,m,key,p,b,true,true)
 
 static func streetlamp(y,p,b,cast_sh=true):
-	# Blender 4.5 sculpted 1957 Cobra-Head streetlamp (galvanized arm, aluminum hood, prismatic lens).
+	# Blender 4.5 crisp angular 1950s industrial streetlamp (straight mast arm, rectangular hood & recessed lens).
 	var key="cobra streetlamp"
 	var m=H.new()
 	if not H.cache.has(key):
-		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_ARM_XYZ,StreetObj.COBRA_ARM_TRIS,"8d999b",H.STEEL)
-		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_HOOD_XYZ,StreetObj.COBRA_HOOD_TRIS,"adb8ba",H.STEEL)
-		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_LENS_XYZ,StreetObj.COBRA_LENS_TRIS,"ffe3a4",H.LIGHT)
-		Detail.smooth(m)
+		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_ARM_XYZ,StreetObj.COBRA_ARM_TRIS,"475055",H.STEEL)
+		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_HOOD_XYZ,StreetObj.COBRA_HOOD_TRIS,"566066",H.STEEL)
+		Plants.add_mesh(m,Vector3.ZERO,I,Vector3.ONE,StreetObj.COBRA_LENS_XYZ,StreetObj.COBRA_LENS_TRIS,"ffe5a8",H.LIGHT)
 	var node=m.attach(y,key,false)
 	node.material_override=C.exterior_material()
 	node.transform=Transform3D(b,p)

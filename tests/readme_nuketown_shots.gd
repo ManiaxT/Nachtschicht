@@ -100,7 +100,7 @@ class Capture:
 			for st in yard.stations:
 				if st.kind != "door" and st.label:
 					st.label.hide()
-			yard.apply_time_of_day(3) # Mondlicht & beleuchtetes Ortsschild + Cobra-Head-Laternen
+			yard.apply_time_of_day(3) # Mondlicht & beleuchtetes Ortsschild + kantige 1950er-Laternen
 			cam.fov = 69.0
 			body.position = Vector3(1.0, 3.2 - cam_eye_y, 13.4)
 			body.force_update_transform()

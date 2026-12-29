@@ -4,7 +4,7 @@ extends RefCounted
 const H=preload("res://workshop.gd")
 const FINISH=preload("res://material_c.gdshader")
 enum { LACQUER=15, CERAMIC, TILE, PAPER, BAKELITE, LAMINATE, FRUIT, FLOOR_TILE,
-	VENEER, PLASTER, CONCRETE, BRICK, ASPHALT, LEAF, SOIL }
+	VENEER, PLASTER, CONCRETE, BRICK, ASPHALT, LEAF, SOIL, ROCK }
 # Roughness, metallic, remaining artificial colour noise, specular.
 const PROFILES=[
 	[.34,.83,.05,.52], # brushed steel
@@ -27,7 +27,8 @@ const PROFILES=[
 	[.51,0.,.20,.36], # fruit
 	[.415,0.,.05,.39], # floor tile
 	[.32,0.,.10,.44], [.84,0.,.05,.23], [.81,0.,.35,.24],
-	[.79,0.,.45,.24], [.86,0.,.55,.18], [.54,0.,.10,.32], [.91,0.,.60,.14]
+	[.79,0.,.45,.24], [.86,0.,.55,.18], [.54,0.,.10,.32], [.91,0.,.60,.14],
+	[.87,0.,.55,.18] # stratified Mojave sandstone rock (45% calm grain)
 ]
 static var palette: ImageTexture
 static var shared: ShaderMaterial

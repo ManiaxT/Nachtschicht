@@ -85,6 +85,13 @@ void fragment() {
 		float clod=texture(pattern,p*5.5).r-.5;
 		tone+=crumb*.22+clod*.14;
 		rough=clamp(.90+crumb*.07,.82,.97);
+	} else if (id==30) {
+		// Stratified Mojave sandstone rock: legible horizontal bedding layers + fine matte grit (45% calm grain).
+		float bed=sin(local.y*12.5+local.x*.9+grain*1.8)*.5+.5;
+		float grit=texture(pattern,p*11.).r-.5;
+		float seam=smoothstep(.68,.90,bed);
+		tone+=grit*.13+(seam-.38)*.10;
+		rough=clamp(.87+grit*.06-.03*seam,.79,.96);
 	}
 	vec3 base=dye*tone;
 	// Restrained broad studio reflections for chrome even without reflection probes.

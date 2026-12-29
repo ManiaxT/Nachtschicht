@@ -18,7 +18,7 @@ func run():
 	town.build(9214)
 	var mat=C.material()
 	check(mat.get_shader_parameter("pattern")==H.pattern and H.pattern!=null,"Missing material pattern")
-	check(C.PROFILES.size()==C.SOIL+1,"Profile count")
+	check(C.PROFILES.size()==C.ROCK+1,"Profile count")
 	for row in C.PROFILES:
 		for value in row: check(value>=0 and value<=1,"Profile outside 0..1")
 	for kind in [H.CHROME,H.ENAMEL,H.GLASS,C.CERAMIC,C.PAPER]:

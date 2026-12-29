@@ -5,7 +5,7 @@ import struct
 base = Path("output/Strasse-C")
 views = [
     ("Ortsschild-Sued", "Südtor · Welcome-to-NUKETOWN-Ortsschild, Sputnik & Holzzaun", "Strasse"),
-    ("Laterne-Trafo", "Wendeplatz · Cobra-Head-Straßenlaterne, Trafo & Keramikisolatoren", "Strasse"),
+    ("Laterne-Trafo", "Wendeplatz · Kantige 1950er-Straßenlaterne, Trafo & Keramikisolatoren", "Strasse"),
     ("Briefkasten-Auto", "Haus Mint · Briefkasten 61, Schlauchrolle & Limousine", "Fahrzeuge"),
     ("Muelltonne-Zaun", "Westgarage · Verzinkte Mülltonne & Holzzaun", "Strasse"),
     ("Bordstein-Gully", "Südzufahrt · Betonbordstein, Gully, Kanaldeckel & Cabrio", "Strasse"),
@@ -34,7 +34,7 @@ body:has(#Strasse:checked) .Fahrzeuge,body:has(#Fahrzeuge:checked) .Strasse{disp
 </style><body><small>NACHTSCHICHT · SCHRITT 3 · VARIANTE C</small>
 <h1>Straße &amp; Fahrzeuge</h1>
 <p>Mittag &amp; Nacht · 960 × 540 · Dieselben Kameras in beiden Durchläufen. Ein Klick öffnet das Original.</p>
-<p>In Blender 4.5 modellierte 1957er-Cobra-Head-Straßenlaternen, Porzellan-Isolatoren und Ortsschild-Glühbirnen; Briefkästen, Mülltonnen, Transformatoren, Bordsteine, Gullys, Holzzäune sowie alle Fahrzeuge auf Variante C (klare Scheiben/Chrom/Lack ohne Geometrie-Neubau der Fahrzeuge).</p><nav>"""
+<p>In Blender 4.5 modellierte kantige 1950er-Straßenlaternen, Porzellan-Isolatoren und Ortsschild-Glühbirnen; Briefkästen, Mülltonnen, Transformatoren, Bordsteine, Gullys, Holzzäune sowie alle Fahrzeuge auf Variante C (kantige 1950er-Blechformen, klare Scheiben/Chrom/Lack ohne Geometrie-Neubau der Fahrzeuge).</p><nav>"""
 
 for group, choices in [
     ("Bereich", [("Alle", "Alle"), ("Strasse", "Straßenobjekte & Zäune"), ("Fahrzeuge", "Fahrzeuge & Nacht")]),

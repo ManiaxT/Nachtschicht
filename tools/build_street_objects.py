@@ -100,103 +100,81 @@ def cubic(p0, p1, p2, p3, t):
 
 
 # ==============================================================================
-# 1. COBRA-HEAD STREETLAMP ASSEMBLY (local origin at pole mount y=6.60m, arm extends along Godot +Z = Blender -Y!)
+# 1. ANGULAR 1950s INDUSTRIAL STREETLAMP ASSEMBLY
+#    Local origin at pole mount y=6.60m, straight arm extends along Godot +Z = Blender -Y!
 # ==============================================================================
-# Pole center at (0, 0, 0); arm sweeps along Godot +Z (Blender -Y) out to z=2.45 m, rising +0.72 m to luminaire!
+def add_beveled_box(bm, center: Vector, size: Vector, bevel: float = 0.015):
+    """Closed manifold crisp angular rectangular prism with subtle 45-deg edge bevels."""
+    ret = bmesh.ops.create_cube(bm, size=1.0)
+    verts = ret["verts"]
+    for v in verts:
+        v.co = Vector((v.co.x * size.x, v.co.y * size.y, v.co.z * size.z)) + center
+    if bevel > 1e-4:
+        edges = list({e for v in verts for e in v.link_edges})
+        bmesh.ops.bevel(bm, geom=edges, offset=bevel, offset_type="OFFSET", segments=1, affect="EDGES", clamp_overlap=True)
+
+
+# 1a. COBRA_ARM: Straight angled 1950s steel mast arm, diagonal strut & square pole clamps
 bm = bmesh.new()
-# Pole clamp collar (wraps wooden pole radius ~0.145m)
-clamp_prof = [(-0.08, 0.165), (0.08, 0.165), (0.08, 0.130), (-0.08, 0.130)]
-for z_c in (-0.36, 0.00):
+# Upper & lower octagonal pole clamp collars wrapping the wooden utility pole (radius ~0.145m)
+for z_c in (-0.38, 0.00):
     c_rings = []
-    for dz, r in [(-0.045, 0.168), (0.045, 0.168)]:
-        c_rings.append([bm.verts.new(Vector((cos(tau * k / 12) * r, sin(tau * k / 12) * r, z_c + dz))) for k in range(12)])
-    for k in range(12):
+    for dz, r in [(-0.042, 0.172), (0.042, 0.172)]:
+        c_rings.append([bm.verts.new(Vector((cos(tau * k / 8 + pi / 8) * r, sin(tau * k / 8 + pi / 8) * r, z_c + dz))) for k in range(8)])
+    for k in range(8):
         bm.faces.new([c_rings[0][k - 1], c_rings[0][k], c_rings[1][k], c_rings[1][k - 1]])
     bm.faces.new(c_rings[0][::-1])
     bm.faces.new(c_rings[1])
-
-# Sweeping graceful arched mast arm (Godot +Z = Blender -Y, Godot +Y = Blender +Z)
-p0 = Vector((0.0, -0.10, 0.00))
-p1 = Vector((0.0, -0.78, 0.62))
-p2 = Vector((0.0, -1.68, 0.80))
-p3 = Vector((0.0, -2.26, 0.72))
-arm_pts = [cubic(p0, p1, p2, p3, i / 9.0) for i in range(10)]
-arm_rads = [0.046 - 0.014 * (i / 9.0) for i in range(10)]
-add_sweep_tube(bm, arm_pts, arm_rads, sides=10)
-
-# Lower diagonal curved strut brace joining lower clamp to mid-arm
-b0 = Vector((0.0, -0.12, -0.36))
-b1 = Vector((0.0, -0.64, -0.12))
-b2 = Vector((0.0, -1.10, 0.28))
-b3 = Vector((0.0, -1.36, 0.62))
-brace_pts = [cubic(b0, b1, b2, b3, i / 6.0) for i in range(7)]
-add_sweep_tube(bm, brace_pts, [0.024] * 7, sides=8)
+# Bracket flange plate on front of pole
+add_beveled_box(bm, Vector((0.0, -0.175, -0.19)), Vector((0.088, 0.045, 0.46)), 0.008)
+# Straight angled rectangular-section mast arm rising cleanly out to the luminaire
+arm_pts = [
+    Vector((0.0, -0.14, 0.00)),
+    Vector((0.0, -2.14, 0.84)),
+    Vector((0.0, -2.30, 0.84)),
+]
+add_sweep_tube(bm, arm_pts, [0.044, 0.036, 0.034], sides=6)
+# Straight diagonal lower truss brace
+brace_pts = [
+    Vector((0.0, -0.15, -0.36)),
+    Vector((0.0, -1.24, 0.46)),
+]
+add_sweep_tube(bm, brace_pts, [0.024, 0.022], sides=6)
 emit("COBRA_ARM", bm)
 
-# 2. COBRA_HOOD: Aerodynamic 1957 cast-aluminum Cobra-Head streetlamp housing
-# Positioned at arm tip (Godot z=2.15..2.98 -> Blender y=-2.15..-2.98, z_bl=0.72)
+# 1b. COBRA_HOOD: Crisp angular 1950s rectangular cast-metal luminaire hood (zero teardrop rounding!)
 bm = bmesh.new()
-# Stations along Blender -Y (from slip-fitter neck to wide rounded teardrop nose):
-# (y_bl, z_center, half_w, top_h, bot_h)
-hood_stations = [
-    (-2.14, 0.72, 0.052, 0.052, 0.046),  # Slip-fitter collar
-    (-2.26, 0.73, 0.078, 0.075, 0.056),  # Neck flare
-    (-2.42, 0.75, 0.172, 0.115, 0.048),  # Rear ballast housing
-    (-2.64, 0.75, 0.215, 0.122, 0.036),  # Widest Cobra head body
-    (-2.84, 0.74, 0.185, 0.095, 0.032),  # Forward taper
-    (-2.96, 0.73, 0.092, 0.048, 0.022),  # Rounded nose lip
-]
-h_rings = []
-for y_bl, zc, hw, th, bh in hood_stations:
-    # 10-point aerodynamic dome cross-section (flat flanged bottom + arched sculpted Cobra dome!)
-    pts = [
-        Vector((0.0, y_bl, zc + th)),
-        Vector((hw * 0.56, y_bl, zc + th * 0.84)),
-        Vector((hw * 0.94, y_bl, zc + th * 0.34)),
-        Vector((hw, y_bl, zc - bh * 0.45)),
-        Vector((hw * 0.80, y_bl, zc - bh)),
-        Vector((0.0, y_bl, zc - bh * 0.92)),
-        Vector((-hw * 0.80, y_bl, zc - bh)),
-        Vector((-hw, y_bl, zc - bh * 0.45)),
-        Vector((-hw * 0.94, y_bl, zc + th * 0.34)),
-        Vector((-hw * 0.56, y_bl, zc + th * 0.84)),
-    ]
-    h_rings.append([bm.verts.new(p) for p in pts])
-for i in range(len(h_rings) - 1):
-    a, b = h_rings[i], h_rings[i + 1]
-    for k in range(10):
-        bm.faces.new([a[k - 1], a[k], b[k], b[k - 1]])
-bm.faces.new(h_rings[0][::-1])
-bm.faces.new(h_rings[-1])
+# Rear slip-fitter neck collar connecting mast arm to rectangular hood
+add_beveled_box(bm, Vector((0.0, -2.26, 0.84)), Vector((0.14, 0.18, 0.11)), 0.014)
+# Main crisp angular rectangular housing (width 0.46m, length 0.86m, height 0.16m)
+add_beveled_box(bm, Vector((0.0, -2.72, 0.84)), Vector((0.46, 0.86, 0.155)), 0.024)
+# Stepped angular top ballast cap & overhanging rain-visor lip
+add_beveled_box(bm, Vector((0.0, -2.70, 0.935)), Vector((0.36, 0.68, 0.048)), 0.012)
+add_beveled_box(bm, Vector((0.0, -2.73, 0.768)), Vector((0.50, 0.90, 0.024)), 0.006)
 emit("COBRA_HOOD", bm)
 
-# 3. COBRA_LENS: Sculpted dropped prismatic refractor glass bowl underneath the Cobra head!
+# 1c. COBRA_LENS: Crisp angular beveled rectangular prismatic glass diffuser underneath the hood
 bm = bmesh.new()
-lens_stations = [
-    (-2.46, 0.70, 0.112, 0.015, 0.022),
-    (-2.60, 0.69, 0.162, 0.018, 0.072),
-    (-2.74, 0.69, 0.155, 0.018, 0.068),
-    (-2.87, 0.70, 0.095, 0.012, 0.025),
+# Slightly tapered angular rectangular glass diffuser tray (wider at top, crisp chamfered bottom face)
+top_hw, top_hl, z_top = 0.195, 0.375, 0.768
+bot_hw, bot_hl, z_bot = 0.165, 0.340, 0.710
+yc = -2.73
+top_ring = [
+    bm.verts.new(Vector((top_hw, yc + top_hl, z_top))),
+    bm.verts.new(Vector((top_hw, yc - top_hl, z_top))),
+    bm.verts.new(Vector((-top_hw, yc - top_hl, z_top))),
+    bm.verts.new(Vector((-top_hw, yc + top_hl, z_top))),
 ]
-l_rings = []
-for y_bl, zc, hw, th, bh in lens_stations:
-    pts = [
-        Vector((0.0, y_bl, zc + th)),
-        Vector((hw * 0.75, y_bl, zc + th * 0.5)),
-        Vector((hw, y_bl, zc - bh * 0.28)),
-        Vector((hw * 0.65, y_bl, zc - bh * 0.88)),
-        Vector((0.0, y_bl, zc - bh)),
-        Vector((-hw * 0.65, y_bl, zc - bh * 0.88)),
-        Vector((-hw, y_bl, zc - bh * 0.28)),
-        Vector((-hw * 0.75, y_bl, zc + th * 0.5)),
-    ]
-    l_rings.append([bm.verts.new(p) for p in pts])
-for i in range(len(l_rings) - 1):
-    a, b = l_rings[i], l_rings[i + 1]
-    for k in range(8):
-        bm.faces.new([a[k - 1], a[k], b[k], b[k - 1]])
-bm.faces.new(l_rings[0][::-1])
-bm.faces.new(l_rings[-1])
+bot_ring = [
+    bm.verts.new(Vector((bot_hw, yc + bot_hl, z_bot))),
+    bm.verts.new(Vector((bot_hw, yc - bot_hl, z_bot))),
+    bm.verts.new(Vector((-bot_hw, yc - bot_hl, z_bot))),
+    bm.verts.new(Vector((-bot_hw, yc + bot_hl, z_bot))),
+]
+for k in range(4):
+    bm.faces.new([top_ring[k - 1], top_ring[k], bot_ring[k], bot_ring[k - 1]])
+bm.faces.new(top_ring)
+bm.faces.new(bot_ring[::-1])
 emit("COBRA_LENS", bm)
 
 # 4. CERAMIC_BELL: Sculpted 3-shed glazed porcelain utility pole insulator (height 0.26m, radius 0.13m)

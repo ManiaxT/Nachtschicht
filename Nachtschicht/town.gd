@@ -12,6 +12,7 @@ const BuildingExterior=preload("res://building_exterior.gd")
 const Detail=preload("res://kitchen_detail.gd")
 const Details=preload("res://nevada_details.gd")
 const FloraMesh=preload("res://flora_mesh.gd")
+const TerrainMesh=preload("res://terrain_mesh.gd")
 const Vehicles=preload("res://test_vehicles.gd")
 const NAMES=["Westgarten","Gartenhaus","Haus Mint","Mint · oben","Westgarage","Heckenweg","Westzufahrt","Feuerwache","Wendeplatz","Südtor","Ostzufahrt","Haus Sonne","Sonne · oben","Ostgarage","Ostgarten","Schutzraum"]
 const CREAM="eee3ca"
@@ -230,6 +231,7 @@ func sunlight():
 	var sky=ShaderMaterial.new()
 	sky.shader=preload("res://fallout.gdshader")
 	sky.set_shader_parameter("grain",paint)
+	sky.set_shader_parameter("compact",town_surfaces.compact)
 	environment.sky.sky_material=sky
 	default_sky_mat=sky
 	apply_time_of_day(0)
@@ -1610,42 +1612,10 @@ func surroundings():
 		var bsc=scenery.randf_range(.75,1.35)
 		bc_xf.append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(bsc,bsc,bsc)),bp))
 	add_mm.call(bckey,bc_xf,false,true)
-	# Cached rugged stratified Mojave sandstone outcrops across 360° desert perimeter.
-	var rkeys=["desert rock a","desert rock b"]
-	for ri in 2:
-		var rm=H.new()
-		if not H.cache.has(rkeys[ri]):
-			var col="a97655" if ri==0 else "8e5e43"
-			var alt_col="916245" if ri==0 else "ad7b59"
-			var lobes=[[Vector3.ZERO,1.72,1.38,1.34,3.1],[Vector3(1.38,0,.78),1.08,.86,.94,1.4],[Vector3(-1.12,0,-.82),.88,.72,.76,4.7]] if ri==0 else [[Vector3.ZERO,1.88,1.22,1.46,2.2],[Vector3(-1.32,0,.72),1.04,.82,.96,5.1],[Vector3(1.08,0,-.74),.80,.62,.86,0.8]]
-			for li in lobes.size():
-				var lb=lobes[li]
-				var lp:Vector3=lb[0]
-				var rx:float=lb[1]
-				var ry:float=lb[2]
-				var rz:float=lb[3]
-				var ph:float=lb[4]
-				# Crisp flat-faceted desert sandstone strata slabs (no glossy pillowy domes!).
-				var tiers=[[1.0,.34],[.82,.68],[.54,.92],[.24,1.02],[-.08,1.08]]
-				var r_sides=9
-				var prev_ring=null
-				rm.ink(col if li%2==0 else alt_col,H.CLOTH)
-				for ti in tiers.size():
-					var yy=tiers[ti][0]*ry
-					var horiz=tiers[ti][1]
-					var ring=PackedVector3Array()
-					for k in r_sides:
-						var a=TAU*k/r_sides+ti*.14
-						var n_rad=1.0+0.19*cos(3.0*a+ph)+0.13*sin(4.0*a-ph*1.4)+0.07*cos(5.0*a+ti*1.7)
-						var y_jit=0.08*ry*sin(3.0*a+ph+ti) if ti>0 and ti<tiers.size()-1 else 0.0
-						ring.append(lp+Vector3(cos(a)*rx*horiz*n_rad,yy+y_jit,-sin(a)*rz*horiz*n_rad))
-					if prev_ring==null:
-						rm.face(ring,U)
-					else:
-						rm.bridge(prev_ring,ring)
-					prev_ring=ring
-			rm.finish_mesh(rkeys[ri])
-	var rock_xf=[[],[]]
+	# Cached Blender 4.5 stratified Mojave sandstone outcrops across 360° desert perimeter (Variant C).
+	var rkeys=["desert rock a","desert rock b","desert rock c"]
+	for ri in 3: TerrainMesh.ensure(rkeys[ri])
+	var rock_xf=[[],[],[]]
 	var placed_rocks=0
 	for attempt in 160:
 		if placed_rocks>=56: break
@@ -1655,9 +1625,9 @@ func surroundings():
 		if rp.z>18. and absf(rp.x)<82.: continue
 		if not outside_clear(Vector2(rp.x,rp.z),4.0,avoid_rects,avoid_pts): continue
 		var rsc=scenery.randf_range(.75,1.85)
-		rock_xf[placed_rocks%2].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*scenery.randf_range(.7,1.30),rsc)),rp))
+		rock_xf[placed_rocks%3].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*scenery.randf_range(.7,1.30),rsc)),rp))
 		placed_rocks+=1
-	for ri in 2: add_mm.call(rkeys[ri],rock_xf[ri],false)
+	for ri in 3: add_mm.call(rkeys[ri],rock_xf[ri],false,true)
 	# Cached Blender 4.5 Mojave Agave rosettes & Creosote/Sagebrush shrubs.
 	var sckeys=["desert scrub a","desert scrub b"]
 	for sci in 2: FloraMesh.ensure(sckeys[sci])
