@@ -107,7 +107,9 @@ void fragment() {
 		vec3 rw=normalize((INV_VIEW_MATRIX*vec4(r,0.)).xyz);
 		float gf=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),2.2);
 		vec3 gsky=mix(vec3(.07,.12,.17),vec3(.24,.36,.48),smoothstep(-.18,.62,rw.y));
-		EMISSION+=gsky*(.26+.58*gf)*spec_fill;
+		vec3 gcol=gsky*(.26+.58*gf)*spec_fill;
+		if (OUTPUT_IS_SRGB) gcol=pow(max(gcol,vec3(.0001)),vec3(1./2.2))*.72;
+		EMISSION+=gcol;
 	}
 	if (id==6) EMISSION+=base*1.5;
 }

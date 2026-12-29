@@ -235,7 +235,7 @@ static func mailbox(y,p,b,color,number):
 		for k in [-1,1]:
 			m.box(Vector3(.225*k,1.186,-.162),Vector3(.013,.146,.271),IVORY,H.ENAMEL,.005)
 		m.box(U*.115,Vector3(.185,.23,.185),color,C.LACQUER,.01)
-		Detail.smooth(m)
+		# Keep crisp 1950s sheet-metal facets on the mailbox arch & bezel (no pillow smoothing).
 	mount(y,m,key,p,b,false,true)
 	y.signboard(p+U*1.179+b.z*.473,b.z,number,.217,IVORY,"mono")
 	for k in [-1,1]:
@@ -600,5 +600,4 @@ static func pavement(y):
 				m.box(p+b.z*.344+U*.014,Vector3(.038,.021,.147),"5b6466",H.STEEL,.009,b)
 			for j in range(-2,3):
 				m.box(p+X*j*.064+U*.014,Vector3(.026,.023,.276),"677173",H.STEEL,.009)
-		Detail.smooth(m)
 	mount(y,m,key,Vector3.ZERO,I,false,true)

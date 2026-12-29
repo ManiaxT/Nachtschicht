@@ -204,7 +204,7 @@ python3 tools/flora_views.py
 
 ### Straße und Fahrzeuge (Variante C)
 
-Die [Vorher/Nachher-Galerie](../output/Strasse-C/index.html) zeigt acht Perspektiven (7× Mittag, 1× Nacht) auf Hoch und Niedrig: Ortsschild, Cobra-Head-Straßenlaterne & Transformator, Briefkasten & Limousine, verzinkte Mülltonne & Holzzaun, Bordstein & Gully, Wendeplatz mit Bus/Lkw, Cabrio sowie Nachtlesbarkeit. Der [Blender-Generator](build_street_objects.py) erzeugt sechs geschlossene Straßenbauteile (`COBRA_ARM`, `COBRA_HOOD`, `COBRA_LENS`, `CERAMIC_BELL`, `MARQUEE_SOCKET`, `MARQUEE_BULB`; zusammen 1.072 Dreiecke) in [street_objects.gd](../Nachtschicht/street_objects.gd).
+Die [Vorher/Nachher-Galerie](../output/Strasse-C/index.html) zeigt acht Perspektiven (7× Mittag, 1× Nacht) auf Hoch und Niedrig: Ortsschild, Cobra-Head-Straßenlaterne & Transformator, Briefkasten & Limousine, verzinkte Mülltonne & Holzzaun, Bordstein & Gully, Wendeplatz mit Bus/Lkw, Cabrio sowie Nachtlesbarkeit. Der [Blender-Generator](build_street_objects.py) erzeugt sechs geschlossene Straßenbauteile (`COBRA_ARM`, `COBRA_HOOD`, `COBRA_LENS`, `CERAMIC_BELL`, `MARQUEE_SOCKET`, `MARQUEE_BULB`; zusammen 1.072 Dreiecke) in [street_objects.gd](../Nachtschicht/street_objects.gd). Fahrzeuge, Briefkästen und Bordsteine/Gullys bleiben ohne Normalen-Weichzeichnung (`Detail.smooth`), damit die charakteristischen kantigen 1950er-Blech- und Fasenprofile erhalten bleiben.
 
 ```sh
 blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_street_objects.py

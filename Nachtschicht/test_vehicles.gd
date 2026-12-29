@@ -4,7 +4,6 @@ extends RefCounted
 # simpler separate collision for the engine, cab and trailer.
 const H=preload("res://workshop.gd")
 const C=preload("res://material_library.gd")
-const Detail=preload("res://kitchen_detail.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -33,18 +32,14 @@ static func place(y,p,angle,model):
 				[0,1.97,4.12,2.76,2.74,.16],
 				[-.99,1.97,-5.58,.78,2.74,.16],
 				[.99,1.97,-5.58,.78,2.74,.16]]
-			if not H.cache.has(key):
-				bus(m)
-				Detail.smooth(m)
+			if not H.cache.has(key): bus(m)
 			labels=[[Vector3(0,3.027,4.225),Z,"SCHOOL BUS",1.58,BLACK],[Vector3(0,3.014,-5.70),-Z,"SCHOOL BUS",1.57,BLACK],
 				[Vector3(-1.429,1.606,-.73),-X,"CLARK COUNTY   •   SCHOOL DISTRICT",4.66,BLACK],
 				[Vector3(1.429,1.606,-1.62),X,"CLARK COUNTY   •   SCHOOL DISTRICT",4.12,BLACK]]
 			y.light(p+b*Vector3(0,2.86,-.85),"ffe6c4",.88,5.4)
 		"truck":
 			shapes=[[0,2.38,2.78,3.12,3.54,.16],[0,1.62,4.09,2.85,2.83,2.34],[0,1.,6.38,2.48,1.67,2.32]]
-			if not H.cache.has(key):
-				truck(m)
-				Detail.smooth(m)
+			if not H.cache.has(key): truck(m)
 			for k in [-1,1]:
 				for z in [-5.76,1.04]:
 					shapes.append([k*1.49,2.08,z,.195,4.14,3.68])
@@ -59,9 +54,7 @@ static func place(y,p,angle,model):
 		_:
 			shapes=[[0,.64,0,2.24,1.03,5.93],[0,1.42,-.19,1.92,.59,2.79]]
 			if model=="ivory": shapes=[[0,.537,0,2.24,.89,5.93],[0,1.13,1.14,1.957,.39,.117]]
-			if not H.cache.has(key):
-				sedan(m,{"aqua":"2c9d91","rose":"bd5749","ivory":"dcd0a2"}[model],model=="ivory")
-				Detail.smooth(m)
+			if not H.cache.has(key): sedan(m,{"aqua":"2c9d91","rose":"bd5749","ivory":"dcd0a2"}[model],model=="ivory")
 	if model in ["bus","truck"]:
 		var front=5.739 if model=="bus" else 7.456
 		labels.append([Vector3(0,.485,front+.254),Z,"NV  61-08" if model=="bus" else "NV  93-47",.46,BLACK])

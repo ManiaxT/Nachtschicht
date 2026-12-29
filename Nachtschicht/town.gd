@@ -934,7 +934,6 @@ func firehouse():
 				em.cyl(Vector3(ks*1.02,.44,az),.44,.28,"15181c",H.RUBBER,H.SIDE,22,.03)
 				em.cyl(Vector3(ks*1.16,.44,az),.24,.04,"ced7da",H.CHROME,H.SIDE,16)
 				em.cyl(Vector3(ks*1.18,.44,az),.12,.03,fred,H.ENAMEL,H.SIDE,12)
-		Detail.smooth(em)
 		em.finish_mesh(fekey)
 	var fenode=H.new().attach(self,fekey)
 	fenode.material_override=KitchenFinish.exterior_material()

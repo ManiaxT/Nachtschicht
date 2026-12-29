@@ -53,9 +53,9 @@ static func material(kind=-1,tint=Color.WHITE):
 static func exterior_material():
 	if not exterior:
 		exterior=material().duplicate()
-		exterior.set_shader_parameter("ambient_fill",.48)
+		exterior.set_shader_parameter("ambient_fill",.78)
 	return exterior
 
 static func set_exterior_night(night: float):
 	if exterior:
-		exterior.set_shader_parameter("ambient_fill",lerpf(.48,.09,clampf(night,0.,1.)))
+		exterior.set_shader_parameter("ambient_fill",lerpf(.78,.11,clampf(night,0.,1.)))
