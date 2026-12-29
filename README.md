@@ -16,7 +16,7 @@ Forward+ verwendet weiter die bisherigen Standardwerte. Für höhere Schattenauf
 
 ## Chromebook mit Linux und OpenGL
 
-Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen.
+Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen. Die interaktive **Nuketown Asset-Testwelt** (alle 8 Exponat-Zonen mit Geh-/Freiflugkamera, 1-m-Raster und Tag-/Nacht-Wechsel; [Galerie](output/Asset-Welt/index.html)) startet direkt im Hauptmenü oben rechts über **INSPEKTION → Asset-Welt** oder per `./Chromebook/start.py -- --asset-world` (bzw. `godot --path Nachtschicht -- --asset-world`).
 
 ![Hauptmenü auf Frostwacht V2 im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
 
@@ -306,7 +306,7 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | rules.gd | Waffenwerte, Schmiedestufen, Karten, Elemente, Runden und Bosse |
 | arsenal.gd, weapon_parts.gd | 32 Waffen-Spezifikationen, Aufsatz-Slots, XP-Fortschritt und 3D-Anbauteile |
 | forge.gd, element_effects.gd | Resonanzschmiede, Re-Infusion und Elementeffekte im Kampf |
-| town.gd, town_pbr.gd, town_daylight.gd, nevada_details.gd, test_vehicles.gd | Nuketown, PBR-Materialsets, dynamischer Tagesverlauf, Straßenobjekte, Fahrzeuge, Puppen, Außenkulisse und Lageplan |
+| town.gd, asset_world.gd, town_pbr.gd, town_daylight.gd, nevada_details.gd, test_vehicles.gd | Nuketown, interaktive Asset-Testwelt (8 Zonen / 91 Exponate), PBR-Materialsets, dynamischer Tagesverlauf, Straßenobjekte, Fahrzeuge, Puppen, Außenkulisse und Lageplan |
 | house_exterior.gd, building_exterior.gd, interiors.gd, kitchen_detail.gd, house_plants.gd, flora_mesh.gd, terrain_mesh.gd | Nuketown-Gebäudehüllen, Garagen, Feuerwache, Einrichtung (Variante C), Bepflanzung, Außenflora und Sandsteinfelsen |
 | house_objects.gd, building_objects.gd, plant_objects.gd, flora_objects.gd, street_objects.gd, terrain_objects.gd | Vorgebackene Blender-4.5-Modelle für Küche/Möbel, Fassadenleuchten, Pflanzen, Bäume/Kakteen, Straßenhardware und Wüstenfelsen |
 | material_library.gd, material_c.gdshader, kitchen_aa.gdshader, siding.gdshader, suburb.gdshader, mesa.gdshader, fallout.gdshader | Variante-C-Materialbibliothek, Kantenglättung, Nuketown-Fassaden, Gelände, Mojave-Bergkette und Himmel |

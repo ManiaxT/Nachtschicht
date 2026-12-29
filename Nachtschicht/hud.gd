@@ -267,6 +267,30 @@ func click(p,step=1):
 				c.adjust(id,c.get(id)+(0.05 if act.ends_with("+") else -0.05))
 				g.save()
 			return true
+		if g.state=="assets" and g.yard:
+			if act=="aw_resume":
+				g.yard.show_pause_bar=false
+				Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if not g.testing else Input.MOUSE_MODE_VISIBLE
+			elif act=="aw_menu":
+				g.close_asset_world()
+			elif act=="aw_tod":
+				g.yard.cycle_tod(1)
+			elif act=="aw_fly":
+				g.yard.fly_mode=not g.yard.fly_mode
+				g.yard.velocity_y=0.0
+			elif act=="aw_grid":
+				g.yard.toggle_grid()
+			elif act=="aw_anim":
+				g.yard.anim_paused=not g.yard.anim_paused
+			elif act.begins_with("aw_zone/"):
+				var zi=int(act.trim_prefix("aw_zone/"))
+				g.yard.teleport_zone(zi)
+				g.yard.sync_camera(g.body,g.cam)
+				g.yard.show_pause_bar=false
+				Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if not g.testing else Input.MOUSE_MODE_VISIBLE
+			buttons=[]
+			queue_redraw()
+			return true
 		if g.state=="editor":
 			if act=="ed_close": g.close_editor()
 			elif act=="ed_reset":
@@ -391,6 +415,7 @@ func click(p,step=1):
 				if g.coop.playing: g.coop.leave()
 				else: g.end_run()
 			"editor": g.open_editor()
+			"asset_world": g.open_asset_world()
 			"menu": g.menu()
 			"help": g.change("help")
 			"resume": g.change(g.previous)
@@ -744,6 +769,10 @@ func menu(g):
 	_menu_selector_col(sx0,sy+4.0,col_w,68.0,"KARTE",map_labels[g.location],"location",t)
 	_menu_selector_col(sx0+col_w,sy+4.0,col_w,68.0,"SCHWIERIGKEIT",diff_labels[clampi(g.difficulty,0,2)],"difficulty",t)
 	_menu_selector_col(sx0+col_w*2.0,sy+4.0,col_w,68.0,"ELEMENT",R.ELEMENTS[clampi(g.element,0,R.ELEMENTS.size()-1)],"element",t)
+	# Appended last so menu pad indices 0..10 remain unchanged for existing navigation tests.
+	var aw_w=160.0
+	var aw_x=acc_x-aw_w-14.0
+	_menu_selector_col(aw_x,24.0,aw_w,62.0,"INSPEKTION","Asset-Welt","asset_world",t)
 
 func tab_btn(x,y,w,h,s,action,selected=false,sub="",t=null):
 	if t==null: t=theme(game)
@@ -1508,6 +1537,75 @@ func draw_fps_badge(g,t):
 		rect(tx,ty,3.0,th,t.accent)
 		txt(tx+tw*0.5+2.0,ty+16.0,"TEST-ACCOUNT",10,t.accent,mono,0.5)
 
+func draw_assets_hud(g,t):
+	var aw=g.yard
+	if aw==null: return
+	var left_edge=-ui_offset.x
+	var right_edge=1280.0+ui_offset.x
+	var mx=left_edge+28.0
+	var rx_end=right_edge-28.0
+	if aw.hud_visible:
+		# Top-left status pill: Zone, lighting & movement mode.
+		var zinfo=aw.zones[aw.active_zone] if aw.active_zone>=0 and aw.active_zone<aw.zones.size() else null
+		var ztitle="%s  ·  %s"%[zinfo.code,zinfo.title.to_upper()] if zinfo else "ASSET-TESTWELT"
+		var pill_w=minf(540.0,rx_end-mx-220.0)
+		rect(mx,18.0,pill_w,54.0,Color(0.014,0.024,0.034,0.82))
+		rect(mx,18.0,4.0,54.0,Color(zinfo.accent) if zinfo else t.accent)
+		_tracked_txt(mx+16.0,38.0,"ASSET-TESTWELT  /  "+aw.tod_label().to_upper(),11,Color("a8c6d0"),mono,1.8)
+		txt(mx+16.0,61.0,ztitle,fit_size(ztitle,pill_w-26.0,19,13,heading),Color("f4f1ea"),heading)
+		# Top-right compact mode & FOV badge.
+		var mode_txt="%s  ·  FOV %d°  ·  %s"%["FREIFLUG" if aw.fly_mode else "GEHEN",roundi(g.cam.fov),"RASTER AN" if aw.grid_visible else "RASTER AUS"]
+		var mw=mono.get_string_size(mode_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+28.0
+		rect(rx_end-mw,18.0,mw,32.0,Color(0.014,0.024,0.034,0.80))
+		draw_rect(Rect2(rx_end-mw,18.0,mw,32.0),Color(1,1,1,0.22),false,1.0)
+		txt(rx_end-mw+14.0,38.5,mode_txt,12,t.accent,mono)
+		# Subtle center reticle + nearest exhibit inspector readout.
+		if not aw.show_pause_bar:
+			draw_circle(Vector2(640.0,360.0),2.4,Color(1,1,1,0.65))
+			var ex=aw.nearest_exhibit()
+			if not ex.is_empty():
+				var ew=410.0
+				var ex0=640.0-ew*0.5
+				rect(ex0,602.0,ew,58.0,Color(0.012,0.020,0.030,0.82))
+				rect(ex0,602.0,ew,2.0,t.accent)
+				txt(640.0,624.0,ex.title,fit_size(ex.title,ew-24.0,17,12,heading),Color("ffe6b0"),heading,0.5)
+				var sub_line=ex.subtitle+("  ·  "+ex.stats if ex.stats!="" else "")
+				txt(640.0,646.0,sub_line,fit_size(sub_line,ew-24.0,12,9,mono),Color("b4cfd6"),mono,0.5)
+		# Bottom compact control strip.
+		var hint="[WASD] Bewegen  ·  [Shift/Alt] Tempo  ·  [F] Freiflug  ·  [T] Tageszeit  ·  [1–8 / Tab] Zone  ·  [G] Raster  ·  [P] Anim  ·  [Mausrad/RM] Zoom  ·  [H] HUD  ·  [Esc] Menü"
+		rect(mx,674.0,rx_end-mx,28.0,Color(0.010,0.018,0.026,0.78))
+		txt(640.0,692.5,hint,fit_size(hint,rx_end-mx-20.0,12,9,mono),Color("bfd0da"),mono,0.5)
+	if aw.show_pause_bar:
+		fill_screen(Color(0.006,0.012,0.020,0.76))
+		var bw=minf(920.0,rx_end-mx-40.0)
+		var bx=640.0-bw*0.5
+		var by=148.0
+		var bh=410.0
+		rect(bx,by,bw,bh,Color(0.016,0.028,0.042,0.95))
+		draw_rect(Rect2(bx,by,bw,bh),Color(1,1,1,0.24),false,1.3)
+		rect(bx,by,bw,3.5,t.accent)
+		_tracked_txt(bx+26.0,by+34.0,"NACHTSCHICHT  /  NUKETOWN ASSET-TESTWELT",12,Color("a8c6d0"),mono,2.4)
+		ink(bx+24.0,by+74.0,"ZONEN & OPTIONEN",38,Color("f4f1ea"),heading)
+		# 8 Zone teleport buttons in 2 clean rows of 4.
+		var cols=4
+		var gap=12.0
+		var zw=(bw-52.0-gap*(cols-1))/float(cols)
+		for i in aw.zones.size():
+			var z=aw.zones[i]
+			var cx=bx+26.0+(i%cols)*(zw+gap)
+			var cy=by+98.0+floori(i/float(cols))*56.0
+			tab_btn(cx,cy,zw,46.0,"%d · %s"%[i+1,z.title.to_upper()],"aw_zone/"+str(i),i==aw.active_zone,z.code,t)
+		# 4 Live toggle buttons.
+		var ty=by+228.0
+		var tw=(bw-52.0-gap*3.0)/4.0
+		tab_btn(bx+26.0,ty,tw,44.0,"LICHT: "+aw.tod_label().split(" ")[0].to_upper(),"aw_tod",false,"Taste T",t)
+		tab_btn(bx+26.0+(tw+gap),ty,tw,44.0,"MODUS: "+("FREIFLUG" if aw.fly_mode else "GEHEN"),"aw_fly",aw.fly_mode,"Taste F",t)
+		tab_btn(bx+26.0+(tw+gap)*2.0,ty,tw,44.0,"1-M-RASTER: "+("AN" if aw.grid_visible else "AUS"),"aw_grid",aw.grid_visible,"Taste G",t)
+		tab_btn(bx+26.0+(tw+gap)*3.0,ty,tw,44.0,"ANIMATION: "+("PAUSE" if aw.anim_paused else "AKTIV"),"aw_anim",not aw.anim_paused,"Taste P",t)
+		# Primary Resume + Return to Main Menu buttons.
+		_menu_primary_cta(bx+26.0,by+318.0,260.0,46.0,"WEITER INSPEKTIEREN","aw_resume",t)
+		_summary_sec_btn(bx+bw-286.0,by+318.0,260.0,46.0,"ZURÜCK ZUM MENÜ","aw_menu",t)
+
 func _draw():
 	var g=game
 	if not g or not g.yard: return
@@ -1516,6 +1614,7 @@ func _draw():
 	buttons=[]
 	var t=theme(g)
 	if g.state=="menu": menu(g); draw_fps_badge(g,t); return
+	if g.state=="assets": draw_assets_hud(g,t); draw_fps_badge(g,t); return
 	if g.state=="editor": EditorUI.draw_editor(self,g); draw_fps_badge(g,t); return
 	if g.state=="lobby":
 		if g.coop.phase=="setup" and not g.coop.preview: g.coop.layout_fields()

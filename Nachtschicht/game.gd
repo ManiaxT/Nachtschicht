@@ -4,6 +4,7 @@ const Aug=preload("res://augments.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 const Town=preload("res://town.gd")
+const AssetWorld=preload("res://asset_world.gd")
 const Fortress=preload("res://frost_v2.gd")
 const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN","FROSTWACHT V2"]
 var fortress: bool:
@@ -369,6 +370,8 @@ func _ready():
 	add_child(coop)
 	coop.setup(self)
 	menu()
+	if not testing and uargs.has("--asset-world"):
+		open_asset_world()
 	if testing: call_deferred("verify")
 
 func save():
@@ -406,7 +409,7 @@ func map_music_key():
 
 func sync_music():
 	if not audio: return
-	if state in ["menu","editor","help","dead","career"] or (state=="controls" and controls_from=="menu"):
+	if state in ["menu","editor","help","dead","career","assets"] or (state=="controls" and controls_from=="menu"):
 		audio.set_music_mode("menu",1.0)
 	elif state=="fight":
 		audio.set_music_mode(map_music_key(),1.0)
@@ -419,7 +422,8 @@ func change(next):
 	if next=="pause": hud.augment_page=0
 	pad_index=-1
 	hud.buttons.clear()
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if next=="fight" and not testing else Input.MOUSE_MODE_VISIBLE
+	var cap=next=="fight" or (next=="assets" and yard and not yard.show_pause_bar)
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if cap and not testing else Input.MOUSE_MODE_VISIBLE
 	sync_music()
 	hud.queue_redraw()
 
@@ -737,6 +741,33 @@ func close_editor():
 	save()
 	change("menu")
 	stage.sync(self,0.)
+
+func open_asset_world():
+	pings.clear()
+	powerups.clear_drops()
+	exfil.clear(self)
+	contracts.clear()
+	remains.reset()
+	impacts.reset()
+	casings.reset()
+	clear_guns()
+	clear_puffs()
+	stage.reset()
+	enemies=[]
+	editor_rig.visible=false
+	view_model.visible=false
+	if yard: yard.free()
+	yard=AssetWorld.new()
+	add_child(yard)
+	yard.build(9214)
+	yard.set_detail(high_detail)
+	yard.sync_camera(body,cam)
+	change("assets")
+
+func close_asset_world():
+	view_model.visible=true
+	cam.fov=75.0
+	menu()
 
 # Keep the original endless record keys for existing profiles.
 func key_id():
@@ -1324,6 +1355,22 @@ func _input(e):
 	var mouse=e is InputEventMouseButton and e.pressed
 	var mp=hud.ui_pos(e.position) if (e is InputEventMouseButton or e is InputEventMouseMotion) else Vector2.ZERO
 	if e is InputEventMouseMotion: pad_index=-1
+	if state=="assets" and yard:
+		if mouse and e.button_index==MOUSE_BUTTON_LEFT and yard.show_pause_bar:
+			hud.click(mp)
+			return
+		var res=yard.handle_input(e,0.0021*controls.look_scale(false))
+		if res=="toggle_pause":
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if yard.show_pause_bar else (Input.MOUSE_MODE_CAPTURED if not testing else Input.MOUSE_MODE_VISIBLE)
+			hud.queue_redraw()
+		elif res=="teleport":
+			yard.sync_camera(body,cam)
+			hud.queue_redraw()
+		elif res=="redraw":
+			hud.queue_redraw()
+		elif res=="close":
+			close_asset_world()
+		return
 	if state=="lobby":
 		if coop.preview:
 			if key and e.keycode==KEY_ESCAPE: coop.close_outfit()
@@ -2728,6 +2775,10 @@ func _process(dt):
 		editor_pivot.rotation=Vector3(editor_pitch,editor_yaw+sway,0)
 		editor_pivot.scale=Vector3.ONE*editor_zoom
 		return
+	if state=="assets" and yard:
+		yard.tick_showcase(dt,body,cam,0.0021*controls.look_scale(false))
+		hud.queue_redraw()
+		return
 	if state!="fight" or weapons.is_empty() or not held or (coop.playing and not coop.alive(coop.me)): return
 	var g=gun()
 	var interp=body.get_global_transform_interpolated().origin
@@ -2740,7 +2791,7 @@ func _process(dt):
 	position_gun()
 
 func _physics_process(dt):
-	if testing: return
+	if testing or state=="assets": return
 	step(dt)
 
 func find_station():
