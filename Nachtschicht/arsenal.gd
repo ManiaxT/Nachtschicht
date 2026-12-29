@@ -117,7 +117,7 @@ static func kill_xp(kind: String, head: bool, boss: bool) -> int:
 	return (150 if boss else (40 if kind != "Infizierter" else 25)) + (15 if head else 0)
 
 static func empty_loadout() -> Dictionary:
-	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false, "pap_skin": 1, "camo": 0}
+	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false, "pap_skin": 1, "camo": 0, "camo_set": false}
 
 static func empty_stats() -> Dictionary:
 	return {"kills": 0, "head_kills": 0, "pap_kills": 0, "boss_kills": 0}
@@ -443,6 +443,7 @@ static func normalized_loadout(id: int, raw: Dictionary, max_lvl: int = MAX_LEVE
 		clean.pap_skin = 2 if clean.fracture else 1
 	if raw.has("camo") and (raw.get("camo") is int or raw.get("camo") is float):
 		clean.camo = clampi(int(raw.get("camo")), 0, CAMOS.size() - 1)
+	clean.camo_set = (raw.get("camo_set", false) == true) or clean.camo > 0
 	for slot in SLOTS:
 		var chosen = raw.get(slot, 0)
 		if chosen is int or chosen is float:
@@ -511,13 +512,16 @@ static func stat_bars(base_gun: Dictionary, atts: Dictionary, class_bonus=1.) ->
 	var b_mag = float(base_gun.mag)
 	var c_mag = float(roundi(base_gun.mag * cur_m.mag_mul))
 	var c_rel = base_gun.reload * cur_m.reload_mul
+	var prec_pct = clampf(100.0 / (cur_m.spread_mul * cur_m.hip_spread_mul * 0.5 + cur_m.spread_mul * 0.5), 10.0, 220.0)
+	var ctrl_pct = 100.0 / cur_m.recoil_mul
+	var mob_pct = cur_m.ads_mul * 100.0
 	return [
-		{"name": "SCHADEN", "base": clampf(b_dmg / 260.0, 0.08, 1.0), "cur": clampf(c_dmg / 260.0, 0.08, 1.0), "text": "%d" % roundi(c_dmg)},
-		{"name": "FEUERRATE", "base": clampf(b_rpm / 1100.0, 0.08, 1.0), "cur": clampf(c_rpm / 1100.0, 0.08, 1.0), "text": "%d/m" % roundi(c_rpm)},
-		{"name": "PRÄZISION", "base": clampf(log(1.0 + b_prec * 0.14) / 3.7, 0.08, 1.0), "cur": clampf(log(1.0 + c_prec * 0.14) / 3.7, 0.08, 1.0), "text": "%d%%" % roundi(clampf(100.0 / (cur_m.spread_mul * cur_m.hip_spread_mul * 0.5 + cur_m.spread_mul * 0.5), 10.0, 220.0))},
-		{"name": "KONTROLLE", "base": clampf(b_ctrl * 0.72, 0.08, 1.0), "cur": clampf(c_ctrl * 0.72, 0.08, 1.0), "text": "%d%%" % roundi(100.0 / cur_m.recoil_mul)},
-		{"name": "MOBILITÄT", "base": clampf(b_mob, 0.08, 1.0), "cur": clampf(c_mob, 0.08, 1.0), "text": "%d%%" % roundi(cur_m.ads_mul * 100.0)},
-		{"name": "MAGAZIN", "base": clampf(b_mag / 85.0, 0.08, 1.0), "cur": clampf(c_mag / 85.0, 0.08, 1.0), "text": "%d · %.1fs" % [int(c_mag), c_rel]}
+		{"name": "SCHADEN", "base": clampf(b_dmg / 260.0, 0.08, 1.0), "cur": clampf(c_dmg / 260.0, 0.08, 1.0), "raw": c_dmg, "text": "%d" % roundi(c_dmg)},
+		{"name": "FEUERRATE", "base": clampf(b_rpm / 1100.0, 0.08, 1.0), "cur": clampf(c_rpm / 1100.0, 0.08, 1.0), "raw": c_rpm, "text": "%d/m" % roundi(c_rpm)},
+		{"name": "PRÄZISION", "base": clampf(log(1.0 + b_prec * 0.14) / 3.7, 0.08, 1.0), "cur": clampf(log(1.0 + c_prec * 0.14) / 3.7, 0.08, 1.0), "raw": prec_pct, "text": "%d%%" % roundi(prec_pct)},
+		{"name": "KONTROLLE", "base": clampf(b_ctrl * 0.72, 0.08, 1.0), "cur": clampf(c_ctrl * 0.72, 0.08, 1.0), "raw": ctrl_pct, "text": "%d%%" % roundi(ctrl_pct)},
+		{"name": "MOBILITÄT", "base": clampf(b_mob, 0.08, 1.0), "cur": clampf(c_mob, 0.08, 1.0), "raw": mob_pct, "text": "%d%%" % roundi(mob_pct)},
+		{"name": "MAGAZIN", "base": clampf(b_mag / 85.0, 0.08, 1.0), "cur": clampf(c_mag / 85.0, 0.08, 1.0), "raw": c_mag, "text": "%d · %.1fs" % [int(c_mag), c_rel]}
 	]
 
 static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dictionary, stats_map: Dictionary = {}):
@@ -532,7 +536,7 @@ static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dicti
 		var id = int(k)
 		if id >= 0 and id < SPECS.size():
 			var clean = normalized_loadout(id, loadouts_map[k], level_for_xp(int(xp_map.get(id, 0))))
-			if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0:
+			if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0 or clean.camo_set:
 				out_load[str(id)] = clean
 	for k in stats_map:
 		var id = int(k)
@@ -566,7 +570,7 @@ static func restore_from(config: ConfigFile) -> Dictionary:
 			var id = int(k)
 			if id >= 0 and id < SPECS.size():
 				var clean = normalized_loadout(id, raw_load[k], level_for_xp(int(xp_out.get(id, 0))))
-				if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0:
+				if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0 or clean.camo_set:
 					load_out[id] = clean
 	var raw_stats = config.get_value("waffen", "statistik", {})
 	if raw_stats is Dictionary:

@@ -40,7 +40,13 @@ func run():
 	check(not clock.dynamic and clock.position==1. and not town.town_fx.accents[0].visible,"Fixed day")
 	var daylight_energy := 1.72 * (.53 if town.town_surfaces.compact else 1.)
 	check(is_equal_approx(clock.sun.light_energy,daylight_energy),"Profile daylight correction")
+	var fill=town.mint_gallery_light
+	check(is_equal_approx(fill.light_energy,.56),"Mint daylight fill")
+	var noon=fill.light_energy
+	town.apply_time_of_day(2)
+	check(fill.light_energy<noon and fill.light_energy>.32,"Mint dusk fill")
 	town.apply_time_of_day(3)
+	check(is_equal_approx(fill.light_energy,.32),"Mint night fill")
 	check(is_equal_approx(clock.sun.light_energy,.58),"Unchanged night energy")
 	print("Daylight 1–30, boss glow, pause, recovery and fixed modes: ",not failed)
 	quit(1 if failed else 0)

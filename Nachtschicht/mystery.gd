@@ -18,7 +18,10 @@ const PRICE=950
 const DURATION=2.16
 const OFFER=12.
 const CLOSE=.53
-enum {IDLE, ROLLING, READY, CLOSING}
+const RELOCATE_TIME=1.65
+const USES_MIN=5
+const USES_MAX=7
+enum {IDLE, ROLLING, READY, CLOSING, RELOCATING}
 var phase=IDLE
 var age=0.
 var lid=Node3D.new()
@@ -38,6 +41,20 @@ var loadouts={}
 var random=RandomNumberGenerator.new()
 var key_name=""
 var readout=-1
+var spots=[]
+var spot_index=0
+var uses_here=0
+var move_after=6
+var next_spot=-1
+var box_shape:CollisionShape3D=null
+var station_entry=null
+var beacon:Node3D=null
+var beacon_core:MeshInstance3D=null
+var beacon_halo:MeshInstance3D=null
+var beacon_clock=0.0
+var base_pos=Vector3.ZERO
+var relocate_ready=false
+var arrived_label=""
 
 func sunburst(m,o,r,b):
 	m.cyl(o,r,.044,DARK,H.STEEL,b,48,.007)
@@ -179,17 +196,88 @@ func illusion():
 	lamp.distance_fade_begin=22
 	lamp.distance_fade_length=6
 	add_child(lamp)
+	_build_beacon()
+
+func _build_beacon():
+	beacon=Node3D.new()
+	beacon.position=Vector3(0,1.45,0)
+	add_child(beacon)
+	var core_mat=StandardMaterial3D.new()
+	core_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	core_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	core_mat.albedo_color=Color(1.0,0.88,0.46,0.28)
+	var core_mesh=CylinderMesh.new()
+	core_mesh.top_radius=0.14
+	core_mesh.bottom_radius=0.22
+	core_mesh.height=46.0
+	core_mesh.radial_segments=12
+	core_mesh.rings=0
+	core_mesh.material=core_mat
+	beacon_core=MeshInstance3D.new()
+	beacon_core.mesh=core_mesh
+	beacon_core.position=Vector3(0,23.0,0)
+	beacon_core.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.add_child(beacon_core)
+	var halo_mat=StandardMaterial3D.new()
+	halo_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	halo_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	halo_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	halo_mat.albedo_color=Color(0.36,0.88,1.0,0.12)
+	var halo_mesh=CylinderMesh.new()
+	halo_mesh.top_radius=0.46
+	halo_mesh.bottom_radius=0.36
+	halo_mesh.height=46.0
+	halo_mesh.radial_segments=12
+	halo_mesh.rings=0
+	halo_mesh.material=halo_mat
+	beacon_halo=MeshInstance3D.new()
+	beacon_halo.mesh=halo_mesh
+	beacon_halo.position=Vector3(0,23.0,0)
+	beacon_halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beacon.add_child(beacon_halo)
+
+func _sector_name(y,pos:Vector3) -> String:
+	if y.has_method("room") and "NAMES" in y:
+		var r_id=y.room(pos)
+		if r_id>=0 and r_id<y.NAMES.size(): return y.NAMES[r_id]
+	return "Mystery Box"
+
+func set_beacon_visible(vis:bool):
+	if is_instance_valid(beacon): beacon.visible=vis
+
+func tick_beacon(dt:float):
+	if not is_instance_valid(beacon) or not beacon.visible: return
+	beacon_clock+=dt
+	var boost=1.85 if phase==RELOCATING else (1.35 if phase in [ROLLING,READY] else 1.0)
+	var p=0.88+0.16*sin(beacon_clock*(6.5 if phase==RELOCATING else 2.2))
+	beacon_core.scale=Vector3(p*boost,1.0,p*boost)
+	beacon_halo.scale=Vector3((1.0/p)*boost,1.0,(1.0/p)*boost)
 
 func build(y,face):
-	position=face.p+face.normal*1.52
+	base_pos=face.p+face.normal*1.52
+	position=base_pos
 	rotation.y=atan2(face.normal.x,face.normal.z)
 	random.seed=y.map_seed+4159
+	spots=[{"p":face.p,"normal":face.normal,"label":_sector_name(y,base_pos)}]
+	var spath=y.get_script().resource_path if y.get_script() else ""
+	if spath.ends_with("town.gd"):
+		spots.append({"p":Vector3(0.0,0.0,25.80),"normal":Vector3.FORWARD,"label":"Südtor"})
+		spots.append({"p":y.at(-1,50.5,18.75),"normal":-y.frame(-1).z,"label":"Gartenhaus"})
+		spots.append({"p":y.at(1,49.5,18.75),"normal":-y.frame(1).z,"label":"Ostgarten"})
+	spot_index=0
+	uses_here=0
+	move_after=random.randi_range(USES_MIN,USES_MAX)
+	next_spot=-1
+	relocate_ready=false
+	arrived_label=""
 	var shape=CollisionShape3D.new()
 	shape.shape=BoxShape3D.new()
 	shape.shape.size=Vector3(2.455,1.18,1.144)
 	shape.set_meta("ping",["station","Mystery Box"])
 	shape.transform=transform*Transform3D(I,U*.59)
 	y.solid_body.add_child(shape)
+	box_shape=shape
 	var m=H.new()
 	if not H.cache.has("arc case"): carcass(m)
 	m.attach(self,"arc case")
@@ -206,7 +294,8 @@ func build(y,face):
 	add_child(stage)
 	illusion()
 	pose(0.)
-	y.stations.append({"p":position,"kind":"mystery","id":0,"price":PRICE,"label":label,"box":self,"normal":face.normal})
+	station_entry={"p":position,"kind":"mystery","id":0,"price":PRICE,"label":label,"box":self,"normal":face.normal}
+	y.stations.append(station_entry)
 
 func pose(open):
 	lid.rotation.x=-1.795*open
@@ -231,11 +320,69 @@ func start(weapons,stations,key,wave=1):
 	quality=R.Augments.roll(random.randi_range(0,99),5+mini(6,floori(wave/5.)))
 	age=0.
 	phase=ROLLING
+	uses_here+=1
+	relocate_ready=false
 	key_name=key
 	instruction.text=""
 	label.text="MYSTERY BOX"
 	instruction.text="•  •  •"
 	return true
+
+func should_relocate() -> bool:
+	return spots.size()>1 and uses_here>=move_after
+
+func pick_next_spot() -> int:
+	if spots.size()<=1: return spot_index
+	var choices=[]
+	for i in spots.size():
+		if i!=spot_index: choices.append(i)
+	return choices[random.randi_range(0,choices.size()-1)]
+
+func begin_relocate(target_idx:int,audio=null):
+	if spots.size()<=1: return false
+	var idx=clampi(target_idx,0,spots.size()-1)
+	if idx==spot_index: idx=(spot_index+1)%spots.size()
+	if preview: preview.free()
+	preview=null
+	stage.visible=false
+	candidate=-1
+	offer=-1
+	next_spot=idx
+	relocate_ready=false
+	phase=RELOCATING
+	age=0.
+	label.text="BOX ZIEHT UM!"
+	countdown.text="!"
+	countdown.pixel_size=.00421
+	instruction.text=spots[idx].label.to_upper()
+	instruction.pixel_size=.00127
+	if audio: audio.play_sfx("pu_spawn",0.86,0.90)
+	return true
+
+func move_to(target_idx:int):
+	if spots.is_empty(): return
+	spot_index=clampi(target_idx,0,spots.size()-1)
+	var sp=spots[spot_index]
+	base_pos=sp.p+sp.normal*1.52
+	position=base_pos
+	rotation.y=atan2(sp.normal.x,sp.normal.z)
+	if is_instance_valid(box_shape):
+		box_shape.transform=transform*Transform3D(I,U*.59)
+	if station_entry!=null:
+		station_entry.p=base_pos
+		station_entry.normal=sp.normal
+	uses_here=0
+	move_after=random.randi_range(USES_MIN,USES_MAX)
+	next_spot=-1
+	relocate_ready=false
+	phase=IDLE
+	age=0.
+	label.text="MYSTERY BOX"
+	countdown.text="?"
+	countdown.pixel_size=.00421
+	instruction.text=str(PRICE)+" P"
+	instruction.pixel_size=.00127
+	pose(0.)
 
 func show_gun(id):
 	if id==candidate: return
@@ -303,3 +450,16 @@ func advance(dt,audio,key):
 			instruction.pixel_size=.00127
 			phase=IDLE
 			audio.play_sfx("hatch",.8)
+			if should_relocate(): relocate_ready=true
+	elif phase==RELOCATING:
+		var t=clampf(age/RELOCATE_TIME,0.0,1.0)
+		pose(0.0)
+		sparks.emitting=true
+		lamp.light_energy=1.6+2.2*sin(t*PI)
+		position=base_pos+U*(smoothstep(0.0,1.0,t)*1.65)
+		rotation.y+=dt*(1.8+5.5*t)
+		if age>=RELOCATE_TIME:
+			var dest=next_spot if next_spot>=0 else pick_next_spot()
+			move_to(dest)
+			arrived_label=spots[spot_index].label
+			if audio: audio.play_sfx("exfil",1.22,0.78)

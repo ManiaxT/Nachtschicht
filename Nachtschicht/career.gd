@@ -8,7 +8,6 @@ const FIELD=18
 enum { START_MONEY=FIELD, START_HP, RESERVE, DASH, VOLT_PERK, COUNT }
 const COSTS=[6,14,28,45,75]
 const CATEGORIES=["Waffenklassen","Perks","Elemente","Einsatz","Aufgaben","Prestige"]
-const LIMITS=[WEAPONS,PERKS,ELEMENTS,FIELD,VOLT_PERK]
 const FIELD_NAMES=["Rücklage","Ausdauer","Gürtel","Reflexe"]
 const FIELD_TEXT=["Startpunkte","Startleben","Munitionsreserve","Dash-Abklingzeit"]
 const TASKS=[["Abschüsse",50,6],["Kopf-Kills",15,4],["Runden überleben",30,20],["Bosse besiegen",2,12]]

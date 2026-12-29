@@ -24,7 +24,7 @@ func run():
 			var tex: Texture2D = maps[channel]
 			check(tex.get_size() == Vector2(side, side), key + " " + channel)
 	var expected = {town.MINT:"siding",town.YELLOW:"siding",town.WOOD:"timber",
-		town.STUCCO:"plaster",town.BRICK:"brick",town.ROOF:"roof","435663":"steel","75513a":"oak"}
+		town.INNER_PLASTER:"plaster",town.STUCCO:"plaster",town.BRICK:"brick",town.ROOF:"roof","435663":"steel","75513a":"oak"}
 	for code in expected:
 		var mat = town.materials.get(code)
 		check(mat != null and mat.shader == library.SURFACE, code)
@@ -39,6 +39,12 @@ func run():
 		var repeat_m: float = facade.get_shader_parameter("repeat_m")
 		check(is_equal_approx(repeat_m,1.75) and is_equal_approx(repeat_m / vertical / 14.,.23), "Siding scale "+pair[0])
 	check_maps(town.materials[town.STUCCO], "pave_", library.sets.get("concrete", {}))
+	var inside=town.materials[town.INNER_PLASTER]
+	var outside=town.materials[town.STUCCO]
+	check(inside!=outside and inside.get_shader_parameter("interior_plaster"),"Separate plaster finish")
+	check(not inside.get_shader_parameter("paving") and outside.get_shader_parameter("paving"),"Exterior paving")
+	for key in ["variation","relief"]:
+		check(inside.get_shader_parameter(key)<outside.get_shader_parameter(key),"Interior "+key)
 	var found := false
 	for node in town.get_children():
 		if node is MeshInstance3D and node.mesh is PlaneMesh and node.mesh.size == Vector2(435,435):

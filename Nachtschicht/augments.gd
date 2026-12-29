@@ -146,10 +146,10 @@ static func roll(value,bonus=0):
 	if n>=55: return RARE
 	return COMMON
 
-static func draft(wave):
+static func draft(wave,bonus=0):
 	var tiers=[]
 	for i in 3:
-		tiers.append(roll(randi_range(0,99),mini(6,floori(wave/5.))))
+		tiers.append(roll(randi_range(0,99),mini(6,floori(wave/5.))+bonus))
 	if (wave==1 or wave%5==0) and tiers.max()==COMMON: tiers[randi_range(0,2)]=RARE
 	return tiers
 
@@ -361,7 +361,7 @@ func hit(g,z,amount,zone,distance,dir,knife,owner,affinity):
 		if head and counts[MARK]: status.until=g.time+3.
 		if head and counts[E_HEAD] and status.head<=g.time:
 			status.head=g.time+2.
-			imbue(g,z,owner,affinity,dir,1.)
+			imbue(g,z,owner,affinity,dir,1.,true)
 		if head and counts[E_ARC] and status.arc<=g.time:
 			status.arc=g.time+1.
 			ring(g,z,owner,affinity,4.,1.,2)
@@ -369,9 +369,9 @@ func hit(g,z,amount,zone,distance,dir,knife,owner,affinity):
 			status.hits+=1
 			if status.hits==4:
 				status.hits=0
-				imbue(g,z,owner,affinity,dir,2.)
-	if counts[E_OPENER] and fresh: imbue(g,z,owner,affinity,dir,1.)
-	if counts[E_KNIFE] and knife: imbue(g,z,owner,affinity,dir,2.)
+				imbue(g,z,owner,affinity,dir,2.,true)
+	if counts[E_OPENER] and fresh: imbue(g,z,owner,affinity,dir,1.,true)
+	if counts[E_KNIFE] and knife: imbue(g,z,owner,affinity,dir,2.,true)
 	if not knife and counts[RANGE_ECHO] and distance>=10.: splash(g,z,owner,5.,1,amount*.45)
 	if not knife and counts[CLEAVE] and zone==1: splash(g,z,owner,3.,2,amount*.30)
 	return amount
@@ -380,15 +380,16 @@ func splash(g,z,owner,radius,limit,amount):
 	for target in g.Flux.blast_targets(g,z,radius,limit+1):
 		if target!=z: g.secondary_damage(target,amount,owner,z.last_gun)
 
-func imbue(g,target,owner,affinity,dir,power):
+func imbue(g,target,owner,affinity,dir,power,direct=false):
+	var wid=target.get("last_gun",-1) if direct else -1
 	match affinity:
 		0: g.Flux.freeze(target,1,1.25*power)
-		1: g.Flux.ignite_card(target,2.,35.*power,-1,owner)
-		2: g.secondary_damage(target,60.*power,owner)
+		1: g.Flux.ignite_card(target,2.,35.*power,wid,owner)
+		2: g.secondary_damage(target,60.*power,owner,wid,direct)
 		3:
 			target.push=(target.push+Vector3(dir.x,0,dir.z)*10.*power).limit_length(22.)
 			target.slow=maxf(target.slow,.8*power)
-		4: g.secondary_damage(target,(100. if target.boss else 45.)*power,owner)
+		4: g.secondary_damage(target,(100. if target.boss else 45.)*power,owner,wid,direct)
 	g.puff(g.Flux.chest(target),"!"+g.R.TINT[affinity],3)
 
 func ring(g,z,owner,affinity,radius,power,limit=6):

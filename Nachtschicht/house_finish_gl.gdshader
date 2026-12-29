@@ -32,6 +32,7 @@ void fragment() {
 		metal = .88;
 		rough = .26+.12*grain;
 	} else if (kind==3. || kind==10.) {
+		if (kind==3.) base = dye*(.97+.1*(cloud-.5)+.07*grain);
 		metal = .22;
 		rough = .21+.1*grain;
 		if (kind==10.) glow+=.27;

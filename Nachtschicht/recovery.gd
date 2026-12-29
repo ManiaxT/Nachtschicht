@@ -137,7 +137,7 @@ func accept(n,peer,msg):
 		team[key]=[a.pos,a.hp,a.maxhp,a.down,a.out,a.help,a.kills,a.damage,a.revives,a.fx]
 	n.send(id,["resumed",{"wave":g.wave,"size":n.wave_size,"phase":n.phase,"left":n.draft_left,
 		"cleared":g.cleared,"remaining":g.spawn_list.size(),"boss":g.boss,"doors":doors,"power":g.yard.power,
-		"box":[b.phase,b.age,b.sequence,n.box_owner,b.quality],"team":team}])
+		"box":[b.phase,b.age,b.sequence,n.box_owner,b.quality,b.spot_index],"team":team}])
 	for event in outstanding[id]: n.send(id,["missed",event])
 	for key in n.actors:
 		if key==id: continue
@@ -234,6 +234,8 @@ func restore_stations(n,s):
 	if b.phase!=b.IDLE:
 		b.close()
 		b.advance(b.CLOSE,g.audio,key)
+	if s.box.size()>=6:
+		b.move_to(int(s.box[5]))
 	n.box_owner=s.box[3]
 	if s.box[0] in [b.ROLLING,b.READY]:
 		b.start([],g.yard.stations,key)

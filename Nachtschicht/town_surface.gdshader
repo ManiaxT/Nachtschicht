@@ -18,6 +18,8 @@ uniform bool paving;
 uniform bool painted;
 uniform bool varnished;
 uniform bool steel;
+uniform bool interior_plaster = false;
+uniform bool smooth_paint = false;
 varying vec3 world;
 varying vec3 axis_u;
 varying vec3 axis_up;
@@ -64,14 +66,24 @@ void fragment() {
 	if (painted || steel) {
 		ratio = vec3(dot(ratio, vec3(.25,.60,.15)));
 	}
-	float occlusion = mix(1., orm.r, .64);
-	float contact = mix(.76, 1., smoothstep(0., .45, world.y));
-	vec3 color = tint * mix(vec3(1.), clamp(ratio, vec3(.18), vec3(2.3)), variation);
-	ALBEDO = min(color, vec3(1.)) * (facing > .7 ? 1. : contact);
-	AO = occlusion;
-	ROUGHNESS = clamp(orm.g * (painted ? .71 : 1.), .22, .97);
+	float occlusion = mix(1., orm.r, painted ? .42 : .64);
+	float contact = mix(.78, 1., smoothstep(0., .45, world.y));
+	vec3 color = tint * mix(vec3(1.), clamp(ratio, vec3(.24), vec3(2.0)), variation);
+	if (painted && abs(facing) < 0.7) {
+		// Subtle crisp clapboard overlap shadow & bevel light catch aligned to the 14 texture courses.
+		float course = uv.y * 14.0;
+		float fw = fwidth(course);
+		float fade = 1. - smoothstep(.18, .55, fw);
+		float cf = fract(course);
+		float lap = (1. - smoothstep(.0, .095 + fw * .5, cf)) * fade;
+		float lip = smoothstep(.86, .98, cf) * fade;
+		color *= (1. - .13 * lap + .045 * lip);
+	}
+	ALBEDO = min(color, vec3(1.)) * ((facing > .7 || smooth_paint) ? 1. : contact);
+	AO = smooth_paint ? mix(1., occlusion, .12) : (interior_plaster ? mix(1., occlusion, .16) : occlusion);
+	ROUGHNESS = smooth_paint ? .56 : (interior_plaster ? .85 : clamp(orm.g * (painted ? .74 : 1.), .26, .97));
 	METALLIC = steel ? orm.b : 0.;
-	CLEARCOAT = varnished ? .24 : (painted ? .09 : 0.);
+	CLEARCOAT = varnished ? .24 : (painted ? .08 : (smooth_paint ? .06 : 0.));
 	CLEARCOAT_ROUGHNESS = .32;
 	vec3 bump = axis_u * slope.x + axis_up * slope.y;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * bump * relief);

@@ -4,13 +4,13 @@ extends RefCounted
 const SURFACE = preload("res://town_surface.gdshader")
 # Physical repeat in metres, mean sRGB of the source, relief, colour variation.
 const FINISHES = {
-	"siding": [1.75, "4c3d32", .58, .48],
-	"brick": [1.65, "856b55", .85, .82],
-	"roof": [7.6, "575652", .88, .75],
-	"plaster": [1.25, "8c8675", .44, .41],
-	"oak": [1.6, "a27554", .58, .66],
-	"timber": [1.8, "604b39", .78, .68],
-	"steel": [.62, "3d321c", .66, .52],
+	"siding": [1.75, "4c3d32", .46, .24],
+	"brick": [1.65, "856b55", .64, .46],
+	"roof": [7.6, "575652", .64, .46],
+	"plaster": [1.25, "8c8675", .24, .20],
+	"oak": [1.6, "a27554", .42, .34],
+	"timber": [1.8, "604b39", .46, .30],
+	"steel": [.62, "3d321c", .42, .22],
 }
 const CHANNELS = ["albedo", "normal", "orm"]
 var sets := {}

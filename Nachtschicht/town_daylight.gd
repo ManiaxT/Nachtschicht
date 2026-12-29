@@ -82,6 +82,12 @@ func apply(town):
 		sun.directional_shadow_max_distance = 72. + 4.*maxf(0.,1.-absf(position-3.))
 	var dusk := clampf(position-2.,0.,1.)
 	var night := clampf(position-3.,0.,1.)
+	preload("res://material_library.gd").set_exterior_night(night)
+	# The landing fill is now closer to the furniture. Warm and dim it at dusk.
+	if town.mint_gallery_light:
+		var fade := smoothstep(1.6,3.8,position)
+		town.mint_gallery_light.light_energy=lerpf(.56,.32,fade)
+		town.mint_gallery_light.light_color=Color("fff1db").lerp(Color("ffe6c4"),fade)
 	var sky: ShaderMaterial = env.sky.sky_material
 	sky.set_shader_parameter("sun_dir",direction)
 	sky.set_shader_parameter("dusk",dusk)

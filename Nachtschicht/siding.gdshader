@@ -96,21 +96,23 @@ void fragment(){
 		coat=.28*(1.-joint);
 		h+=grain_fine*.0022-joint*.009;
 	} else if(kind==4){
+		// Variant C glass: 100% free of artificial blotch noise, crisp sky Fresnel & subtle blinds.
 		vec3 r=reflect(-VIEW,NORMAL);
 		float y=(INV_VIEW_MATRIX*vec4(r,0.)).y;
-		float fresnel=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),2.4);
-		float blinds=0.80+0.20*sin(p.y*52.0);
-		vec3 sky_ref=mix(vec3(.12,.20,.26),vec3(.34,.50,.64),smoothstep(-.10,.65,y));
-		c=c*blinds+sky_ref*(.55+fresnel*.65);
-		shine=.08;
+		float fresnel=pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),2.6);
+		float blinds=0.86+0.14*sin(p.y*52.0);
+		vec3 sky_ref=mix(vec3(.11,.19,.25),vec3(.34,.51,.66),smoothstep(-.10,.65,y));
+		c=tint*blinds+sky_ref*(.48+fresnel*.62);
+		shine=.06;
 	} else if(kind==5){
-		// Layered boxwood hedge foliage with deep twig shadows & sunlit leaf tips.
-		float leaves=texture(grain,p*1.15+fine*.065).r;
-		float dapple=texture(grain,p*5.2).r;
-		float twigs=smoothstep(.18,.48,leaves*.7+micro*.3);
-		c*=(.34+1.18*smoothstep(.22,.74,leaves)+.34*dapple+.18*micro)*(.62+.38*twigs);
-		h+=leaves*.020+dapple*.009+micro*.004;
-		shine=.84;
+		// Variant C manicured boxwood hedge core: broader foliage clusters, deep inner shadow, zero white static.
+		float cluster=texture(grain,p*.85+wear*.08).r;
+		float sprig=texture(grain,p*3.4+cluster*.12).r;
+		float depth=smoothstep(.15,.78,cluster*.68+sprig*.32);
+		float top_lift=smoothstep(.25,1.35,world.y);
+		c=tint*mix(vec3(.56,.62,.52),vec3(1.02,1.06,.92),depth*.72+top_lift*.28);
+		h=cluster*.011+sprig*.0045;
+		shine=.72;
 	} else if(kind==6){
 		// Detailed vintage painted clapboard wood siding: per-plank variation, real wood grain, knots & shadow lips!
 		float course=p.y/course_m;

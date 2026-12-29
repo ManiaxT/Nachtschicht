@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=11
+const VERSION=12
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -623,6 +623,8 @@ func receive_client(peer,m):
 		"buy":
 			if m.size()==5 and m[1] is int and m[2] is int and m[3] is Array and m[4] is int:
 				resolve_purchase(id,m[1],m[2],m[3],m[4])
+		"exfil_vote":
+			if phase=="fight" and alive(id): g.exfil.receive_vote(g,id)
 
 func receive_host(m):
 	match m[0]:
@@ -744,6 +746,42 @@ func receive_host(m):
 		"shock_fx":
 			if m.size()==4 and m[1]!=me:
 				g.shock_reload_at(m[2],float(m[3]),true,0)
+		"pu_spawn":
+			if m.size()==4:
+				g.powerups.spawn_local(g,int(m[1]),int(m[2]),m[3])
+		"pu_take":
+			if m.size()==4:
+				g.powerups.remove_by_id(int(m[1]))
+				g.powerups.collect(g,int(m[2]),int(m[3]))
+		"pu_expire":
+			if m.size()==2:
+				g.powerups.remove_by_id(int(m[1]))
+		"pu_nuke_clear":
+			if m.size()==2 and m[1] is Array:
+				for nid in m[1]:
+					if undead.has(nid):
+						var z=undead[nid]
+						g.enemies.erase(z)
+						g.corpse(z)
+						undead.erase(nid)
+		"exfil_vote":
+			if m.size()==3: g.exfil.apply_vote_update(g,int(m[1]),int(m[2]))
+		"exfil_start":
+			if m.size()==2: g.exfil.start_exfil(g,float(m[1]))
+		"exfil_end":
+			if m.size()==2: g.exfil.finish_exfil(g,bool(m[1]))
+		"box_move":
+			if m.size()==2 and g.yard and g.yard.mystery:
+				var idx=int(m[1])
+				g.yard.mystery.begin_relocate(idx,g.audio)
+				if idx>=0 and idx<g.yard.mystery.spots.size():
+					g.hint("MYSTERY BOX ZIEHT UM  ·  "+g.yard.mystery.spots[idx].label.to_upper(),3.2)
+		"contract_set":
+			if m.size()==5: g.contracts.start_contract(g,int(m[1]),int(m[4]),int(m[2]),float(m[3]))
+		"contract_upd":
+			if m.size()==2: g.contracts.progress=float(m[1])
+		"contract_done":
+			if m.size()==3: g.contracts.apply_result(g,bool(m[1]),int(m[2]))
 		"signal":
 			if undead.has(m[1]):
 				undead[m[1]].blast=m[2]
@@ -963,7 +1001,9 @@ func target(z):
 
 func hurt(id,amount):
 	if id==me: g.damage(amount)
-	elif alive(id): send(id,["damage",g.wave,amount])
+	elif alive(id):
+		if host: g.contracts.on_damage(g)
+		send(id,["damage",g.wave,amount])
 
 func scale_wave(plan):
 	var index=wave_size-1
@@ -1039,12 +1079,13 @@ func reward(z):
 	undead.erase(z.net_id)
 
 func pay(m):
+	var mult=g.powerups.point_multiplier()
 	if me==m[2]:
 		g.kill_reward(m[4],m[5],m[6],m[7],m[10])
-		if m[5]: g.money+=25+g.levels[6]*20
+		if m[5]: g.money+=(25+g.levels[6]*20)*mult
 	elif me in m[3]:
 		assists+=1
-		g.money+=40
+		g.money+=40*mult
 
 func shared_purchase(st):
 	return st.kind in ["door","power","mystery"] or (st.kind=="perk" and st.id==6)

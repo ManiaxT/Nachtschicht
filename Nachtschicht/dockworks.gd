@@ -7,7 +7,6 @@ const OXIDE="ae5128"
 const STEEL="334651"
 const BLACK="17212a"
 const PAINT="c68b3d"
-const BULB="!ffbd6d"
 const RED="!ff4423"
 
 # Keep the distant infrastructure and the small fittings independent of the

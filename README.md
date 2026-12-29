@@ -2,7 +2,7 @@
 
 Ein Zombie-Roguelite in der Ego-Perspektive für Solo und privaten Koop mit zwei bis vier Spielern. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
 
-**[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · **[Aktueller Umsetzungsplan](Umsetzungsplan.md)** · [Früherer Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
+**[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · **[Aktueller Umsetzungsplan](Umsetzungsplan.md)** · [Grafikleitfaden](Grafikleitfaden.md) · [Früherer Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
 
 Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesamten Inhalt und starte `Nachtschicht.exe`. Die Datei `Nachtschicht.pck` muss im selben Ordner bleiben. Godot wird nur zum Bearbeiten des Projekts benötigt.
 
@@ -33,13 +33,15 @@ Wähle für **Nuketown** im Menü unter Tageszeit **Dynamisch**. Im Koop stellt 
 
 Die Übergänge dauern sechs Sekunden Spielzeit. Zu Beginn einer Bosswelle leuchtet der nordöstliche Horizont einmal kurz auf. Das Licht folgt dem Wellenstand, auch nach einem Wiedereinstieg. Eine Solo-Pause hält den Verlauf an. Die festen Tageszeiten bleiben verfügbar.
 
+![Nuketown bei Mondlicht mit Cobra-Head-Straßenlaternen, beleuchteten Häusern und Fahrzeugen](output/Nuketown-Nacht.png)
+
 ## Koop im LAN oder über Hamachi
 
 ![Koop-Charakter mit Schrotflinte auf Nuketown](output/Koop-Charakter.png)
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 11**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 12**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 
@@ -255,7 +257,7 @@ Das mintgrüne und das gelbe Haus erkennst du an den gestreiften Markisen, bepfl
 
 ![Nuketown Übersicht mit Wasserturm, Beobachtungsturm und Nachbarschaft](output/Nuketown-Uebersicht.png)
 
-[Draufsicht](output/Nuketown-Draufsicht.png) · [Garten & Außentreppe](output/Nuketown-Garten.png) · [Wohnzimmer (Sonne)](output/Nuketown-Wohnzimmer.png) · [Wohnzimmer (Mint)](output/Nuketown-Mint.png) · [Küche](output/Nuketown-Kueche.png) · [Obergeschoss & Wandkauf](output/Nuketown-Fenster.png) · [LKW & Bus](output/Nuketown-Laster.png) · [Umzugswagen](output/Nuketown-Umzugswagen.png) · [Lageplan](output/Windows/Nuketown.png)
+[Draufsicht](output/Nuketown-Draufsicht.png) · [Ortsschild & Straße](output/Nuketown-Ortsschild.png) · [Nacht](output/Nuketown-Nacht.png) · [Garten & Außentreppe](output/Nuketown-Garten.png) · [Wohnzimmer (Sonne)](output/Nuketown-Wohnzimmer.png) · [Wohnzimmer (Mint)](output/Nuketown-Mint.png) · [Küche](output/Nuketown-Kueche.png) · [Obergeschoss & Wandkauf](output/Nuketown-Fenster.png) · [LKW & Bus](output/Nuketown-Laster.png) · [Umzugswagen](output/Nuketown-Umzugswagen.png) · [Lageplan](output/Windows/Nuketown.png)
 
 Vom Südtor geht es zwischen den Fahrzeugen hindurch oder durch die Gärten. Beide Häuser haben Innen- und Außentreppen sowie je vier springbare Fenster. Der rote Laster hat hinten und beidseitig offene Ladekanten; der Schulbus ist durch die Heck- und Seitentür begehbar. Die Westgarage (Strom) kostet 600 Punkte, Ostgarage (Schmiede) und Feuerwache (Mystery Box) je 950 Punkte.
 
@@ -299,13 +301,15 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 |---|---|
 | career.gd | Marken, Upgraderänge, Aufgaben, Rekorde, Prestige und Profilsicherung |
 | augments.gd | Seltenheiten von Waffen und Karten, Zusatzeffekte und Elementboni |
-| game.gd | Eingaben, Kampf, Rundenwechsel, Waffen-EP, Musik-Sync, Profil und Integrationstest |
+| game.gd, powerups.gd, contracts.gd, exfil.gd | Eingaben, Kampf, Rundenwechsel, Power-Ups, In-Run-Aufträge, Exfiltration, Waffen-EP, Musik-Sync und Profil |
 | controls.gd | Konfigurierbare Tastatur- und Maustasten, Empfindlichkeit und Zielfaktor |
 | rules.gd | Waffenwerte, Schmiedestufen, Karten, Elemente, Runden und Bosse |
 | arsenal.gd, weapon_parts.gd | 32 Waffen-Spezifikationen, Aufsatz-Slots, XP-Fortschritt und 3D-Anbauteile |
 | forge.gd, element_effects.gd | Resonanzschmiede, Re-Infusion und Elementeffekte im Kampf |
-| town.gd, interiors.gd, test_vehicles.gd | Nuketown, Innenräume, Fahrzeuge, Puppen, Außenkulisse und Lageplan |
-| siding.gdshader, suburb.gdshader | Nuketown-Fassaden, Jalousie-Fenster, Dachschindeln, Rasen und Mojave-Wüste |
+| town.gd, town_pbr.gd, town_daylight.gd, nevada_details.gd, test_vehicles.gd | Nuketown, PBR-Materialsets, dynamischer Tagesverlauf, Straßenobjekte, Fahrzeuge, Puppen, Außenkulisse und Lageplan |
+| house_exterior.gd, building_exterior.gd, interiors.gd, kitchen_detail.gd, house_plants.gd, flora_mesh.gd | Nuketown-Gebäudehüllen, Garagen, Feuerwache, Einrichtung (Variante C), Bepflanzung und Außenflora |
+| house_objects.gd, building_objects.gd, plant_objects.gd, flora_objects.gd, street_objects.gd | Vorgebackene Blender-4.5-Modelle für Küche/Möbel, Fassadenleuchten, Pflanzen, Bäume/Kakteen und Straßenhardware |
+| material_library.gd, material_c.gdshader, kitchen_aa.gdshader, siding.gdshader, suburb.gdshader | Variante-C-Materialbibliothek, Kantenglättung, Nuketown-Fassaden, Jalousie-Fenster, Dachschindeln, Rasen und Mojave-Wüste |
 | yard.gd | Hafen, Tore, Stationen, Beleuchtung und gemeinsame Kartentechnik |
 | crossings.gd | Versetzte Bereiche, geschwungene Brücken, Höhen und Weggabelungen |
 | courts.gd | Raumumrisse, Böden, Mauern und Nischen für Waffen und Automaten |
@@ -330,7 +334,7 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | arrivals.gd, hatch.gdshader | Bodenluken, Sicherheitsabstände, Warnung und Einstiegsanimation |
 | sound.gd, weapon_audio/ | 32 PCM-WAV-Waffen- und Hülsenklänge, PaP-/Spezialmischung, räumliche Warnsignale und MP3-Musik-Player |
 | menu_stage.gd | Animierte Kartenansicht im Hauptmenü sowie 3D-Koop-Lobby für bis zu vier Spieler |
-| hud.gd | 3D-Hauptmenü-UI, kompaktes HUD, Level-Up-Karten, Editor, Endabrechnung, Übersichtskarte und Ultrawide-Framing |
+| hud.gd, hud_editor.gd, hud_screens.gd | 3D-Hauptmenü-UI, kompaktes HUD, Level-Up-Karten, Waffen-Editor, Endabrechnung, Übersichtskarte und Ultrawide-Framing |
 
 ## Lokale Prüfung mit PowerShell
 
@@ -338,7 +342,7 @@ Die folgenden Befehle setzen eine lokale Godot-Installation unter `tmp/godot` vo
 
 ```powershell
 & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht -- --verify
-foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3', 'phase4', 'phase6') {
+foreach ($test in 'phase2', 'phase2_combat', 'phase2_routes', 'phase2_fall', 'coop_actions', 'outfit', 'pings', 'phase3', 'phase4', 'phase6', 'augments', 'gameplay_loop', 'profiles_camos') {
     & ./tmp/godot/Godot_v4.5.1-stable_win64_console.exe --headless --path Nachtschicht --script "../tests/$test.gd" -- --verify
     if ($LASTEXITCODE -ne 0) { throw "$test fehlgeschlagen" }
 }
@@ -364,4 +368,4 @@ godot --path Nachtschicht --resolution 1280x720 --windowed --disable-vsync --scr
 godot --headless --path Nachtschicht --script ../tests/casing_mix.gd
 ```
 
-Der Ordner `Spiel` enthält die unabhängige C++-Referenz zur ursprünglichen Rundenplanung. Die Windows-Fassung nutzt ausschließlich die Godot-Skripte.
+Die Windows-Fassung nutzt ausschließlich die Godot-Skripte.

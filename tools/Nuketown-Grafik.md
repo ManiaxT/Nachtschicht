@@ -126,3 +126,91 @@ Im Compatibility-Renderer verwendet das gemeinsame Mesh der Einrichtung einen [e
 ### Licht auf dem Chromebook
 
 Die Kamera bleibt fest. `town_daylight.gd` skaliert auf der gesamten Nuketown-Karte im Compatibility-Renderer das direkte Sonnenlicht tagsüber auf 53 Prozent. Im Verlauf der Dämmerung wird die Korrektur weich zurückgenommen. Die Umgebungshelligkeit, die Nacht und das Hoch-Profil bleiben unverändert. In der Straßenansicht von Haus Sonne sank bei Mittag der Anteil fast weißer Pixel (alle drei 8-Bit-Kanäle mindestens 250) von 4,5 auf 0,8 Prozent. Die Messung gilt für diese einzelne Aufnahme. Weiße Metallteile und helle Pflasterflächen in direkter Sonne im Spiel erneut beurteilen.
+
+### Küche und Obergeschoss
+
+Die [Galerie](../output/Kueche-OG/index.html) enthält neun Perspektiven für jedes Haus und jedes Profil bei Mittag. Für die Aufnahmebefehle aus dem Abschnitt „Blumen und Wohnzimmer“ den Ordner `Einrichtung` durch `Kueche-OG` und die Option `--props` durch `--kitchen` ersetzen. Die Kopie für Hoch benötigt auch `house_objects.gd`. Für Einzelaufnahmen den Namen hinter der Option ergänzen, etwa `--kitchen Mint-Herd`.
+
+Der [Blender-Generator](build_house_objects.py) erzeugt aus Profilen geschlossene Körper. Die Dreiecke stehen im [Godot-Quelltext](../Nachtschicht/house_objects.gd) und werden beim Aufbau in das gemeinsame Möbelmodell integriert. Zum Spielen ist Blender entbehrlich. Bei Modelländerungen aus dem Repository mit Blender 4.5 ausführen.
+
+```sh
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_house_objects.py
+godot --headless --path Nachtschicht --script ../tests/house_kitchen.gd
+```
+
+Kessel samt Griff und Ausguss 372 Dreiecke, Lampenfuß 188. Das gemeinsame Limit im Test liegt bei 600. Die folgende Zählung umfasst je Haus die von `kitchen()` und `upstairs()` erzeugten Dreiecke einschließlich Zubehör. Gebäudehülle und separat aufgesetzte Bilder sind ausgenommen.
+
+| Haus | Küche vorher | Küche jetzt | Obergeschoss vorher | Obergeschoss jetzt |
+|---|---:|---:|---:|---:|
+| Mint | 25 220 | 23 764 | 17 632 | 14 284 |
+| Sonne | 25 220 | 23 764 | 13 852 | 12 828 |
+
+Der Test kontrolliert die Ausrichtung der Blender-Flächen und die Abstände ausgewählter Geräte anhand ihrer umschließenden Quader. Er prüft die Auflage des Mixers, des Bretts, des Kochfelds und der Lautsprecher sowie die Höhe der Anlagen über dem Sideboard. Kleine Beschläge, Kontaktstellen bei Bewegung und Bildrate separat im Spiel beurteilen.
+
+### Küchenvergleich A, B und C
+
+[Galerie mit sechs Perspektiven je Haus](../output/Kuechen-ABC/index.html). Alle drei Modelle nutzen die bereits ausgewählte Materialvariante C. Die Buchstaben in diesem Vergleich bezeichnen allein die Modellierung und die Kantenglättung.
+
+| Modell | Änderungen | Dreiecke pro Küche |
+|---|---|---:|
+| A | Bisherige Geometrie, Standardprofil | 23.764 |
+| B | Flächengewichtete Normalen, feinere Rundungen, durchgehender Wasserhahn, vereinfachte verdeckte Tellerflächen | 25.252 |
+| C | Zusätzlich gebogene Möbelgriffe und Kesselbügel, Fasen an Drehknöpfen, Spülrand, Schneidebrett und Kochfeld, Kantenglättung | 27.144 |
+
+Beide Küchen verwenden standardmäßig C auf Hoch und Niedrig. Für Vergleiche lassen sich A und B mit `python3 Chromebook/start.py -- --kitchen-a` oder `python3 Chromebook/start.py -- --kitchen-b` auswählen. Für Hoch entsprechend `godot --path Nachtschicht -- --kitchen-a` oder `--kitchen-b`. Das Spiel erstellt nur das gewählte Küchenmodell. Der Vergleich hält alle drei Modelle im Speicher und tauscht sie vor der Aufnahme in beiden Häusern aus.
+
+Bei C glättet auf Niedrig ein [Kontrastfilter](../Nachtschicht/kitchen_aa.gdshader) die 3D-Ansicht vor dem HUD. Godot 4.5 hat FXAA im Compatibility-Renderer abgelehnt. Der 2×-MSAA-Versuch im Software-Renderer wurde beim ersten Aufwärmbild abgebrochen. Auf Hoch ergänzt FXAA das vorhandene TAA. Die Kantenglättung betrifft das gesamte Bild. Das zusätzliche Modellieren beschränkt sich auf die Küchen.
+
+Im [Aufnahmeskript](../tests/kitchen_compare.gd) gelten Seed 9214, Mittag, 960 × 540 und dieselben lokalen Kamerapositionen. Die Reihenfolge wechselt pro Blickwinkel zwischen ABC, BCA und CAB. Nach einem Aufwärmbild samt Bildauslese folgt ein gemessener Frame inklusive synchroner Bildauslese. Die Zeit für den PNG-Export ist ausgeschlossen. Die Messung umfasst die gesamte sichtbare Szene und bei C die Glättung. Einzelwerte und Mediane sind Vergleichswerte des Software-Renderers auf zwei CPU-Kernen. Sie erlauben keine direkte Prognose der Spielbildrate oder der isolierten Geometriekosten. Die separat erzeugten Bodenfliesen und Teile der Arbeitsplatte sind in der Dreieckszahl nicht enthalten.
+
+Projektkopie für Hoch und Chromebook-Quellen synchronisieren, dann nacheinander ausführen.
+
+```sh
+godot --headless --path Nachtschicht --script ../tests/kitchen_detail.gd
+godot --path Chromebook/spiel --rendering-method gl_compatibility --disable-render-loop --fixed-fps 60 --script ../../tests/kitchen_compare.gd -- "$PWD/output/Kuechen-ABC/Niedrig"
+godot --path tmp/town-import --rendering-method forward_plus --disable-render-loop --fixed-fps 60 --script ../../tests/kitchen_compare.gd -- "$PWD/output/Kuechen-ABC/Hoch"
+python3 tools/kitchen_compare.py
+```
+
+### Fassaden, Garagen und Feuerwache (Variante C)
+
+Die [Vorher/Nachher-Galerie](../output/Fassaden-C/index.html) zeigt acht unveränderte Perspektiven auf Hoch und Niedrig (Häuser, Garagen, Rücktreppe, Feuerwache und Nachtlesbarkeit) sowie die überarbeitete Ansicht `Sonne-Garage`. Der [Blender-Generator](build_building_objects.py) erzeugt neun geschlossene Beschlag- und Leuchtenteile (Schwanenhals-Außenleuchte, Messing-Alarmglocke, Dach-Drehlicht und Garagen-Wandlaterne; zusammen 1.392 Dreiecke) in [building_objects.gd](../Nachtschicht/building_objects.gd).
+
+```sh
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_building_objects.py
+godot --headless --path Nachtschicht --script ../tests/building_exterior.gd
+python3 Chromebook/start.py --headless --script ../../tests/building_exterior.gd
+python3 Chromebook/start.py --disable-render-loop --fixed-fps 60 --script ../../tests/facade_views.gd -- "$PWD/output/Fassaden-C/Nachher/Niedrig"
+bash ../.tools/virtual-screen/run.sh --path "$PWD/tmp/town-import" --disable-render-loop --fixed-fps 60 --script "$PWD/tests/facade_views.gd" -- "$PWD/output/Fassaden-C/Nachher/Hoch"
+python3 tools/facade_views.py
+```
+
+### Pflanzen und Gärten (Variante C)
+
+Die [Vorher/Nachher-Galerie](../output/Pflanzen-C/index.html) zeigt sieben Perspektiven auf Hoch und Niedrig (Eingangsbeet, sonniges Seitenbeet, Blumenkasten, Zimmerpflanze, Hecke, Garten/Rasen und Wüstenflora). Der [Blender-Generator](build_plant_objects.py) erzeugt acht geschlossene Pflanzenkörper (Blütenkelch, Büschelblüte, Pollenkissen, Kelchblätter, Knospe, geschwungenes Blatt, Keramiktopf und Erdhügel; zusammen 1.246 Dreiecke) in [plant_objects.gd](../Nachtschicht/plant_objects.gd).
+
+Ergänzend ersetzt der [Außenpflanzen-Generator](build_flora_objects.py) ([flora_objects.gd](../Nachtschicht/flora_objects.gd), [flora_mesh.gd](../Nachtschicht/flora_mesh.gd)) die bisherigen Low-Poly-Außenmodelle durch vorgebackene Blender-4.5-Hero-Meshes mit flächengewichteten bzw. kronenweichen Normalen, Vertex-AO und Variante-C-Profilen (zusammen 37.058 Hero-Dreiecke + 214 Komponentendreiecke): Vorortbaum (8.684 statt 10.748 Dreiecke), Saguaro A/B (4.306 / 4.412), Kugelkaktus-Gruppe (2.666), Mojave-Agave (1.224), Kreosotbusch (4.342), Joshua-Baum A/B (5.216 / 6.208) sowie Buchsbaum-Zweige, Yucca-Schwerter und Beetsaum-Steine. [Vorher/Nachher-Galerie der Außenpflanzen](../output/Flora-C/index.html).
+
+```sh
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_plant_objects.py
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_flora_objects.py
+godot --headless --path Nachtschicht --script ../tests/plant_materials.gd
+godot --headless --path Nachtschicht --script ../tests/house_props.gd
+python3 Chromebook/start.py --headless --script ../../tests/plant_materials.gd
+python3 Chromebook/start.py --disable-render-loop --fixed-fps 60 --script ../../tests/flora_views.gd -- "$PWD/output/Flora-C/Nachher/Niedrig"
+bash ../.tools/virtual-screen/run.sh --path "$PWD/tmp/town-import" --disable-render-loop --fixed-fps 60 --script "$PWD/tests/flora_views.gd" -- "$PWD/output/Flora-C/Nachher/Hoch"
+python3 tools/flora_views.py
+```
+
+### Straße und Fahrzeuge (Variante C)
+
+Die [Vorher/Nachher-Galerie](../output/Strasse-C/index.html) zeigt acht Perspektiven (7× Mittag, 1× Nacht) auf Hoch und Niedrig: Ortsschild, Cobra-Head-Straßenlaterne & Transformator, Briefkasten & Limousine, verzinkte Mülltonne & Holzzaun, Bordstein & Gully, Wendeplatz mit Bus/Lkw, Cabrio sowie Nachtlesbarkeit. Der [Blender-Generator](build_street_objects.py) erzeugt sechs geschlossene Straßenbauteile (`COBRA_ARM`, `COBRA_HOOD`, `COBRA_LENS`, `CERAMIC_BELL`, `MARQUEE_SOCKET`, `MARQUEE_BULB`; zusammen 1.072 Dreiecke) in [street_objects.gd](../Nachtschicht/street_objects.gd).
+
+```sh
+blender -b --factory-startup -t 1 --python-exit-code 1 --python tools/build_street_objects.py
+godot --headless --path Nachtschicht --script ../tests/street_materials.gd
+python3 Chromebook/start.py --headless --script ../../tests/street_materials.gd
+python3 Chromebook/start.py --disable-render-loop --fixed-fps 60 --script ../../tests/street_views.gd -- "$PWD/output/Strasse-C/Nachher/Niedrig"
+bash ../.tools/virtual-screen/run.sh --path "$PWD/tmp/town-import" --disable-render-loop --fixed-fps 60 --script "$PWD/tests/street_views.gd" -- "$PWD/output/Strasse-C/Nachher/Hoch"
+python3 tools/street_views.py
+```

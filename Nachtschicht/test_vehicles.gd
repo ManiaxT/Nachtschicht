@@ -3,6 +3,8 @@ extends RefCounted
 # Street vehicles face local +Z. One shared mesh per paint scheme, with
 # simpler separate collision for the engine, cab and trailer.
 const H=preload("res://workshop.gd")
+const C=preload("res://material_library.gd")
+const Detail=preload("res://kitchen_detail.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -31,14 +33,18 @@ static func place(y,p,angle,model):
 				[0,1.97,4.12,2.76,2.74,.16],
 				[-.99,1.97,-5.58,.78,2.74,.16],
 				[.99,1.97,-5.58,.78,2.74,.16]]
-			if not H.cache.has(key): bus(m)
+			if not H.cache.has(key):
+				bus(m)
+				Detail.smooth(m)
 			labels=[[Vector3(0,3.027,4.225),Z,"SCHOOL BUS",1.58,BLACK],[Vector3(0,3.014,-5.70),-Z,"SCHOOL BUS",1.57,BLACK],
 				[Vector3(-1.429,1.606,-.73),-X,"CLARK COUNTY   •   SCHOOL DISTRICT",4.66,BLACK],
 				[Vector3(1.429,1.606,-1.62),X,"CLARK COUNTY   •   SCHOOL DISTRICT",4.12,BLACK]]
 			y.light(p+b*Vector3(0,2.86,-.85),"ffe6c4",.88,5.4)
 		"truck":
 			shapes=[[0,2.38,2.78,3.12,3.54,.16],[0,1.62,4.09,2.85,2.83,2.34],[0,1.,6.38,2.48,1.67,2.32]]
-			if not H.cache.has(key): truck(m)
+			if not H.cache.has(key):
+				truck(m)
+				Detail.smooth(m)
 			for k in [-1,1]:
 				for z in [-5.76,1.04]:
 					shapes.append([k*1.49,2.08,z,.195,4.14,3.68])
@@ -53,7 +59,9 @@ static func place(y,p,angle,model):
 		_:
 			shapes=[[0,.64,0,2.24,1.03,5.93],[0,1.42,-.19,1.92,.59,2.79]]
 			if model=="ivory": shapes=[[0,.537,0,2.24,.89,5.93],[0,1.13,1.14,1.957,.39,.117]]
-			if not H.cache.has(key): sedan(m,{"aqua":"2c9d91","rose":"bd5749","ivory":"e2d5a5"}[model],model=="ivory")
+			if not H.cache.has(key):
+				sedan(m,{"aqua":"2c9d91","rose":"bd5749","ivory":"dcd0a2"}[model],model=="ivory")
+				Detail.smooth(m)
 	if model in ["bus","truck"]:
 		var front=5.739 if model=="bus" else 7.456
 		labels.append([Vector3(0,.485,front+.254),Z,"NV  61-08" if model=="bus" else "NV  93-47",.46,BLACK])
@@ -62,6 +70,7 @@ static func place(y,p,angle,model):
 			labels.append([Vector3(1.151*s,.704 if model=="ivory" else .815,-1.03),X*s,"Comet" if model=="ivory" else "Regent",.43,WHITE])
 			labels.append([Vector3(0,.47 if model=="ivory" else .54,3.108*s),Z*s,"NV  57-21" if model=="ivory" else "NV  56-03",.36,BLACK])
 	var car=m.attach(y,key)
+	car.material_override=C.exterior_material()
 	car.transform=Transform3D(b,p)
 	car.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for a in shapes:
@@ -200,27 +209,27 @@ static func bus(m):
 	m.box(Vector3(0,3.266,BUS_MID),Vector3(2.858,.356,9.88),WHITE,H.ENAMEL,.175,I,.055)
 	m.box(Vector3(0,3.10,BUS_MID),Vector3(2.58,.045,9.56),"dfd8c8",H.ENAMEL)
 	# Left solid wall and right wall split around the passenger doorway (z=2.35..3.75) & rear/front wheel arches!
-	m.box(Vector3(-1.33,1.58,BUS_MID),Vector3(.16,.72,9.86),GOLD,H.PAINT,.04)
-	m.box(Vector3(-1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,H.PAINT,.03)
-	m.box(Vector3(-1.33,.92,.61),Vector3(.16,.62,6.46),GOLD,H.PAINT,.03)
-	m.box(Vector3(-1.33,2.93,BUS_MID),Vector3(.16,.38,9.86),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,1.58,-1.655),Vector3(.16,.72,8.01),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,H.PAINT,.03)
-	m.box(Vector3(1.33,.92,-.14),Vector3(.16,.62,4.98),GOLD,H.PAINT,.03)
-	m.box(Vector3(1.33,2.93,-1.655),Vector3(.16,.38,8.01),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,2.28,3.975),Vector3(.16,2.12,.45),GOLD,H.PAINT,.04)
-	m.box(Vector3(1.33,2.93,3.05),Vector3(.16,.38,1.40),GOLD,H.PAINT,.03)
+	m.box(Vector3(-1.33,1.58,BUS_MID),Vector3(.16,.72,9.86),GOLD,C.LACQUER,.04)
+	m.box(Vector3(-1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,C.LACQUER,.03)
+	m.box(Vector3(-1.33,.92,.61),Vector3(.16,.62,6.46),GOLD,C.LACQUER,.03)
+	m.box(Vector3(-1.33,2.93,BUS_MID),Vector3(.16,.38,9.86),GOLD,C.LACQUER,.04)
+	m.box(Vector3(1.33,1.58,-1.655),Vector3(.16,.72,8.01),GOLD,C.LACQUER,.04)
+	m.box(Vector3(1.33,.92,-4.78),Vector3(.16,.62,1.62),GOLD,C.LACQUER,.03)
+	m.box(Vector3(1.33,.92,-.14),Vector3(.16,.62,4.98),GOLD,C.LACQUER,.03)
+	m.box(Vector3(1.33,2.93,-1.655),Vector3(.16,.38,8.01),GOLD,C.LACQUER,.04)
+	m.box(Vector3(1.33,2.28,3.975),Vector3(.16,2.12,.45),GOLD,C.LACQUER,.04)
+	m.box(Vector3(1.33,2.93,3.05),Vector3(.16,.38,1.40),GOLD,C.LACQUER,.03)
 	m.box(Vector3(1.24,.32,3.05),Vector3(.38,.12,1.36),"2f353b",H.STEEL,.02)
 	m.box(Vector3(1.41,.38,3.05),Vector3(.05,.04,1.36),GOLD,H.ENAMEL)
 	for z in [2.35,3.75]: m.box(Vector3(1.33,1.88,z),Vector3(.20,2.52,.07),BLACK,H.RUBBER,.015)
 	# Front bulkhead narrowed below wheel arch height (y<1.20) so it never clips the front tires!
-	m.box(Vector3(0,1.51,4.12),Vector3(2.76,.62,.16),GOLD,H.PAINT,.04)
-	m.box(Vector3(0,.91,4.12),Vector3(1.86,.58,.16),GOLD,H.PAINT,.04)
-	m.box(Vector3(0,2.93,4.12),Vector3(2.76,.38,.16),GOLD,H.PAINT,.04)
+	m.box(Vector3(0,1.51,4.12),Vector3(2.76,.62,.16),GOLD,C.LACQUER,.04)
+	m.box(Vector3(0,.91,4.12),Vector3(1.86,.58,.16),GOLD,C.LACQUER,.04)
+	m.box(Vector3(0,2.93,4.12),Vector3(2.76,.38,.16),GOLD,C.LACQUER,.04)
 	for s in [-1,1]:
-		m.box(Vector3(s*.99,1.97,-5.58),Vector3(.78,2.74,.16),GOLD,H.PAINT,.05)
+		m.box(Vector3(s*.99,1.97,-5.58),Vector3(.78,2.74,.16),GOLD,C.LACQUER,.05)
 		m.box(Vector3(s*.61,1.88,-5.58),Vector3(.06,2.5,.21),RED,H.ENAMEL,.015)
-	m.box(Vector3(0,2.93,-5.58),Vector3(1.26,.38,.16),GOLD,H.PAINT,.04)
+	m.box(Vector3(0,2.93,-5.58),Vector3(1.26,.38,.16),GOLD,C.LACQUER,.04)
 	m.box(Vector3(0,2.67,-5.61),Vector3(1.22,.11,.20),RED,H.ENAMEL,.012)
 	# Low interior bench rows along both walls, keeping center aisle unobstructed.
 	for j in 6:
@@ -378,7 +387,7 @@ static func truck(m):
 	# Keep wood deck cleanly inboard of the exterior tandem wheels while steel wheel wells seal the interior!
 	m.box(Vector3(0,BED-.091,DOOR_Z),Vector3(2.58,.182,10.48),"76553d",H.WOOD)
 	m.box(Vector3(0,BED-.091,DOOR_Z),Vector3(3.12,.182,3.16),"76553d",H.WOOD)
-	m.box(Vector3(0,4.217,DOOR_Z),Vector3(3.23,.155,10.55),WHITE,H.PAINT,.06)
+	m.box(Vector3(0,4.217,DOOR_Z),Vector3(3.23,.155,10.55),WHITE,C.LACQUER,.06)
 	m.box(Vector3(0,2.38,2.78),Vector3(3.12,3.54,.16),"818887",H.STEEL)
 	for j in 13:
 		m.box(Vector3(0,4.1,-7.42+j*.843),Vector3(3.1,.094,.084),CHROME,H.STEEL)
@@ -394,7 +403,7 @@ static func truck(m):
 		# The livery ends at the jambs instead of spanning the open doors.
 		for z in [-5.76,1.04]:
 			# Trailer exterior lower wall stops cleanly above tandem tires (y=1.06..4.15) with recessed wheel arches!
-			m.box(Vector3(s*1.479,2.60,z),Vector3(.162,3.09,3.68),"a5b0ac",H.SATIN)
+			m.box(Vector3(s*1.479,2.60,z),Vector3(.162,3.09,3.68),"a5b0ac",C.LACQUER)
 			for rv in range(-2,3):
 				m.box(Vector3(s*1.392,2.60,z+rv*.84),Vector3(.024,2.98,.048),"869092",H.STEEL)
 			for j in range(2,20):
@@ -408,7 +417,7 @@ static func truck(m):
 			for j in 5: m.box(Vector3(s*1.564,1.226,z-1.42+.71*j),Vector3(.052,.08,.68),WHITE if j%2 else RED,H.PAINT)
 		# Solid lower aluminum trailer skirts filling all gaps between the deck and upper wall (clear of wheel arches)!
 		for sk in [[-7.26,.68],[-4.195,.55],[-.115,1.37]]:
-			m.box(Vector3(s*1.479,.77,sk[0]),Vector3(.162,.60,sk[1]),"a5b0ac",H.SATIN)
+			m.box(Vector3(s*1.479,.77,sk[0]),Vector3(.162,.60,sk[1]),"a5b0ac",C.LACQUER)
 			for j in 2:
 				m.box(Vector3(s*1.562,.717+.165*j,sk[0]),Vector3(.048,.059,sk[1]-.04),CHROME,H.CHROME,.018)
 		# Heavy dark steel underbody frame rail, tandem suspension bogies & under-doorway support beam!
@@ -438,9 +447,9 @@ static func truck(m):
 		m.box(Vector3(s*1.493,3.9,REAR-.052),Vector3(.19,.139,.048),"ff4820",H.LIGHT)
 		m.cyl(Vector3(1.321*s,2.45,3.16),.104,3.30,CHROME,H.CHROME,H.VERTICAL)
 		m.cyl(Vector3(1.263*s,.72,4.02),.24,1.12,CHROME,H.CHROME)
-	m.box(Vector3(0,1.913,4.28),Vector3(2.746,2.372,2.12),RED,H.PAINT,.324,I,.103)
+	m.box(Vector3(0,1.913,4.28),Vector3(2.746,2.372,2.12),RED,C.LACQUER,.324,I,.103)
 	m.box(Vector3(0,2.379,4.46),Vector3(2.774,.894,1.822),GLASS,H.GLASS,.211,I,.073)
-	m.box(Vector3(0,3.01,4.39),Vector3(2.866,.259,2.377),WHITE,H.PAINT,.106,I,.039)
+	m.box(Vector3(0,3.01,4.39),Vector3(2.866,.259,2.377),WHITE,C.LACQUER,.106,I,.039)
 	# Subtle cab dash & steering wheel silhouette behind windshield.
 	m.box(Vector3(0,1.96,4.85),Vector3(2.1,.28,.45),"22272c",H.SATIN,.04)
 	m.ring(Vector3(-.62,2.22,4.78),.20,.17,.03,BLACK,H.RUBBER,Basis(X,.62))
@@ -498,12 +507,12 @@ static func truck(m):
 	# Decorative non-blocking cardboard moving boxes & wooden crates tucked tightly against front bulkhead (z in [1.90, 2.65]).
 	for b_info in [
 		[Vector3(-.82,BED+.38,2.30),Vector3(.76,.76,.70),"a97b4b",H.WOOD],
-		[Vector3(-.82,BED+1.06,2.34),Vector3(.62,.60,.60),"b88e5d",H.PAINT],
-		[Vector3(-.82,BED+1.58,2.36),Vector3(.50,.44,.50),"c49e6b",H.PAINT],
-		[Vector3(.04,BED+.34,2.32),Vector3(.78,.68,.64),"be9562",H.PAINT],
+		[Vector3(-.82,BED+1.06,2.34),Vector3(.62,.60,.60),"b88e5d",C.PAPER],
+		[Vector3(-.82,BED+1.58,2.36),Vector3(.50,.44,.50),"c49e6b",C.PAPER],
+		[Vector3(.04,BED+.34,2.32),Vector3(.78,.68,.64),"be9562",C.PAPER],
 		[Vector3(.04,BED+.94,2.34),Vector3(.68,.52,.58),"9c6e40",H.WOOD],
 		[Vector3(.88,BED+.44,2.30),Vector3(.72,.88,.72),"9b7245",H.WOOD],
-		[Vector3(.88,BED+1.16,2.34),Vector3(.64,.56,.60),"c09968",H.PAINT]
+		[Vector3(.88,BED+1.16,2.34),Vector3(.64,.56,.60),"c09968",C.PAPER]
 	]:
 		m.box(b_info[0],b_info[1],b_info[2],b_info[3],.014,I,.008)
 		# Packing tape / crate bracing band across each moving carton.
@@ -522,7 +531,7 @@ static func truck(m):
 		for j in 9:
 			m.box(tag+Vector3(.016*j-.064,.016,-.007),Vector3(.005+.003*(j%3),.06,.006),BLACK,H.RUBBER)
 	for s in [-1,0,1]:
-		m.box(Vector3(1.204*s,2.34,5.353),Vector3(.083,1.209,.068),RED,H.PAINT,.024)
+		m.box(Vector3(1.204*s,2.34,5.353),Vector3(.083,1.209,.068),RED,C.LACQUER,.024)
 		if s!=0:
 			m.box(Vector3(1.61*s,2.381,5.124),Vector3(.194,.512,.123),CHROME,H.CHROME,.062)
 			m.rod(Vector3(1.24*s,2.376,5.03),Vector3(1.61*s,2.4,5.12),.027,CHROME)

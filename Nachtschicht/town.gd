@@ -8,7 +8,10 @@ const Z=Vector3.BACK
 const I=Basis.IDENTITY
 const H=preload("res://workshop.gd")
 const HouseExterior=preload("res://house_exterior.gd")
+const BuildingExterior=preload("res://building_exterior.gd")
+const Detail=preload("res://kitchen_detail.gd")
 const Details=preload("res://nevada_details.gd")
+const FloraMesh=preload("res://flora_mesh.gd")
 const Vehicles=preload("res://test_vehicles.gd")
 const NAMES=["Westgarten","Gartenhaus","Haus Mint","Mint · oben","Westgarage","Heckenweg","Westzufahrt","Feuerwache","Wendeplatz","Südtor","Ostzufahrt","Haus Sonne","Sonne · oben","Ostgarage","Ostgarten","Schutzraum"]
 const CREAM="eee3ca"
@@ -21,6 +24,8 @@ const ROOF="424a50"
 const PANE="273c48"
 const BRICK="9d5141"
 const STUCCO="d6c3a3"
+const INNER_PLASTER="inner_plaster"
+var mint_gallery_light: OmniLight3D
 const HEDGE="536633"
 const LEVEL=3.45
 const ENTRY=22.
@@ -99,14 +104,35 @@ func casing_surface(hit):
 var town_surfaces = preload("res://town_pbr.gd").new()
 const MINT_FACADE = "mint_facade"
 const SUN_FACADE = "sun_facade"
+const FIRE_FACADE = "fire_facade"
 const HOUSE_BOARD_CM = 23
 const SIDING_ROWS = 14 # Complete courses per siding texture.
 var mint_board_height_cm := HOUSE_BOARD_CM # Visible height, set before building the map.
 
+const KitchenFinish=preload("res://material_library.gd")
 func material(code):
 	if materials.has(code): return materials[code]
-	if code in [MINT_FACADE,SUN_FACADE]:
-		var siding = material(MINT if code == MINT_FACADE else YELLOW)
+	if code==INNER_PLASTER:
+		# Use the same maps as exterior stucco, without the coarse grain or paving.
+		var plaster=material(STUCCO).duplicate()
+		if plaster.shader==town_surfaces.SURFACE:
+			plaster.set_shader_parameter("paving",false)
+			plaster.set_shader_parameter("variation",.065)
+			plaster.set_shader_parameter("relief",.075)
+			plaster.set_shader_parameter("interior_plaster",true)
+		else:
+			plaster=KitchenFinish.material(KitchenFinish.PLASTER,Color(STUCCO))
+		materials[code]=plaster
+		return plaster
+	if code=="kitchen_laminate":
+		materials[code]=KitchenFinish.material(KitchenFinish.LAMINATE,Color("d8c9a9"))
+		return materials[code]
+	if code in ["efe5cd","407574","374457"]:
+		materials[code]=KitchenFinish.material(KitchenFinish.FLOOR_TILE,Color(code))
+		return materials[code]
+	if code in [MINT_FACADE,SUN_FACADE,FIRE_FACADE]:
+		var base_code = MINT if code == MINT_FACADE else (YELLOW if code == SUN_FACADE else RED)
+		var siding = material(base_code)
 		var course_cm: int = mint_board_height_cm if code == MINT_FACADE else HOUSE_BOARD_CM
 		if course_cm <= 0:
 			return siding
@@ -123,7 +149,7 @@ func material(code):
 		if panel == null: return super.material(code)
 		materials[code] = panel
 		return panel
-	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","e2c28e","efe5cd","407574","374457","c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: return super.material(code)
+	if code not in [MINT,YELLOW,CREAM,WOOD,ROOF,RED,BRICK,STUCCO,HEDGE,PANE,"75513a","afb198","ce9c62","e2c28e","c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: return super.material(code)
 	var m=ShaderMaterial.new()
 	m.shader=preload("res://siding.gdshader")
 	m.set_shader_parameter("tint",Color(code))
@@ -134,7 +160,6 @@ func material(code):
 	elif code==WOOD: kind=3
 	elif code in ["75513a","ce9c62"]: kind=7
 	elif code=="e2c28e": kind=8
-	elif code in ["efe5cd","407574","374457"]: kind=9
 	elif code==PANE: kind=4
 	elif code==HEDGE: kind=5
 	elif code in [MINT,YELLOW,RED,"c9a882","8ab5ac","d4a589","a6b89e","d8c088","9cb3ba"]: kind=6
@@ -142,7 +167,13 @@ func material(code):
 	var finishes = {0:"plaster", 1:"brick", 2:"roof", 3:"timber", 6:"siding", 7:"oak"}
 	if finishes.has(kind):
 		var surface = town_surfaces.surface(finishes[kind], Color(code))
-		if surface != null: m = surface
+		if surface != null:
+			m = surface
+			if code == CREAM:
+				m.set_shader_parameter("paving", false)
+				m.set_shader_parameter("variation", .045)
+				m.set_shader_parameter("relief", .055)
+				m.set_shader_parameter("smooth_paint", true)
 	materials[code]=m
 	return m
 
@@ -349,7 +380,8 @@ func stairs(s,start,v,width,direction):
 		var sx=start+(j+.5)*.30*direction
 		part(s,sx,h*.5,v,.302,h,width,WOOD)
 		part(s,sx,h-.019,v,.334,.038,width+.016,CREAM)
-		part(s,sx,h+.002,v,.260,.008,width-.06,"75513a")
+		# Rotate tread 90° so oak plank grain runs along the tread width.
+		part(s,sx,h+.002,v,width-.06,.008,.260,"75513a",false,Basis(U,PI*.5))
 		part(s,sx-direction*.145,h+.004,v,.032,.010,width-.02,INK)
 	mark(at(s,mid,v),Vector3(6,0,width),frame(s),"d09b55")
 
@@ -436,9 +468,6 @@ func home(s):
 			house_panel(s,34.075,3.45,z,7.85,6.9,.299,wall,30.15,37.84,0.,6.9)
 			house_panel(s,29.0,4.81,z,2.34,4.18,.299,wall,27.85,30.15,2.72,6.9)
 			solid_body.get_child(-1).set_meta("nav_skip",true)
-			for k in [-1,1]:
-				part(s,29.0+k*1.12,1.37,z,.12,2.74,.37,CREAM)
-			part(s,29.0,2.75,z,2.36,.14,.38,CREAM)
 		else:
 			# Split the outside wall at each accessible upstairs window.
 			house_panel(s,28.,1.945,z,20.,3.89,.299,wall,18.16,37.84,0.,3.89)
@@ -458,16 +487,16 @@ func home(s):
 	# Downstairs living area and a raised gallery with two separate exits.
 	part(s,28,3.31,1.55,19.86,.17,6.92,CREAM,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
-	part(s,24.5,3.45,5.,13.,6.9,.26,STUCCO,true)
-	part(s,31.5,3.45,8.,13.,6.9,.26,STUCCO,true)
+	part(s,24.5,3.45,5.,13.,6.9,.26,INNER_PLASTER,true)
+	part(s,31.5,3.45,8.,13.,6.9,.26,INNER_PLASTER,true)
 	part(s,28,6.74,8.5,20,.17,7.,CREAM,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,34.5,3.31,6.5,7.,.17,3.,CREAM,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	# Close the service void above the ground-floor landing. The staircase
 	# runs from x=31 down to x=25 in plan, so leave its entire slope clear.
-	part(s,31.,5.04,6.5,.26,3.46,3.18,STUCCO,true)
-	part(s,34.5,5.04,5.,7.,3.46,.26,STUCCO,true)
+	part(s,31.,5.04,6.5,.26,3.46,3.18,INNER_PLASTER,true)
+	part(s,34.5,5.04,5.,7.,3.46,.26,INNER_PLASTER,true)
 	part(s,30.85,3.49,6.5,.055,.18,2.77,CREAM)
 	platform(s,21.5,6.5,7.,3.)
 	platform(s,29.5,10,23.,4.)
@@ -485,35 +514,30 @@ func home(s):
 		var z=2. if u<32 else 4.
 		light(at(s,u,z,2.55),"ffd6a2",.48,7.2)
 	for x in [23.,31.]:
-		light(at(s,x,10.,5.65),"ffe6c4",.56,8.0)
+		if s<0 and x==23.:
+			# The gallery faces away from the noon sun. Reuse its first ceiling fill.
+			mint_gallery_light=light(at(s,21.95,7.77,5.98),"fff1db",.56,5.2)
+		else:
+			light(at(s,x,10.,5.65),"ffe6c4",.56,8.0)
 	light(at(s,28.,6.5,5.40),"ffcc91",.56,6.4)
 	wall=paint_code
 	lounge(s,wall)
 	# Single car garage with front roller shutter AND rear backyard service door at z=-9.7!
 	var id=4 if s<0 else 13
-	part(s,28.,1.81,-12.,12.22,3.62,.31,wall,true)
+	var gwall=MINT_FACADE if s<0 else SUN_FACADE
+	part(s,28.,1.81,-12.,12.22,3.62,.31,gwall,true)
 	# Rear garage wall (x=34) split cleanly around the 2.50m backyard service door at z=-9.7 (clear of power/bench at z=-7)!
-	part(s,34.,1.81,-11.475,.31,3.62,1.05,wall,true)
-	part(s,34.,1.81,-5.225,.31,3.62,6.45,wall,true)
-	part(s,34.,3.19,-9.7,.31,.86,2.54,wall,true)
+	part(s,34.,1.81,-11.475,.31,3.62,1.05,gwall,true)
+	part(s,34.,1.81,-5.225,.31,3.62,6.45,gwall,true)
+	part(s,34.,3.19,-9.7,.31,.86,2.54,gwall,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	for k in [-1,1]:
-		part(s,34.,1.38,-9.7+k*1.21,.38,2.76,.12,CREAM)
-	part(s,34.,2.77,-9.7,.39,.14,2.56,CREAM)
-	for k in [-1,1]:
-		part(s,ENTRY,1.81,-7.+k*3.6,.31,3.62,2.8,wall,true)
-		# Proud wraparound cream jamb trim — zero coplanar overlap with the garage wall!
-		part(s,ENTRY-.01,1.5,-7.+k*2.25,.38,3.,.16,CREAM)
+		part(s,ENTRY,1.81,-7.+k*3.6,.31,3.62,2.8,gwall,true)
 	part(s,ENTRY,3.27,-7.,.38,.68,4.38,CREAM,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,28.,3.68,-7.,13.24,.24,10.81,ROOF,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
-	part(s,ENTRY-.63,3.54,-7.,.188,.38,10.85,CREAM)
-	part(s,ENTRY-.75,3.40,-7.,.18,.15,10.90,CREAM)
-	for gz in [-9.42,-4.58]:
-		part(s,ENTRY-.28,2.45,gz,.20,.38,.20,INK)
-		part(s,ENTRY-.34,2.45,gz,.13,.24,.13,"!ffca7a")
-		part(s,ENTRY-.28,2.67,gz,.24,.06,.24,INK)
+	BuildingExterior.install_garage(self,s)
 	gate(at(s,ENTRY,-7),-b.x,6 if s<0 else 10,id,600 if s<0 else 950)
 	gate(at(s,34.,-9.7),b.x,0 if s<0 else 14,id,600 if s<0 else 950,2.38,2.72)
 	gate(at(s,29.0,-2.0),b.z,2 if s<0 else 11,id,600 if s<0 else 950,2.22,2.68)
@@ -550,18 +574,18 @@ func lounge(s,wall):
 	part(s,33.36,.516,-1.24,5.64,1.04,1.11,wall,true)
 	# Stone counter around the sink opening, shortened cleanly to x=36.20 for the corner Glacier fridge.
 	for section in [[30.51,32.66,-1.9,-.58],[33.54,36.20,-1.9,-.58],[32.66,33.54,-1.9,-1.56],[32.66,33.54,-.96,-.58]]:
-		part(s,(section[0]+section[1])*.5,1.093,(section[2]+section[3])*.5,section[1]-section[0],.11,section[3]-section[2],CREAM)
+		part(s,(section[0]+section[1])*.5,1.093,(section[2]+section[3])*.5,section[1]-section[0],.11,section[3]-section[2],"kitchen_laminate")
 	part(s,21.6,3.94,5.63,3.62,.98,.938,WOOD,true)
 	solid_body.get_child(-1).set_meta("upper_furniture",true)
-	part(s,21.6,4.47,5.68,3.77,.13,1.15,CREAM)
+	part(s,21.6,4.4825,5.6925,3.77,.105,1.125,CREAM)
 
 func accents(s):
 	var b=frame(s)
 	var f=-b.x
-	# Planters flanking the entry and the ground floor window.
+	# Planters flanking the entry and the ground floor window. Use brushed limestone coping (STUCCO) so midday sun never clips.
 	for v in [3.81,10.48]:
 		part(s,17.451,.282,v,.837,.564,1.74,BRICK,true)
-		part(s,17.451,.574,v,.917,.081,1.82,CREAM)
+		part(s,17.451,.574,v,.917,.081,1.82,STUCCO)
 	signboard(at(s,17.766,-1.23,1.86),f,"61" if s<0 else "62",.61)
 	# Small details on the street side. Keep the centre of each drive clear.
 	var post=at(s,13.,-2.62)
@@ -574,16 +598,17 @@ func backyard(s):
 	var b=frame(s)
 	var f=-s
 	var color=MINT if s<0 else STUCCO
+	var shed_wall=MINT_FACADE if s<0 else STUCCO
 	# Garden shed and concrete shelter with an open bay facing the lawn.
 	var v=f*9.3
-	part(s,58,1.66,v,.25,3.32,7.,color,true)
+	part(s,58,1.66,v,.25,3.32,7.,shed_wall,true)
 	for j in [-1,1]:
-		part(s,55.25,1.66,v+3.46*j,5.75,3.32,.22,color,true)
-		part(s,52.4,1.66,v+2.76*j,.22,3.32,1.49,color,true)
-		part(s,52.2,1.64,v+2.03*j,.22,3.28,.136,CREAM)
+		part(s,55.25,1.66,v+3.46*j,5.75,3.32,.22,shed_wall,true)
+		part(s,52.4,1.66,v+2.76*j,.22,3.32,1.49,shed_wall,true)
 	part(s,55.25,3.42,v,6.83,.24,7.83,ROOF,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,55.25,.019,v,5.81,.031,7.,STUCCO)
+	BuildingExterior.install_shed(self,s)
 	part(s,52,2.95,v,.3,.162,3.05,"!ffdd88")
 	light(at(s,54,v,2.85),"ffc381",2.63,5.)
 	signboard(at(s,51.8,v,3.42),-b.x,"GARDEN SUPPLY" if s<0 else "FALLOUT SHELTER",3.9)
@@ -597,8 +622,8 @@ func backyard(s):
 		mark(at(s,a[0],a[1]),hcol.shape.size,b,"57757a")
 		# Low timber landscape edging curb at base.
 		part(s,a[0],.07,a[1],a[2]+.08,.14,a[3]+.08,WOOD)
-		# Stepped trimmed hedge body + inset crown.
-		part(s,a[0],.70,a[1],a[2]-.04,1.18,a[3]-.04,HEDGE)
+		# Stepped trimmed hedge body + inset crown (seated cleanly above y=0.14 timber curb).
+		part(s,a[0],.72,a[1],a[2]-.04,1.16,a[3]-.04,HEDGE)
 		part(s,a[0],1.34,a[1],a[2]-.20,.20,a[3]-.20,HEDGE)
 		Details.hedge(self,at(s,a[0],a[1]),b,a[2],a[3])
 	for j in 17:
@@ -688,28 +713,20 @@ func backyard(s):
 
 func firehouse():
 	for k in [-1,1]:
-		part(0,8.52*k,2.29,-21,.34,4.58,10.,RED,true)
-		part(0,5.34*k,2.29,-16,6.28,4.58,.33,RED,true)
+		part(0,8.52*k,2.29,-21,.34,4.58,10.,FIRE_FACADE,true)
+		part(0,5.34*k,2.29,-16,6.28,4.58,.33,FIRE_FACADE,true)
 		part(0,5.35*k,2.13,-15.82,5.37,2.9,.063,"75513a")
 		for j in range(10): part(0,5.35*k,.82+j*.288,-15.77,5.28,.028,.049,RED)
-		for j in [-1,1]: part(0,5.35*k+2.81*j,2.19,-15.71,.174,4.38,.17,CREAM)
 		for j in range(4): part(0,5.35*k-1.91+j*1.27,3.02,-15.724,1.12,.52,.06,PANE)
-		part(0,2.47*k,2.82,-15.47,.208,.356,.292,"!ffb951")
 		part(0,4.5*k,4.31,-21,2.24,.099,.36,"!ffdd95")
 		light(Vector3(4*k,3.75,-20),"ffcf92",2.6,7.7)
 	part(0,0,2.29,-25.72,17.,4.58,.34,BRICK,true)
-	part(0,0,3.79,-16,4.42,1.58,.33,RED,true)
+	part(0,0,3.79,-16,4.42,1.58,.33,FIRE_FACADE,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(0,0,4.62,-21,18.75,.246,11.31,ROOF,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
-	part(0,0,4.54,-15.33,18.84,.261,.15,CREAM)
-	part(0,0,4.74,-15.85,17.4,.18,.48,CREAM)
-	# Mounted brass alarm bell & red roof revolving siren/beacon light.
-	pipe(Vector3(-2.47,3.35,-15.82),Vector3(-2.47,3.35,-15.65),.05,"d69f52")
-	pipe(Vector3(-2.47,3.35,-15.66),Vector3(-2.47,3.35,-15.56),.18,"d69f52")
-	pipe(Vector3(0,4.74,-15.55),Vector3(0,4.90,-15.55),.14,"ced7da")
-	pipe(Vector3(0,4.90,-15.55),Vector3(0,5.20,-15.55),.13,"!ff3222")
 	part(0,0,.013,-20,17.,.024,11.75,STUCCO)
+	BuildingExterior.install_firehouse(self)
 	# Cached sculpted 1950s red cast-iron fire hydrant on safe corner of firehouse apron (non-blocking).
 	var hkey="fire hydrant"
 	var hm=H.new()
@@ -725,7 +742,9 @@ func firehouse():
 			hm.cyl(Vector3(s*.26,.52,0),.062,.05,"d69f52",H.BRASS,H.SIDE,6)
 		hm.cyl(Vector3(0,.48,.20),.10,.12,RED,H.ENAMEL,H.FRONT,14)
 		hm.cyl(Vector3(0,.48,.27),.078,.05,"d69f52",H.BRASS,H.FRONT,6)
+		Detail.smooth(hm)
 	var hnode=hm.attach(self,hkey)
+	hnode.material_override=KitchenFinish.exterior_material()
 	hnode.position=Vector3(-8.15,0,-15.10)
 	hnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Rich 1950s Fire Station Interior Props (flush along walls — central bay & hatch completely unobstructed!).
@@ -852,8 +871,10 @@ func firehouse():
 			fm.cyl(Vector3(tx,1.52,-25.32),.095,.76,"e6b132",H.ENAMEL,H.VERTICAL,14,.025)
 			fm.cyl(Vector3(tx,1.95,-25.32),.034,.10,"d9aa4e",H.BRASS,H.VERTICAL,10)
 		fm.ring(Vector3(3.26,1.62,-25.36),.24,.16,.08,"e6b63c",H.CLOTH,H.FRONT,18)
+		Detail.smooth(fm)
 		fm.finish_mesh(fkey)
 	var fnode=H.new().attach(self,fkey)
+	fnode.material_override=KitchenFinish.material()
 	fnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Classic 1950s Red Fire Engine ("ENGINE 2") parked cleanly in the right firehouse bay!
 	var fekey="nuketown fire engine"
@@ -913,8 +934,10 @@ func firehouse():
 				em.cyl(Vector3(ks*1.02,.44,az),.44,.28,"15181c",H.RUBBER,H.SIDE,22,.03)
 				em.cyl(Vector3(ks*1.16,.44,az),.24,.04,"ced7da",H.CHROME,H.SIDE,16)
 				em.cyl(Vector3(ks*1.18,.44,az),.12,.03,fred,H.ENAMEL,H.SIDE,12)
+		Detail.smooth(em)
 		em.finish_mesh(fekey)
 	var fenode=H.new().attach(self,fekey)
+	fenode.material_override=KitchenFinish.exterior_material()
 	fenode.position=Vector3(4.55,.025,-20.5)
 	fenode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	var fecol=CollisionShape3D.new()
@@ -945,10 +968,7 @@ func avenue():
 			block(p+U*4.85,Vector3(.191,9.7,.191),WOOD,I,true)
 			for h in [8.52,9.91]:
 				block(p+U*h,Vector3(3.48,.128,.21),WOOD)
-				for k in [-1,1]: pipe(p+X*1.47*k+U*h,p+X*1.47*k+U*(h+.33),.095,CREAM)
-			pipe(p+U*6.6,p+U*7.31-X*s*2.47,.064,INK)
-			block(p+U*7.28-X*s*2.47,Vector3(.85,.22,.464),INK)
-			block(p+U*7.15-X*s*2.47,Vector3(.67,.084,.359),"!ffdb92")
+			Details.streetlamp(self,p+U*6.6,Basis(U,-s*PI*.5),true)
 		for dx in [-1.47,1.47]:
 			for j in 3:
 				var p=Vector3(9.79*s+dx,10.22,-36.+24*j)
@@ -967,17 +987,6 @@ func south_marquee():
 	var b=Basis(U,PI)
 	var pose=Transform3D(b.scaled(Vector3.ONE*size),Vector3(0,0,27.))
 	Details.marquee(self,pose.origin,pose.basis)
-	for k in [-1,1]:
-		block(pose*Vector3(1.24*k,1.76,0),Vector3(.17,3.52,.17)*size,CREAM,b)
-	var center=pose*(U*2.99)
-	block(center,Vector3(4.56,1.94,.20)*size,"ced7da",b)
-	block(center,Vector3(4.42,1.82,.23)*size,CREAM,b)
-	block(center,Vector3(4.24,1.66,.26)*size,"1a635c",b)
-	block(pose*Vector3(0,2.74,.14),Vector3(4.12,.061,.038)*size,"!ffb636",b)
-	for bi in 12:
-		var bx=-1.98+bi*(3.96/11.)
-		for by in [2.14,3.84]:
-			block(pose*Vector3(bx,by,.145),Vector3.ONE*.08*size,"!ffde8a",b)
 	signboard(pose*Vector3(0,3.59,.15),b.z,"Welcome to",1.82*size,"ffdf99","script")
 	signboard(pose*Vector3(0,3.068,.15),b.z,"NUKETOWN",3.73*size)
 	pop_label=signboard(pose*Vector3(0,2.421,.15),b.z,"NEVADA  •  POP 00",3.32*size,"ffdb95","mono")
@@ -994,7 +1003,9 @@ func south_marquee():
 			var ln=.94 if i%2==0 else .58
 			sm.rod(d*.22,d*ln,.028 if i%2==0 else .018,"ffac32",H.BRASS,8)
 			sm.cyl(d*ln,.055 if i%2==0 else .038,.065,"ffe0ab",H.LIGHT,Basis(Z,ang),10,.02)
+		Detail.smooth(sm)
 	var snode=sm.attach(self,skey)
+	snode.material_override=KitchenFinish.exterior_material()
 	snode.transform=pose*Transform3D(I,Vector3(-1.87,4.04,.201))
 	snode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
@@ -1253,6 +1264,7 @@ func place_suburb_home(pos,yaw,sid,style,drv_side,has_car,idx,avoid_rects):
 		var ckey=["nevada aqua","nevada rose","nevada ivory"][idx%3]
 		if H.cache.has(ckey):
 			var parked=H.new().attach(self,ckey)
+			parked.material_override=KitchenFinish.exterior_material()
 			parked.transform=Transform3D(Basis(U,yaw+PI),pos+b*Vector3(drv_side*7.0,.041,8.6))
 			parked.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -1291,9 +1303,7 @@ func surroundings():
 		for h in [8.52,9.91]:
 			block(pp+U*h,Vector3(3.48,.128,.21),WOOD)
 			for k in [-1,1]: pipe(pp+X*1.47*k+U*h,pp+X*1.47*k+U*(h+.33),.095,CREAM)
-		pipe(pp+U*6.6,pp+U*7.31-X*s*2.47,.064,INK)
-		block(pp+U*7.28-X*s*2.47,Vector3(.85,.22,.464),INK)
-		block(pp+U*7.15-X*s*2.47,Vector3(.67,.084,.359),"!ffdb92")
+		Details.streetlamp(self,pp+U*6.6,Basis(U,-s*PI*.5),false)
 		for dx in [-1.47,1.47]:
 			var start_p=Vector3(9.79*s+dx,10.22,12.)
 			var end_p=Vector3(9.79*s+dx,10.22,34.0)
@@ -1308,9 +1318,7 @@ func surroundings():
 			var bp=curve_pts[ci]
 			pipe(bp,bp+U*9.6,.125,WOOD)
 			block(bp+U*9.0,Vector3(.21,.128,2.6),WOOD)
-			pipe(bp+U*6.4,bp+U*7.05+Z*2.2,.058,INK)
-			block(bp+U*7.02+Z*2.2,Vector3(.46,.20,.82),INK)
-			block(bp+U*6.90+Z*2.2,Vector3(.35,.08,.64),"!ffdb92")
+			Details.streetlamp(self,bp+U*6.4,I,false)
 			if ci>0:
 				for dz in [-1.0,1.0]:
 					var p0=curve_pts[ci-1]+Vector3(0,9.2,dz)
@@ -1339,6 +1347,7 @@ func surroundings():
 		block(Vector3(jx,.42,28.8),Vector3(1.8,.84,.68),STUCCO)
 	if H.cache.has("nevada ivory"):
 		var patrol=H.new().attach(self,"nevada ivory")
+		patrol.material_override=KitchenFinish.exterior_material()
 		patrol.transform=Transform3D(Basis(U,-.32),Vector3(2.8,0,32.2))
 		patrol.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	avoid_rects.append([-9.5,27.6,3.5,3.5])
@@ -1375,6 +1384,7 @@ func surroundings():
 		wm.turned(U*16.0,H.VERTICAL,[[9.0,.08],[8.5,.65],[7.0,2.15],[5.5,3.55],[4.6,3.95],[4.3,3.82],[.0,3.82],[-.8,3.62],[-1.7,2.85],[-2.3,1.55],[-2.55,.45]],"dcd6c8",H.ENAMEL,28)
 		wm.cyl(U*25.25,.18,.45,"ff3b22",H.LIGHT,H.VERTICAL,12,.04)
 	var wt_node=wm.attach(self,wt_key)
+	wt_node.material_override=KitchenFinish.exterior_material()
 	wt_node.position=wt_pos
 	wt_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	signboard(wt_pos+Vector3(0,18.2,3.90),Z,"SITE B",4.2,"b03931")
@@ -1424,6 +1434,7 @@ func surroundings():
 			dish.rod(Vector3.ZERO,Z*1.35,.05,"323a40",H.STEEL,8)
 			dish.cyl(Z*1.38,.16,.18,"b03931",H.ENAMEL,H.FRONT,12)
 		var dnode=dish.attach(self,dkey)
+		dnode.material_override=KitchenFinish.exterior_material()
 		dnode.transform=Transform3D(rb*Basis(X,-.42),rp0+U*5.5)
 		dnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		avoid_rects.append([rp0.x,rp0.z,5.0,5.0])
@@ -1438,6 +1449,7 @@ func surroundings():
 				bm.cyl(U*.52,.32,1.04,dc,H.ENAMEL,H.VERTICAL,16,.02)
 				for ry in [.24,.52,.80]: bm.ring(U*ry,.34,.31,.04,"2b3136",H.STEEL,H.VERTICAL,16)
 			var bnode=bm.attach(self,bkey)
+			bnode.material_override=KitchenFinish.exterior_material()
 			bnode.position=bp
 			bnode.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for fx in range(-80,84,8):
@@ -1540,76 +1552,10 @@ func surroundings():
 	ridge.material_override=m_mat
 	ridge.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ridge)
-	# Smooth parallel-transported organic loft along a 3D spine ordered from tip (index 0) to base (index last).
-	var loft_curve=func(m:H,pts_r:Array,sides:int,col:String,kind:int,flute_n:int=0,flute_amp:float=0.0,root_flare:float=0.0):
-		var n_pts=pts_r.size()
-		if n_pts<2: return
-		var rings=[]
-		var right=Vector3.ZERO
-		for i in n_pts:
-			var pt:Vector3=pts_r[i][0]
-			var rad:float=pts_r[i][1]
-			var t_dir:Vector3
-			if i==0: t_dir=(pts_r[0][0]-pts_r[1][0]).normalized()
-			elif i==n_pts-1: t_dir=(pts_r[n_pts-2][0]-pts_r[n_pts-1][0]).normalized()
-			else: t_dir=(pts_r[i-1][0]-pts_r[i+1][0]).normalized()
-			if t_dir.length_squared()<1e-6: t_dir=U
-			if i==0:
-				var ref=Z if absf(t_dir.dot(Z))<.92 else X
-				right=ref.cross(t_dir).normalized()
-			else:
-				var proj=right-t_dir*right.dot(t_dir)
-				if proj.length_squared()<1e-6:
-					var ref2=Z if absf(t_dir.dot(Z))<.92 else X
-					right=ref2.cross(t_dir).normalized()
-				else:
-					right=proj.normalized()
-			var fwd=t_dir.cross(right).normalized()
-			var ring=PackedVector3Array()
-			for k in sides:
-				var a=TAU*k/sides
-				var rk=rad
-				if flute_n>0: rk*=1.0+flute_amp*cos(flute_n*a)
-				if root_flare>0.0 and i>=n_pts-2:
-					var f_w=1.0 if i==n_pts-1 else 0.45
-					rk*=1.0+root_flare*f_w*(0.5+0.5*cos(5.0*a+0.7))
-				ring.append(pt+(right*cos(a)+fwd*sin(a))*rk)
-			rings.append(ring)
-		m.ink(col,kind)
-		m.smooth_loft(rings,true,true)
-	# Cached suburban shade trees strictly in the green suburban yard belt (z in 18..76).
+	# Cached Blender 4.5 suburban shade trees strictly in the green suburban yard belt (z in 18..76).
 	var tkey="suburb tree"
-	var tm=H.new()
-	if not H.cache.has(tkey):
-		# Gently curving tapered trunk with organic root buttress flare & bark texture.
-		loft_curve.call(tm,[
-			[Vector3(.08,3.45,-.05),.16],
-			[Vector3(.11,2.65,-.06),.21],
-			[Vector3(.07,1.80,-.03),.25],
-			[Vector3(.02,.95,.01),.29],
-			[Vector3(0,.28,0),.35],
-			[Vector3(0,-.06,0),.44]
-		],14,"684934",H.WOOD,7,0.038,0.28)
-		for br in 4:
-			var ang=br*TAU/4.+.32
-			var d=Vector3(cos(ang),0,sin(ang))
-			var base_y=2.35+br*.22
-			var tip=d*1.58+U*(4.25+(br%2)*.42)
-			loft_curve.call(tm,[
-				[tip,.075],
-				[d*1.12+U*(3.65+(br%2)*.24),.105],
-				[d*.54+U*(2.95+br*.14),.135],
-				[Vector3(.06,base_y,-.03),.155]
-			],10,"684934",H.WOOD,5,0.03)
-			Details.crown(tm,tip+U*.38,178+br*17)
-		loft_curve.call(tm,[
-			[Vector3(.12,5.35,-.08),.065],
-			[Vector3(.13,4.42,-.07),.105],
-			[Vector3(.08,3.30,-.05),.155]
-		],10,"684934",H.WOOD,5,0.03)
-		Details.crown(tm,Vector3(.10,5.55,-.06),796)
-		tm.finish_mesh(tkey)
-	var add_mm=func(mesh_key:String,xforms:Array,shadow:bool):
+	FloraMesh.ensure(tkey)
+	var add_mm=func(mesh_key:String,xforms:Array,shadow:bool,variant_c:bool=false):
 		if xforms.is_empty() or not H.cache.has(mesh_key) or H.cache[mesh_key]==null: return
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
@@ -1618,6 +1564,7 @@ func surroundings():
 		for i in xforms.size(): mm.set_instance_transform(i,xforms[i])
 		var mmi=MultiMeshInstance3D.new()
 		mmi.multimesh=mm
+		if variant_c: mmi.material_override=KitchenFinish.exterior_material()
 		mmi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 	# Independent of the cached ridge mesh and of fence geometry.
@@ -1632,57 +1579,11 @@ func surroundings():
 		var xf=Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(sc,sc,sc)),tp)
 		if tp.length()<60.: tree_xforms_sh.append(xf)
 		else: tree_xforms_nosh.append(xf)
-	add_mm.call(tkey,tree_xforms_sh,true)
-	add_mm.call(tkey,tree_xforms_nosh,false)
-	# Cached iconic multi-armed fluted Saguaro cacti with continuously curved organic arms & desert blooms!
+	add_mm.call(tkey,tree_xforms_sh,true,true)
+	add_mm.call(tkey,tree_xforms_nosh,false,true)
+	# Cached Blender 4.5 fluted Mojave Saguaro cacti with Bezier-curved arms & blossom wreaths.
 	var skeys=["saguaro a","saguaro b"]
-	for si in 2:
-		var sm=H.new()
-		if not H.cache.has(skeys[si]):
-			var col="496d3b" if si==0 else "557944"
-			var th=4.45 if si==0 else 3.80
-			# Smooth 10-ribbed fluted trunk with rounded domed apex.
-			loft_curve.call(sm,[
-				[U*th,.02],
-				[U*(th-.05),.16],
-				[U*(th-.15),.27],
-				[U*(th-.32),.33],
-				[U*(th*.74),.35],
-				[U*(th*.48),.36],
-				[U*(th*.22),.34],
-				[Vector3.ZERO,.37],
-				[U*(-.08),.39]
-			],20,col,H.PAINT,10,0.088)
-			# Continuously curved fluted arms sweeping smoothly out & upward (zero 90° stick joints!).
-			var arms=[[1.65,1.0,1.02,1.62],[2.38,-1.0,.92,1.32]] if si==0 else [[1.45,1.0,.90,1.42],[2.08,-1.0,.86,1.22],[1.85,0.22,.82,1.10]]
-			for a in arms:
-				var ay=a[0]
-				var reach=a[2]
-				var rise=a[3]
-				var dir=Vector3(a[1],0,0.38 if absf(a[1])<.5 else 0.14).normalized()
-				var tip_p=dir*reach+U*(ay+rise)
-				loft_curve.call(sm,[
-					[tip_p,.018],
-					[tip_p-U*.04,.12],
-					[tip_p-U*.12,.19],
-					[tip_p-U*.26,.225],
-					[dir*reach+U*(ay+rise*.56),.235],
-					[dir*(reach*.98)+U*(ay+rise*.20),.23],
-					[dir*(reach*.84)+U*(ay+.02),.225],
-					[dir*(reach*.56)+U*(ay-.06),.21],
-					[dir*(reach*.28)+U*(ay-.03),.185],
-					[dir*.06+U*(ay+.02),.16]
-				],14,col,H.PAINT,7,0.082)
-				# Creamy white Saguaro crown flower wreath at arm apex.
-				for fl in 6:
-					var fb=Basis(U,fl*TAU/6.+ay)
-					Details.leaf(sm,tip_p+U*.01,fb.z*.085+U*.065,fb.x*.038,fb.z*.11+U*.025,"f5ecd0")
-				sm.smooth_ellipsoid(tip_p+U*.035,Vector3(.052,.038,.052),"e7b93c",H.ENAMEL,I,8,4)
-			for fl in 7:
-				var fb=Basis(U,fl*TAU/7.)
-				Details.leaf(sm,U*(th+.01),fb.z*.095+U*.072,fb.x*.042,fb.z*.125+U*.03,"f5ecd0")
-			sm.smooth_ellipsoid(U*(th+.038),Vector3(.062,.042,.062),"e7b93c",H.ENAMEL,I,8,4)
-			sm.finish_mesh(skeys[si])
+	for si in 2: FloraMesh.ensure(skeys[si])
 	var sag_xf=[[],[]]
 	var placed_sag=0
 	for attempt in 220:
@@ -1695,29 +1596,10 @@ func surroundings():
 		var ssc=scenery.randf_range(.75,1.32)
 		sag_xf[placed_sag%2].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(ssc,ssc,ssc)),sp))
 		placed_sag+=1
-	for si in 2: add_mm.call(skeys[si],sag_xf[si],false)
-	# Cached 10-fluted organic Barrel Cacti with sculpted multi-petal golden blossom crowns.
+	for si in 2: add_mm.call(skeys[si],sag_xf[si],false,true)
+	# Cached Blender 4.5 deeply fluted Golden Barrel Cacti with spine crests & blossom crowns.
 	var bckey="barrel cactus"
-	var bcm=H.new()
-	if not H.cache.has(bckey):
-		for c_off in [[Vector3.ZERO,1.0],[Vector3(.78,0,.42),.65],[Vector3(-.62,0,.55),.52]]:
-			var sc=c_off[1]
-			var cp=c_off[0]
-			loft_curve.call(bcm,[
-				[cp+U*(.86*sc),.02*sc],
-				[cp+U*(.89*sc),.18*sc],
-				[cp+U*(.81*sc),.35*sc],
-				[cp+U*(.64*sc),.46*sc],
-				[cp+U*(.42*sc),.49*sc],
-				[cp+U*(.20*sc),.45*sc],
-				[cp+U*(.02*sc),.37*sc],
-				[cp-U*(.05*sc),.30*sc]
-			],20,"4b703c",H.PAINT,10,0.095)
-			for fl in 8:
-				var fb=Basis(U,fl*TAU/8.+sc*3.)
-				Details.leaf(bcm,cp+U*(.88*sc),(fb.z*.12+U*.10)*sc,fb.x*.052*sc,(fb.z*.15+U*.04)*sc,"f4c538" if fl%2==0 else "e8a12b")
-			bcm.smooth_ellipsoid(cp+U*(.91*sc),Vector3(.08*sc,.05*sc,.08*sc),"cf6226",H.ENAMEL,I,8,4)
-		bcm.finish_mesh(bckey)
+	FloraMesh.ensure(bckey)
 	var bc_xf=[]
 	for attempt in 200:
 		if bc_xf.size()>=65: break
@@ -1728,7 +1610,7 @@ func surroundings():
 		if not outside_clear(Vector2(bp.x,bp.z),3.2,avoid_rects,avoid_pts): continue
 		var bsc=scenery.randf_range(.75,1.35)
 		bc_xf.append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(bsc,bsc,bsc)),bp))
-	add_mm.call(bckey,bc_xf,false)
+	add_mm.call(bckey,bc_xf,false,true)
 	# Cached rugged stratified Mojave sandstone outcrops across 360° desert perimeter.
 	var rkeys=["desert rock a","desert rock b"]
 	for ri in 2:
@@ -1777,44 +1659,9 @@ func surroundings():
 		rock_xf[placed_rocks%2].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*scenery.randf_range(.7,1.30),rsc)),rp))
 		placed_rocks+=1
 	for ri in 2: add_mm.call(rkeys[ri],rock_xf[ri],false)
-	# Cached organic Mojave Agave rosettes & Creosote/Sagebrush shrubs (zero low-poly domes!).
+	# Cached Blender 4.5 Mojave Agave rosettes & Creosote/Sagebrush shrubs.
 	var sckeys=["desert scrub a","desert scrub b"]
-	for sci in 2:
-		var scm=H.new()
-		if not H.cache.has(sckeys[sci]):
-			var srng=RandomNumberGenerator.new()
-			srng.seed=4410+sci*77
-			if sci==0:
-				# Sculpted blue-green Mojave Agave rosette (3 phyllotaxis tiers of arched sword-leaves).
-				var agave_cols=["507960","618a6d","456a54","799e78","598066"]
-				scm.smooth_ellipsoid(U*.08,Vector3(.22,.12,.22),"4a674d",H.PAINT,I,8,4)
-				for ti in 3:
-					var cnt=[10,8,6][ti]
-					var spread=[.52,.36,.18][ti]
-					var lift=[.24,.46,.68][ti]
-					var w_b=[.082,.068,.054][ti]
-					for bi in cnt:
-						var a=bi*TAU/cnt+ti*1.12+srng.randf_range(-.12,.12)
-						var fb=Basis(U,a)
-						var sc=srng.randf_range(.88,1.15)
-						Details.leaf(scm,U*.06+fb.z*.08,(fb.z*spread+U*lift)*sc,fb.x*w_b*sc,(fb.z*(spread*1.05)+U*(lift-.22))*sc,agave_cols[(bi+ti)%5])
-			else:
-				# Gnarled Creosote / Mojave Sagebrush shrub: woody desert twigs + fine multi-toned foliage clusters.
-				var sage_cols=["677a4b","7c8c5b","54663d","8f9a66","6f804e","5d6f44"]
-				for tw in 10:
-					var fb=Basis(U,tw*2.399+srng.randf_range(-.18,.18))
-					var mid=fb.z*srng.randf_range(.20,.42)+U*srng.randf_range(.22,.46)
-					var tip=mid+fb.z*srng.randf_range(.18,.40)+U*srng.randf_range(.12,.38)
-					scm.rod(U*.02,mid,.024,"6b563f",H.WOOD,4)
-					scm.rod(mid,tip,.015,"786148",H.WOOD,4)
-					for lf in 7:
-						var lb=Basis(U,srng.randf()*TAU)
-						var lp=mid.lerp(tip,srng.randf_range(.25,1.05))+lb.z*srng.randf_range(.02,.14)+U*srng.randf_range(-.08,.12)
-						var lsc=srng.randf_range(.80,1.32)
-						Details.leaf(scm,lp,(lb.z*.08+U*.09)*lsc,lb.x*.052*lsc,(lb.z*.10+U*srng.randf_range(-.05,.08))*lsc,sage_cols[srng.randi()%6])
-					if tw%3==0:
-						scm.smooth_ellipsoid(tip+U*.04,Vector3(.036,.032,.036),"e6c24a",H.ENAMEL,I,6,3)
-			scm.finish_mesh(sckeys[sci])
+	for sci in 2: FloraMesh.ensure(sckeys[sci])
 	var scrub_xf=[[],[]]
 	var placed_scrub=0
 	for attempt in 260:
@@ -1827,56 +1674,10 @@ func surroundings():
 		var ssc=scenery.randf_range(.78,1.52)
 		scrub_xf[placed_scrub%2].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(ssc,ssc,ssc)),sp))
 		placed_scrub+=1
-	for sci in 2: add_mm.call(sckeys[sci],scrub_xf[sci],false)
-	# Cached organic Mojave Joshua Trees (fibrous curved trunks + spiky dagger-leaf rosettes, GPU-instanced).
+	for sci in 2: add_mm.call(sckeys[sci],scrub_xf[sci],false,true)
+	# Cached Blender 4.5 Mojave Joshua Trees (shaggy multi-forked trunks + dense 3D dagger-leaf starbursts).
 	var jkeys=["joshua a","joshua b"]
-	for ji in 2:
-		var jm=H.new()
-		if not H.cache.has(jkeys[ji]):
-			var jrng=RandomNumberGenerator.new()
-			jrng.seed=9210+ji*131
-			var jh=2.55 if ji==0 else 2.15
-			# Curved shaggy bark trunk with subtle vertical fluting & flared root base.
-			loft_curve.call(jm,[
-				[Vector3(.09,jh,-.04),.145],
-				[Vector3(.12,jh*.68,-.05),.17],
-				[Vector3(.06,jh*.34,-.02),.19],
-				[Vector3(0,.22,0),.22],
-				[Vector3(0,-.06,0),.28]
-			],10,"6e533a",H.WOOD,5,0.055,0.24)
-			var j_arms=[[.92,.55,.88,1.25],[-.85,.62,.95,1.08],[.15,-.95,.78,.95]] if ji==0 else [[.88,.48,.82,1.12],[-.72,.78,.86,.98],[.35,-.88,.76,1.18],[-.55,-.72,.68,.84]]
-			var j_green=["5c763f","6d884d","4b6434","7f9655","647e45"]
-			var j_dry=["8c744b","7a633e"]
-			for ai in j_arms.size():
-				var a=j_arms[ai]
-				var d=Vector3(a[0],0,a[1]).normalized()
-				var reach=a[2]
-				var rise=a[3]
-				var f0=Vector3(.08,jh-.24,-.04)
-				var mid=f0+d*(reach*.68)+U*(rise*.34)
-				var tip=f0+d*reach+U*rise
-				loft_curve.call(jm,[
-					[tip,.082],
-					[mid.lerp(tip,.55)+d*.06,.098],
-					[mid,.112],
-					[f0.lerp(mid,.42),.128],
-					[f0,.138]
-				],8,"6e533a",H.WOOD,4,0.05)
-				# Dense spherical rosette of 22 tapered curved dagger-blades (drooping tan skirt + spiky olive-sage crown).
-				jm.smooth_ellipsoid(tip,Vector3(.14,.14,.14),"4e6235",H.PAINT,I,8,4)
-				for k in 22:
-					var u_frac=float(k)/21.0
-					var elev=lerpf(-0.52,1.32,u_frac)
-					var az=k*2.3999+ai*1.7
-					var horiz=cos(elev)
-					var dir3=Vector3(cos(az)*horiz,sin(elev),sin(az)*horiz).normalized()
-					var side3=dir3.cross(U)
-					if side3.length_squared()<1e-4: side3=X
-					else: side3=side3.normalized()
-					var blen=jrng.randf_range(.38,.60)*(0.82 if u_frac<0.24 else 1.0)
-					var col_b=j_dry[k%2] if u_frac<0.26 else j_green[k%5]
-					Details.leaf(jm,tip+dir3*.06,dir3*(blen*.55),side3*.042,dir3*(blen*.52)-U*(.06 if u_frac<0.3 else -.02),col_b)
-			jm.finish_mesh(jkeys[ji])
+	for ji in 2: FloraMesh.ensure(jkeys[ji])
 	var josh_xf=[[],[]]
 	var placed_josh=0
 	for j in 110:
@@ -1889,7 +1690,7 @@ func surroundings():
 		var jsc=scenery.randf_range(.78,1.38)
 		josh_xf[placed_josh%2].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(jsc,jsc,jsc)),p))
 		placed_josh+=1
-	for ji in 2: add_mm.call(jkeys[ji],josh_xf[ji],false)
+	for ji in 2: add_mm.call(jkeys[ji],josh_xf[ji],false,true)
 
 func entries():
 	# Exit vectors point away from the border, into clear space.

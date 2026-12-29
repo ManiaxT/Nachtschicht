@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Haus Mint und Haus Sonne · Küche und Obergeschoss</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1990px;padding:clamp(14px,3vw,54px);font:16px/1.5 system-ui,sans-serif;color:#f8f2e7;background:#111917}
+header,nav{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+small,figcaption{color:#99dfcb;text-transform:uppercase;letter-spacing:.12em;font-size:12px;font-weight:650}
+h1{font-size:clamp(26px,4vw,48px);letter-spacing:-.04em;margin:0}
+p{color:#b4c6bf;margin:.35rem 0}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:#99dfcb}
+nav{justify-content:flex-start;padding:12px 0;gap:6px;position:sticky;top:0;background:#111917}
+nav a{font-size:14px;text-decoration:none;padding:6px 12px;border:1px solid #416158;border-radius:5px}
+section{scroll-margin-top:125px;padding:14px 0 22px;border-top:1px solid #344640}
+h2{font-size:21px;margin:0}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+figure{margin:0}
+figcaption{padding:10px 0}
+img{display:block;width:100%;height:auto;border-radius:5px}
+@media(max-width:780px){.pair{grid-template-columns:1fr}nav{position:static}section{scroll-margin-top:4px}}
+
+.controls {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:15px 0 0}
+input{accent-color:#98dfca}
+label{cursor:pointer;display:inline-block;padding:7px 14px;border:1px solid #416158;border-radius:5px}
+input:checked+label{background:#99dfcb;color:#10221c}
+body:has(#high:checked) .low,body:has(#low:checked) .high{display:none}
+.low figcaption{color:#e2c38b}
+figcaption.sonne{color:#ffc976}
+footer{padding:10px 0;color:#b4c6bf}
+
+.controls {margin:0;padding:8px 0}
+.bar {position:sticky;top:0;background:#111917f7;border-bottom:1px solid #416158;z-index:1}
+nav{position:static;padding:0 0 10px}
+nav a {font-size:13px;padding:4px 9px}
+section {padding-top:18px}
+.pair{row-gap:0}
+figure.sonne{order:2}
+figure.mint{order:1}
+img{background:#1c2b26}
+input:focus-visible+label,a:focus-visible{outline:2px solid #ffc976}
+@media(max-width:900px){.bar{position:static}section{scroll-margin-top:0}}
+</style>
+
+<header><div><small>Nachtschicht · Nuketown · Häuser 61 und 62</small><h1>Küche &amp; Obergeschoss</h1></div>
+<p>Godot 4.5 · Mittag · 960 × 540<br>9 Perspektiven je Haus · 36 Aufnahmen</p></header>
+<p>Wähle ein Grafikprofil oder vergleiche beide Profile pro Haus. Ein Klick öffnet das Originalbild.</p>
+<div class="bar"><div class="controls" role="group" aria-label="Grafikprofil">
+<input type="radio" name="profile" id="high" checked><label for="high">Hoch</label>
+<input type="radio" name="profile" id="low"><label for="low">Niedrig</label>
+<input type="radio" name="profile" id="all"><label for="all">Beide Profile</label>
+</div>
+<nav><a href="#Kueche">Küche</a><a href="#Geschirr">Geschirr</a><a href="#Spuele">Spüle</a><a href="#Herd">Wasserkessel</a><a href="#Ofen">Ofen und Kühlschrank</a><a href="#Musikecke">Musikecke</a><a href="#Anlage">Anlage</a><a href="#Galerie">Galerie</a><a href="#Fenster">Fenster</a></nav></div>
+<section id="Kueche"><h2>Küche</h2><p>Fünf Schrankfelder und ein Kühlschrank. Mint kombiniert Petrol mit Ocker, Sonne Rostrot mit Dunkelblau.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Kueche.png"><img width="960" height="540" loading="lazy" src="Mint-Kueche.png" alt="Küche · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Kueche.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Kueche.png" alt="Küche · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Kueche.png"><img width="960" height="540" loading="lazy" src="Sonne-Kueche.png" alt="Küche · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Kueche.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Kueche.png" alt="Küche · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Geschirr"><h2>Geschirr</h2><p>Die offenen Schrankfächer nehmen Teller und Tassen auf. Die Fächer sind so tief wie die geschlossenen Schränke.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Geschirr.png"><img width="960" height="540" loading="lazy" src="Mint-Geschirr.png" alt="Geschirr · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Geschirr.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Geschirr.png" alt="Geschirr · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Geschirr.png"><img width="960" height="540" loading="lazy" src="Sonne-Geschirr.png" alt="Geschirr · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Geschirr.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Geschirr.png" alt="Geschirr · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Spuele"><h2>Spüle</h2><p>Die Armatur steht am hinteren Rand des eingelassenen Beckens. Rechts davon steht der Mixer.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Spuele.png"><img width="960" height="540" loading="lazy" src="Mint-Spuele.png" alt="Spüle · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Spuele.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Spuele.png" alt="Spüle · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Spuele.png"><img width="960" height="540" loading="lazy" src="Sonne-Spuele.png" alt="Spüle · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Spuele.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Spuele.png" alt="Spüle · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Herd"><h2>Wasserkessel</h2><p>Der Kessel steht auf dem vorderen Kochring. Körper, Ausguss und Griff aus Blender haben zusammen 372 Dreiecke.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Herd.png"><img width="960" height="540" loading="lazy" src="Mint-Herd.png" alt="Wasserkessel · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Herd.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Herd.png" alt="Wasserkessel · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Herd.png"><img width="960" height="540" loading="lazy" src="Sonne-Herd.png" alt="Wasserkessel · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Herd.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Herd.png" alt="Wasserkessel · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Ofen"><h2>Ofen und Kühlschrank</h2><p>Die Küchenzeile endet vor der Kühlschranktür. Die Dunstabzugshaube schließt an den Hängeschrank an.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Ofen.png"><img width="960" height="540" loading="lazy" src="Mint-Ofen.png" alt="Ofen und Kühlschrank · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Ofen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Ofen.png" alt="Ofen und Kühlschrank · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Ofen.png"><img width="960" height="540" loading="lazy" src="Sonne-Ofen.png" alt="Ofen und Kühlschrank · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Ofen.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Ofen.png" alt="Ofen und Kühlschrank · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Musikecke"><h2>Musikecke</h2><p>Das Sideboard trägt die Anlage, zwei Lautsprecher und die Tischlampe mit einem in Blender modellierten Keramikfuß aus 188 Dreiecken.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Musikecke.png"><img width="960" height="540" loading="lazy" src="Mint-Musikecke.png" alt="Musikecke · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Musikecke.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Musikecke.png" alt="Musikecke · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Musikecke.png"><img width="960" height="540" loading="lazy" src="Sonne-Musikecke.png" alt="Musikecke · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Musikecke.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Musikecke.png" alt="Musikecke · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Anlage"><h2>Anlage</h2><p>In Haus Mint liegt eine Platte auf dem Teller. In Haus Sonne stehen zwei Radiogeräte mit beleuchteten Skalen.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Anlage.png"><img width="960" height="540" loading="lazy" src="Mint-Anlage.png" alt="Anlage · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Anlage.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Anlage.png" alt="Anlage · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Anlage.png"><img width="960" height="540" loading="lazy" src="Sonne-Anlage.png" alt="Anlage · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Anlage.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Anlage.png" alt="Anlage · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Galerie"><h2>Galerie</h2><p>Die Rauten des Läufers greifen die Kissen im Wohnzimmer auf. Die Bilder hängen über der Holzvertäfelung.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Galerie.png"><img width="960" height="540" loading="lazy" src="Mint-Galerie.png" alt="Galerie · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Galerie.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Galerie.png" alt="Galerie · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Galerie.png"><img width="960" height="540" loading="lazy" src="Sonne-Galerie.png" alt="Galerie · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Galerie.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Galerie.png" alt="Galerie · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<section id="Fenster"><h2>Fenster</h2><p>Vorhänge mit schmalen Raffhaltern flankieren die Fenster. Die Heizkörper stehen unter den Wandpfeilern.</p>
+<div class="pair">
+<figure class="high mint"><figcaption class="mint">61 · Haus Mint · Hoch</figcaption><a href="Mint-Fenster.png"><img width="960" height="540" loading="lazy" src="Mint-Fenster.png" alt="Fenster · Haus Mint · Hoch"></a></figure>
+<figure class="low mint"><figcaption class="mint">61 · Haus Mint · Niedrig</figcaption><a href="Niedrig/Mint-Fenster.png"><img width="960" height="540" loading="lazy" src="Niedrig/Mint-Fenster.png" alt="Fenster · Haus Mint · Niedrig"></a></figure>
+<figure class="high sonne"><figcaption class="sonne">62 · Haus Sonne · Hoch</figcaption><a href="Sonne-Fenster.png"><img width="960" height="540" loading="lazy" src="Sonne-Fenster.png" alt="Fenster · Haus Sonne · Hoch"></a></figure>
+<figure class="low sonne"><figcaption class="sonne">62 · Haus Sonne · Niedrig</figcaption><a href="Niedrig/Sonne-Fenster.png"><img width="960" height="540" loading="lazy" src="Niedrig/Sonne-Fenster.png" alt="Fenster · Haus Sonne · Niedrig"></a></figure>
+</div></section>
+<footer>Hoch mit Forward+ und Vulkan · Niedrig mit Compatibility und OpenGL · Chromebook mit Mesa-Softwarerendering<br>
+Identische lokale Kamera und Tageszeit. Die Häuser stehen unterschiedlich zur Sonne.<br>
+<a href="../Einrichtung/index.html">Wohnzimmer und Blumen</a> · <a href="#Kueche">Zum Anfang</a></footer>
+</html>

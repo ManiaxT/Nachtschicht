@@ -219,7 +219,9 @@ static func wave(n, difficulty,run_seed=0):
 	if n>=6:
 		kinds.insert(unlocked,"Zünder")
 		unlocked+=1
-	var focus = ("Läufer" if n%20==15 else "Kletterer") if n>=15 and n%10==5 and boss=="" else ""
+	var hunt = n>=5 and n%10==5 and boss==""
+	var focus = ("Läufer" if n%20==5 else "Kletterer") if hunt else ""
+	if hunt: specials = roundi(count*0.58)
 	var queue = []
 	if boss!="": queue.append(boss)
 	var j=0
@@ -228,7 +230,7 @@ static func wave(n, difficulty,run_seed=0):
 			queue.append(focus if focus!="" else kinds[(j+n)%unlocked])
 			j+=1
 		else: queue.append("Infizierter")
-	return {"queue":queue,"boss":boss,"scale":health_scale(n,run_seed)}
+	return {"queue":queue,"boss":boss,"scale":health_scale(n,run_seed),"hunt":hunt,"focus":focus}
 
 static func offer(levels,book=null,tiers=[],previous=[]):
 	var pool=[]

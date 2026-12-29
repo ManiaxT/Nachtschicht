@@ -21,7 +21,7 @@ var music_b:AudioStreamPlayer
 var index=0
 var last_played={}
 const RATE=44100
-const EXACT_PITCH_SFX=["hit","headshot","kill","buy","bottle","forge","reward","level_up","start","power","ui_deny","box_tick"]
+const EXACT_PITCH_SFX=["hit","headshot","kill","buy","bottle","forge","reward","level_up","start","power","ui_deny","box_tick","pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","hunt","exfil"]
 const DEBOUNCE_MS={
 	"hit":42, "headshot":45, "kill":48, "step":90,
 	"case_wood":90, "case_metal":90, "case_stone":90, "case_soft":90,
@@ -75,6 +75,13 @@ static func _dur(kind:String) -> float:
 		"pulse": return 0.82
 		"shock": return 0.58
 		"pop_elem": return 0.26
+		"pu_spawn": return 0.42
+		"pu_ammo": return 0.62
+		"pu_double": return 0.72
+		"pu_insta": return 0.68
+		"pu_nuke": return 1.35
+		"hunt": return 1.18
+		"exfil": return 0.96
 		"slide": return 0.72
 		"hatch": return 0.62
 		"knife": return 0.28
@@ -109,7 +116,8 @@ func _ready():
 		"hit","headshot","kill",
 		"start","pain","buy","bottle","reward","level_up","power",
 		"knife","roar","step","groan","impact","slide",
-		"draw","box_tick","ui_deny","hatch","dash","pulse","shock","pop_elem","forge","ping"
+		"draw","box_tick","ui_deny","hatch","dash","pulse","shock","pop_elem","forge","ping",
+		"pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","hunt","exfil"
 	]
 	for kind in kinds:
 		bank[kind]=_synth(kind)
@@ -380,6 +388,47 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var zap=(hp_prev*0.48+sin(phase1)*0.42)*exp(-t*22.0)
 				var glint=(sin(TAU*1320.0*t)*0.26+sin(TAU*1980.0*t)*0.18)*exp(-t*13.0)
 				v=_sat(zap+glint,1.35)*0.78
+			"pu_spawn":
+				var shimmer=(sin(TAU*784.0*t)*0.30+sin(TAU*1175.0*t)*0.22+sin(TAU*1568.0*t)*0.16)*exp(-t*7.5)
+				v=_sat(shimmer,1.25)*0.72
+			"pu_ammo":
+				# Mechanical bolt-clack + bright ascending triad (Max Ammo).
+				var clk=(hp_prev*0.55+lp1*0.45)*exp(-t*48.0)
+				var u1=maxf(0.0,t-0.06)
+				var u2=maxf(0.0,t-0.14)
+				var chord=sin(TAU*523.25*u1)*0.34*exp(-u1*7.5)+sin(TAU*659.25*u2)*0.36*exp(-u2*6.5)+sin(TAU*1046.5*u2)*0.26*exp(-u2*7.5)
+				v=_sat(clk+chord,1.35)*0.90
+			"pu_double":
+				# Golden two-step coin fanfare (2x Points).
+				var u=maxf(0.0,t-0.11)
+				var c1=(sin(TAU*880.0*t)*0.36+sin(TAU*1760.0*t)*0.16)*exp(-t*10.0)
+				var c2=(sin(TAU*1174.66*u)*0.38+sin(TAU*1760.0*u)*0.24+sin(TAU*2349.3*u)*0.14)*exp(-u*5.5) if t>0.11 else 0.0
+				v=_sat(c1+c2,1.30)*0.88
+			"pu_insta":
+				# Menacing resonant metallic drop + sharp ring (Insta-Kill).
+				phase1+=TAU*(lerpf(420.0,78.0,1.0-exp(-t*14.0)))/RATE
+				var slash=(hp_prev*0.52+sin(TAU*1480.0*t)*0.28)*exp(-t*22.0)
+				var gong=(sin(phase1)*0.76+sin(TAU*220.0*t)*0.34+sin(TAU*311.1*t)*0.24)*exp(-t*4.5)
+				v=_sat(slash+gong,1.65)*0.92
+			"pu_nuke":
+				# Deep atomic shockwave boom + warm resonant rumble.
+				phase1+=TAU*(lerpf(145.0,28.0,1.0-exp(-t*6.5)))/RATE
+				var crack=(n*0.85+hp_prev*0.55)*exp(-t*14.0)
+				var sub=(sin(phase1)*1.25+lp2*1.55)*exp(-t*2.4)
+				var wash=(lp1*0.65)*exp(-t*1.8)*smoothstep(0.02,0.18,t)
+				v=_sat(crack+sub+wash,1.85)*0.98
+			"hunt":
+				# 1950s Nevada civil-defense two-tone wail for Hetzjagd waves.
+				var f=lerpf(460.0,790.0,0.5-0.5*cos(TAU*t*1.65))
+				phase1+=TAU*f/RATE
+				var horn=(sin(phase1)*0.56+sin(phase1*2.0)*0.24+sin(phase1*3.0)*0.12)
+				v=_sat(horn,1.55)*sin(PI*clampf(t/dur,0.0,1.0))*0.82
+			"exfil":
+				# Urgent tactical radio beacon (3 crisp pulses).
+				var pulse_t=fmod(t,0.32)
+				var gate=1.0 if pulse_t<0.16 else 0.0
+				var tone=(sin(TAU*987.77*t)*0.42+sin(TAU*1479.98*t)*0.22)*gate*exp(-pulse_t*8.0)
+				v=_sat(tone,1.3)*0.84
 			"slide":
 				v=_sat((lp1*0.82+hp_prev*0.22+sin(TAU*64.0*t)*0.16)*exp(-t*2.6)*(0.84+0.16*sin(110.0*t)),1.3)*0.8
 			"hatch":

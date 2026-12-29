@@ -41,7 +41,7 @@ class Sample:
 		world_step(0.)
 		if not yard.daylight.dynamic or yard.daylight.wave != 1: return fail("dynamic game clock")
 		if not check_shock(): return fail("protocol or Funkenschlag")
-		print("PASS protocol 11, perk ownership, spent rounds, cooldown, repeated actions")
+		print("PASS protocol 12, perk ownership, spent rounds, cooldown, repeated actions")
 		for i in 4:
 			var p=coop.actors[i+1]
 			p.kills=[23,19,17,8][i]
@@ -71,7 +71,7 @@ class Sample:
 	func check_shock():
 		var p=coop.actors[2]
 		var current=coop.last_loadout.duplicate(true)
-		if coop.VERSION!=11 or current.size()!=11: return false
+		if coop.VERSION!=12 or current.size()!=11: return false
 		var old_groups=current.duplicate(true)
 		old_groups[9].resize(18)
 		coop.set_gear(2,old_groups)

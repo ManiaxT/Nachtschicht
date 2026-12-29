@@ -9,7 +9,8 @@ func run():
 	var args := OS.get_cmdline_user_args()
 	var houses := args.has("--houses")
 	var props := args.has("--props")
-	var review := args.has("--mint-review") or houses or props
+	var upper := args.has("--kitchen")
+	var review := args.has("--mint-review") or houses or props or upper
 	var compact := RenderingServer.get_current_rendering_method()=="gl_compatibility"
 	if args.is_empty() or DisplayServer.get_name()=="headless" or (RenderingServer.get_current_rendering_method()!="forward_plus" and not (review and compact)):
 		quit(2)
@@ -99,6 +100,19 @@ func run():
 			view[house+"-Tisch"] = [town.at(s,20.91,2.52,1.34),town.at(s,19.98,4.15,.786),45]
 			view[house+"-Wohnzimmer"] = [town.at(s,19.22,2.17,1.63),town.at(s,23.38,-1.02,1.17),56]
 			view[house+"-Seitenbeet"] = [town.at(s,16.33,9.43,1.30),town.at(s,17.48,10.48,.86),51]
+	if upper:
+		view = {}
+		for s in [-1,1]:
+			var house = "Mint" if s<0 else "Sonne"
+			view[house+"-Kueche"] = [town.at(s,33.23,3.98,1.66),town.at(s,34.02,-1.15,1.47),50]
+			view[house+"-Geschirr"] = [town.at(s,31.54,1.23,1.71),town.at(s,32.14,-1.3,1.98),48]
+			view[house+"-Spuele"] = [town.at(s,32.14,.47,1.89),town.at(s,33.28,-1.24,1.32),46]
+			view[house+"-Herd"] = [town.at(s,34.45,.42,1.67),town.at(s,35.374,-1.14,1.32),46]
+			view[house+"-Ofen"] = [town.at(s,34.95,1.96,1.39),town.at(s,36.16,-.76,1.16),53]
+			view[house+"-Musikecke"] = [town.at(s,22.72,8.52,5.08),town.at(s,21.82,5.6,4.95),58]
+			view[house+"-Anlage"] = [town.at(s,21.13,7.36,5.39),town.at(s,21.62,5.66,4.91),44]
+			view[house+"-Galerie"] = [town.at(s,23.61,10.69,5.06),town.at(s,28.22,8.55,5.04),63]
+			view[house+"-Fenster"] = [town.at(s,25.39,8.63,5.17),town.at(s,22.61,11.67,5.018),55]
 	await process_frame
 	for tag in view:
 		if args.size()>(2 if review else 1) and not args.has(tag): continue

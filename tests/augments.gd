@@ -101,8 +101,27 @@ class Sample:
 		a.direct_hit=false
 		augments.on_eliminate(self,a,1,2)
 		if b.hp!=before: return false
+		# Regression: lethal elemental imbue proc (Kopfimpuls + Blitz) via apply_hit
+		# must preserve headshot credit, weapon XP, direct_hit and RUPTURE splash.
+		reset_book()
+		element=2
+		apply_card(20,1)
+		apply_card(0,3)
+		var c=Actor.zombie(yard,"Infizierter",pt,12.,3)
+		c.hp=40.
+		b.hp=b.max
+		enemies=[c,b]
+		var cash_before=money
+		var xp_before=int(weapon_xp.get(gun().id,0))
+		apply_hit(c,0,20.,3.,Vector3.FORWARD,pt+Vector3.UP*1.5,false)
+		if c.hp>0. or not c.last_head or not c.direct_hit or c.last_gun!=gun().id: return false
+		if money!=cash_before+25: return false
+		var b_before=b.hp
+		eliminate(c)
+		if int(weapon_xp.get(gun().id,0))<=xp_before: return false
+		if b.hp>=b_before or b.get("direct_hit",false): return false
 		clear_zombies()
-		print("PASS target marks, owner isolation, 5 elemental triggers, splash and recursion guard")
+		print("PASS target marks, owner isolation, 5 elemental triggers, splash, recursion guard and imbue credit")
 		return true
 
 	func check_defenses():
