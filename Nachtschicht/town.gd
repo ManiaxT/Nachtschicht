@@ -43,6 +43,7 @@ var pop_label: Label3D
 var mesa_mat: ShaderMaterial
 var current_tod=0
 var town_fx: Node3D
+var town_gi: Node3D
 var town_detail := false
 static var desert_ridge: ArrayMesh
 
@@ -214,14 +215,102 @@ func build(value):
 	town_fx = preload("res://town_atmosphere.gd").new()
 	town_fx.install(self)
 	town_fx.configure(town_detail, current_tod)
+	town_gi = preload("res://town_gi.gd").new()
+	town_gi.install(self)
+
+func _gi_proxy_color(code) -> Color:
+	if code == MINT_FACADE: return Color(MINT)
+	if code == SUN_FACADE: return Color(YELLOW)
+	if code == FIRE_FACADE: return Color(RED)
+	if code == INNER_PLASTER: return Color(STUCCO)
+	if code == "kitchen_laminate": return Color("d8c9a9")
+	if code is String and Color.html_is_valid(code):
+		return Color(code)
+	return Color("9a9488")
+
+func bake():
+	if RenderingServer.get_current_rendering_method() != "forward_plus":
+		super.bake()
+		return
+	for color in pipe_batches:
+		var pmesh = CylinderMesh.new()
+		pmesh.top_radius = 1.0; pmesh.bottom_radius = 1.0; pmesh.height = 1.0
+		pmesh.radial_segments = 18; pmesh.rings = 1
+		pmesh.material = material(color)
+		var pm = MultiMesh.new()
+		pm.transform_format = MultiMesh.TRANSFORM_3D
+		pm.mesh = pmesh
+		pm.instance_count = pipe_batches[color].size()
+		for i in pm.instance_count:
+			pm.set_instance_transform(i, pipe_batches[color][i])
+		var pdraw = MultiMeshInstance3D.new()
+		pdraw.multimesh = pm
+		add_child(pdraw)
+	pipe_batches.clear()
+
+	var unit_box := BoxMesh.new()
+	var bsrc := unit_box.get_mesh_arrays()
+	var bverts: PackedVector3Array = bsrc[Mesh.ARRAY_VERTEX]
+	var bnorms: PackedVector3Array = bsrc[Mesh.ARRAY_NORMAL]
+	var buvs: PackedVector2Array = bsrc[Mesh.ARRAY_TEX_UV]
+	var bidx: PackedInt32Array = bsrc[Mesh.ARRAY_INDEX]
+	var tri_verts := bidx.size()
+
+	for code in batches:
+		var list: Array = batches[code]
+		if list.is_empty():
+			continue
+		var total := list.size() * tri_verts
+		var out_v := PackedVector3Array()
+		var out_n := PackedVector3Array()
+		var out_uv := PackedVector2Array()
+		out_v.resize(total)
+		out_n.resize(total)
+		out_uv.resize(total)
+		var w := 0
+		for xf_var in list:
+			var xf: Transform3D = xf_var
+			var nxf: Basis = xf.basis.inverse().transposed()
+			var flip: bool = xf.basis.determinant() < 0.0
+			for i in range(0, tri_verts, 3):
+				var i0 := bidx[i]
+				var i1 := bidx[i + (2 if flip else 1)]
+				var i2 := bidx[i + (1 if flip else 2)]
+				out_v[w] = xf * bverts[i0]
+				out_n[w] = (nxf * bnorms[i0]).normalized()
+				out_uv[w] = buvs[i0]
+				w += 1
+				out_v[w] = xf * bverts[i1]
+				out_n[w] = (nxf * bnorms[i1]).normalized()
+				out_uv[w] = buvs[i1]
+				w += 1
+				out_v[w] = xf * bverts[i2]
+				out_n[w] = (nxf * bnorms[i2]).normalized()
+				out_uv[w] = buvs[i2]
+				w += 1
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = out_v
+		arrays[Mesh.ARRAY_NORMAL] = out_n
+		arrays[Mesh.ARRAY_TEX_UV] = out_uv
+		var amesh := ArrayMesh.new()
+		amesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		amesh.surface_set_material(0, material(code))
+		var draw := MeshInstance3D.new()
+		draw.mesh = amesh
+		draw.gi_mode = GeometryInstance3D.GI_MODE_STATIC
+		draw.set_meta("gi_albedo", _gi_proxy_color(code))
+		add_child(draw)
+	batches.clear()
 
 func set_detail(high):
 	town_detail = high and not town_surfaces.compact
 	super.set_detail(high)
+	if town_gi: town_gi.configure(town_detail)
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
 		environment.ssil_enabled = town_detail
 		environment.ssil_radius = 2.2
-		environment.ssil_intensity = .72
+		environment.ssil_intensity = .42 if (town_gi != null and town_gi.active) else .72
 		environment.ssr_enabled = town_detail
 	if town_fx: town_fx.configure(town_detail, current_tod)
 
