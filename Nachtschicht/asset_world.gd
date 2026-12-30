@@ -918,7 +918,9 @@ func _build_zone_7_gameplay_objects():
 	# Mystery Box Closed
 	var mb_c_p := Vector3(-31.0, 0.0, 94.5)
 	_add_pad(mb_c_p, 3.4, 2.0, "7a6230")
-	var box_c = preload("res://mystery.gd").new()
+	# Reuse the inherited box so build() parents its lid, stage and lamp.
+	var box_c = mystery
+	mystery = null
 	add_child(box_c)
 	box_c.build(self, {"p": mb_c_p - Z * 1.52 + U * 0.025, "normal": Z})
 	box_c.pose(0.0)
@@ -1029,9 +1031,6 @@ func build(value: int = 9214):
 	rng.seed = value
 	scenery.seed = 2325
 	frames = {-1: Basis(U, PI - 0.33), 1: Basis(U, 0.257), 0: I}
-	if is_instance_valid(mystery) and mystery.get_parent() == null:
-		mystery.free()
-		mystery = null
 	add_child(solid_body)
 	_init_materials()
 	_ensure_town_cache()
