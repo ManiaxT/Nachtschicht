@@ -41,7 +41,7 @@ Die Übergänge dauern sechs Sekunden Spielzeit. Zu Beginn einer Bosswelle leuch
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 12**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 13**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
 
 ### Ziele markieren
 

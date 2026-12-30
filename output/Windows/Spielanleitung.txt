@@ -10,6 +10,8 @@ Nachtschicht.exe starten. Eine separate Godot-Installation ist zum Spielen nicht
 Im Hauptmenü wechselt „Karte“ zwischen Frostwacht, Nuketown und Hafen.
 Die Auswahl bleibt gespeichert. Rekorde zählen je Karte und Schwierigkeit.
 „Solo starten“ beginnt bei Runde 1. Es gibt keine feste Rundengrenze.
+Über „INSPEKTION → Asset-Welt“ oben rechts im Hauptmenü lässt sich die
+Nuketown-Asset-Testwelt (8 Zonen mit Geh-/Freiflugkamera) direkt öffnen.
 
 KOOP ÜBER LAN ODER HAMACHI
 Alle verwenden dieselbe Spielversion und verbinden sich mit demselben LAN
@@ -33,7 +35,8 @@ Benutzen (standardmäßig E) halten. Danach folgt bei Bedarf der Zuschauermodus.
 Leertaste wechselt die Perspektive. Wiedereinstieg zur nächsten Welle.
 Kartenwahl mit 1, 2 oder 3. Nach 20 Sekunden wird automatisch Karte 1 gewählt.
 Esc pausiert die Gruppe nicht. Der Testmodus ist im Koop gesperrt.
-Alle Spieler brauchen Koop-Protokoll 10. Beim Ausstieg des Hosts endet die Partie.
+Alle Spieler brauchen Koop-Protokoll 13. Beim Ausstieg des Hosts endet die Partie.
+Unter „Koop → Mein Outfit“ wählst du Helm, Anzug und Ausrüstungsfarbe.
 Verbindung verloren? Lass das Spiel offen. Im Kampf und bei der Kartenwahl
 versucht es bis zu 60 Sekunden, dich wieder mit deiner Gruppe zu verbinden.
 Waffen, Munition, Perks und Punkte bleiben erhalten. Die Gruppe spielt weiter.
@@ -158,10 +161,13 @@ für Dash, Schockwelle und Slide. Der Perk „Taktgeber“ verkürzt die
 Abklingzeiten von Dash und Schockwelle um 30 Prozent.
 
 GRAFIK
-„Hoch“ zeigt unter anderem dynamische Zombieschatten, Reflexionen,
-Licht im Nebel, Schneefall in Frostwacht und Rauch im Hafen.
-Falls das Spiel ruckelt, drücke Esc und stelle die Grafik auf „Leistung“.
-Der Wechsel wirkt auch auf Gegner, die schon auf der Karte sind.
+Unter „Einstellungen“ lassen sich Fenstergröße, 3D-Auflösung und Grafikdetails
+getrennt anpassen und speichern. „Hoch“ zeigt unter anderem dynamische
+Zombieschatten, Reflexionen, Licht im Nebel, Schneefall in Frostwacht und
+Rauch im Hafen. Falls das Spiel ruckelt, drücke Esc und stelle die Grafik
+auf „Niedrig“ oder senke die 3D-Auflösung.
+Optional liegt ForwardPlus-Hoch.cfg bei: eine Kopie als override.cfg neben
+Nachtschicht.exe liefert höhere Schatten-, SSAO- und Nebelauflösung.
 
 DIE ERSTEN RUNDEN
 1. Halte Abstand und ziele auf die Köpfe. Ein Abschuss bringt 100 Punkte,
