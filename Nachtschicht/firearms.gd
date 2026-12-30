@@ -175,7 +175,7 @@ static func joint_sleeve(hand,wrist,left,fabric):
 	sleeve_node.name="Forearm"
 	sleeve_node.position=wrist
 
-static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true,fabric="605f49"):
+static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true,fabric="605f49",design=-1):
 	# Smooth-lofted combat sleeve with natural forearm anatomy and gentle cloth folds.
 	var rows=42
 	var cols=28
@@ -196,7 +196,7 @@ static func tactical_cuff(m,wrist,b,length,watch,with_cuff=true,fabric="605f49")
 			var r=rad+fold+gather+crease+.0028*sin(3.*a+1.4*t)*sin(t*PI)
 			ring.append(wrist+b*Vector3(cos(a)*r,sin(a)*r*.92,distance))
 		rings.append(ring)
-	m.ink(fabric,H.FATIGUES)
+	m.ink(fabric,H.FATIGUES if design<0 else preload("res://operator_style.gd").RIGID+design)
 	m.smooth_loft(rings)
 	# Subtle tailored double-stitched sleeve seams flush with the fabric.
 	for j in range(rings.size()-1):
@@ -534,7 +534,7 @@ static func base_hip(g):
 		5: return Vector3(.217,-.164,-.339)
 		_: return Vector3(.214,-.16,-.33)
 
-static func model(parent,g,display=false,fabric="605f49",high=true):
+static func model(parent,g,display=false,fabric="605f49",high=true,design=-1):
 	var root=pivot(parent)
 	var bolt=pivot(root)
 	var pump=pivot(root)
@@ -619,12 +619,12 @@ static func model(parent,g,display=false,fabric="605f49",high=true):
 	# Only the first-person model owns the skinned sleeves. World models and
 	# the weapon editor return above and retain their independent hand sockets.
 	var right=FPHand.new()
-	right.setup(root,g,false,Vector3.ZERO,fabric,high)
+	right.setup(root,g,false,Vector3.ZERO,fabric,high,false,design)
 	if not g.akimbo:
 		var forward=pump if spec.style in ["pump","ksg","double_barrel"] else root
 		var point=Pistol.SUPPORT if g.group==0 else support_contact(g,mounts[g.id],ub_id)
 		var left=FPHand.new()
-		left.setup(forward,g,true,point,fabric,high)
+		left.setup(forward,g,true,point,fabric,high,false,design)
 	if g.group==0:
 		var f_bot=-.038 if spec.style=="deagle" else -.034
 		var p_ub_z=(-.106+(-g.length+.010))*.5

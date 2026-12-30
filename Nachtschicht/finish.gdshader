@@ -55,6 +55,47 @@ vec4 camo_voronoi(vec2 uv) {
 	return vec4(s2 - s1, s1, best_id.x, best_id.y);
 }
 
+// The second UV set follows the skinned mesh in rest space. Hard gear
+// uses local coordinates. Neither print slides when the character moves.
+vec3 uniform_cloth(vec2 uv, vec3 tint, int design, bool suit) {
+	vec2 footprint = fwidth(uv);
+	float px = max(.0001, max(footprint.x, footprint.y));
+	float wide = texture(wear, uv * 1.34 + vec2(.37,.81)).r;
+	float small = texture(wear, uv * 5.2).r;
+	float shade = 1.;
+	if (design == 1) {
+		float contour = .79 * wide + .21 * small;
+		shade = .54 + .46*smoothstep(.401,.438,contour) + .32*smoothstep(.56,.60,contour);
+	} else if (design == 2) {
+		vec2 pixel = (floor(uv*52.)+.5)/52.;
+		float tile = texture(wear, pixel*2.15).r;
+		shade = .59 + .41*step(.43,tile) + .37*step(.58,tile);
+	} else if (design == 3) {
+		vec2 cell = mat2(vec2(1.,.58),vec2(-.37,1.)) * uv * 10.;
+		vec2 id = floor(cell);
+		id.x += step(fract(cell.y),fract(cell.x))*.53;
+		shade = .58 + floor(camo_hash2(id).x*4.)*.24;
+	} else if (design == 4) {
+		float band = sin(uv.y*82. + uv.x*28. + 9.*wide + small);
+		shade = .59+.43*smoothstep(-.66,-.49,band)+.26*smoothstep(.62,.85,band);
+	} else if (design == 5) {
+		float spot = texture(wear, uv*vec2(8.,6.)).r;
+		shade = .67+.37*smoothstep(.38,.47,wide)+.32*smoothstep(.58,.65,spot)-.38*smoothstep(.60,.71,small);
+	}
+	float fine = 1.-smoothstep(.001,.004,px);
+	vec2 thread = abs(cos(uv*vec2(402.,506.)));
+	float rip = pow(max(thread.x,thread.y),18.)*fine;
+	float textile = 1. + .11*(wide-.5) + .046*(small-.5) - .081*rip;
+	if (suit) {
+		// Double topstitching at the knee, upper sleeve, pocket and cuff.
+		float seam = min(min(abs(uv.y-.568),abs(uv.y-.797)),min(abs(uv.y-1.228),abs(uv.y-.244)));
+		float hem = 1.-smoothstep(.002,.003+px,seam);
+		float stitch = 1.-smoothstep(.0008,.0016+px,abs(seam-.005));
+		textile += (.14*stitch*(.78+.22*sin(uv.x*890.))-.19*hem)*(1.-smoothstep(.004,.012,px));
+	}
+	return tint * mix(1.,shade,1.-smoothstep(.010,.038,px)) * textile;
+}
+
 void vertex() {
 	local=VERTEX;
 	axis=NORMAL;
@@ -669,6 +710,16 @@ void fragment() {
 		ROUGHNESS=.84;
 		METALLIC=0.;
 		SPECULAR=.18;
+	}
+	if(k>=20. && k<=35.) {
+		bool suit=k<30.;
+		vec2 uv=suit ? UV2 : local.xy+local.z*vec2(.73,.41);
+		vec3 textile=uniform_cloth(uv,dye,int(k)-(suit ? 20 : 30),suit);
+		ALBEDO=textile;
+		EMISSION=textile*.045+rim*vec3(.017,.019,.021);
+		ROUGHNESS=.86;
+		METALLIC=0.;
+		SPECULAR=.19;
 	}
 	if(k==11.) {
 		// The anti-reflection face stays legible when pointed at the sky.

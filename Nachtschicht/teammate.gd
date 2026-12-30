@@ -10,23 +10,30 @@ const I=Basis.IDENTITY
 const DARK="343b3c"
 const BLACK="171c20"
 const COLORS=["e8ae42","48c5ba","749fee","eb8667"]
-const HELMETS=["Einsatz","Aufklärer","Visier"]
-const SUITS=["Feldanzug","Winter","Urban"]
-const FABRICS=["696650","c4cbd0","40516a"]
-const GEAR=["Oliv","Sand","Graphit","Rostrot","Petrol"]
-const STRAPS=["817656","c19a6c","606675","ae5343","388383"]
-const PANELS=["534f3d","886846","303540","71352e","245254"]
+const Style=preload("res://operator_style.gd")
+const HELMETS=["Einsatz","Aufklärer","Visier","Stahlhelm","Sturm","Bergung"]
+const SUITS=["Feldanzug","Winter","Urban","Späher","Pionier"]
+const FABRICS=["696650","c4cbd0","40516a","304d40","886846"]
+static var gear_keys=[]
 var outfit=Vector3i.ZERO
 var fabric
 var web
 var panel
+var helmet_color
+var vest_kind
+var shell_kind
+var suit_kind
 
 static func valid_outfit(value):
-	return value is Vector3i and value.x>=0 and value.x<HELMETS.size() and value.y>=0 and value.y<SUITS.size() and value.z>=0 and value.z<GEAR.size()
-var legs=[]
-var shins=[]
-var upper=[]
-var lower=[]
+	return value is Vector3i and value.x>=0 and value.x<HELMETS.size() and value.y>=0 and value.y<SUITS.size() and Style.valid(value.z)
+const Glove=preload("res://m4_hand.gd")
+var anatomy=preload("res://partner_rig.gd").new()
+var high_detail=true
+var gait_velocity=Vector3.ZERO
+var last_hp=-1.
+var flinch=0.
+var zoom_weight=0.
+var pose_ready=false
 var grips=[]
 var chest=Node3D.new()
 var head=Node3D.new()
@@ -44,6 +51,8 @@ var left_spark
 var recoil=[0.,0.]
 var blade
 var knife_grips=[]
+var knife_hands=[]
+var hands=[]
 var slash=0.
 var tint
 var dual=false
@@ -65,7 +74,12 @@ var firearm_z=0.
 var left_shot=false
 
 func attach(m,parent,key):
-	var obj=m.attach(parent,"coop "+key)
+	# Preview changes should not permanently retain every combination.
+	var cache_key="coop "+key
+	if not H.cache.has(cache_key):
+		if gear_keys.size()>=64: H.cache.erase(gear_keys.pop_front())
+		gear_keys.append(cache_key)
+	var obj=m.attach(parent,cache_key)
 	obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 # Cross sections run from top to bottom. Offset the centre of each ring to
@@ -74,120 +88,157 @@ func cloth(m,rows,color,kind=H.FATIGUES):
 	var rings=[]
 	for row in rows:
 		var ring=PackedVector3Array()
-		for i in 20:
-			var a=i*TAU/20.
+		var count=16 if high_detail else 10
+		for i in count:
+			var a=i*TAU/count
 			var wrinkle=1.+.037*sin(4.*a+row[0]*22.)+.022*cos(7.*a-row[0]*19.)
 			ring.append(Vector3(row[1]*cos(a)*wrinkle,row[0],row[3]-row[2]*sin(a)*wrinkle))
 		rings.append(ring)
 	m.ink(color,kind)
 	m.smooth_loft(rings,true,true)
 
-func pouch(m,p,w,h,b=I):
-	m.box(p,Vector3(w,h,.072),panel,H.CLOTH,.016,b,.01)
-	m.box(p+b.y*(h*.22)+b.z*.038,Vector3(w*.97,h*.52,.016),web,H.CLOTH,.008,b,.005)
-	m.box(p+b.z*.05,Vector3(.023,h*.72,.009),DARK,H.CLOTH,.004,b)
-	m.box(p-b.y*.012+b.z*.055,Vector3(.034,.025,.013),BLACK,H.RUBBER,.004,b)
-	m.box(p-b.y*.012+b.z*.062,Vector3(.019,.011,.003),web,H.CLOTH,.002,b)
-
 func vest():
 	var m=H.new()
-	var key="carrier "+tint+fabric+web
+	var collar=Style.pair(outfit,1) if outfit.y in [1,3] else -1
+	var key=str(["harness",tint,outfit.y,Style.pair(outfit,3),collar,high_detail])
 	if not H.cache.has("coop "+key):
-		cloth(m,[[.645,.085,.081,-.022],[.573,.178,.105,0],[.524,.233,.135,0],[.436,.213,.143,-.019],[.32,.185,.126,0],[.183,.154,.115,.008],[.079,.176,.124,0],[-.027,.192,.118,.007],[-.089,.135,.093,.017]],fabric)
-		m.turned(U*.58,V,[[.074,.089],[.052,.101],[.009,.122],[-.039,.137]],DARK,H.CLOTH,20)
-		if outfit.y==1:
-			# Padded storm collar and folded hood.
-			cloth(m,[[.646,.107,.116,0],[.608,.153,.143,.012],[.573,.18,.148,.014],[.53,.174,.14,.02]],fabric,H.CLOTH)
-			m.smooth_ellipsoid(Vector3(0,.563,.107),Vector3(.192,.086,.102),fabric,H.FATIGUES)
-		elif outfit.y==2:
-			for s in [-1,1]:
-				m.box(Vector3(s*.183,.503,.004),Vector3(.132,.12,.258),panel,H.CLOTH,.042,I,.016)
-				m.box(Vector3(s*.187,.552,.005),Vector3(.101,.032,.217),web,H.RUBBER,.014)
-		m.turned(U*.079,V.scaled(Vector3(1.,1.,.72)),[[.038,.183],[-.032,.184]],BLACK,H.RUBBER,24)
-		m.box(U*.08-Z*.138,Vector3(.07,.049,.015),"787966",H.STEEL,.009)
-		# Ballistic panels and backpack.
+		var bevel=1. if high_detail else 0.
+		# A curved vest follows the rib cage. Leave space for the stock above
+		# the right strap, and for the upper arms beside the magazine pouches.
+		cloth(m,[[.542,.143,.124,0],[.487,.185,.158,0],[.373,.18,.165,0],
+			[.244,.168,.143,0],[.177,.159,.124,0]],panel,vest_kind)
 		for s in [-1,1]:
-			var p=Vector3(0,.363,s*.119)
-			m.box(p,Vector3(.352,.357,.119),panel,H.CLOTH,.066,I,.027)
-			for j in 5:
-				m.box(p+U*(.101-j*.05)+Z*s*.061,Vector3(.32,.026,.008),web,H.CLOTH,.003)
-			m.box(X*s*.132+U*.438,Vector3(.059,.255,.356),panel,H.CLOTH,.02,I,.013)
-			m.box(Vector3(s*.129,.475,-.181),Vector3(.069,.048,.027),BLACK,H.RUBBER,.009)
-			m.box(Vector3(s*.129,.475,-.197),Vector3(.045,.02,.006),web,H.CLOTH,.002)
-			pouch(m,X*s*.189+U*.112+Z*.035,.126,.154,Basis(U,s*1.57))
-			m.rod(Vector3(s*.107,.223,.181),Vector3(s*.114,.503,.171),.014,BLACK,H.RUBBER)
+			m.box(Vector3(s*.121,.488,.001),Vector3(.056,.116,.295),web,H.CLOTH,.016*bevel,I,.008*bevel,1)
+			m.box(Vector3(s*.12,.481,-.155),Vector3(.049,.041,.018),BLACK,H.RUBBER,.006*bevel,I,0.*bevel,1)
+		for j in 3:
+			m.box(Vector3(0,.334+j*.045,-.162),Vector3(.238,.023,.013),web,H.CLOTH)
 		for j in [-1,0,1]:
-			var p=Vector3(j*.103,.245,-.213)
-			m.box(p+U*.061,Vector3(.076,.135,.044),BLACK,H.STEEL,.006)
-			pouch(m,p,.094,.155,Basis(U,PI))
-		m.box(Vector3(0,.432,-.186),Vector3(.176,.071,.016),BLACK,H.CLOTH,.009)
+			var pos=Vector3(j*.092,.25,-.162+.018*abs(j))
+			m.box(pos,Vector3(.084,.146,.069),panel,vest_kind,.012*bevel,I,.006*bevel,1)
+			m.box(pos+Vector3(0,.038,-.038),Vector3(.084,.058,.013),web,H.CLOTH)
+			m.box(pos+Vector3(0,.014,-.048),Vector3(.021,.048,.009),BLACK,H.RUBBER)
+		m.box(Vector3(0,.466,-.161),Vector3(.125,.051,.016),DARK,H.CLOTH,.006*bevel,I,0.*bevel,1)
 		for s in [-1,1]:
-			m.box(Vector3(s*.027,.436,-.197),Vector3(.064,.014,.006),tint,H.ENAMEL,.003,Basis(Z,-s*.44))
-		m.box(Vector3(0,.354,.212),Vector3(.301,.358,.142),fabric,H.FATIGUES,.061,I,.032)
-		pouch(m,Vector3(0,.302,.288),.254,.147)
-		for j in 3: m.box(Vector3(0,.409+j*.032,.286),Vector3(.247,.018,.013),DARK,H.CLOTH,.004)
-		m.box(Vector3(0,.446,.298),Vector3(.118,.045,.013),BLACK,H.CLOTH,.004)
-		m.box(Vector3(0,.446,.307),Vector3(.092,.014,.005),tint,H.ENAMEL,.002)
-		m.box(Vector3(-.171,.35,.177),Vector3(.069,.222,.098),BLACK,H.RUBBER,.011)
-		m.rod(Vector3(-.169,.43,.172),Vector3(-.213,.789,.228),.006,BLACK,H.RUBBER,8)
+			m.box(Vector3(.021*s,.466,-.17),Vector3(.05,.01,.004),tint,H.ENAMEL,0.,Basis(Z,-s*.44))
+		m.box(Vector3(0,.353,.194),Vector3(.274,.341,.13),panel,vest_kind,.045*bevel,I,.022*bevel,2)
+		m.box(Vector3(0,.295,.266),Vector3(.224,.148,.055),panel,vest_kind,.026*bevel,I,.012*bevel,1)
+		if high_detail:
+			for j in 4:
+				m.box(Vector3(0,.335+j*.045,.266),Vector3(.21,.02,.014),web,H.CLOTH)
+			m.rod(Vector3(-.119,.42,.18),Vector3(-.159,.698,.19),.004,BLACK,H.STEEL,6)
+		if outfit.y==1:
+			cloth(m,[[.614,.108,.103,0],[.571,.164,.144,.012],[.52,.162,.135,.022]],fabric,suit_kind)
+		elif outfit.y==2:
+			for s in [-1,1]: m.box(Vector3(s*.151,.519,.03),Vector3(.062,.066,.206),DARK,H.RUBBER,.02*bevel,I,.008*bevel,1)
+		elif outfit.y==3:
+			# Short stand collar, clear of the mask filters.
+			cloth(m,[[.593,.102,.091,.012],[.564,.122,.11,.015],[.521,.141,.129,.014]],fabric,suit_kind)
+			for side in [-1,1]:
+				m.box(Vector3(side*.106,.402,-.174),Vector3(.028,.127,.013),web,H.CLOTH)
+		elif outfit.y==4:
+			# Utility roll strapped below the pack, with two keeper loops.
+			m.cyl(Vector3(0,.154,.203),.064,.308,panel,vest_kind,H.SIDE,12 if high_detail else 7)
+			for side in [-1,1]:
+				m.cyl(Vector3(side*.099,.154,.203),.068,.022,web,H.CLOTH,H.SIDE,12 if high_detail else 7)
 	attach(m,chest,key)
+
+# Built in the existing head batch. The three shells share the helmet dye,
+# while the rim, glass and hardware keep their material finishes.
+func helmet_shell(m,n,bevel):
+	var oval=V.scaled(Vector3(1.,1.,1.16))
+	match outfit.x:
+		3:
+			# Deep drawn pot, flared brim and rolled edge.
+			m.turned(Vector3.ZERO,oval,[[.147,.025],[.136,.064],[.112,.097],
+				[.074,.12],[.043,.125],[.028,.14],[.022,.143]],helmet_color,shell_kind,n)
+			m.turned(Vector3.ZERO,oval,[[.023,.144],[.016,.143],[.014,.134]],DARK,H.RUBBER,n)
+			m.turned(Vector3.ZERO,oval,[[.067,.123],[.046,.126]],"4c493b",H.CLOTH,n)
+			for s in [-1,1]:
+				m.cyl(Vector3(s*.121,.056,0),.007,.014,BLACK,H.STEEL,H.SIDE,8)
+				m.box(Vector3(s*.044,.057,-.135),Vector3(.019,.024,.007),DARK,H.CLOTH,0.,Basis(U,-s*.32))
+		4:
+			# A broad brow and recessed wraparound eye slot replace the goggles.
+			m.turned(Vector3.ZERO,oval,[[.145,.066],[.118,.103],[.079,.12],
+				[.046,.124],[.025,.119]],helmet_color,shell_kind,n)
+			m.box(Vector3(0,.068,-.115),Vector3(.209,.065,.063),helmet_color,shell_kind,.016*bevel,I,.009*bevel,1)
+			m.box(Vector3(0,.003,-.115),Vector3(.235,.083,.061),BLACK,H.RUBBER,.021*bevel,I,.012*bevel,1)
+			m.box(Vector3(0,.003,-.146),Vector3(.21,.045,.016),"824036",H.GLASS,.012*bevel,I,.005*bevel,1)
+			m.box(Vector3(0,.017,-.155),Vector3(.169,.003,.003),"d99570",H.SATIN)
+			for s in [-1,1]:
+				m.box(Vector3(s*.092,-.069,-.091),Vector3(.046,.124,.091),helmet_color,shell_kind,
+					.013*bevel,Basis(U,-s*.36)*Basis(Z,-s*.19),.008*bevel,1)
+				m.cyl(Vector3(s*.121,.039,-.055),.023,.024,BLACK,H.RUBBER,H.SIDE,n)
+				m.cyl(Vector3(s*.134,.039,-.055),.012,.005,DARK,H.STEEL,H.SIDE,n)
+			m.box(Vector3(0,-.081,-.107),Vector3(.166,.105,.085),helmet_color,shell_kind,.017*bevel,Basis(X,-.12),.011*bevel,1)
+			for j in range(-2,3):
+				m.box(Vector3(.019*j,-.082,-.151),Vector3(.009,.058,.006),BLACK,H.RUBBER,0.,Basis(X,-.12))
+		5:
+			# Rescue shell with a raised spine, reflective tape and a headlamp.
+			m.turned(Vector3.ZERO,oval,[[.142,.044],[.128,.081],[.102,.106],
+				[.062,.121],[.037,.123],[.021,.133]],helmet_color,shell_kind,n)
+			m.turned(Vector3.ZERO,oval,[[.059,.123],[.043,.124]],"e9ca76",H.SATIN,n)
+			m.turned(Vector3.ZERO,oval,[[.023,.134],[.016,.134]],BLACK,H.RUBBER,n)
+			m.box(Vector3(0,.135,.007),Vector3(.044,.033,.171),helmet_color,shell_kind,.013*bevel,I,.008*bevel,1)
+			m.box(Vector3(0,.089,-.119),Vector3(.103,.061,.041),DARK,H.RUBBER,.011*bevel,I,.006*bevel,1)
+			var lamp=Vector3(0,.092,-.151)
+			m.cyl(lamp,.039,.043,BLACK,H.SATIN,I,n,.004*bevel)
+			m.cyl(lamp-Z*.022,.031,.004,"b1ae94",H.CHROME,I,n)
+			m.cyl(lamp-Z*.025,.023,.004,"ffe6a9",H.GLASS,I,n)
+			if high_detail: m.cyl(lamp-Z*.028,.011,.003,"fff1c4",H.LIGHT,I,10)
+		_:
+			m.turned(U*.042,oval,[[.096,.027],[.083,.062],[.059,.094],
+				[.022,.114],[-.013,.12],[-.021,.116]],helmet_color,shell_kind,n)
+			m.turned(U*.025,oval,[[.009,.122],[-.007,.122]],DARK,H.RUBBER,n)
 
 func helmet():
 	var m=H.new()
-	var key="respirator"+str(outfit.x)+web
+	var key=str(["mask",outfit.x,Style.pair(outfit,0),high_detail])
 	if not H.cache.has("coop "+key):
-		cloth(m,[[.106,.084,.093,.008],[.043,.113,.117,0],[-.048,.101,.117,-.004],[-.121,.075,.096,-.019],[-.153,.063,.078,-.027],[-.199,.071,.069,.021]],"2d3130",H.CLOTH)
-		m.turned(U*.045,V.scaled(Vector3(1.,1.,1.16)),[[.115,.021],[.106,.068],[.081,.101],[.049,.119],[.006,.132],[-.018,.132]],panel,H.FATIGUES,28)
-		m.turned(U*.031,V.scaled(Vector3(1.,1.,1.16)),[[.009,.134],[-.009,.137],[-.015,.13]],DARK,H.RUBBER,28)
+		var n=16 if high_detail else 7
+		var bevel=1. if high_detail else 0.
+		cloth(m,[[.094,.088,.085,0],[.031,.109,.115,0],[-.046,.10,.111,0],
+			[-.114,.072,.089,-.014],[-.17,.064,.071,.016]],"2d3130",H.CLOTH)
+		helmet_shell(m,n,bevel)
 		if outfit.x==2:
-			m.box(Vector3(0,.012,-.149),Vector3(.257,.143,.055),BLACK,H.RUBBER,.042,Basis(X,-.10),.011)
-			m.box(Vector3(0,.012,-.173),Vector3(.239,.114,.032),"a46328",H.GLASS,.035,Basis(X,-.10),.008)
-			m.box(Vector3(0,.052,-.194),Vector3(.17,.003,.003),"f5d28d",H.CHROME,.001)
-			m.box(Vector3(0,.086,-.14),Vector3(.217,.028,.072),web,H.SATIN,.012)
+			m.box(Vector3(0,.006,-.119),Vector3(.233,.117,.052),BLACK,H.RUBBER,.034*bevel,I,.011*bevel,2)
+			m.box(Vector3(0,.006,-.141),Vector3(.213,.091,.032),"a46328",H.GLASS,.025*bevel,I,.008*bevel,2)
+		elif outfit.x==1:
+			m.box(Vector3(0,.087,-.121),Vector3(.142,.044,.047),helmet_color,H.SATIN,.009*bevel,I,0.*bevel,1)
 			for s in [-1,1]:
-				m.box(Vector3(.121*s,.034,-.084),Vector3(.021,.036,.134),BLACK,H.RUBBER,.007)
-				m.cyl(Vector3(.139*s,.034,-.038),.023,.014,web,H.STEEL,H.SIDE,16,.003)
-				m.cyl(Vector3(.148*s,.034,-.038),.009,.005,DARK,H.STEEL,H.SIDE,8)
-		else:
-			m.box(Vector3(0,.079,-.139),Vector3(.054,.071,.024),BLACK,H.STEEL,.011,Basis(X,-.23),.006)
-			m.box(Vector3(0,.08,-.153),Vector3(.032,.038,.019),"656259",H.STEEL,.004)
-			if outfit.x==1:
-				m.box(Vector3(0,.116,-.162),Vector3(.042,.091,.044),BLACK,H.STEEL,.008)
-				m.box(Vector3(0,.142,-.162),Vector3(.16,.027,.05),web,H.SATIN,.006)
-				for s in [-1,1]:
-					var tube=Vector3(s*.052,.144,-.161)
-					m.cyl(tube,.039,.127,BLACK,H.RUBBER,I,20,.008)
-					m.cyl(tube-Z*.06,.042,.034,web,H.STEEL,I,20,.005)
-					m.cyl(tube-Z*.078,.032,.008,"254a48",H.GLASS,I,20)
-					m.ring(tube-Z*.083,.031,.026,.005,"71b6a2",H.CHROME,I,20)
-		m.smooth_ellipsoid(Vector3(0,-.074,-.105),Vector3(.085,.084,.059),DARK,H.RUBBER)
+				var tube=Vector3(s*.046,.122,-.126)
+				m.cyl(tube,.035,.125,BLACK,H.RUBBER,I,n,.005*bevel)
+				m.cyl(tube-Z*.06,.029,.013,"254a48",H.GLASS,I,n)
 		for s in [-1,1]:
-			var b=Basis(U,-s*.37)
-			var lens=Vector3(.05*s,-.013,-.106)
-			m.box(lens,Vector3(.112,.078,.054),BLACK,H.RUBBER,.027,b,.009)
-			m.box(lens-b.z*.026,Vector3(.095,.059,.022),"576256",H.SATIN,.022,b,.005)
-			m.box(lens-b.z*.039,Vector3(.085,.049,.012),"436576",H.GLASS,.019,b,.004)
-			m.box(lens-b.z*.046+U*.013,Vector3(.056,.003,.003),"99b3ae",H.CHROME,.001,b)
-			var ear=Vector3(s*.118,-.031,.02)
-			m.box(ear,Vector3(.059,.135,.103),BLACK,H.RUBBER,.022,I,.01)
-			m.cyl(ear+X*s*.034,.049,.026,web,H.SATIN,H.SIDE,18,.007)
-			m.rod(ear+X*s*.032,ear+U*.101+Z*.023,.009,DARK,H.STEEL)
-			m.box(Vector3(s*.12,.063,.002),Vector3(.023,.043,.148),DARK,H.STEEL,.008)
-			for i in 5: m.box(Vector3(s*.131,.063,(i-2)*.024),Vector3(.009,.049,.011),BLACK,H.RUBBER,.003)
-			var filter=Vector3(s*.079,-.093,-.098)
-			var axis=Basis(U,-s*.86)*Basis(X,-.27)
-			m.cyl(filter,.046,.078,BLACK,H.RUBBER,axis,18,.006)
-			m.cyl(filter-axis.z*.036,.043,.017,web,H.STEEL,axis,18,.004)
-			for j in 3: m.ring(filter-axis.z*.046,.036-j*.01,.03-j*.01,.005,DARK,H.STEEL,axis,16)
-		m.cyl(Vector3(0,-.091,-.162),.033,.021,BLACK,H.STEEL,I,16)
-		for i in range(-2,3): m.box(Vector3(0,-.091+i*.009,-.174),Vector3(.043,.003,.005),web,H.STEEL,.001)
+			if outfit.x not in [2,4]:
+				var b=Basis(U,-s*.37)
+				var lens=Vector3(.045*s,-.013,-.102)
+				m.box(lens,Vector3(.102,.074,.047),BLACK,H.RUBBER,.023*bevel,b,.008*bevel,2)
+				m.box(lens-b.z*.023,Vector3(.084,.05,.016),"456775",H.GLASS,.016*bevel,b,.004*bevel,2)
+				m.box(lens-b.z*.032+U*.013,Vector3(.042,.003,.003),"99b3ae",H.CHROME,0.,b)
+			var ear=Vector3(s*.109,-.026,.018)
+			m.box(ear,Vector3(.047,.108,.088),BLACK,H.RUBBER,.022*bevel,I,.01*bevel,1)
+			m.cyl(ear+X*s*.024,.04,.019,helmet_color,H.SATIN,H.SIDE,n)
+			if outfit.x==4: continue
+			var filter=Vector3(s*.066,-.083,-.092)
+			var axis=Basis(U,-s*.81)*Basis(X,-.24)
+			m.cyl(filter,.04,.068,BLACK,H.RUBBER,axis,n,.005*bevel)
+			m.cyl(filter-axis.z*.033,.035,.013,helmet_color,H.STEEL,axis,n)
+			if high_detail: m.ring(filter-axis.z*.043,.029,.022,.006,DARK,H.STEEL,axis,12)
+		if outfit.x!=4:
+			m.box(Vector3(0,-.077,-.103),Vector3(.124,.101,.084),DARK,H.RUBBER,.026*bevel,I,.014*bevel,2)
+			for i in range(-2,3): m.box(Vector3(0,-.084+i*.009,-.146),Vector3(.04,.003,.004),helmet_color,H.STEEL)
 	attach(m,head,key)
 
-func build(slot,nick,look=Vector3i.ZERO):
+func build(slot,nick,look=Vector3i.ZERO,high=true):
+	high_detail=high
 	outfit=look if valid_outfit(look) else Vector3i.ZERO
-	fabric=FABRICS[outfit.y]
-	web=STRAPS[outfit.z]
-	panel=PANELS[outfit.z]
+	fabric=Style.dye(outfit,1)
+	helmet_color=Style.dye(outfit,0)
+	web=Style.dye(outfit,3)
+	panel=Color(web).darkened(.21).to_html(false)
+	shell_kind=Style.RIGID+Style.pattern(outfit,0)
+	vest_kind=Style.RIGID+Style.pattern(outfit,3)
+	suit_kind=Style.RIGID+Style.pattern(outfit,1)
 	tint=COLORS[slot]
 	add_child(chest)
 	chest.add_child(head)
@@ -196,46 +247,7 @@ func build(slot,nick,look=Vector3i.ZERO):
 	aim.add_child(barrel)
 	vest()
 	helmet()
-	for s in [-1,1]:
-		var leg=Guns.pivot(self)
-		legs.append(leg)
-		var shin=Guns.pivot(leg)
-		shin.position=-U*.422
-		shins.append(shin)
-		var m=H.new()
-		if not H.cache.has("coop thigh"+str(s)+fabric+web):
-			cloth(m,[[.049,.085,.087,0],[-.052,.098,.113,.012],[-.147,.091,.11,.001],[-.28,.074,.089,-.009],[-.35,.082,.08,-.002],[-.379,.07,.07,0],[-.438,.069,.07,0]],fabric)
-			pouch(m,Vector3(s*.085,-.179,.012),.131,.144,Basis(U,PI*.5*s))
-			m.cyl(-U*.277,.09,.033,DARK,H.CLOTH,V,18)
-		attach(m,leg,"thigh"+str(s)+fabric+web)
-		m=H.new()
-		if not H.cache.has("coop boot"+fabric):
-			cloth(m,[[.064,.065,.071,0],[-.02,.079,.081,.003],[-.135,.069,.083,.013],[-.21,.061,.071,.012],[-.238,.073,.072,.005],[-.26,.058,.056,0]],fabric)
-			m.box(-Z*.065,Vector3(.131,.159,.079),BLACK,H.RUBBER,.043,I,.018)
-			m.box(-Z*.1,Vector3(.109,.126,.032),DARK,H.SATIN,.036,I,.011)
-			for j in [-1,0,1]: m.box(-Z*.117+U*.027*j,Vector3(.072,.009,.009),fabric,H.RUBBER,.003)
-			m.turned(-U*.296,V,[[.093,.071],[.067,.076],[.055,.066],[-.039,.059],[-.102,.071]],DARK,H.GLOVE,18)
-			m.box(Vector3(0,-.378,-.058),Vector3(.145,.116,.277),DARK,H.GLOVE,.043,I,.03)
-			m.box(Vector3(0,-.431,-.058),Vector3(.149,.039,.282),BLACK,H.RUBBER,.014,I,.009)
-			for j in 5:
-				m.rod(Vector3(-.042,-.249-.019*j,-.053),Vector3(.042,-.266-.019*j,-.058),.005,"817656",H.CLOTH,6)
-		attach(m,shin,"boot"+fabric)
-		var arm=Guns.pivot(self)
-		upper.append(arm)
-		m=H.new()
-		var key="arm"+tint+str(s)+fabric
-		if not H.cache.has("coop "+key):
-			cloth(m,[[.077,.032,.034,0],[.053,.076,.073,0],[0.,.094,.093,0],[-.058,.09,.085,0],[-.133,.075,.078,.003],[-.213,.067,.071,.006],[-.25,.076,.073,.002],[-.287,.065,.061,0],[-.319,.053,.054,0]],fabric)
-			m.cyl(-U*.131,.083,.035,tint,H.CLOTH,V,20)
-			m.box(Vector3(.083*s,-.05,0),Vector3(.032,.092,.116),DARK,H.CLOTH,.014,I,.007)
-			m.box(Vector3(.101*s,-.05,0),Vector3(.008,.025,.071),tint,H.ENAMEL,.003)
-			m.smooth_ellipsoid(-U*.298,Vector3(.065,.067,.064),DARK,H.RUBBER)
-		attach(m,arm,key)
-		var fore=Guns.pivot(self)
-		lower.append(fore)
-		m=H.new()
-		if not H.cache.has("coop forearm"+str(s)+fabric): Guns.tactical_cuff(m,Vector3.ZERO,V,.284,s<0,true,fabric)
-		attach(m,fore,"forearm"+str(s)+fabric)
+	anatomy.setup(self,high_detail)
 	aim.position=U*.492
 	var fx=H.new()
 	fx.turned(Vector3.ZERO,I,[[.065,.024],[0.,.04],[-.143,.002]],"ffb24c",H.LIGHT,7)
@@ -260,8 +272,8 @@ func build(slot,nick,look=Vector3i.ZERO):
 	fist.position=Vector3(-.176,.037,.106)
 	fist.rotation.z=-.41
 	var pistol=preload("res://rules.gd").gun(0)
-	knife_grips=[fist.transform*Guns.support_hand(fist,pistol,Vector3.ZERO,0,false),
-		handle.transform*Guns.firing_hand(handle,pistol,false)]
+	knife_grips=[fist.transform*glove(fist,pistol,true),handle.transform*glove(handle,pistol,false)]
+	knife_hands=hands.duplicate()
 	blade.visible=false
 	add_child(badge)
 	badge.billboard=BaseMaterial3D.BILLBOARD_ENABLED
@@ -271,6 +283,16 @@ func build(slot,nick,look=Vector3i.ZERO):
 	badge.modulate=Color(tint)
 	badge.outline_size=10
 	badge.visibility_range_end=45.
+
+func glove(parent,w,left):
+	var point=Vector3.ZERO
+	if left:
+		point=Pistol.SUPPORT if w.group==0 else Guns.support_contact(w,Guns.mounts[w.id],w.atts.underbarrel)
+	var hand=Glove.new()
+	hand.setup(parent,w,left,point,fabric,high_detail,true)
+	if left: hands.push_front(hand.joints)
+	else: hands.append(hand.joints)
+	return hand.transform*hand.anchor.origin
 
 func equip(w):
 	var key=[w.id,w.level,w.infusion,w.atts,w.camo]
@@ -284,6 +306,7 @@ func equip(w):
 	pump_period=minf(.42,preload("res://rules.gd").shot_delay(w,0)) if w.style in ["pump","ksg"] else 0.
 	for model in guns: model.queue_free()
 	guns.clear()
+	hands.clear()
 	grips.clear()
 	dual_grips.clear()
 	hand_phase=0.
@@ -296,17 +319,18 @@ func equip(w):
 	firearm_z=Guns.bounds_z(w).x
 	for i in (2 if dual else 1):
 		var model=Guns.model(barrel,w,true,"605f49",false)
-		var grip=Guns.firing_hand(model,w,false)
+		var grip=glove(model,w,false)
 		if i:
 			model.position.x=-.383
 			model.scale.x=-1.
 		grips.push_front(model.transform*grip)
 		if dual: dual_grips.append(grip)
 		guns.append(model)
-	if not dual:
-		var mount=Vector3.ZERO if sidearm else Guns.mounts[w.id]
+	if dual:
+		hands.reverse()
+	else:
 		var hand_parent=guns[0].get_node("Action") if w.style in ["pump","ksg","double_barrel"] else guns[0]
-		grips.push_front(Guns.support_hand(hand_parent,w,mount,w.atts.underbarrel,false))
+		grips.push_front(glove(hand_parent,w,true))
 		if not pistol_motion: reload_rig=ReloadRig.new(guns[0],w,grips[0])
 	spark.position.z=firearm_z
 	left_spark.position=Vector3(-.383,0,firearm_z)
@@ -317,34 +341,33 @@ func fire(left=false):
 	left_shot=dual and left
 	recoil[int(left_shot)]=kick
 
-func segment(obj,a,b,rest,axis):
-	obj.position=a
-	obj.basis=Basis(Quaternion(axis,(b-a).normalized()))*Basis.from_scale(Vector3(1.,a.distance_to(b)/rest,1.))
-
 func pose_arms():
-	for i in 2:
-		var sign_x=-1. if i==0 else 1.
-		var shoulder=chest.transform*Vector3(sign_x*.207,.488,-.025)
-		var wrist=chest.transform*aim.transform*barrel.transform*(knife_grips[i] if blade.visible else grips[i])
-		var line=wrist-shoulder
-		var axis=line.normalized()
-		# Two-bone solution with a low, outward elbow pole. A small amount
-		# of stretch accommodates extended stocks and long foregrips.
-		var pole=Vector3(.51*sign_x,-1.,.28).slide(axis).normalized()
-		var reach=line.length()
-		var along=(reach*reach+.305*.305-.283*.283)/(2.*maxf(.01,reach))
-		var elbow=shoulder+axis*along+pole*sqrt(maxf(.003,.305*.305-along*along))
-		segment(upper[i],shoulder,elbow,.305,-U)
-		segment(lower[i],wrist,elbow,.284,U)
+	anatomy.arms(chest,head,aim,barrel,knife_grips if blade.visible else grips,
+		knife_hands if blade.visible else hands)
+
+var walk_surface
+func set_walk_surface(surface):
+	walk_surface=surface if surface.has_method("operator_steps") else null
 
 func tick(p,dt):
 	visible=not p.out
 	if not visible: return
 	var blend=1.-exp(-14.*dt)
-	speed=lerpf(speed,minf(12.,position.distance_to(p.pos)*15.),blend)
-	position=position.lerp(p.pos,1.-exp(-22.*dt))
-	rotation.y=lerp_angle(rotation.y,p.yaw,1.-exp(-24.*dt))
-	phase+=dt*clampf(speed*1.83,2.,17.)
+	var old=position
+	var snap=not pose_ready or old.distance_to(p.pos)>3.
+	pose_ready=true
+	position=p.pos if snap else position.lerp(p.pos,1.-exp(-22.*dt))
+	rotation.y=p.yaw if snap else lerp_angle(rotation.y,p.yaw,1.-exp(-24.*dt))
+	var velocity=(position-old)/maxf(.001,dt) if not snap else Vector3.ZERO
+	velocity.y=0.
+	gait_velocity=gait_velocity.lerp(velocity.limit_length(10.),blend)
+	speed=gait_velocity.length()
+	phase=fposmod(phase+dt,TAU*10.)
+	var hp=p.get("hp",100.)
+	if last_hp>0 and hp<last_hp: flinch=minf(.16,.05+(last_hp-hp)*.002)
+	last_hp=hp
+	flinch*=exp(-dt*9.)
+	zoom_weight=lerpf(zoom_weight,float(bool(p.flags&32)),blend)
 	down=lerpf(down,1. if p.down>0 else 0.,blend)
 	slide=lerpf(slide,1. if p.flags&1 and p.down<=0 else 0.,blend)
 	var action=p.get("action")
@@ -354,24 +377,26 @@ func tick(p,dt):
 	hand_phase=lerpf(hand_phase,target,1.-exp(-42.*dt)) if target>=hand_phase else target
 	var progress=hand_phase
 	reload_pose=Pistol.lift(progress)
-	run=lerpf(run,1. if speed>7. or p.flags&2 else 0.,blend)
-	var stride=clampf(speed*.128,0.,.86)*(1.-slide)*(1.-down)
-	var hip=.873-.57*slide-.592*down+.019*sin(phase*2.)*stride
-	for i in 2:
-		var step=sin(phase+i*PI)*stride
-		var stance=(2*i-1)*(1.-stride)*(1.-slide)*(1.-down)
-		legs[i].position=Vector3(.1*(2*i-1),hip,.042*stance)
-		legs[i].rotation.z=.066*stance
-		legs[i].rotation.y=-.12*stance
-		legs[i].rotation.x=.12-.086*stance+step+slide*(1.17+.28*i)-.59*down
-		shins[i].rotation.x=-.22-maxf(0.,cos(phase+i*PI))*.96*stride-.45*slide*(1-i)-1.04*down
-	chest.position.y=hip
-	chest.rotation.x=-.093-.93*down+.34*slide-.13*run
-	chest.rotation.y=sin(phase)*.075*stride
-	head.rotation.x=clampf(p.pitch*.7-chest.rotation.x,-.74,.81)
-	aim.rotation.x=clampf(p.pitch*.8,-1.,1.)+.075-.72*reload_pose+kick
+	var running=bool(p.flags&2) or bool(p.flags&(1<<23))
+	run=lerpf(run,1. if speed>6. or running else 0.,blend)
+	var steps=walk_surface.operator_steps(position) if walk_surface else {}
+	if not steps.is_empty():
+		steps.axis=basis.inverse()*steps.axis
+		steps.root_y=position.y
+	anatomy.gait(basis.inverse()*gait_velocity,dt,speed,run,slide,down,phase,steps)
+	var drive=run*(1.-slide)*(1.-down)*(1.-zoom_weight)*(1.-reload_pose)
+	var counter=drive*(.82*anatomy.sway-.38*anatomy.roll)
+	var hip=anatomy.hip_origin.y
+	chest.position=anatomy.hip_origin
+	# Turn the support shoulder forward to seat the butt against the right strap.
+	var twist=-.105 if sidearm else -.57
+	chest.rotation=Vector3(-.082-.74*down+.36*slide-.217*drive-.043*counter+flinch-.083*anatomy.climb,
+		twist+.26*drive-.072*anatomy.sway-.12*counter,-.024*anatomy.roll+.39*flinch+.055*counter)
+	head.basis=chest.basis.inverse()*Basis(X,clampf(p.pitch*.7,-.74,.81)-.4*flinch-.077*drive+.018*counter)
+	aim.basis=chest.basis.inverse()*Basis(X,clampf(p.pitch*.8,-1.,1.)+.017-.72*reload_pose+kick-.12*drive-.25*down)
 	barrel.rotation.z=.87*reload_pose
-	barrel.position=Vector3(.19 if dual else (.035 if sidearm else .114),.053+.066*int(bool(p.flags&32)),(-.54 if sidearm else -.362)+kick+.07*reload_pose)
+	barrel.position=Vector3(.021 if sidearm and not dual else .19,.016+.074*zoom_weight,(-.535 if sidearm else -.40)+kick+.043*reload_pose)
+	barrel.rotation.y=0.
 	for i in guns.size():
 		guns[i].get_node("Magazine").set_feed((p.flags>>(20+i))&1,bool(p.flags&(1<<22)))
 	if pistol_motion:
@@ -402,14 +427,18 @@ func tick(p,dt):
 				reload_rig.reset()
 				reload_rig.action.position.z=ReloadRig.pump_travel(reload_rig.style,pump_age/pump_period)
 		grips[0]=reload_rig.pose(progress,bool(p.flags&128),clampi((p.flags>>16)&15,0,10))
-		grips[1]=reload_rig.firing.transform*Vector3(.033,-.099,.07)
+		grips[1]=reload_rig.firing.transform*reload_rig.firing.anchor.origin
+		if reload_rig.lever_grip<=0.: reload_rig.firing.trigger(clampf(kick*10.,0.,1.))
 	var inspect=float((p.flags>>24)&127)/127.
 	var examine=smoothstep(.0,.17,inspect)*(1.-smoothstep(.82,1.,inspect))
-	var carry=float(bool(p.flags&(1<<23)))*(1.-reload_pose)
-	barrel.rotation.z+=examine*(-.36+.70*smoothstep(.31,.52,inspect))-.24*carry
-	barrel.rotation.y=.56*examine+.15*carry
-	barrel.position.z+=.076*examine
-	aim.rotation.x+=.10*examine-.24*carry
+	var carry=drive*(1.-examine)
+	var swing=anatomy.sway*carry
+	barrel.position.x+=.046*counter-.025*carry
+	barrel.position.y+=(-.082+.023*anatomy.roll)*carry
+	barrel.rotation.z+=examine*(-.36+.70*smoothstep(.31,.52,inspect))-.34*carry+.057*swing
+	barrel.rotation.y=.56*examine+(.31 if sidearm else .61)*carry-.11*counter
+	barrel.position.z+=.076*examine+.053*carry+.032*swing
+	aim.rotation.x+=.10*examine-.32*carry+.053*counter
 	blade.visible=bool(p.flags&8)
 	var age=action.cursor-action.stamp if action else 0.
 	var stab=action and action.kind=="knife" and abs(action.detail)==2

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nachtschicht · Operator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1319;color:#ecf1f3;font:16px/1.5 system-ui,sans-serif}
+main{width:min(896px,94%);margin:3vh auto}a,strong{color:#85e3cd}strong{font-size:.82rem;letter-spacing:.13em}
+h1{font-size:clamp(22px,3vw,34px);line-height:1.15;margin:6px 0 16px}
+nav,section,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+button,select{cursor:pointer;border:1px solid #425767;background:#162631;color:inherit;font:inherit;padding:.45em .78em;border-radius:6px}
+button:hover,select:hover{border-color:#85e3cd}button[aria-pressed=true]{color:#102222;background:#85e3cd}
+video{display:block;width:100%;margin:12px auto 0;background:#111b23}
+input{width:100%;margin:12px 0;accent-color:#85e3cd;cursor:pointer}
+output{font-variant-numeric:tabular-nums;margin-left:auto}
+footer{color:#b4c6ce;font-size:.9rem;margin:16px 0;justify-content:space-between}
+@media(max-width:620px){button,select,footer{font-size:.86rem}nav{gap:4px}output{margin:0}}
+.samples{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}figure{background:#15232c;margin:0}
+figure img,article img{width:100%;display:block}figcaption{padding:10px 12px;color:#c6d4df;font-size:14px}
+h2{font-size:21px;margin:26px 0 8px}article{padding-bottom:18px}article p{color:#a7bac5;font-size:15px}
+@media(max-width:620px){.samples{grid-template-columns:1fr 1fr}}
+</style>
+<main>
+<strong>NACHTSCHICHT &nbsp; / &nbsp; KOOP</strong>
+<h1>Sprint, Treppen und Stoff</h1>
+<nav aria-label="Bewegung">
+<button data-start="0">01 &nbsp; Sprint</button>
+<button data-start="48">02 &nbsp; Aufwärts</button>
+<button data-start="84">03 &nbsp; Abwärts</button>
+<button data-start="120">04 &nbsp; Stoff</button>
+</nav>
+<video id="film" playsinline muted loop autoplay preload="auto" poster="Sprint.jpg" src="Vergleich.mp4" controls></video>
+<input type="range" min="0" max="139" value="0" id="frame" aria-label="Bild auswählen">
+<section>
+<button id="play">Abspielen</button>
+<button id="prev" aria-label="Ein Bild zurück">−1 Bild</button>
+<button id="next" aria-label="Ein Bild vor">+1 Bild</button>
+<select id="speed" aria-label="Geschwindigkeit"><option value=".5">0,25×</option><option value="1" selected>0,5×</option><option value="2">1×</option></select>
+<output></output>
+</section>
+<footer><span>M4A1 · Hoch · Godot Compatibility · 20 Bilder je Spielsekunde</span>
+<a href="Vergleich.mp4">MP4 öffnen</a> </footer>
+<article>
+<h2>Stoffmuster</h2>
+<p>Die Beispiele zeigen je ein Muster auf der ganzen Figur. Im Spiel lassen sich Helm, Jacke, Hose und Weste einzeln gestalten.</p>
+<div class="samples">
+<figure><a href="look-0.png"><img src="look-0.png" alt="Uni · Graphit"></a><figcaption>Uni · Graphit</figcaption></figure>
+<figure><a href="look-1.png"><img src="look-1.png" alt="Wald · Moos"></a><figcaption>Wald · Moos</figcaption></figure>
+<figure><a href="look-2.png"><img src="look-2.png" alt="Digital · Petrol"></a><figcaption>Digital · Petrol</figcaption></figure>
+<figure><a href="look-3.png"><img src="look-3.png" alt="Splitter · Sand"></a><figcaption>Splitter · Sand</figcaption></figure>
+<figure><a href="look-4.png"><img src="look-4.png" alt="Streifen · Rost"></a><figcaption>Streifen · Rost</figcaption></figure>
+<figure><a href="look-5.png"><img src="look-5.png" alt="Fleck · Schnee"></a><figcaption>Fleck · Schnee</figcaption></figure>
+</div>
+<h2>Mein Outfit</h2>
+<p>Teil auswählen, Muster und Farbe einstellen und mit „Übernehmen“ speichern. Die Armbinde behält die Teamfarbe.</p>
+<a href="Outfit.png"><img alt="Outfitvorschau im Spiel" src="Outfit.png"></a>
+</article>
+</main>
+<script>
+const $=s=>document.querySelector(s), film=$('#film'),slider=$('#frame'),tabs=[...document.querySelectorAll('nav button')];
+film.controls=false;
+function refresh(){
+  const n=Math.min(139,Math.floor(film.currentTime*10+1e-5));
+  slider.value=n;
+  $('output').textContent='Bild '+(n+1)+' / 140';
+  $('#play').textContent=film.paused?'Abspielen':'Pause';
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',n>=+b.dataset.start&&(!tabs[i+1]||n<+tabs[i+1].dataset.start)));
+  requestAnimationFrame(refresh);
+}
+function seek(n,stop=true){
+  if(stop)film.pause();
+  film.currentTime=(Math.max(0,Math.min(139,n))+.1)/10;
+}
+tabs.forEach(b=>b.onclick=()=>seek(+b.dataset.start,false));
+slider.oninput=()=>seek(+slider.value);
+$('#speed').onchange=e=>film.playbackRate=+e.target.value;
+$('#prev').onclick=()=>seek(+slider.value-1);
+$('#next').onclick=()=>seek(+slider.value+1);
+film.onclick=$('#play').onclick=()=>film.paused?film.play():film.pause();
+document.onkeydown=e=>{
+  if(e.target.matches('button,select,input'))return;
+  if(e.code==='Space'){e.preventDefault();$('#play').click()}
+  if(e.key==='ArrowRight')$('#next').click();
+  if(e.key==='ArrowLeft')$('#prev').click();
+};
+refresh();
+</script>
+</html>

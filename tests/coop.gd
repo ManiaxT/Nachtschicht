@@ -36,7 +36,7 @@ class Sample:
 		var phase4=args.has("phase4")
 		var check_wave=0
 		var wave_age=0.
-		var outfits=[Vector3i(1,2,1),Vector3i(2,1,3),Vector3i(0,0,4),Vector3i(1,1,2)]
+		var outfits=[Vector3i(1,2,1),coop.Avatar.Style.change(Vector3i(5,1,3),1,4,14),Vector3i(0,0,4),Vector3i(1,1,2)]
 		coop.outfit=outfits[idx] if idx!=1 else Vector3i.ZERO
 		coop.lobby()
 		coop.options=[map_id,1,2]

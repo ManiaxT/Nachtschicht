@@ -472,7 +472,7 @@ func new_map(value):
 	yard.apply_time_of_day(0 if testing and time_of_day != DYNAMIC_TOD else time_of_day)
 	yard.set_detail(high_detail)
 	if not blade.get_child_count(): blade.build(yard)
-	blade.set_fabric(coop.Avatar.FABRICS[coop.outfit.y])
+	blade.set_fabric(coop.Avatar.Style.dye(coop.outfit,1),coop.Avatar.Style.pattern(coop.outfit,1))
 	blade.visible=false
 	knife_out=false
 	blade_switch=0.
@@ -1069,14 +1069,15 @@ func equip():
 
 func build_held_model():
 	reload_rig=null
-	var fabric=coop.Avatar.FABRICS[coop.outfit.y]
-	var parts=Actor.weapon(yard,view_model,gun(),fabric,high_detail)
+	var fabric=coop.Avatar.Style.dye(coop.outfit,1)
+	var design=coop.Avatar.Style.pattern(coop.outfit,1)
+	var parts=Actor.weapon(yard,view_model,gun(),fabric,high_detail,design)
 	held=parts[0]; flash=parts[1]
 	if gun().akimbo:
 		left_rig=Node3D.new()
 		view_model.add_child(left_rig)
 		left_rig.scale.x=-1.
-		left_parts=Actor.weapon(yard,left_rig,gun(),fabric,high_detail)
+		left_parts=Actor.weapon(yard,left_rig,gun(),fabric,high_detail,design)
 		# Undo the reflection on slide lettering only.
 		for label in left_parts[2].get_children():
 			if label is Label3D: label.scale.x=-1.
@@ -2912,6 +2913,8 @@ func step(dt):
 		offset.y=0
 		if offset.length()<0.82: body.velocity+=offset.normalized()*(0.82-offset.length())*13
 	var vertical_speed=body.velocity.y
+	if town and body.is_on_floor():
+		body.velocity=yard.stair_velocity(body.position,body.velocity,shape.shape.radius,dt)
 	body.move_and_slide()
 	if body.position.y< (-5.0 if winter else -1.0):
 		body.position=yard.center(last_room)+Vector3.UP

@@ -1,4 +1,5 @@
 extends RefCounted
+const Style=preload("res://operator_style.gd")
 
 static func action(n,key):
 	if n.preview:
@@ -21,61 +22,63 @@ static func action(n,key):
 		"copy":
 			if n.ips.size()>0: DisplayServer.clipboard_set(n.ips[0])
 
+static func options(h,n,t,y,labels,selected,prefix):
+	var gap=7.
+	var width=(548.-gap*(labels.size()-1))/labels.size()
+	for i in labels.size():
+		var rect=Rect2(56.+i*(width+gap),y,width,36.)
+		var active=selected==i
+		var hover=rect.has_point(h.mouse_pos()) if n.g.pad_index<0 else h.buttons.size()==n.g.pad_index
+		h.draw_rect(rect,Color("263a44") if active else Color("152533"))
+		h.draw_rect(rect,t.accent if active else (Color("afd0d6") if hover else Color("3c505d")),false,2. if active else 1.)
+		var shift=0.
+		if prefix=="part":
+			h.rect(rect.position.x+9.,y+9.,15.,18.,Color(Style.dye(n.preview.look,i)))
+			shift=8.
+		if active: h.rect(rect.position.x+1.,y+33.,width-2.,2.,t.accent)
+		h.txt(rect.get_center().x+shift,y+23.,labels[i],h.fit_size(labels[i],width-12.-shift*2.,15,11,h.font),t.accent if active else Color("edf2f6"),h.font,.5)
+		h.buttons.append([rect,"net/"+prefix+"/"+str(i)])
+
 static func wardrobe(h,n,t):
 	var g=n.g
 	var view=n.preview
 	var look=view.look
 	var mouse=h.mouse_pos()
-	var left_edge=-h.ui_offset.x
-	var right_edge=1280.0+h.ui_offset.x
 	var mx=56.0
-	var rx_end=1224.0
 	h.fill_screen(Color(0.006,0.011,0.018,0.92))
 	# Top-left header matching Main Menu & Waffen-Editor visual language.
 	h._draw_sector_badge(mx+20.0,46.0,t)
 	h._tracked_txt(mx+52.0,51.0,"HAUPTMENÜ  /  OPERATOR-AUSRÜSTUNG" if n.outfit_from=="menu" else "KOOP  /  OPERATOR-AUSRÜSTUNG",12,Color("c0d0dc"),h.mono,2.4)
 	h.ink(mx-2.0,122.0,"MEIN OUTFIT",64,Color("f4f1ea"),h.heading)
 	h.rect(mx,132.0,152.0,3.2,t.accent)
-	# Left frameless customization stack (matching Waffen-Editor square card style).
-	var lw=548.0
-	h.rect(mx,154.0,lw,1.0,Color(1,1,1,0.22))
-	for row in 2:
-		var y=178.0+row*104.0
-		h._tracked_txt(mx,y,["HELM","KLEIDUNG"][row],12,Color("c8d6e0"),h.mono,2.4)
-		var labels=[n.Avatar.HELMETS,n.Avatar.SUITS][row]
-		var gap=12.0
-		var cw=(lw-gap*2.0)/3.0
-		for i in labels.size():
-			var b=Rect2(mx+i*(cw+gap),y+14.0,cw,54.0)
-			var active=look[row]==i
-			var hover=b.has_point(mouse) if g.pad_index<0 else h.buttons.size()==g.pad_index
-			h.rect(b.position.x,b.position.y,b.size.x,b.size.y,Color(0.042,0.068,0.096,0.92 if (active or hover) else 0.72))
-			h.draw_rect(b,t.accent if active else (Color(1,1,1,0.58) if hover else Color(1,1,1,0.20)),false,2.3 if active else 1.2)
-			if active:
-				h.rect(b.position.x,b.position.y,3.5,b.size.y,t.accent)
-				h.draw_polyline(PackedVector2Array([Vector2(b.end.x-18,b.position.y+12),Vector2(b.end.x-13,b.position.y+17),Vector2(b.end.x-7,b.position.y+9)]),t.accent,2.2,true)
-			h.txt(b.get_center().x,b.position.y+34.0,labels[i],h.fit_size(labels[i],cw-22.0,16,12,h.font),t.accent if active else Color("edf2f6"),h.font,0.5)
-			h.buttons.append([b,"net/pick/%d/%d"%[row,i]])
-	# Gear color swatches.
-	var gy=386.0
-	h._tracked_txt(mx,gy,"AUSRÜSTUNGSFARBE",12,Color("c8d6e0"),h.mono,2.4)
-	h._tracked_txt(mx+lw,gy,n.Avatar.GEAR[look.z].to_upper(),12,t.accent,h.mono,1.8,1.0)
-	var ggap=10.0
-	var gw=(lw-ggap*4.0)/5.0
-	for i in n.Avatar.GEAR.size():
-		var b=Rect2(mx+i*(gw+ggap),gy+14.0,gw,52.0)
-		var active=look.z==i
+	var lw=548.
+	var part=view.part
+	var shade=Style.shade(look,part)
+	var print_id=Style.pattern(look,part)
+	var muted=Color("acc0cd")
+	h._tracked_txt(mx,164.,"HELM",12,muted,h.mono,2.)
+	options(h,n,t,173.,n.Avatar.HELMETS,look.x,"pick/0")
+	h._tracked_txt(mx,231.,"ANZUG",12,muted,h.mono,2.)
+	options(h,n,t,240.,n.Avatar.SUITS,look.y,"pick/1")
+	h.rect(mx,291.,lw,1.,Color("3c505d"))
+	h._tracked_txt(mx,314.,"TEIL ANPASSEN",12,t.accent,h.mono,2.)
+	options(h,n,t,323.,Style.PARTS,part,"part")
+	h._tracked_txt(mx,381.,"MUSTER",12,muted,h.mono,2.)
+	options(h,n,t,390.,Style.PATTERNS,print_id,"pattern")
+	h._tracked_txt(mx,449.,"FARBE",12,muted,h.mono,2.)
+	h._tracked_txt(mx+lw,449.,Style.NAMES[shade].to_upper(),12,t.accent,h.mono,1.8,1.)
+	for i in Style.COLORS.size():
+		var b=Rect2(mx+(i%8)*69.5,458.+floori(i/8.)*35.,61.5,29.)
+		var active=shade==i
 		var hover=b.has_point(mouse) if g.pad_index<0 else h.buttons.size()==g.pad_index
-		h.rect(b.position.x,b.position.y,b.size.x,b.size.y,Color(0.04,0.065,0.09,0.86))
-		h.draw_rect(b,t.accent if active else (Color(1,1,1,0.55) if hover else Color(1,1,1,0.22)),false,2.4 if active else 1.2)
-		h.draw_rect(Rect2(b.position.x+6.0,b.position.y+6.0,b.size.x-12.0,26.0),Color(n.Avatar.STRAPS[i]))
-		h.draw_rect(Rect2(b.position.x+6.0,b.position.y+34.0,b.size.x-12.0,12.0),Color(n.Avatar.PANELS[i]))
+		h.draw_rect(b.grow(-3.),Color(Style.COLORS[i]))
+		h.draw_rect(b,t.accent if active else (Color.WHITE if hover else Color("354653")),false,2. if active else 1.)
 		if active:
-			h.draw_polyline(PackedVector2Array([Vector2(b.end.x-17,b.position.y+12),Vector2(b.end.x-12,b.position.y+17),Vector2(b.end.x-6,b.position.y+9)]),t.accent,2.2,true)
-		h.buttons.append([b,"net/pick/2/"+str(i)])
-	h.rect(mx,476.0,lw,1.0,Color(1,1,1,0.16))
-	h.txt(mx,504.0,"·  Die Ärmel siehst du auch in der Ego-Perspektive.",14,Color("dce6ee"),h.font)
-	h.txt(mx,528.0,"·  Armbinde und Name behalten im Koop die Teamfarbe.",14,Color("8ea0ae"),h.font)
+			var c=b.get_center()
+			h.draw_circle(c,9.,Color(0,0,0,.62))
+			h.draw_polyline(PackedVector2Array([c+Vector2(-5,0),c+Vector2(-1,4),c+Vector2(5,-4)]),Color.WHITE,2.,true)
+		h.buttons.append([b,"net/dye/"+str(i)])
+	h.txt(mx,548.,"Farben werden pro Muster gespeichert. Die Armbinde zeigt dein Team.",14,Color("acc0cd"),h.font)
 	# Bottom-left primary + secondary action buttons (extra gap so hover expansion stays crisp).
 	h._menu_primary_cta(mx,574.0,224.0,46.0,"ÜBERNEHMEN","net/save",t)
 	h._summary_sec_btn(mx+248.0,574.0,148.0,46.0,"STANDARD","net/reset",t)
@@ -311,8 +314,8 @@ static func lobby(h,n,t):
 				h.rect(sx+8.0,522.0,3.5,30.0,col)
 				h.txt(sx+18.0,536.0,p.nick,h.fit_size(p.nick,slot_w-56.0,13,10,h.font),Color("f4f1ea"),h.font)
 				h.txt(sx+18.0,552.0,"BEREIT" if p.ready else "WARTET",10,Color("52e596") if p.ready else Color("8ea0ae"),h.mono)
-				h.rect(sx+slot_w-28.0,526.0,18.0,14.0,Color(n.Avatar.STRAPS[p.outfit.z]))
-				h.rect(sx+slot_w-28.0,540.0,18.0,6.0,Color(n.Avatar.PANELS[p.outfit.z]))
+				h.rect(sx+slot_w-28.0,526.0,18.0,14.0,Color(Style.dye(p.outfit,3)))
+				h.rect(sx+slot_w-28.0,540.0,18.0,6.0,Color(Style.dye(p.outfit,3)).darkened(.21))
 			if not occupied:
 				h.rect(sx+8.0,522.0,2.5,30.0,Color(1,1,1,0.14))
 				h.txt(sx+18.0,542.0,"0%d  Freier Platz"%(j+1),11,Color("708290"),h.mono)

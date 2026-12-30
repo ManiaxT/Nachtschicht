@@ -91,11 +91,11 @@ func build_handle(y):
 	wrist.scale=Vector3.ONE*1.22
 	visible=false
 
-func set_fabric(fabric):
-	var key="knife sleeve/"+fabric
+func set_fabric(fabric,design=-1):
+	var key="knife sleeve/"+fabric+"/"+str(design)
 	if not H.cache.has(key):
 		var arm=H.new()
-		A.Guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false,false,fabric)
+		A.Guns.tactical_cuff(arm,Vector3.ZERO,H.VERTICAL,.316,false,false,fabric,design)
 		arm.finish_mesh(key)
 	if not sleeve:
 		sleeve=MeshInstance3D.new()

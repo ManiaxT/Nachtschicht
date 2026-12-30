@@ -1,6 +1,7 @@
 extends Node3D
 # Wrist-space Blender mesh. Each instance has its own pose, even for cached meshes.
 const H=preload("res://workshop.gd")
+const Style=preload("res://operator_style.gd")
 const LOW=preload("res://m4_arms_low.res")
 const HIGH=preload("res://m4_arms_high.res")
 const X=Vector3.RIGHT
@@ -15,7 +16,7 @@ var grip
 var left
 var grip_curl=0.
 
-func setup(parent,g,is_left,contact,fabric,high):
+func setup(parent,g,is_left,contact,fabric,high,glove_only=false,design=-1):
 	left=is_left
 	var side=0 if left else 1
 	var under=g.atts.underbarrel
@@ -49,7 +50,7 @@ func setup(parent,g,is_left,contact,fabric,high):
 	joints.name="Joints"
 	add_child(joints)
 	joints.transform=anchor
-	var asset=HIGH if high else LOW
+	var asset=HIGH if high and not glove_only else LOW
 	poses=asset.get_meta("poses"+str(side))
 	var layout=asset.get_meta("layout"+str(side))
 	var heads={}
@@ -64,17 +65,47 @@ func setup(parent,g,is_left,contact,fabric,high):
 		skin.add_bind(j,Transform3D(Basis.IDENTITY,-head))
 		heads[bone[0]]=head
 	joints.reset_bone_poses()
-	var key=[side,fabric,high]
+	var key=[side,"glove" if glove_only else fabric,high,glove_only,design]
 	if not cache.has(key):
 		var arrays=asset.surface_get_arrays(side)
+		if glove_only:
+			# The body rig owns the sleeve. The glove ends at the first sleeve
+			# vertex in the Blender generator. Keep the cuff on the body.
+			var end=0
+			for uv in arrays[Mesh.ARRAY_TEX_UV]:
+				if uv.x==H.FATIGUES: break
+				end+=1
+			var idx=PackedInt32Array()
+			for k in arrays[Mesh.ARRAY_INDEX]:
+				if k>=end: break
+				idx.append(k)
+			if not high and end==836:
+				# Keep all finger joints but omit the raised pads on distant gloves.
+				# Ring offsets follow the low mesh in tools/build_m4_arms.py.
+				idx.clear()
+				glove_loft(idx,0,12,[0,3,5,7,9])
+				glove_loft(idx,120,8,[0,1,2,3],true)
+				for digit in 5: glove_loft(idx,296+108*digit,8,[0,2,4,6,8,10])
+			arrays[Mesh.ARRAY_INDEX]=idx
+			arrays[Mesh.ARRAY_TANGENT]=null
+			for field in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
+				arrays[field]=arrays[field].slice(0,end)
+			for field in [Mesh.ARRAY_BONES,Mesh.ARRAY_WEIGHTS]:
+				arrays[field]=arrays[field].slice(0,4*end)
 		var colors=arrays[Mesh.ARRAY_COLOR]
 		var tags=arrays[Mesh.ARRAY_TEX_UV]
 		for i in colors.size():
-			if tags[i].x==H.FATIGUES: colors[i]=Color(fabric)
+			if tags[i].x==H.FATIGUES:
+				colors[i]=Color(fabric)
+				if design>=0: tags[i].x=Style.MATERIAL+design
+		if design>=0:
+			arrays[Mesh.ARRAY_TEX_UV]=tags
+			arrays[Mesh.ARRAY_TEX_UV2]=Style.coordinates(arrays[Mesh.ARRAY_VERTEX],true)
 		arrays[Mesh.ARRAY_COLOR]=colors
 		var mesh=ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		mesh.surface_set_material(0,H.finish)
+		if cache.size()>=48: cache.erase(cache.keys()[0])
 		cache[key]=mesh
 	var glove=MeshInstance3D.new()
 	glove.name="Glove"
@@ -166,3 +197,18 @@ func lever_target(handle):
 	var turn=Basis(Y,-.41)*Basis(X,.45)
 	var wrist=Transform3D(turn,handle-turn*Vector3(.034,.024,-.092))
 	return wrist*anchor.affine_inverse()
+
+# Use alternate vertices from the original rings, preserving their skin weights.
+static func glove_loft(indices,start,width,rows,reverse=false):
+	var faces=PackedInt32Array()
+	for i in range(1,rows.size()):
+		var first=start+rows[i-1]*width
+		var second=start+rows[i]*width
+		for j in range(0,width,2):
+			var k=(j+2)%width
+			faces.append_array([second+k,second+j,first+j,first+k,second+k,first+j])
+	var end=start+rows.back()*width
+	for j in range(2,width-2,2):
+		faces.append_array([start,start+j,start+j+2,end,end+j+2,end+j])
+	if reverse: faces.reverse()
+	indices.append_array(faces)

@@ -144,7 +144,7 @@ Die [Nachladeprofile](Nachtschicht/reload_plan.gd) legen Grundzeit, Einsetzzeitp
 
 - [x] Nachladefortschritt, eingesetztes Magazin, leere Waffe, Sprint und Inspektion an das Mitspielermodell übertragen.
 - [x] Nachladen, Waffenwechsel, Messer und Schüsse für Mitspieler mit Startzeit, Waffe und Abbruch synchronisieren. Der Host prüft Treffer und berechnet Schaden und Abschüsse.
-- [x] Unter **Koop → Mein Outfit** drei Helme, drei Anzüge und fünf Ausrüstungsfarben pro Profil anbieten. Die Ärmel in der Ego-Perspektive passen zur Kleidung. Teamfarben und Namensschilder bleiben unabhängig vom Outfit.
+- [x] Unter **Koop → Mein Outfit** sechs Helme und fünf Anzüge anbieten. Helm, Jacke, Hose und Weste haben jeweils sechs Muster und 16 Farben. Die Ärmel in der Ego-Perspektive passen zur Kleidung. Teamfarben und Namensschilder bleiben unabhängig vom Outfit.
 - [x] Gegner, Waffen, Automaten und Orte per mittlerer Maustaste oder Steuerkreuz rechts markieren. Pro Spieler bleibt ein Ping maximal sechs Sekunden sichtbar. Nach einer Sekunde kann der Spieler ihn ersetzen oder entfernen. Der Host prüft Ziel und Wiederholrate.
 - [x] Über die frei belegbare Taste Tab eine kompakte Übersicht mit Abschüssen, Schaden, Wiederbelebungen und Verbindungsqualität zeigen.
 - [x] Getrennte Gäste wieder in die laufende Sitzung aufnehmen. Der Gast behält sein Inventar und seine Punkte. Der Host stellt den Spielerplatz und die Spielwelt wieder her und liefert fehlende Transaktionen nach. Beim Beenden durch den Host die Runde sauber abrechnen.
@@ -425,7 +425,7 @@ Die [Vorgaben pro Objekt](Grafikleitfaden.md#variante-c--materialien-der-musters
    - [Nachladen](Nachtschicht/reload_rig.gd) und [Pistolen](Nachtschicht/pistol_motion.gd) berücksichtigen unter anderem Revolvertrommel, Kipplauf, Ladeclip, Röhrenmagazin, P90, Bizon und die Deckel von M249 und PKM. Mitspieler und Waffenansicht im Editor bleiben separat.
    - Der [Bewegungstest](tests/weapon_hands.gd) prüft 32 Waffen und fünf Akimbo-Varianten in je vier Konfigurationen mit leerer und teilgeladener Waffe. Er kontrolliert Beugung, Bewegungssprünge, Rückkehr zur Griffpose und Geometriebudget auf beiden Detailstufen. 296 Abläufe und 47.656 Posen bestanden.
    - [Vorher-Nachher-Galerie](output/Waffengriffe/index.html) mit 108 Bildpaaren aus [Godot](tests/grip_views.gd), hohe Geometriedetails im Compatibility-Renderer. [Galerie erzeugen](tools/grip_gallery.py). Eine Sichtprüfung auf Durchdringungen mit allen Aufsätzen und eine Messung im laufenden Spiel stehen aus.
-5. [ ] Mitspieler mit Ganzkörperskelett, weichen Schulterübergängen, Lauf-, Sprint-, Ziel- und Trefferanimationen sowie austauschbarer Kleidung ausstatten.
+5. [x] Mitspieler mit [Ganzkörperskelett](output/Koop-Rig/Team.blend), gewichteten Ärmeln, Lauf-, Sprint-, Ziel- und Trefferanimationen sowie den vorhandenen Outfitvarianten ausstatten. Weitere Kleidungsdetails stehen in Phase 2.
 6. [ ] Gemeinsames Zombie-Basisskelett mit Körper- und Kleidungsvarianten, Laufen, Sprint, Schlag, Treffer und Tod. Bei Entfernung Fingeranimation und Geometrie reduzieren.
 7. [x] **Weitere Waffenmodelle überarbeitet (32 / 32 komplett).** Alle 31 weiteren Waffen (ergänzend zu Codex’ M4A1) besitzen geschlossene, angefaste Blender-4.5-Außenbaugruppen mit Weighted Normals, lokal pro starrer Baugruppe gebackener Vertex-AO und sauberem Finish-Shader (`UV.y += 4.0`, Stahl/Polymer/Messing/Holz/Chrom). [Vorher-Nachher-Galerie](output/Waffen/index.html) und 6 Blender-Dateien unter `output/Waffen/{Pistolen,Sturmgewehre,SMGs,Schrotflinten,Scharfschuetzen,SchwereWaffen}.blend`. Komprimierte Modelldaten (`weapon_shells_*.gd`, ~1,15 MB gesamt) über [weapon_shell.gd](Nachtschicht/weapon_shell.gd) eingebunden; alle Aufsatzpunkte, beweglichen Teile, Tarnungen, PaP-Skins und Codex-Dateien (`m4_shell*`, `m4_hand.gd`, `m4_arms_*.res`, `reload_rig.gd`, `pistol_motion.gd`, `Chromebook/start.py`) bleiben erhalten. Geprüft mit [m4_compat.gd](tests/m4_compat.gd), [weapons_compat.gd](tests/weapons_compat.gd) (2.000 Checks Main & Chromebook, max. 24.266 Tris), [weapon_hands.gd](tests/weapon_hands.gd) (296 Abläufe / 47.656 Posen), [reload_motion.gd](tests/reload_motion.gd) (138 Fälle), [profiles_camos.gd](tests/profiles_camos.gd) und [weapon_surfaces.py](tests/weapon_surfaces.py) (`160 samples, 0 flagged` statisch; `192 samples, 0 flagged` mit `--motion`).
 
@@ -459,9 +459,28 @@ Die Summen beschreiben den gesamten Modellkatalog. Im [Zeitvergleich](tests/weap
 
 #### Phase 2 · Charaktere und Animationen
 
-- [ ] Codex erstellt in Blender ein gemeinsames Ganzkörperskelett für Mitspieler. Schulter, Ellenbogen und Handgelenk per inverser Kinematik führen. Mit Pistole, M4A1 und langer Waffe die Griffpunkte und Reichweiten prüfen.
-- [ ] Kleidung mit Falten und Nähten, austauschbare Körperteile und weichere Übergänge zwischen Ärmel, Hand und Schulter ausarbeiten. Ego-Handschuhe und Daumen bei Richtungswechseln kontrollieren.
-- [ ] Laufen, Sprint, Zielen, Nachladen, Treffer und Richtungswechsel verbinden. In der Koop-Ansicht Schüsse, Magazine und Bewegungen mit den vorhandenen Spielereignissen abgleichen.
+- [x] [Blender-Armatur](output/Koop-Rig/Team.blend) mit 22 Knochen, zwei gewichteten Anzügen und [reproduzierbarem Export](output/Koop-Rig/README.md) in der Codex Cloud erstellt. [Godot](Nachtschicht/partner_rig.gd) führt Schlüsselbeine, Ellenbogen und Handgelenke zu den beweglichen Griffpunkten. Die Stellung der Waffe berücksichtigt die Reichweite beider Arme.
+- [x] Anzug, Helm, Weste, Handschuhe und Teamfarben in Koop, Lobby und Outfitvorschau integriert. Ärmel und Hosen verformen sich über mehrere Knochen. Die Handschuhe übernehmen die Fingerposen des Ego-Rigs.
+- [x] Laufen, Sprint, Richtungswechsel, Rutschen, Zielen, Nachladen, Rückstoß, Trefferreaktion und Niederknien verbinden. Der [lokale Koop-Test](tests/coop.gd) mit zwei Instanzen prüfte Nachladen, Abbruch durch Messerstich, Waffenwechsel und beide Akimbo-Schüsse.
+- [x] [Bewegungstest](tests/partner_motion.gd) auf Hoch und Niedrig im Haupt- und Chromebook-Projekt bestanden. Pro Projekt 5.488 Posen mit 32 Waffen und fünf Akimbo-Varianten. Größter Versatz zwischen Handschuhursprung und Handgelenk unter 0,006 mm. Zusätzlich Bodenabstand an verformten Mesh-Punkten sowie Schaftpositionen dreier Langwaffen in vier Zielwinkeln geprüft.
+- [x] [Zeitlupe](output/Koop-Rig/index.html) und [MP4](output/Koop-Rig/Vergleich.mp4) mit 206 Bildpaaren der M4A1 auf Hoch. Kameraführung und Eingabedaten stimmen pro Szene überein.
+- [x] Sprint mit abgesenkter Waffe, gebeugten Ellenbogen, stärkerem Vorlauf des Oberkörpers und gegenläufiger Schulterbewegung. Der Wechsel zum Zielen oder Nachladen blendet die Sprintpose aus.
+- [x] Auf den Innen- und Außentreppen von Mint und Sonne orientieren sich die Füße an den sichtbaren Stufen. Die Rampen für Bewegung, Kollision und Navigation bleiben unverändert. Der [Treppentest](tests/operator_steps.gd) erfasst 1.200 Posen auf- und abwärts und 120 Drehstellungen. Beim geraden Lauf mit 2 m/s lag der Versatz zwischen zwei aufeinanderfolgenden Bodenkontakten desselben Fußes unter 0,01 mm.
+- [x] Geländerkollisionen der Außentreppen enden senkrecht an den Pfosten. Beim Gehen an der Wand oder am Geländer bleibt die Bewegung entlang der Treppe erhalten. Der [Kollisionstest](tests/stair_edges.gd) prüft 160 Laufwege bis auf die Absätze der vier Treppen in Mint und Sonne sowie das Lösen aus direktem Wandkontakt.
+- [x] [Stahlhelm, Sturm und Bergung auf Hoch und Niedrig](output/Helme/Vergleich.jpg) ergänzen Einsatz, Aufklärer und Visier. Die Stirnlampe ist ein optisches Detail ohne zusätzliche Lichtquelle. Alle sechs Modelle nutzen die vorhandene Muster- und Farbauswahl. Der [Menütest](tests/operator_menu.gd) prüft 42 Bedienflächen bei 1280 × 720.
+- [x] Im [Outfit-Menü](output/Operator/Outfit.png) sind Helm, Jacke, Hose und Weste einzeln anpassbar. Je Teil sechs Muster und 16 Farben. Die Auswahl pro Muster bleibt im Profil. Späher und Pionier ergänzen die drei bisherigen Anzüge. Ärmel im Ego-Modus übernehmen das Jackenmuster. Stoffkoordinaten folgen dem verformten Mesh. Ripstop-Gewebe und Doppelnähte blenden auf Distanz aus.
+- [x] Alte Profile, Übernehmen, Abbrechen und Farbspeicher im [Outfittest](tests/operator_style.gd) geprüft. Das LAN-Protokoll verwendet Version 13. Für die gemeinsame Sitzung benötigen alle Teilnehmer die neue Version. Der lokale Zweispielertest auf Nuketown übertrug den Helm Bergung und eine individuell gestaltete Jacke.
+- [x] [Zeitlupe und Musterübersicht](output/Operator/index.html) mit 140 Bildpaaren auf Hoch aus [Godot](tests/operator_views.gd). Je 20 Bilder pro Spielsekunde, identische Kamera und Eingaben, Ausgabe mit halber Geschwindigkeit. Die Treppe im Aufnahmestudio hat die Abmessungen der Gebäudetreppen. Erstellung mit `python3 tools/partner_video.py --operator` aus `tmp/walk-before` und `tmp/walk-after`.
+- [ ] Weitere Körperformen, Kontakte mit Ausrüstung bei extremen Winkeln und Aufsätzen, schräge Treppensprints und abrupte Richtungswechsel bei Netzverzögerung im Spiel prüfen. Andere Karten und unregelmäßige Hänge benötigen eigene Bodendaten.
+
+| Sichtbare Figur ohne Waffe | Niedrig · Tris | Hoch · Tris |
+| --- | ---: | ---: |
+| Gewichteter Anzug | 2.576 | 4.104 |
+| Beide Handschuhe | 608 | 3.208 |
+| Standardoutfit komplett | 4.052 | 10.104 |
+| Größter Wert der drei geprüften Outfits | 4.220 | 10.596 |
+
+Vorher hatte die Standardfigur mit beiden Handschuhen 76.056 Dreiecke ohne Waffe. Die Werte beschreiben die Geometrie und erlauben keine direkte Aussage über die Bildrate.
 
 #### Phase 3 · Zombies
 

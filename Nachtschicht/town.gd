@@ -366,6 +366,60 @@ func gate(p,normal,a,b,cost,width=DOOR,height=3.04):
 func signboard_local(root,side,word,y=1.79,px=.00345):
 	return H.lettering(root,Vector3(0,y,.168*side),word,"ffda8b",px,"mono",Basis(U,0. if side==1 else PI))
 
+const TREADS=20
+const TREAD=.30
+const RISE=LEVEL/TREADS
+const TREAD_TOP=.006
+
+# Read-only contact data for the rendered steps. Navigation stays on the ramp.
+func operator_steps(pos):
+	if absf(pos.x)<12. or frames.is_empty(): return {}
+	var axes=frames[-1 if pos.x<0 else 1]
+	var q=pos*axes
+	if q.z<5. or q.z>12.: return {}
+	var along=(31. if q.z<8. else 47.)-q.x
+	if along<-.55 or along>6.55 or absf(pos.y-clampf(along,0.,6.)*LEVEL/6.)>.22: return {}
+	return {"axis":-axes.x,"along":along,"run":TREAD,"rise":RISE,"top":TREAD_TOP,"count":TREADS}
+
+# Clip only the component pushing into a stair wall. At simultaneous contact
+# with the ramp and guard the physics solver can otherwise spend every slide
+# on the two normals without advancing along their shared edge.
+func stair_velocity(pos,velocity,radius,dt):
+	if velocity.y>0. or absf(pos.x)<12. or dt<=0. or frames.is_empty(): return velocity
+	var axes=frames[-1 if pos.x<0 else 1]
+	var q=pos*axes
+	if q.z<5. or q.z>12.: return velocity
+	var inside=q.z<8.
+	var start=31. if inside else 47.
+	if q.x<start-6.6 or q.x>start+.6: return velocity
+	if absf(q.y-clampf((start-q.x)/6.,0.,1.)*LEVEL)>.20: return velocity
+	var side=axes.z
+	var lateral=velocity.dot(side)
+	# A capsule still touches the wall end while its centre is already
+	# on the landing. Allow turning around it as soon as the slope clears.
+	var along=absf(velocity.dot(axes.x))
+	var end_clearance=.10 if along>.001 else 0.
+	if q.x>start+end_clearance and (not inside or lateral<0.): return velocity
+	if inside and q.x<start-6.-end_clearance and lateral>0.: return velocity
+	var margin=radius+.005
+	var lo=(5.13 if inside else 8.08)+margin
+	var hi=(7.87 if inside else 11.92)-margin
+	# If already pressed against a guard, allow a few millimetres of
+	# separation. Never pull a stationary player or one outside the guard.
+	if q.z<lo-.02 or q.z>hi+.02: return velocity
+	if along<.001 and absf(lateral)<.001: return velocity
+	var safe=lateral
+	if q.z+dt*lateral<lo:
+		safe=minf(.25,(lo-q.z)/dt)
+	elif q.z+dt*lateral>hi:
+		safe=maxf(-.25,(hi-q.z)/dt)
+	if is_equal_approx(lateral,safe): return velocity
+	var result=velocity+side*(safe-lateral)
+	# With almost sideways input, the normal downwards floor bias can
+	# outweigh the remaining uphill speed. Floor snap already holds us here.
+	result.y=0.
+	return result
+
 func stairs(s,start,v,width,direction):
 	# A smooth inclined collider carries footsteps over the visible treads.
 	var mid=start+direction*3.
@@ -377,9 +431,9 @@ func stairs(s,start,v,width,direction):
 	shape.transform=Transform3D(b,at(s,mid,v,LEVEL*.5)-b.y*.07)
 	shape.set_meta("deck",true)
 	solid_body.add_child(shape)
-	for j in 20:
-		var h=(j+.5)*LEVEL/20.
-		var sx=start+(j+.5)*.30*direction
+	for j in TREADS:
+		var h=(j+.5)*RISE
+		var sx=start+(j+.5)*TREAD*direction
 		part(s,sx,h*.5,v,.302,h,width,WOOD)
 		part(s,sx,h-.019,v,.334,.038,width+.016,CREAM)
 		# Rotate tread 90° so oak plank grain runs along the tread width.
@@ -405,12 +459,19 @@ func rail(s,x1,x2,v,h1,h2):
 	# Paint the footprint on the A* grid so zombies stay on the same side.
 	var dx=x2-x1
 	var dh=h2-h1
-	var span=Vector2(dx,dh).length()
-	var slope=atan2(dh,dx)
-	var mid_h=(h1+h2)*.5
-	var col_mid=at(s,(x1+x2)*.5,v,mid_h+.58)
-	var col_b=frame(s)*Basis(Z,slope)
-	guard_edge(col_mid-U*(0.5+(span*0.0+1.16)*0.5),col_b,span+.08,.16,1.16)
+	# Vertical ends line up with the end posts. A rotated box would
+	# overhang the bottom tread, trapping the capsule under its corner.
+	var points=PackedVector3Array()
+	for end in [-1.,1.]:
+		for height in [0.,1.16]:
+			for depth in [-.08,.08]:
+				points.append(Vector3(end*(dx*.5+.04),end*dh*.5+height,depth))
+	var col=CollisionShape3D.new()
+	var hull=ConvexPolygonShape3D.new()
+	hull.points=points
+	col.shape=hull
+	col.transform=Transform3D(frame(s),(a+b)*.5)
+	edge_guard.add_child(col)
 	var ground_mid=at(s,(x1+x2)*.5,v)
 	pending_rails.append([Transform3D(frame(s),ground_mid),Vector3(absf(dx)+.08,1.2,.16)])
 

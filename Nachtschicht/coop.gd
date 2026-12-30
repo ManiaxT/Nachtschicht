@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=12
+const VERSION=13
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -72,16 +72,19 @@ var last_result=false
 var last_summary={}
 var assists=0
 var outfit=Vector3i.ZERO
+var dye_memory=Avatar.Style.memory()
 var outfit_from="lobby"
 var preview
 var kit_sent=false
 
 func restore_outfit(profile):
+	dye_memory=Avatar.Style.memory(profile.get_value("profil","outfit_farben",PackedInt32Array()))
 	var saved=profile.get_value("profil","outfit",Vector3i.ZERO)
 	outfit=saved if Avatar.valid_outfit(saved) else Vector3i.ZERO
 
 func write_outfit(profile):
 	profile.set_value("profil","outfit",outfit)
+	profile.set_value("profil","outfit_farben",dye_memory)
 
 func edit_outfit():
 	if preview: return
@@ -89,7 +92,7 @@ func edit_outfit():
 		outfit_from="menu"
 		preview=Wardrobe.new()
 		add_child(preview)
-		preview.setup(outfit,0)
+		preview.setup(outfit,0,g.high_detail,dye_memory)
 		g.change("lobby")
 		return
 	if phase not in ["setup","room"]: return
@@ -98,11 +101,12 @@ func edit_outfit():
 	fields(false)
 	preview=Wardrobe.new()
 	add_child(preview)
-	preview.setup(outfit,roster[me].slot if phase=="room" else 0)
+	preview.setup(outfit,roster[me].slot if phase=="room" else 0,g.high_detail,dye_memory)
 
 func close_outfit(apply=false):
 	if not preview: return
-	if apply and preview.look!=outfit:
+	if apply and (preview.look!=outfit or preview.dyes!=dye_memory):
+		dye_memory=preview.dyes.duplicate()
 		outfit=preview.look
 		g.save()
 		if phase=="room":
@@ -450,7 +454,8 @@ func load_world():
 		else:
 			model=Avatar.new()
 			g.yard.add_child(model)
-			model.build(slot,roster[id].nick,roster[id].outfit)
+			model.build(slot,roster[id].nick,roster[id].outfit,g.high_detail)
+			model.set_walk_surface(g.yard)
 			model.position=point
 		if host and id!=me: recovery.issue(self,id)
 		actors[id]={"pos":point,"home":point,"yaw":0.,"pitch":0.,"vel":Vector3.ZERO,"flags":0,"hp":100.,"maxhp":100.,

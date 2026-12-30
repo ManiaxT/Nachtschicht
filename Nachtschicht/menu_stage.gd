@@ -319,8 +319,6 @@ func _pose_operator(op,pos,yaw,t,ready,seed_phase,inspect_amt=0.0):
 	op.chest.rotation.y+=sway*0.032
 	op.head.rotation.y=look_yaw
 	op.head.rotation.x+=0.025+breathe*0.015
-	op.legs[0].rotation.z=-0.08
-	op.legs[1].rotation.z=0.08
 	op.pose_arms()
 
 func _clear_squad():
@@ -349,14 +347,14 @@ func _sync_squad(g):
 		var camo_idx=g.weapon_camo(wid) if is_me else int(m.get("camo",0))
 		var atts=g.weapon_loadout(wid) if is_me else {}
 		var ready=bool(m.ready)
-		var key=[slot,m.outfit,wid,camo_idx,ready,atts.duplicate()]
+		var key=[slot,m.outfit,wid,camo_idx,ready,atts.duplicate(),g.high_detail]
 		if squad.has(id) and is_instance_valid(squad[id]) and squad_keys.get(id)==key:
 			continue
 		if squad.has(id) and is_instance_valid(squad[id]): squad[id].queue_free()
 		if squad_pads.has(id) and is_instance_valid(squad_pads[id]): squad_pads[id].queue_free()
 		var op=Avatar.new()
 		root.add_child(op)
-		op.build(slot,"",m.outfit)
+		op.build(slot,"",m.outfit,g.high_detail)
 		op.badge.hide()
 		op.equip(_build_weapon(g,wid,camo_idx,atts))
 		var spot=_squad_spot(g,slot)
