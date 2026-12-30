@@ -7,6 +7,12 @@ func _init():
 	show_fps = true
 	display_options.chromebook=true
 
+func set_graphics_detail(high):
+	super.set_graphics_detail(high)
+	if yard:
+		for sun in yard.find_children("*", "DirectionalLight3D", true, false):
+			sun.shadow_enabled = high
+
 func menu_background():
 	super.menu_background()
 	# The menu camera stays near the start area. Keep distant lamps out of OpenGL's
@@ -25,7 +31,7 @@ func new_map(value):
 		AlpineScene.panorama = AlpineScene.new().build_range(240, 8)
 	super.new_map(value)
 	for sun in yard.find_children("*", "DirectionalLight3D", true, false):
-		sun.shadow_enabled = false
+		sun.shadow_enabled = high_detail
 
 	get_viewport().use_occlusion_culling = fortress
 	yard.environment.ambient_light_energy = 0.78

@@ -20,5 +20,9 @@ void sky(){
 	vec3 cloud=clouds*(1.15-w*0.55)+warm*pow(alignment,9.)*max(0.,0.69-w)*0.8;
 	hue=mix(hue,cloud,a*smoothstep(0.0,0.17,elevation));
 	hue+=warm*(1.-a*0.85)*(3.*smoothstep(0.9988,0.9991,alignment)+0.4*pow(alignment,270.));
+	if (d.y < 0.0) {
+		vec3 gnd = is_night ? vec3(0.015, 0.025, 0.045) : vec3(0.14, 0.12, 0.10);
+		hue = mix(hue, gnd, smoothstep(0.0, -0.32, d.y));
+	}
 	COLOR=hue;
 }

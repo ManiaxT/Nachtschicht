@@ -55,5 +55,8 @@ void sky(){
 	vec2 fog = d.xz / (alt + 0.12) * vec2(0.116, 0.17);
 	float cloud = texture(wisps, fog).r * 0.64 + texture(wisps, fog * 3.6).r * 0.36;
 	col = mix(col, vec3(0.098, 0.145, 0.255) * (0.58 + cloud), smoothstep(0.46, 0.79, cloud) * (1.0 - smoothstep(0.14, 0.53, alt)));
+	if (d.y < 0.0) {
+		col = mix(col, vec3(0.035, 0.055, 0.095), smoothstep(0.0, -0.32, d.y));
+	}
 	COLOR = col;
 }

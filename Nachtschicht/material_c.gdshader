@@ -95,6 +95,44 @@ void fragment() {
 		rough=clamp(.88+grit*.06+fine*.04-.03*seam,.80,.96);
 	}
 	vec3 base=dye*tone;
+	// Distance-filtered procedural micro-normal relief for tactile matte & natural surfaces.
+	float bump_amp = 0.;
+	vec2 bump_scale = vec2(10.);
+	if (id==0) { bump_scale = vec2(1.5, 42.); bump_amp = .08; }
+	else if (id==1) { bump_scale = vec2(18.); bump_amp = .14; }
+	else if (id==4 || id==23) { bump_scale = vec2(.8, 12.); bump_amp = .22; }
+	else if (id==8) { bump_scale = vec2(26.); bump_amp = .16; }
+	else if (id==9 || id==12 || id==22) { bump_scale = vec2(10.); bump_amp = .04; }
+	else if (id==13 || id==14) { bump_scale = vec2(12.); bump_amp = .09; }
+	else if (id==17) { bump_scale = vec2(14.); bump_amp = .08; }
+	else if (id==21) { bump_scale = vec2(24.); bump_amp = .06; }
+	else if (id==24) { bump_scale = vec2(8.); bump_amp = .11; }
+	else if (id==25) { bump_scale = vec2(16.); bump_amp = .22; }
+	else if (id==26) { bump_scale = vec2(11.); bump_amp = .24; }
+	else if (id==27) { bump_scale = vec2(14.); bump_amp = .24; }
+	else if (id==28) { bump_scale = vec2(12., 44.); bump_amp = .12; }
+	else if (id==29) { bump_scale = vec2(14.); bump_amp = .28; }
+	else if (id==30) { bump_scale = vec2(6.5, 16.); bump_amp = .28; }
+	if (bump_amp > .001) {
+		vec2 buv = p * bump_scale;
+		float bfade = 1. - smoothstep(.06, .30, length(fwidth(buv)));
+		if (bfade > .01) {
+			float h0 = texture(pattern, buv).r;
+			float hx = texture(pattern, buv + vec2(.018, 0.)).r;
+			float hy = texture(pattern, buv + vec2(0., .018)).r;
+			vec2 dh = vec2(hx - h0, hy - h0);
+			vec3 u_dir = axis.x > max(axis.y, axis.z) ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
+			vec3 v_dir = axis.x > max(axis.y, axis.z) ? vec3(0., 1., 0.) : (axis.y > axis.z ? vec3(0., 0., 1.) : vec3(0., 1., 0.));
+			mat3 basis_xf = fixed_kind < 0 ? (mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX)) : mat3(VIEW_MATRIX);
+			vec3 tu_raw = basis_xf * u_dir;
+			vec3 tv_raw = basis_xf * v_dir;
+			tu_raw -= NORMAL * dot(tu_raw, NORMAL);
+			tv_raw -= NORMAL * dot(tv_raw, NORMAL);
+			vec3 tu = tu_raw / max(length(tu_raw), 1e-4);
+			vec3 tv = tv_raw / max(length(tv_raw), 1e-4);
+			NORMAL = normalize(NORMAL - (tu * dh.x + tv * dh.y) * (bump_amp * 2.2 * bfade));
+		}
+	}
 	// Restrained broad studio reflections for chrome even without reflection probes.
 	vec3 r=reflect(-VIEW,NORMAL);
 	float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);

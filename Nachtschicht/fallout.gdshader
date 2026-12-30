@@ -85,6 +85,14 @@ void sky() {
 	// A single warm bloom above the distant test range on boss wave start.
 	float cone = max(0.0, dot(d, normalize(vec3(0.35, 0.17, -1.0))));
 	vec3 col = result + vec3(1.0, 0.51, 0.18) * horizon_glow * (0.54 * pow(cone, 32.0) + 1.35 * pow(cone, 176.0));
+	// Lower hemisphere ground bounce for Sky IBL & reflections (invisible above horizon).
+	if (d.y < 0.0) {
+		vec3 gnd_day = vec3(0.24, 0.17, 0.11);
+		vec3 gnd_dusk = vec3(0.18, 0.10, 0.07);
+		vec3 gnd_night = vec3(0.012, 0.022, 0.042);
+		vec3 gnd = mix(mix(gnd_day, gnd_dusk, dusk), gnd_night, night);
+		col = mix(col, gnd, smoothstep(0.0, -0.32, d.y));
+	}
 	// OpenGL Compatibility parity: exposure-matched tone curve + sRGB encode matching Forward+ saturation.
 	if (compact) {
 		col = max(col, vec3(0.0)) * mix(0.76, 0.96, night);

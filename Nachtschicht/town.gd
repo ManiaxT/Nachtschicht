@@ -1328,7 +1328,7 @@ func place_suburb_home(pos,yaw,sid,style,drv_side,has_car,idx,avoid_rects):
 			var parked=H.new().attach(self,ckey)
 			parked.material_override=KitchenFinish.exterior_material()
 			parked.transform=Transform3D(Basis(U,yaw+PI),pos+b*Vector3(drv_side*7.0,.041,8.6))
-			parked.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parked.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func surroundings():
 	aerial(Vector3(-6,0,-35),19.)

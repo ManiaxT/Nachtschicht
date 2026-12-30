@@ -6,11 +6,11 @@ const DYNAMIC = 4
 const BLEND_SECONDS = 6.0
 const STOPS = [
 	# direction, sun, energy, ambient, fill, fog, density, sky haze, glow, exposure
-	[Vector3(.68,.35,-.65),"ffe3b9",1.58,"d1e4ff",.58,"f3d9b8",.0026,.04,.34,.81],
-	[Vector3(-.56,.63,-.65),"ffdfb8",1.72,"ccd9e9",.54,"c7b097",.0035,.055,.38,.786],
-	[Vector3(-.74,.51,-.52),"ffd29a",1.68,"dec3a1",.49,"dba571",.0062,.13,.41,.81],
-	[Vector3(-.82,.22,-.52),"ff9a52",1.45,"b87b68",.42,"b37359",.004,.08,.48,.85],
-	[Vector3(-.48,.55,-.68),"8ab8ff",.58,"355078",.28,"18263b",.0048,.10,.62,.94],
+	[Vector3(.68,.35,-.65),"ffe3b9",1.70,"d1e4ff",.60,"f3d9b8",.0026,.04,.34,.92],
+	[Vector3(-.56,.63,-.65),"ffdfb8",1.86,"ccd9e9",.56,"c7b097",.0035,.055,.38,.90],
+	[Vector3(-.74,.51,-.52),"ffd29a",1.78,"dec3a1",.51,"dba571",.0062,.13,.41,.92],
+	[Vector3(-.82,.22,-.52),"ff9a52",1.56,"b87b68",.44,"b37359",.004,.08,.48,.94],
+	[Vector3(-.48,.55,-.68),"8ab8ff",.58,"355078",.22,"18263b",.0048,.10,.62,.88],
 ]
 var dynamic := false
 var wave := 0
@@ -64,6 +64,7 @@ func apply(town):
 	var env: Environment = town.environment
 	env.ambient_light_color = Color(a[3]).lerp(Color(b[3]),t)
 	env.ambient_light_energy = lerpf(a[4],b[4],t)
+	env.ambient_light_sky_contribution = lerpf(.78,.34,clampf(position-2.6,0.,1.))
 	env.fog_density = lerpf(a[6],b[6],t)
 	env.fog_light_color = Color(a[5]).lerp(Color(b[5]),t)
 	env.fog_sky_affect = lerpf(a[7],b[7],t)
@@ -77,9 +78,17 @@ func apply(town):
 		var direct := lerpf(.53,1.,smoothstep(2.,4.,position)) if town.town_surfaces.compact else 1.
 		sun.light_energy = lerpf(a[2],b[2],t)*direct
 		sun.light_color = Color(a[1]).lerp(Color(b[1]),t)
-		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-		sun.directional_shadow_split_1 = .26
-		sun.directional_shadow_max_distance = 72. + 4.*maxf(0.,1.-absf(position-3.))
+		if RenderingServer.get_current_rendering_method() == "forward_plus":
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			sun.directional_shadow_split_1 = .08
+			sun.directional_shadow_split_2 = .22
+			sun.directional_shadow_split_3 = .50
+			sun.directional_shadow_blend_splits = true
+			sun.directional_shadow_max_distance = 76. + 4.*maxf(0.,1.-absf(position-3.))
+		else:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			sun.directional_shadow_split_1 = .24
+			sun.directional_shadow_max_distance = 58.
 	var dusk := clampf(position-2.,0.,1.)
 	var night := clampf(position-3.,0.,1.)
 	preload("res://material_library.gd").set_exterior_night(night)

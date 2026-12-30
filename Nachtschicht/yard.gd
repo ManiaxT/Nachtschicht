@@ -240,19 +240,21 @@ func atmosphere():
 	sky.sky_material=sk
 	e.sky=sky
 	e.background_mode=Environment.BG_SKY
-	e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_sky_contribution=0.38 if night else 0.78
 	e.ambient_light_color=Color("88b6d9" if night else "c3d7ee")
-	e.ambient_light_energy=0.375 if night else 0.51
+	e.ambient_light_energy=0.375 if night else 0.54
 	e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 	e.fog_enabled=true
 	e.fog_light_color=Color("425c73" if night else ("7e99aa" if storm else "a9988c"))
 	e.fog_density=.018 if storm else (.009 if night else .0058)
 	e.fog_sky_affect=0.16
-	e.tonemap_mode=Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure=1.12 if night else (1.01 if storm else .824)
+	e.tonemap_mode=Environment.TONE_MAPPER_AGX
+	e.tonemap_white=5.5
+	e.tonemap_exposure=1.08 if night else (1.04 if storm else .92)
 	e.adjustment_enabled=true
-	e.adjustment_contrast=1.065
-	e.adjustment_saturation=1.065
+	e.adjustment_contrast=1.10
+	e.adjustment_saturation=1.12
 	e.glow_enabled=true
 	e.glow_intensity=.62 if night else .37
 	e.glow_bloom=.06 if night else .021
@@ -275,12 +277,25 @@ func atmosphere():
 	sun.light_color=Color("89beff" if night else "ffca91")
 	sun.light_energy=1.03 if night else (1.21 if storm else 2.26)
 	sun.shadow_enabled=true
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	sun.directional_shadow_max_distance=65
-	sun.directional_shadow_fade_start=.78
-	sun.shadow_normal_bias=.92
-	sun.shadow_bias=.046
-	sun.shadow_blur=1.6
+	if RenderingServer.get_current_rendering_method()=="forward_plus":
+		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_split_1=.08
+		sun.directional_shadow_split_2=.22
+		sun.directional_shadow_split_3=.50
+		sun.directional_shadow_blend_splits=true
+		sun.directional_shadow_max_distance=76
+		sun.directional_shadow_fade_start=.82
+		sun.shadow_normal_bias=.85
+		sun.shadow_bias=.035
+		sun.shadow_blur=1.4
+	else:
+		sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun.directional_shadow_split_1=.24
+		sun.directional_shadow_max_distance=58
+		sun.directional_shadow_fade_start=.78
+		sun.shadow_normal_bias=1.65
+		sun.shadow_bias=.095
+		sun.shadow_blur=1.25
 	add_child(sun)
 
 var use_ssr=true
