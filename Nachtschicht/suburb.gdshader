@@ -59,7 +59,7 @@ void fragment(){
 	float srv_ruts=band(srv_d-1.05,.30);
 	float srv_dash=band(srv_d,.075)*step(.45,fract(p.x*.18));
 	vec3 srv_road=vec3(.22,.21,.20)*(.85+.12*patch+.08*grit-.16*srv_ruts);
-	srv_road=mix(srv_road,vec3(.78,.58,.24),srv_dash*.72*(.78+.22*grit));
+	srv_road=mix(srv_road,vec3(.78,.58,.24),srv_dash*.68*mix(.34,.90,smoothstep(.28,.68,grit*.65+speck*.35)));
 	desert=mix(desert,srv_road,srv_mask*.86);
 	vec2 slope=vec2(0.);
 	float cavity=1.;
@@ -89,14 +89,17 @@ void fragment(){
 	vec2 slab_id=floor(tile_p);
 	float slab_tone=fract(sin(dot(slab_id,vec2(127.1,311.7)))*43758.5453)-.5;
 	float broom=texture(grain,p*vec2(2.2,18.5)).r-.5;
-	vec3 curb=vec3(.445,.418,.365)*(.93+.06*(patch-.5)+.05*slab_tone+.04*(speck-.5)+.055*broom-.34*jointwalk-.38*band(d-.26,.020));
-	// Cleaner red fire-lane curb paint (75% calmer blotchiness, subtle wear only).
-	float curb_paint=(.82+.18*smoothstep(.20,.78,patch))*band(d-.122,.102)*step(p.y,38.0);
-	curb=mix(curb,vec3(.47,.115,.048),.86*curb_paint);
-	float on_walk=1.-smoothstep(2.07,2.19,d+grit*.045);
+	float walk_uneven=(patch-.5)*.20+(broad-.5)*.08;
+	float walk_grain=(grit-.5)*.085+(speck-.5)*.09+(micro-.5)*.055;
+	vec3 curb=vec3(.435,.408,.354)*(.92+walk_uneven+.055*slab_tone+walk_grain+.075*broom-.35*jointwalk-.38*band(d-.26,.020));
+	// Clean red fire-lane curb paint with subtle concrete grain bleed.
+	float curb_paint=(.80+.20*smoothstep(.24,.76,patch*.55+grit*.45))*band(d-.122,.102)*step(p.y,38.0);
+	curb=mix(curb,vec3(.47,.115,.048),.85*curb_paint);
+	float on_walk=1.-smoothstep(2.07,2.19,d+grit*.055);
 	ground=mix(ground,curb,on_walk);
-	slope*=1.-on_walk;
-	cavity=mix(cavity,1.,on_walk);
+	vec2 walk_bump=vec2(patch-.5,grit-.5)*.13+vec2(speck-.5,broom)*.085;
+	slope=mix(slope,walk_bump,on_walk);
+	cavity=mix(cavity,1.-.10*jointwalk,on_walk);
 	// Variant C Asphalt & Road Markings (45% calmer asphalt clouds, 75% cleaner lane markings, genuinely matte!).
 	float lane=abs(abs(p.x)-3.36+(patch-.45)*.008);
 	float main_line=band(lane,.040)*smoothstep(10.55,10.95,p.y)*(1.-smoothstep(47.5,49.0,p.y));
@@ -108,6 +111,8 @@ void fragment(){
 	road+=vec3(.042,.043,.045)*agg;
 	float on_road=1.-smoothstep(-.05,.0,d);
 	float asphalt_rough=.88;
+	float asphalt_pores=grit*.58+speck*.28+micro*.14;
+	float asphalt_tint=1.;
 	if(has_road && on_road>.0){
 		// Rotate the crack pattern away from the straight lane. Keep the existing
 		// tyre tracks, sand, spills and markings above the scanned surface.
@@ -118,15 +123,20 @@ void fragment(){
 		vec3 packed_road=textureGrad(road_orm,uv,ux,uy).rgb;
 		vec3 road_mean=OUTPUT_IS_SRGB ? vec3(.353,.353,.333) : vec3(.102,.102,.091);
 		road*=mix(vec3(1.),clamp(scan/road_mean,vec3(.38),vec3(1.52)),.58);
+		float scan_luma=clamp(dot(scan/max(road_mean,vec3(.01)),vec3(.333)),.45,1.45);
+		asphalt_pores=mix(asphalt_pores,clamp((scan_luma-.55)*1.15,0.,1.),.45);
+		asphalt_tint=mix(1.,clamp(scan_luma,.72,1.22),.48);
 		vec2 bump=textureGrad(road_normal,uv,ux,uy).rg*2.-1.;
 		slope=transpose(turn)*vec2(bump.x,-bump.y)*.52*on_road;
 		cavity=mix(1.,packed_road.r,.42*on_road);
 		asphalt_rough=mix(.88,max(packed_road.g,.74),.75);
 	}
-	// Crisp 1957 road markings (75% calmer paint, subtle asphalt grit peeking through).
-	float mark_wear=.80+.20*smoothstep(.24,.76,grit*.65+speck*.35);
-	road=mix(road,vec3(.88,.66,.24),clamp(main_line+cross_center,0.,1.)*mark_wear);
-	road=mix(road,vec3(.82,.80,.74),cross_edge*.78*mark_wear);
+	// Weathered 1957 road markings with underlying asphalt grain & pores visibly showing through.
+	float mark_wear=mix(.28,.90,smoothstep(.28,.68,asphalt_pores))*(1.-.18*clamp(tires,0.,1.));
+	vec3 yellow_paint=vec3(.88,.65,.23)*(.88+.16*speck)*asphalt_tint;
+	vec3 white_paint=vec3(.82,.80,.74)*(.88+.14*speck)*asphalt_tint;
+	road=mix(road,yellow_paint,clamp(main_line+cross_center,0.,1.)*mark_wear);
+	road=mix(road,white_paint,cross_edge*.76*mark_wear);
 	// Subtle Mojave sand drift along curb gutters.
 	road+=vec3(.042,.029,.018)*smoothstep(-1.35,.0,d+.22*patch);
 	// Restrained tar repair seams and subtle worn skid marks from the cul-de-sac turn.
@@ -150,6 +160,7 @@ void fragment(){
 	ALBEDO = clamp(ground,vec3(.001),vec3(1.));
 	// Keep dry desert asphalt genuinely matte (Grafikleitfaden: matte road readability at night).
 	float road_rough=mix(mix(asphalt_rough,.76,clamp(tires,0.,1.)),.58,clamp(crack*.9+oil*.55,0.,1.));
-	ROUGHNESS=clamp(mix(mix(soil_rough,.84,on_walk),road_rough,on_road),.56,1.);
+	float walk_rough=clamp(.86+(grit-.5)*.09+(patch-.5)*.06,.78,.94);
+	ROUGHNESS=clamp(mix(mix(soil_rough,walk_rough,on_walk),road_rough,on_road),.56,1.);
 	SPECULAR=mix(.28,mix(.32,.44,clamp(crack+oil,0.,1.)),on_road);
 }
