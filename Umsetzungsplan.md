@@ -412,7 +412,73 @@ Die [Vorgaben pro Objekt](Grafikleitfaden.md#variante-c--materialien-der-musters
 - [ ] **Komplettes Vegetations-Redo in Blender *(nachrangige Kleinigkeit / Detail-Ausbau)*** – Die gesamte Vegetation auf Nuketown (Vorortbäume, Hecken, Büsche, Saguaros, Kugelkakteen, Joshua-Bäume, Agaven und Gartenpflanzen) komplett neu und deutlich detaillierter in Blender ausarbeiten (feine Äste/Blattkarten bzw. gebackene Foliage-Cards mit leichtem Wind-Shader, glaubwürdige Kakteenrippen/-stacheln und dichte Sträucher) und über den bestehenden unsichtbaren Kollidern einbinden.
 - [ ] **Häuser-Nahbereich & Innenräume (*Haus Mint*, *Haus Sonne*, Feuerwache)** – Grundriss, Treppen, Fenster-Sprünge und Navmesh unverändert lassen; Nahbereich durch modulare Blender-`.glb`-Bauteile aufwerten (abgeschrägte Fensterrahmen, Türen, Veranda-Säulen, Dachrinnen, Küchenzeile, 50er-TV mit Testbild-Schimmer, Wanduhren, Vorhänge, Möbel) sowie dezente 1950er-Schablonen (`POWER →`, `FORGE →`, `SHELTER →`) zur schnellen Orientierung.
 - [ ] **Nuketown-Fahrzeuge als `.glb`-Hüllen** – Schulbus, Umzugswagen, Feuerwehrauto und 1–2 1950er-Autos als echte `.glb`-Modelle (~5k–12k Tris) exakt über die bestehenden Kletter- und Box-Kollider in [test_vehicles.gd](Nachtschicht/test_vehicles.gd) setzen, sodass alle Sprung- und Wegtests erhalten bleiben.
-- [ ] **Geriggte Zombies & Kernwaffen** – Ein einheitliches, sauber geriggtes Zombie-Basis-Skelett (`.glb`, ~4k–6k Tris) mit echten Animationen (`AnimationTree`, z. B. Mixamo: Laufen, Sprinten, Schlagen, Stagger, Sterben) und 3–4 Textur-/Kleidungsvarianten einführen; anschließend die meistgespielten Kernwaffen schrittweise als PBR-`.glb` unter Beibehaltung der Aufsatz-Sockets aufwerten.
+#### Waffen und Charaktere · Stand der Modellierung
+
+1. [x] **Ego-Arme und Hände in Blender.** Zwei gewichtete Handschuhe mit einzelnen Fingergliedern, opponierbarem Daumen, Handgelenk und Unterarmdrehung entwickeln. Beugegrenzen, Armreichweite und Ellenbogenführung in Godot prüfen. Für die eigenen Hände sind 45–55 Knochen zusammen der Richtwert.
+   - [Blender-Datei](output/M4A1-Rig/M4A1-Arme.blend) mit 23 Knochen pro Seite und zwölf Posen einschließlich der Öffnungspose für den Daumen. [Skelett](tools/m4_armature.py) und [Geometrie](tools/build_m4_arms.py) in Blender 4.5.18 erzeugt. [Godot-Import](tools/import_m4_arms.gd) übernimmt Gewichte und Posen in zwei Mesh-Ressourcen. Beide Arme zusammen haben 4.888 Tris auf Niedrig und 11.640 auf Hoch.
+2. [ ] **M4A1 als Referenz.** Griffposen für Handschutz, Vertikalgriff, Magazin, Ladehebel und Abzug an den vorhandenen Kontaktpunkten ausrichten. Blender-Posen mit dynamischer Armführung in Godot kombinieren. Leere und teilgefüllte Magazine, Abbruch, Fortsetzung, Aufsätze, Tarnungen, Schuss, Sprint und Waffenwechsel prüfen. Munitionsereignisse und Spielzeiten beibehalten.
+   - Der [M4A1-Prototyp](Nachtschicht/m4_hand.gd) ist für die Ego-Perspektive aktiv. Die Hand folgt dem jeweiligen Griffpunkt. Der Unterarm richtet sich mit begrenzter Handgelenkbeugung zum virtuellen Ellenbogen aus. Die [Tests](tests/m4_hands.gd) prüfen beide Detailstufen, Fingerpositionen am Magazin, den Abzug und die Rückkehr zur Griffpose. Die vollständige Schulter- und Ellenbogen-IK sowie die Sichtprüfung aller Aufsätze bleiben offen.
+3. [ ] **Gemeinsame Sichtprüfung.** Synchronisierte Vorher-Nachher-Zeitlupe und Einzelbilder aus derselben Perspektive. Auf Fingerkontakt, Daumenstellung, verdrehte Handgelenke, schwebende Magazine und sichtbare Durchdringungen achten. Kosten auf Hoch und Niedrig messen.
+   - [Zeitlupenvergleich](output/M4A1-Rig/index.html) mit Ego- und Seitenansicht, leerem Standardmagazin, 25 Bildern pro Sekunde und identischer Kameraführung pro Vergleich. Die Aufnahmen zeigen die hohe Geometriedetailstufe im Compatibility-Renderer.
+   - [Daumenvergleich](output/M4A1-Daumen/index.html) mit dem ersten Blender-Rig als Ausgangspunkt. Die linke Hand öffnet den Daumen vor der Magazinkante. Beim Zurückgreifen löst er sich je nach Leer- oder Teilnachladung unterschiedlich. Der rechte Daumen liegt gekrümmt am Griff. Der Test prüft die Daumenglieder gegen einen vereinfachten Bereich im sichtbaren Magazin.
+4. [x] **Griffposen nach Waffenfamilie übertragen.** Alle 31 weiteren Waffen und fünf Akimbo-Varianten verwenden die gewichteten Ego-Hände. Fünf neue Blender-Posen ergänzen den beidhändigen Pistolengriff, den Griff am Schlitten, die einzelne Patrone sowie breite und schmale Magazine. Die zusätzlichen Posen ändern die Dreieckszahl des M4A1-Rigs nicht.
+   - [Nachladen](Nachtschicht/reload_rig.gd) und [Pistolen](Nachtschicht/pistol_motion.gd) berücksichtigen unter anderem Revolvertrommel, Kipplauf, Ladeclip, Röhrenmagazin, P90, Bizon und die Deckel von M249 und PKM. Mitspieler und Waffenansicht im Editor bleiben separat.
+   - Der [Bewegungstest](tests/weapon_hands.gd) prüft 32 Waffen und fünf Akimbo-Varianten in je vier Konfigurationen mit leerer und teilgeladener Waffe. Er kontrolliert Beugung, Bewegungssprünge, Rückkehr zur Griffpose und Geometriebudget auf beiden Detailstufen. 296 Abläufe und 47.656 Posen bestanden.
+   - [Vorher-Nachher-Galerie](output/Waffengriffe/index.html) mit 108 Bildpaaren aus [Godot](tests/grip_views.gd), hohe Geometriedetails im Compatibility-Renderer. [Galerie erzeugen](tools/grip_gallery.py). Eine Sichtprüfung auf Durchdringungen mit allen Aufsätzen und eine Messung im laufenden Spiel stehen aus.
+5. [ ] Mitspieler mit Ganzkörperskelett, weichen Schulterübergängen, Lauf-, Sprint-, Ziel- und Trefferanimationen sowie austauschbarer Kleidung ausstatten.
+6. [ ] Gemeinsames Zombie-Basisskelett mit Körper- und Kleidungsvarianten, Laufen, Sprint, Schlag, Treffer und Tod. Bei Entfernung Fingeranimation und Geometrie reduzieren.
+7. [x] **Weitere Waffenmodelle überarbeitet (32 / 32 komplett).** Alle 31 weiteren Waffen (ergänzend zu Codex’ M4A1) besitzen geschlossene, angefaste Blender-4.5-Außenbaugruppen mit Weighted Normals, lokal pro starrer Baugruppe gebackener Vertex-AO und sauberem Finish-Shader (`UV.y += 4.0`, Stahl/Polymer/Messing/Holz/Chrom). [Vorher-Nachher-Galerie](output/Waffen/index.html) und 6 Blender-Dateien unter `output/Waffen/{Pistolen,Sturmgewehre,SMGs,Schrotflinten,Scharfschuetzen,SchwereWaffen}.blend`. Komprimierte Modelldaten (`weapon_shells_*.gd`, ~1,15 MB gesamt) über [weapon_shell.gd](Nachtschicht/weapon_shell.gd) eingebunden; alle Aufsatzpunkte, beweglichen Teile, Tarnungen, PaP-Skins und Codex-Dateien (`m4_shell*`, `m4_hand.gd`, `m4_arms_*.res`, `reload_rig.gd`, `pistol_motion.gd`, `Chromebook/start.py`) bleiben erhalten. Geprüft mit [m4_compat.gd](tests/m4_compat.gd), [weapons_compat.gd](tests/weapons_compat.gd) (2.000 Checks Main & Chromebook, max. 24.266 Tris), [weapon_hands.gd](tests/weapon_hands.gd) (296 Abläufe / 47.656 Posen), [reload_motion.gd](tests/reload_motion.gd) (138 Fälle), [profiles_camos.gd](tests/profiles_camos.gd) und [weapon_surfaces.py](tests/weapon_surfaces.py) (`160 samples, 0 flagged` statisch; `192 samples, 0 flagged` mit `--motion`).
+
+| Modell | Niedrig · Tris | Hoch · Tris |
+| --- | ---: | ---: |
+| Beide Ego-Arme mit Händen | 5.000 | 12.000 |
+| Mitspieler | 5.000 | 12.000 |
+| Zombie im Nahbereich | 3.000 | 6.000 |
+| Entfernter Zombie | 1.000 | 2.000 |
+
+Die Werte sind Zielbudgets. Grobe Aufwandsschätzung in Personentagen für Modell, Gewichtung und Integration je 1–2, für die M4A1 1–3, weitere Waffen 5–10, Mitspieler 2–4 und Zombies 3–6. Insgesamt etwa 14–29 Personentage. Die Übertragung auf alle Waffen ist erfolgt. Für die weitere Arbeit gilt die folgende Reihenfolge.
+
+#### Phase 1 · Waffen, Griffkontakte und Detailstufen
+
+- [x] Beide Akimbo-Hände verwenden die gewählte Detailstufe. Der Grafikwechsel im Pausenmenü baut die gehaltenen Modelle neu auf und erhält die laufende Nachladung. Der [Spieltest](tests/selftest.gd) prüft beide Seiten und den Wechsel während des Nachladens.
+- [x] Der Colt Python nutzt für Trommel und Schnelllader dieselbe Patronenzahl und denselben Teilkreis. Die Geometrie für sechs und acht Patronen wird getrennt zwischengespeichert.
+- [x] Alle 32 Standardwaffen besitzen eine reduzierte Geometrie für Niedrig und Mitspieler. Der Waffen-Editor übernimmt die eigene Detailstufe. Die Geometrie auf Hoch bleibt erhalten. Der [Modelltest](tests/weapon_detail.gd) prüft 64 Konfigurationen, den Wechsel der Detailstufe, die Anzahl der Bauteile, die Außenmaße und die vorhandenen Magazin-Griffpunkte.
+- [x] Am Holografievisier bleiben die Rundungen des Bedienfelds erhalten. Die großen Trommelmagazine behalten ihre Rundung unter den Rippen. Die [Oberflächenprüfung](tests/weapon_surfaces.py) hat auf beiden Stufen jeweils 160 statische und 192 bewegte Stichproben ohne auffällige deckungsgleiche Flächen abgeschlossen. Sie prüft die Waffe ohne Handschuhe. Für Daumen und Finger ergänzen sich der [M4A1-Test](tests/m4_hands.gd), der [Bewegungstest](tests/weapon_hands.gd) und die Sichtprüfung.
+- [x] Die [Vergleichsgalerie](output/Waffen-Phase1/index.html) enthält 344 Aufnahmen. Jede der vier Serien umfasst 32 Standardwaffen, sechs Ego-Ansichten und 48 Einzelbilder aus 16 Griff- und Nachladesituationen. Dazu gehören Akimbo, die Acht-Schuss-Trommel, Röhrenmagazine, Kipplauf, Ladeclip, oben und unten liegende Magazine, Gurte und Trommelmagazine. [Vorschau](output/Waffen-Phase1/Vergleich.jpg) · [Geometriedaten](output/Waffen-Phase1/Messwerte.csv) · [Renderzeiten](output/Waffen-Phase1/Renderzeiten.csv).
+- [ ] Die Sichtprüfung jedes Griffs mit allen kombinierbaren Aufsätzen und der Leistungstest auf echter GPU bleiben für die Endabnahme offen.
+
+| Messgröße | Volle Geometrie | Reduzierte Geometrie |
+| --- | ---: | ---: |
+| Standardwaffen ohne Hände, Summe über 32 Modelle | 391.148 Tris | 302.560 Tris |
+| Sichtbare Vertex- und Indexdaten dieser Modelle, unkomprimiert | 24,48 MiB | 17,65 MiB |
+| Akimbo, beide Arme zusammen | 10.904 Tris | 4.536 Tris |
+| OpenGL, Median im Modellvergleich | 173,23 ms | 165,71 ms |
+| Vulkan, Median im Modellvergleich | 32,79 ms | 32,63 ms |
+
+Die Summen beschreiben den gesamten Modellkatalog. Im [Zeitvergleich](tests/weapon_benchmark.gd) wechseln sich beide Geometriestufen unter demselben Renderer ab. Gemessen wurden sechs Standardwaffen bei 640 × 360 Pixeln mit Mesa llvmpipe auf dem Chromebook. Nach zwei Aufwärmdurchläufen pro Stufe folgen sechs Messungen je Waffe einschließlich Bildrücklesung. Die Tabelle zeigt den Median der sechs Waffenmediane. Die Werte schwanken je nach Systemlast und erlauben keine FPS-Prognose für eine laufende Partie.
+
+#### Phase 2 · Charaktere und Animationen
+
+- [ ] Codex erstellt in Blender ein gemeinsames Ganzkörperskelett für Mitspieler. Schulter, Ellenbogen und Handgelenk per inverser Kinematik führen. Mit Pistole, M4A1 und langer Waffe die Griffpunkte und Reichweiten prüfen.
+- [ ] Kleidung mit Falten und Nähten, austauschbare Körperteile und weichere Übergänge zwischen Ärmel, Hand und Schulter ausarbeiten. Ego-Handschuhe und Daumen bei Richtungswechseln kontrollieren.
+- [ ] Laufen, Sprint, Zielen, Nachladen, Treffer und Richtungswechsel verbinden. In der Koop-Ansicht Schüsse, Magazine und Bewegungen mit den vorhandenen Spielereignissen abgleichen.
+
+#### Phase 3 · Zombies
+
+- [ ] Codex baut ein gemeinsames Basisskelett mit unterschiedlichen Körperformen, Gesichtern, Kleidung und Schadensvarianten. Vorhandene Trefferzonen und Angriffszeitpunkte erhalten.
+- [ ] Gangarten, Angriffs-, Treffer- und Todesanimationen variieren. Entfernte Gegner mit reduzierter Geometrie und vereinfachter Fingeranimation prüfen. Gruppen in engen Türen, auf Treppen und bei großen Wellen testen.
+
+#### Phase 4 · Nuketown vereinheitlichen
+
+- [ ] Gemini prüft in der Asset-Welt Materialien und Detailgrad der Vegetation, Fahrzeuge, Möbel und Dekoration. Bei Felsen harte Bruchflächen mit weicher gefasten Kanten vergleichen und Geröll sparsam ergänzen.
+- [ ] Haus Mint, Haus Sonne und Feuerwache auf Lücken und Überschneidungen an Ecken, Fenstern, Dächern und Innenausstattung prüfen. Kontaktverschattung, Innenlicht und Übergänge des dynamischen Tagesverlaufs abstimmen.
+- [ ] Gemini betreut parallel den Gameplay-Loop und die Fehlersuche. Änderungen an gemeinsam genutzten Spiel- und Animationsdateien vorab abstimmen.
+
+#### Phase 5 · Grafische Endabnahme
+
+- [ ] Auf Chromebook und Hauptrechner dieselben Kamerapositionen bei Mittag, Abend und Nacht aufnehmen. Hoch und Niedrig im Stand, beim Nachladen und im Kampf vergleichen.
+- [ ] Framezeiten, Speicher, Draw Calls und sichtbare Dreiecke im Einzelspiel und Koop mit großen Zombiewellen messen. Auffälligkeiten mit Waffe, Aufsätzen, Tageszeit und Kameraposition dokumentieren.
+- [ ] Grafikleitfaden, Leistungsbudgets, Beispielbilder und Umsetzungsplan nach der gemeinsamen Abnahme aktualisieren.
 
 #### Stufe 3 – Werkzeug-Setup & Asset-Fabrik (für Gemini und Codex)
 - [ ] **Blender 4.x CLI als automatisierte Asset-Fabrik** – Lokales `blender --background --python ...` (optional zusätzlich interaktiv per Blender-MCP) für reproduzierbare Nachbearbeitung: einheitliche Skalierung/Ausrichtung, Poly-Budget & LOD-Erzeugung (*Props 0,5–2k Tris · Zombies 4–6k Tris · Fahrzeuge 5–12k Tris*), Bevels, 1K-ORM-Texturpacking, AO-/Foliage-Baking und Godot-`.glb`-Export.
@@ -428,6 +494,7 @@ Die [Vorgaben pro Objekt](Grafikleitfaden.md#variante-c--materialien-der-musters
 - [x] Die gewählte Karte im [Hauptmenü](output/Hauptmenue-OpenGL.png) mit Kamerafahrt und wechselndem Licht ohne Spielfigur zeigen ([menu_stage.gd](Nachtschicht/menu_stage.gd)).
 - [x] Alle verbundenen Spieler in der Lobby mit Modell, Name und Bereitschaft anzeigen. Kartenwahl und Verbindungsstatus sichtbar halten ([coop_ui.gd](Nachtschicht/coop_ui.gd), [menu_stage.gd](Nachtschicht/menu_stage.gd)).
 - [x] Alle 32 Waffen im Gunsmith dreh- und zoombar darstellen und die Aufsätze in der Vorschau zeigen.
+- [x] **M4A1 als erste Blender-Überarbeitung.** [Vergleich auf Hoch und Niedrig](output/M4A1/index.html) und [Blender-Datei der drei Außenbaugruppen](output/M4A1/M4A1-Huelle.blend). Der [Blender-Export](tools/build_m4_shell.py) erzeugt die [Modelldaten](Nachtschicht/m4_shell_data.gd) für die bestehenden Godot-Meshes. 17.392 Tris im Standardmodell, 19.746 Tris mit der gezeigten Kombination aus fünf Aufsätzen. [Bewegungen, Aufsätze und Tarnungen](tests/m4_compat.gd) auf beiden Profilen geprüft. Die Kameras der [Aufnahmeszene](tests/m4_views.gd) zeigen die Modelle unter neutralem Licht.
 - [x] Im [Waffen-Editor](output/Waffen-Editor-OpenGL.png) eine freigeschaltete Startpistole auswählen. [Tarnungen](output/Tarnungen-OpenGL.png) pro Waffe ansehen und zwischen Galaxy, Energierissen und „Ohne PaP-Skin“ wechseln.
 - [x] Nach der Partie Schaden, Abschüsse, Wiederbelebungen, Währung, Waffenfortschritt und neue Freischaltungen übersichtlich zusammenfassen ([hud.gd](Nachtschicht/hud.gd)).
 

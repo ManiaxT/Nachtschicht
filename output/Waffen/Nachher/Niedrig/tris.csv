@@ -1,0 +1,32 @@
+id,style,name,triangles,meshes
+0,glock,Glock 17,8024,5
+1,m1911,Colt M1911,9384,5
+2,beretta,Beretta M9,7800,5
+3,revolver,Colt Python,9120,3
+4,deagle,Desert Eagle,7620,5
+5,mp5,HK MP5,13128,6
+6,vector,KRISS Vector,10820,6
+7,p90,FN P90,4612,6
+8,mp7,HK MP7,11712,6
+9,bizon,PP-19 Bizon,13392,5
+10,aug_smg,Steyr AUG,10780,6
+11,pump,Remington 870,21092,4
+12,origin12,Origin-12,14640,6
+13,aa12,AA-12,12756,6
+14,double_barrel,Browning 725,8140,3
+15,ksg,Kel-Tec KSG,9860,3
+17,ak47,AK-47,15776,6
+18,scar,FN SCAR-H,13704,6
+19,kilo,HK433,14920,6
+20,ram7,IWI Tavor,12488,6
+21,m13,SIG MCX,20384,6
+22,ax50,AI AX50,12080,6
+23,kar98,Kar98k,8260,3
+24,hdr,CheyTac M200,12272,6
+25,ebr14,Mk 14 EBR,12720,6
+26,m249,M249 SAW,13408,7
+27,pkm,PKM,13340,7
+28,holger,HK MG36,14344,6
+29,railgun,XM-99 Railgun,12348,6
+30,needler,XM-30 Flechette,11048,5
+31,flak,M32 Flak-40,13784,5

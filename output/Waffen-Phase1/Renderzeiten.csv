@@ -1,0 +1,13 @@
+Renderer,ID,Waffe,Hohe_Geometrie_ms,Reduzierte_Geometrie_ms
+OpenGL,0,Glock 17,150.885,132.551
+OpenGL,5,HK MP5,185.6795,188.916
+OpenGL,11,Remington 870,169.619,165.5905
+OpenGL,17,AK-47,176.8385,165.824
+OpenGL,23,Kar98k,98.615,88.7945
+OpenGL,26,M249 SAW,191.01,196.831
+Vulkan,0,Glock 17,43.8915,40.8305
+Vulkan,5,HK MP5,34.4305,36.348
+Vulkan,11,Remington 870,31.4085,36.4365
+Vulkan,17,AK-47,34.169,28.92
+Vulkan,23,Kar98k,26.896,27.394
+Vulkan,26,M249 SAW,28.349,27.017

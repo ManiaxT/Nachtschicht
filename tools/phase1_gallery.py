@@ -73,7 +73,7 @@ def collect():
         raise ValueError('Missing views')
     OUT.mkdir(exist_ok=True, parents=True)
     with (OUT / 'Messwerte.csv').open('w', newline='', encoding='utf-8') as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator='\n')
         w.writerow(['ID','Modell','Stand','Profil','Tris','Meshes','Geometrie_Bytes','Godot_statisch_Bytes'])
         for idx in range(32):
             for i, size in enumerate(sizes):
