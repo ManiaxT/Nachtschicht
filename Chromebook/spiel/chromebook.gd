@@ -5,18 +5,7 @@ const AlpineScene = preload("res://alpine.gd")
 func _init():
 	high_detail = false
 	show_fps = true
-
-func _ready():
-	get_window().size_changed.connect(_fit_render_size)
-	_fit_render_size()
-	super._ready()
-
-func _fit_render_size():
-	# Keep the UI at native resolution. Limit only the 3D cost when maximized.
-	var window = get_window()
-	var pixels = window.size.x * window.size.y
-	if pixels > 0:
-		window.scaling_3d_scale = clampf(sqrt(960.0 * 540.0 / pixels), 0.25, 0.85)
+	display_options.chromebook=true
 
 func menu_background():
 	super.menu_background()

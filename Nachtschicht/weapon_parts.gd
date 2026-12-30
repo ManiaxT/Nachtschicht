@@ -606,6 +606,8 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim,barre
 	var rear_base=rear_y-.005
 	var rear_span=maxf(.010,sight_h-rear_base)
 	var front=barrel if barrel else m
+	var rear_start=m.tags.size()
+	var front_start=front.tags.size()
 	var front_base=front_y-.005
 	var front_span=maxf(.010,sight_h-front_base)
 	match style:
@@ -673,7 +675,21 @@ static func iron_sights(m,rear_z,rear_y,front_z,front_y,sight_h,style,trim,barre
 			for s in [-1,1]: front.box(Vector3(s*.0085,sight_h-.001,front_z),Vector3(.0038,.014,.011),D,H.SATIN,.001)
 			front.box(Vector3(0,sight_h-.002,front_z),Vector3(.0026,.010,.004),glow,H.LIGHT)
 
+	keep_sight_clear(m,rear_start)
+	if front!=m: keep_sight_clear(front,front_start)
+
+# Preserve the original material ID and edge finish inside the shared mesh.
+# finish.gdshader skips only the animated PaP layer on these triangles.
+static func keep_sight_clear(m,first):
+	for i in range(first,m.tags.size()): m.tags[i].x+=40.
+
 static func optic(m,g,opt_id,ry,h,trim):
+	var first=m.tags.size()
+	var glass=build_optic(m,g,opt_id,ry,h,trim)
+	keep_sight_clear(m,first)
+	return glass
+
+static func build_optic(m,g,opt_id,ry,h,trim):
 	var pistol=g.group==0
 	var z=-.070 if pistol else (-.150 if opt_id==4 else -.120)
 	var foot_y=ry+.003

@@ -105,6 +105,8 @@ void fragment() {
 	vec2 p=v.x>max(v.y,v.z) ? local.zy : (v.y>v.z ? local.zx : local.xy);
 	vec3 dye=pow(max(COLOR.rgb,vec3(.001)),vec3(2.2));
 	float k=round(UV.x);
+	bool sight=k>=40.;
+	if (sight) k-=40.;
 	bool m4 = UV.y >= 3.5;
 	float edge=UV.y-(m4 ? 4. : 0.);
 	float m=texture(wear,p*.63+vec2(.17,.33)).r;
@@ -535,7 +537,7 @@ void fragment() {
 		EMISSION = mix(EMISSION, camo_lit, c_blend);
 	}
 	// Dark Matter / Cosmic Nebula Pack-a-Punch camo on weapon body and all attachments.
-	if (grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
+	if (!sight && grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
 		float cmul = (k == 10.) ? 0.48 : ((k == 2.) ? 0.72 : 1.0);
 		vec2 q = vec2(local.z * 2.2 + local.x * 0.85, local.y * 2.6 + local.x * 0.65);
 		float t = TIME * (0.022 + 0.016 * grade);
@@ -564,7 +566,10 @@ void fragment() {
 		vec2 sid = floor(sc);
 		vec2 sf = fract(sc) - 0.5;
 		float sr = fract(sin(dot(sid, vec2(127.1, 311.7))) * 43758.5453);
-		float s_dot = (1.0 - smoothstep(0.06, 0.16, length(sf))) * step(0.92, sr);
+		// Reduce subpixel sparkles on the top rail at grazing angles.
+		float footprint = length(fwidth(sc));
+		float s_dot = (1.0 - smoothstep(0.06, 0.16, length(sf))) * step(0.92, sr)
+			* (1.0 - smoothstep(0.09, 0.35, footprint));
 		float top_grad = smoothstep(-0.008, 0.040, local.y + (f1 - 0.5) * 0.045);
 		vec3 void_col, mid_col, top_col, vein_col, core_col;
 		if (element < 0.5) {
@@ -622,7 +627,7 @@ void fragment() {
 		EMISSION = mix(EMISSION, neb_emit, cmul);
 	}
 	// Keep fractures fixed in model space. Only light travels through the cuts.
-	if (grade > 0. && fracture > .5 && (k <= 5. || k == 9. || k == 12.)) {
+	if (!sight && grade > 0. && fracture > .5 && (k <= 5. || k == 9. || k == 12.)) {
 		vec3 energy = vec3(.026, .56, 1.);
 		if (element > 3.5) energy = vec3(1., .57, .055);
 		else if (element > 2.5) energy = vec3(.014, 1., .48);
@@ -631,6 +636,7 @@ void fragment() {
 
 		vec2 uv = vec2(local.z + .63 * local.x, local.y - .77 * local.x);
 		vec2 field = uv * vec2(16., 21.);
+		float detail = 1. - smoothstep(.10, .48, length(fwidth(field)));
 		vec2 warp = vec2(texture(wear, uv * .71).r, texture(wear, uv * .71 + .37).r);
 		field += (warp - .5) * .76;
 		field.y += (texture(wear, uv * 3.4).r - .5) * .14;
@@ -675,8 +681,8 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, .38 + .13 * grain - .12 * edge, mask);
 		CLEARCOAT = max(coat, .24 * mask);
 		vec3 hot = mix(energy, vec3(1.), .06 + .26 * pulse);
-		EMISSION = mix(EMISSION, power * (hot * line * (1.42 + 2.8 * pulse)
-			+ energy * (branch * (.65 + 1.35 * pulse) + halo * (.42 + .88 * pulse))), mask);
+		EMISSION = mix(EMISSION, power * (hot * detail * line * (1.42 + 2.8 * pulse)
+			+ energy * (detail * branch * (.65 + 1.35 * pulse) + halo * (.42 + .88 * pulse))), mask);
 	}
 	if(k==14.) {
 		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.

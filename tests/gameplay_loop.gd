@@ -1,7 +1,7 @@
 extends SceneTree
 
 # Comprehensive Paket-1 verification: Power-Up drops, Hetzjagd waves, PaP special
-# traits, Multi-Kill tracking, Exfiltration (+50% bonus & timeout), and Co-op v12.
+# traits, PaP tracer clearance, Exfiltration (+50% bonus & timeout), and Co-op v12.
 class Sample:
 	extends "res://game.gd"
 
@@ -12,7 +12,7 @@ class Sample:
 		await get_tree().physics_frame
 		if not check_powerups(): return fail("powerups")
 		if not check_hetzjagd(): return fail("hetzjagd")
-		if not check_pap_and_multikill(): return fail("pap or multikill")
+		if not check_pap_and_hits(): return fail("PaP and hits")
 		if not check_relocating_box(): return fail("relocating mystery box")
 		if not check_contracts(): return fail("in-run contracts")
 		if not check_exfil(): return fail("exfil")
@@ -97,14 +97,30 @@ class Sample:
 		print("PASS Hetzjagd waves (5/15/25): composition, banner, guaranteed Max Ammo & rarity bonus")
 		return true
 
-	func check_pap_and_multikill():
+	func check_pap_and_hits():
 		clear_zombies()
 		powerups.reset_run()
 		var pt=yard.center(9)
-		# Multi-kill tracking up to MASSAKER x5.
-		multikill_count=0; multikill_timer=0.; multikill_label=""
+		var initial=kills
 		for i in 5: kill_reward(-1,false,"Infizierter",false)
-		if multikill_count!=5 or multikill_label!="MASSAKER  ×5": return false
+		if kills!=initial+5: return false
+		# Shot effects must stay in front of the camera and outside the sight.
+		var origin=cam.global_position
+		var forward=-cam.global_basis.z
+		var muzzle=origin+forward*.12
+		aim_fraction=1.
+		spawn_tracer(muzzle,origin+forward*.6,Color.RED)
+		if not tracers.is_empty(): return false
+		spawn_tracer(muzzle,origin+forward*20.,Color.RED)
+		if tracers.size()!=1: return false
+		var tr=tracers[0]
+		if (tr.node.global_position-origin).dot(forward)-tr.node.mesh.size.z*.5<1.: return false
+		if tr.node.mesh.size.x>.005 or tr.opacity>.4: return false
+		tick_puffs(.04)
+		if tr.mat.albedo_color.a>=tr.opacity: return false
+		tick_puffs(.05)
+		if not tracers.is_empty(): return false
+		aim_fraction=0.
 		# PaP Flak-40 airburst splash hits neighbor.
 		var flak=loaded(31)
 		R.forge(flak,1)
@@ -124,11 +140,14 @@ class Sample:
 			apply_hit(a,1,20.,4.,Vector3.FORWARD,pt+Vector3.UP,false,0,false,0)
 		if b.hp>=b.max: return false
 		clear_zombies()
-		print("PASS PaP special weapon traits (Flak airburst, Flechette burst) & Multi-Kill streak")
+		print("PASS PaP special weapon traits (Flak airburst, Flechette burst) and ADS tracers")
 		return true
 
 	func check_exfil():
 		start(104)
+		if hud.objective_station(self)!=yard.power_station or yard.power_station==null: return false
+		activate_power(yard.power_station)
+		if hud.objective_station(self)!=null: return false
 		# Wave 10 must NOT offer Exfil.
 		wave=9
 		next_wave()
@@ -137,8 +156,10 @@ class Sample:
 		wave=14
 		next_wave()
 		if not exfil.available or exfil.station==null or not exfil.station in yard.stations: return false
+		if hud.objective_station(self)!=exfil.station: return false
 		# Trigger timeout failure first -> run must stay alive in fight.
 		exfil.interact(self)
+		if hud.objective_station(self)!=null: return false
 		if not exfil.active or exfil.timer<59.5 or not is_instance_valid(exfil.beam): return false
 		exfil.tick(self,61.0)
 		if exfil.active or not exfil.failed or state!="fight": return false
@@ -150,6 +171,7 @@ class Sample:
 		next_wave()
 		exfil.interact(self)
 		if not exfil.active: return false
+		if hud.objective_station(self)!=null: return false
 		# Clear all remaining exfil enemies -> triggers victory + end_run!
 		clear_zombies()
 		spawn_list.clear()

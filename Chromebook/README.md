@@ -1,6 +1,6 @@
 # Nachtschicht auf dem Chromebook
 
-Dieses separate Godot-Projekt startet unter Linux mit OpenGL 3 im Fenster (960 × 540, maximal 60 FPS). Es nutzt den eigenen Profilordner `Nachtschicht Chromebook`. Das Windows-Projekt behält Forward+ und seine eigenen Grafikeinstellungen.
+Dieses separate Godot-Projekt startet unter Linux mit OpenGL 3 im Fenster (anfangs 960 × 540, maximal 60 FPS). Es nutzt den eigenen Profilordner `Nachtschicht Chromebook`. Das Windows-Projekt behält Forward+ und seine eigenen Grafikeinstellungen.
 
 ## Start
 
@@ -17,6 +17,12 @@ GODOT=/pfad/zur/godot-datei ./Chromebook/start.py
 ```
 
 Der Starter verknüpft unveränderte Spielskripte, Sounds und Fonts mit dem Hauptprojekt. Für OpenGL angepasste Skripte und Shader werden in `spiel/` erzeugt. Bearbeite gemeinsame Quellen unter `Nachtschicht/`. Die plattformspezifischen Anpassungen liegen in `start.py`, `spiel/chromebook.gd`, `spiel/materials_gl.gd`, `spiel/main.tscn` und `spiel/project.godot`.
+
+## Auflösung wählen
+
+Unter **Einstellungen** lassen sich oben die Fenstergröße und die 3D-Auflösung getrennt von den Grafikdetails ändern. Links und rechts auf der Schaltfläche wechselst du zwischen den Werten. Die Auswahl wird im Profil gespeichert. Zur Auswahl stehen Fenstergrößen, die auf die aktuelle Arbeitsfläche passen. Ein Wechsel der Fenstergröße beendet den Vollbildmodus.
+
+**Auto** begrenzt die 3D-Ansicht im 960 × 540-Fenster auf 85 % (816 × 459). Bei 1280 × 720 verwendet Auto 960 × 540. Manuell stehen 50 %, 67 %, 75 %, 85 % und 100 % zur Wahl. 100 % entspricht der aktuellen Fenster- oder Vollbildauflösung. Das Menü zeigt die zugehörigen Pixelmaße an. Die Schrift und das HUD bleiben bei jeder Einstellung in der Fensterauflösung.
 
 ## Grafikprofil
 

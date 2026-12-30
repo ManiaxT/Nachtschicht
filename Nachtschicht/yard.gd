@@ -24,6 +24,7 @@ var arrivals=preload("res://arrivals.gd").new()
 var rooms = []
 var mystery=preload("res://mystery.gd").new()
 var power = false
+var power_station=null
 var rng=RandomNumberGenerator.new()
 const YARD_SHADER=preload("res://shipyard.gdshader")
 const SKY_SHADER=preload("res://sky.gdshader")
@@ -699,7 +700,8 @@ func station(p,kind,id,cost,normal=Vector3.BACK):
 	angled(p+b*Vector3.UP*1.49,Vector3(1.2,0.36,0.53),STEEL,b)
 	angled(p+b*Vector3.UP*1.51,Vector3(0.42,0.16,0.55),color,b)
 	var lbl=text3(self,p+Vector3.UP*2.04,txt,color.substr(1),0.0061)
-	stations.append({"p":p,"kind":kind,"id":id,"price":cost,"label":lbl})
+	power_station={"p":p,"kind":kind,"id":id,"price":cost,"label":lbl}
+	stations.append(power_station)
 	if kind=="power": light(p+b*Vector3(0,2.2,0.35),color.substr(1),2.1,5.5)
 
 func unlock(st):

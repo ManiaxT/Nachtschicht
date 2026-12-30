@@ -77,8 +77,8 @@ const Flux=preload("res://element_effects.gd")
 var loudness=0.6
 var music_volume=0.5
 var high_detail=true
+var display_options=preload("res://display_options.gd").new()
 var show_fps=false
-var show_dmg_numbers=true
 var sandbox_mode=false
 var hunt_wave=false
 var perks=[]
@@ -140,11 +140,6 @@ var slide_speed=0.0
 var hit_time=0.0
 var hit_head=false
 var hit_kill=false
-var dmg_popups=[]
-var multikill_count=0
-var multikill_timer=0.0
-var multikill_label=""
-var multikill_show=0.0
 var tracers=[]
 var hurt_time=0.0
 var hurt_flash=0.
@@ -274,7 +269,6 @@ func load_profile_file():
 		music_volume=profile.get_value("option","musik",0.5)
 		high_detail=profile.get_value("option","grafik",true)
 		show_fps=profile.get_value("option","fps",false)
-		show_dmg_numbers=profile.get_value("option","schaden",true)
 		sandbox_mode=profile.get_value("option","testmodus",false)
 		element=profile.get_value("option","element",0)
 		difficulty=profile.get_value("option","stufe",1)
@@ -285,6 +279,9 @@ func load_profile_file():
 		weapon_xp=restored.xp
 		weapon_loadouts=restored.loadouts
 		weapon_stats=restored.stats
+	display_options.restore(profile)
+	display_options.apply_size(get_window())
+	display_options.fit(get_window())
 	career.infinite_marks=test_account
 	starter=clampi(int(starter),0,unlocked()-1)
 	if not profile_ready: push_error("Profil konnte nicht geladen oder gesichert werden. Speichern deaktiviert.")
@@ -316,6 +313,8 @@ func _ready():
 	var script_path=get_script().resource_path if get_script() else ""
 	if testing and script_path in ["res://game.gd","res://chromebook.gd"]:
 		return _launch_selftest(script_path)
+	get_window().size_changed.connect(display_options.fit.bind(get_window()))
+	display_options.fit(get_window())
 	if not testing:
 		load_account_choice()
 		load_profile_file()
@@ -385,11 +384,11 @@ func save():
 	profile.set_value("profil","rekorde",records)
 	coop.write_outfit(profile)
 	controls.write_to(profile)
+	display_options.write_to(profile)
 	profile.set_value("option","lautstaerke",loudness)
 	profile.set_value("option","musik",music_volume)
 	profile.set_value("option","grafik",high_detail)
 	profile.set_value("option","fps",show_fps)
-	profile.set_value("option","schaden",show_dmg_numbers)
 	profile.set_value("option","testmodus",coop.original[3] if coop.playing else sandbox_mode)
 	profile.set_value("option","tageszeit",coop.original[2] if coop.playing else time_of_day)
 	profile.set_value("option","element",element)
@@ -444,7 +443,6 @@ func clear_puffs():
 	for tr in tracers:
 		if is_instance_valid(tr.node): tr.node.queue_free()
 	tracers.clear()
-	dmg_popups.clear()
 
 func new_map(value):
 	pings.clear()
@@ -925,7 +923,7 @@ func start(seed_value=0):
 	high=records.get(key_id(),0)
 	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
 	fire_time=0; reload_time=0; hit_time=0; hit_kill=false; safe=0; hurt_time=0; hurt_flash=0.; kick=0; knife_time=0
-	hunt_wave=false; multikill_count=0; multikill_timer=0.0; multikill_label=""; multikill_show=0.0; dmg_popups.clear()
+	hunt_wave=false
 	starter=clampi(starter,0,unlocked()-1)
 	weapons=[loaded(starter)]; slot=0
 	equip()
@@ -1166,7 +1164,12 @@ func position_gun():
 		Pistol.align_wrist(held)
 		Pistol.align_wrist(held,true)
 	flash.visible=shot_age<.29
-	if flash.visible: flash.get_node("Plume").mesh.material.set_shader_parameter("age",shot_age)
+	if flash.visible:
+		var plume=flash.get_node("Plume")
+		plume.mesh.material.set_shader_parameter("age",shot_age)
+		if g.level>0:
+			# Keep the elemental flash below the sight line even with a scope.
+			plume.scale=Vector3.ONE*lerpf(1.,.36,ads)
 	aimlight.light_energy=kick*1.5
 	aimlight.visible=aimlight.light_energy>0.005
 
@@ -1463,6 +1466,9 @@ func _input(e):
 			return
 		if key and e.keycode in [KEY_LEFT,KEY_RIGHT] and pad_index>=0 and pad_index<hud.buttons.size():
 			var act=hud.buttons[pad_index][1]
+			if act in ["window_size","render_scale"]:
+				hud.click(hud.buttons[pad_index][0].get_center(),1 if e.keycode==KEY_RIGHT else -1)
+				return
 			if act is String and act.begins_with("drag"):
 				var id=act.trim_prefix("drag")
 				controls.adjust(id,controls.get(id)+(0.05 if e.keycode==KEY_RIGHT else -0.05))
@@ -2046,7 +2052,6 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 		if head and not coop.playing: money+=(25+cards[6]*20)*powerups.point_multiplier()
 		if not remote:
 			hit_time=0.16; hit_head=head or zone==Actor.CORE; hit_kill=true
-			add_dmg_popup(point,damage,hit_head,true,false,Color(R.TINT[clampi(affinity,0,4)]))
 			if head: audio.play_sfx("headshot",1.0,0.72)
 			elif not knife: audio.play_sfx("hit",1.0,0.54)
 		puff(point,"!ff9b59" if head else "8c2f26",8 if knife else 4)
@@ -2162,7 +2167,6 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 				if other!=z: secondary_damage(other,damage*0.55,attacker,active_gun.id)
 			puff(point,"!ff9238",10)
 	var is_insta=powerups.insta_time>0. and not z.boss
-	var shown_dmg=damage
 	if is_insta: damage=maxf(damage,z.hp+1.0)
 	if z.hp>0.:
 		if coop.playing: coop.damage_done(attacker,z.hp,z.hp-damage)
@@ -2177,8 +2181,6 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 		hit_time=0.16 if z.hp<=0 else 0.135
 		hit_head=head or zone==Actor.CORE
 		hit_kill=z.hp<=0
-		var pop_col=Color("ff5a4a") if is_insta else (Color("ffd24c") if hit_head else (Color(R.TINT[clampi(active_gun.infusion,0,4)]) if (not knife and active_gun.level>0) else Color("f2f6f9")))
-		add_dmg_popup(point,shown_dmg,hit_head,hit_kill,is_insta,pop_col)
 		if head: audio.play_sfx("headshot",1.0,0.72)
 		elif not knife: audio.play_sfx("hit",1.0,0.54)
 	if knife or active_gun.level==0 or head:
@@ -2204,36 +2206,40 @@ func puff(pos,color,num):
 		var vel=Vector3(randf_range(-0.3,0.3),randf_range(-0.45,0.3),randf_range(-0.3,0.3))/0.16
 		puffs.append({"node":b,"vel":vel,"life":0.16})
 
-func add_dmg_popup(pos:Vector3,val:float,head:bool,killed:bool,insta:bool,col:Color):
-	if not show_dmg_numbers or testing: return
-	if dmg_popups.size()>=28: dmg_popups.pop_front()
-	dmg_popups.append({
-		"pos":pos+Vector3(randf_range(-0.14,0.14),0.12,randf_range(-0.14,0.14)),
-		"val":maxi(1,roundi(val)),"head":head,"kill":killed,"insta":insta,"col":col,"age":0.0,"life":0.70
-	})
-
 func spawn_tracer(a:Vector3,b:Vector3,col:Color,width:float=0.011):
 	if not yard or tracers.size()>=10: return
+	# The view model is only 14.5% of world scale. A world-width tracer
+	# starting there projects as a bright slab across the reticle.
+	var ads=smoothstep(0.,1.,aim_fraction)
+	var forward=-cam.global_basis.z
+	var depth=(a-cam.global_position).dot(forward)
+	var span=(b-a).dot(forward)
+	var clearance=lerpf(.36,1.05,ads)
+	if span<=0. or depth+span<clearance+.12: return
+	a=a.lerp(b,clampf((clearance-depth)/span,0.,1.))
 	var dist=a.distance_to(b)
-	if dist<0.35: return
+	if dist<.12: return
+	width*=lerpf(1.,.40,ads)*minf(1.,tan(deg_to_rad(cam.fov*.5))/tan(deg_to_rad(30.)))
+	var opacity=lerpf(.88,.34,ads)
 	var mi=MeshInstance3D.new()
 	var bm=BoxMesh.new()
 	bm.size=Vector3(width,width,dist)
 	var mat=StandardMaterial3D.new()
 	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color=Color(col.r,col.g,col.b,0.88)
+	mat.albedo_color=Color(col.r,col.g,col.b,opacity)
 	mat.emission_enabled=true
 	mat.emission=col
-	mat.emission_energy_multiplier=2.2
+	mat.emission_energy_multiplier=lerpf(2.2,.65,ads)
 	bm.material=mat
 	mi.mesh=bm
 	mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF
 	yard.add_child(mi)
 	var mid=(a+b)*0.5
 	var up=Vector3.UP if absf((b-a).normalized().y)<0.95 else Vector3.RIGHT
 	mi.global_transform=Transform3D(Basis.looking_at((b-a).normalized(),up),mid)
-	tracers.append({"node":mi,"mat":mat,"life":0.075,"max_life":0.075})
+	tracers.append({"node":mi,"mat":mat,"opacity":opacity,"life":0.075,"max_life":0.075})
 
 func tick_puffs(dt):
 	for i in range(puffs.size()-1,-1,-1):
@@ -2251,15 +2257,7 @@ func tick_puffs(dt):
 			if is_instance_valid(tr.node): tr.node.queue_free()
 			tracers.remove_at(i)
 		else:
-			tr.mat.albedo_color.a=clampf(tr.life/tr.max_life,0.0,1.0)*0.88
-	for i in range(dmg_popups.size()-1,-1,-1):
-		var dp=dmg_popups[i]
-		dp.age+=dt
-		dp.pos.y+=dt*0.72
-		if dp.age>=dp.life: dmg_popups.remove_at(i)
-	multikill_timer=maxf(0.0,multikill_timer-dt)
-	if multikill_timer<=0.0: multikill_count=0
-	multikill_show=maxf(0.0,multikill_show-dt)
+			tr.mat.albedo_color.a=clampf(tr.life/tr.max_life,0.0,1.0)*tr.opacity
 
 func secondary_damage(target,amount,attacker,weapon_id=-1,preserve_credit=false):
 	if target.hp<=0 or amount<=0: return
@@ -2279,11 +2277,6 @@ func kill_reward(id,head,kind,boss_kill,melee=false):
 	kills+=1
 	if head: head_kills+=1
 	if boss_kill: boss_kills+=1
-	multikill_count=multikill_count+1 if multikill_timer>0.0 else 1
-	multikill_timer=2.4
-	if multikill_count>=2:
-		multikill_label=["","","DOPPELKILL","DREIFACHKILL","VIERFACHKILL"][mini(multikill_count,4)] if multikill_count<=4 else "MASSAKER  ×%d"%multikill_count
-		multikill_show=1.65
 	augments.on_kill(self,head,melee)
 	audio.play_sfx("kill",1.08 if head else .96,.56)
 	money+=R.kill_points(difficulty,boss_kill,levels[16])*powerups.point_multiplier()

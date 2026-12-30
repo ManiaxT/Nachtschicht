@@ -196,7 +196,7 @@ func click(p,step=1):
 		if not item[0].has_point(p): continue
 		var act=item[1]
 		var eff_step=step
-		if eff_step==1 and act in ["location","difficulty","element"] and p.x<item[0].position.x+item[0].size.x*0.34:
+		if eff_step==1 and act in ["location","difficulty","element","window_size","render_scale"] and p.x<item[0].position.x+item[0].size.x*0.34:
 			eff_step=-1
 		if act is String and act.begins_with("net/"):
 			Party.action(g.coop,act.trim_prefix("net/"))
@@ -247,6 +247,10 @@ func click(p,step=1):
 				g.yard.apply_time_of_day(g.time_of_day)
 				g.save()
 				g.stage.sync(g,0.)
+			elif act in ["window_size","render_scale"]:
+				g.display_options.cycle(g.get_window(),act,eff_step)
+				g.save()
+			elif act=="detail": g.set_graphics_detail(not g.high_detail); g.save()
 			elif act=="fps": g.show_fps=not g.show_fps; g.save()
 			elif act=="sandbox": g.toggle_sandbox()
 			elif act=="toggle_test_account":
@@ -427,7 +431,6 @@ func click(p,step=1):
 			"detail": g.set_graphics_detail(not g.high_detail); g.save()
 			"tod": g.time_of_day=posmod(g.time_of_day+eff_step,g.tod_count(g.location)); g.yard.apply_time_of_day(g.time_of_day); g.save(); g.stage.sync(g,0.)
 			"fps": g.show_fps=not g.show_fps; g.save()
-			"dmg_nums": g.show_dmg_numbers=not g.show_dmg_numbers; g.save()
 			"sandbox": g.toggle_sandbox()
 			"toggle_test_account": g.switch_account(not g.test_account); g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
 			"controls": g.open_controls()
@@ -476,17 +479,22 @@ func bindings(g):
 	fill_screen(Color(0.006,0.011,0.018,0.92))
 	# Top header matching Main Menu & Waffen-Editor (sliders stay at y=157 and keybinds at y=192 for check_controls).
 	_draw_sector_badge(98.0,50.0,t)
-	_tracked_txt(128.0,42.0,"NACHTSCHICHT  /  KONFIGURATION",11,Color("9fb2c0"),mono,2.2)
+	_tracked_txt(128.0,42.0,"NACHTSCHICHT  /  KONFIGURATION",11,Color("9fb2c0"),mono,1.6)
 	ink(126.0,78.0,"EINSTELLUNGEN",42,Color("f4f1ea"),heading)
 	rect(128.0,85.0,118.0,2.8,t.accent)
-	# Compact general/audio settings strip along the top-right (keeps keybind rows at y=192 untouched).
-	tab_btn(392,44,154,34,"Tag: "+g.TOD_NAMES[g.time_of_day],"tod",false,"",t)
-	tab_btn(552,44,88,34,"FPS: "+("An" if g.show_fps else "Aus"),"fps",g.show_fps,"",t)
-	tab_btn(646,44,96,34,"Test: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
-	tab_btn(748,44,126,34,"Test-Acc: "+("An" if g.test_account else "Aus"),"toggle_test_account",g.test_account,"",t)
-	tab_btn(880,44,102,34,"SFX %d%%"%roundi(g.loudness*100),"laut",g.loudness>0.01,"",t)
-	tab_btn(988,44,108,34,"Musik %d%%"%roundi(g.music_volume*100),"music_vol",g.music_volume>0.01,"",t)
-	tab_btn(1102,44,98,34,"Hilfe","help",false,"",t)
+	var win=g.get_window()
+	var size=win.size
+	var mode="Fenster" if win.mode==Window.MODE_WINDOWED else ("Maximiert" if win.mode==Window.MODE_MAXIMIZED else "Vollbild")
+	tab_btn(392,14,148,34,"Grafik  "+("Hoch" if g.high_detail else "Niedrig"),"detail",false,"",t)
+	tab_btn(546,14,218,34,"‹  %s  %d × %d  ›"%[mode,size.x,size.y],"window_size",false,"",t)
+	tab_btn(770,14,326,34,"‹  "+g.display_options.scale_label(size)+"  ›","render_scale",false,"",t)
+	tab_btn(392,54,154,34,"Tag: "+g.TOD_NAMES[g.time_of_day],"tod",false,"",t)
+	tab_btn(552,54,88,34,"FPS: "+("An" if g.show_fps else "Aus"),"fps",g.show_fps,"",t)
+	tab_btn(646,54,96,34,"Test: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
+	tab_btn(748,54,126,34,"Test-Acc: "+("An" if g.test_account else "Aus"),"toggle_test_account",g.test_account,"",t)
+	tab_btn(880,54,102,34,"SFX %d%%"%roundi(g.loudness*100),"laut",g.loudness>0.01,"",t)
+	tab_btn(988,54,108,34,"Musik %d%%"%roundi(g.music_volume*100),"music_vol",g.music_volume>0.01,"",t)
+	tab_btn(1102,54,98,34,"Hilfe","help",false,"",t)
 	rect(80.0,98.0,1120.0,1.0,Color(1,1,1,0.22))
 	slider(80,"sens","Empfindlichkeit",ctrl.sens,4.0,t)
 	slider(663,"aim","Faktor beim Zielen",ctrl.aim,1.5,t)
@@ -1271,6 +1279,35 @@ func quality_label(index,x,y,w=206.0):
 	rect(x-w*0.5,y-14.0,3.5,22.0,col)
 	txt(x,y+1.0,label,11,col,mono,0.5)
 
+# Only one destination occupies the compass. The radio has a limited
+# interaction window, so it takes precedence over an unused switch.
+func objective_station(g):
+	if g.exfil.active: return null
+	if g.exfil.available and g.exfil.station!=null: return g.exfil.station
+	return null if g.yard.power else g.yard.power_station
+
+func objective_compass(g):
+	var station=objective_station(g)
+	if station==null or g.interact==station: return
+	var radio=station.kind=="exfil"
+	var color=Color("58e6b8") if radio else Color("ffbf4a")
+	var label="EVAKUIERUNGSFUNK" if radio else "STROMSCHALTER"
+	var offset=g.body.to_local(station.p)
+	var direction=Vector2(offset.x,offset.z).normalized()
+	var x=278.-ui_offset.x
+	var center=Vector2(x+23.,51.)
+	rect(x,28.,164.,46.,Color(.012,.020,.030,.84))
+	draw_arc(center,15.,0.,TAU,32,Color(color,.48),1.6,true)
+	if direction.length_squared()>.5:
+		var side=direction.orthogonal()
+		var base=center-direction*7.
+		draw_colored_polygon(PackedVector2Array([center+direction*11.,base+side*7.,center-direction*3.,base-side*7.]),color)
+	else:
+		draw_circle(center,4.,color)
+	txt(x+46.,47.,label,fit_size(label,112.,12,10,mono),color,mono)
+	var floor_hint="  höher" if offset.y>2. else ("  tiefer" if offset.y< -2. else "")
+	txt(x+46.,65.,"%d m%s"%[roundi(offset.length()),floor_hint],14,LIGHT,mono)
+
 func gameplay(g):
 	var t=theme(g)
 	if g.controls.held("map") or Input.is_joy_button_pressed(0,JOY_BUTTON_BACK) or g.test_map:
@@ -1284,28 +1321,8 @@ func gameplay(g):
 		fill_screen(Color(1.0,0.92,0.72,clampf(g.powerups.nuke_flash*0.58,0.0,0.58)))
 	var w=g.gun()
 	counters(g,w)
+	objective_compass(g)
 	PingUI.draw(self,g)
-	# Floating 3D-projected damage numbers (optional toggle in pause menu).
-	if g.show_dmg_numbers and not g.dmg_popups.is_empty():
-		for dp in g.dmg_popups:
-			if g.cam.is_position_behind(dp.pos): continue
-			var sp=ui_pos(g.cam.unproject_position(dp.pos))
-			if sp.x<-ui_offset.x-40 or sp.x>1280.0+ui_offset.x+40 or sp.y<-ui_offset.y-20 or sp.y>720.0+ui_offset.y+20: continue
-			var a=clampf(1.0-pow(dp.age/dp.life,1.8),0.0,1.0)
-			var txt_s="KILL!" if dp.insta else (str(dp.val)+("!" if dp.head else ""))
-			var sz=19 if (dp.head or dp.insta) else (16 if dp.kill else 14)
-			var c=Color(dp.col.r,dp.col.g,dp.col.b,a)
-			ink(sp.x,sp.y,txt_s,sz,c,heading if (dp.head or dp.insta) else mono,0.5)
-	for h in g.yard.arrivals.hatches:
-		if not h.reserved or h.room!=g.last_room: continue
-		var local=g.body.to_local(h.p)
-		var heading2d=Vector2(local.x,local.z).normalized()
-		var marker=Vector2(640,360)+heading2d*162
-		var htint=Color("ff993f")
-		htint.a=0.78+0.22*sin(16*h.age)
-		for j in 2:
-			var point=marker-heading2d*j*8
-			draw_polyline(PackedVector2Array([point-heading2d.rotated(0.74)*12,point,point-heading2d.rotated(-0.74)*12]),htint,3,true)
 	for z in g.enemies:
 		if z.rising>0: continue
 		if z.boss:
@@ -1415,10 +1432,6 @@ func gameplay(g):
 			var hm_col=Color("ff5a4a") if g.hit_kill else (t.accent if g.hit_head else Color.WHITE)
 			var hm_out=19.0 if g.hit_kill else 17.0
 			draw_line(center+dir*8,center+dir*hm_out,hm_col,3.4 if g.hit_kill else 3.0)
-	if g.multikill_show>0.0 and g.multikill_label!="":
-		var ma=clampf(g.multikill_show/0.45,0.0,1.0)
-		var mc=Color("ff7a48",ma) if g.multikill_count>=4 else Color(t.accent.r,t.accent.g,t.accent.b,ma)
-		_tracked_txt(640.0,428.0,g.multikill_label,14,mc,heading,2.4,0.5)
 	if g.exfil.active:
 		var has_boss_bar=g.enemies.any(func(z): return z.boss and z.rising<=0)
 		var ey=96.0 if has_boss_bar else 20.0
@@ -1517,7 +1530,7 @@ func draw_fps_badge(g,t):
 		var label="%3d FPS · %4.1fms"%[fps,fps_ms]
 		txt(x+22.0,y+17.0,label,11,Color("edf2f6"),mono)
 		next_y=50.0
-	if g.sandbox_mode:
+	if g.sandbox_mode and g.state!="controls":
 		var sw=134.0
 		var sx=right_edge-24.0-sw
 		var sy=next_y
@@ -1737,10 +1750,7 @@ func _draw():
 			tab_btn(mx,418.0,150.0,32.0,"Musik-Ordner","music_dir",false,"",t)
 			tab_btn(mx+160.0,418.0,150.0,32.0,"Neu laden","music_reload",false,"",t)
 			if not g.coop.playing:
-				tab_btn(mx,458.0,150.0,32.0,"Testmodus: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
-				tab_btn(mx+160.0,458.0,150.0,32.0,"Schaden: "+("An" if g.show_dmg_numbers else "Aus"),"dmg_nums",g.show_dmg_numbers,"",t)
-			else:
-				tab_btn(mx,458.0,310.0,32.0,"Schadenszahlen: "+("An" if g.show_dmg_numbers else "Aus"),"dmg_nums",g.show_dmg_numbers,"",t)
+				tab_btn(mx,458.0,310.0,32.0,"Testmodus: "+("An" if g.sandbox_mode else "Aus"),"sandbox",g.sandbox_mode,"",t)
 			rect(mx,510.0,310.0,1.0,Color(1,1,1,0.22))
 			var exit_lbl="FÜR ALLE BEENDEN" if (g.coop.playing and g.coop.host) else ("PARTIE VERLASSEN" if g.coop.playing else "RUNDE ABRECHNEN")
 			_menu_nav_item(mx,526.0,310.0,42.0,"quit",exit_lbl,"","retire",t)
