@@ -98,9 +98,17 @@ func build(value):
 			node.basis=Basis.looking_at(Vector3(.72,-.67,1.).normalized(),U)
 			node.light_energy=1.36
 			node.light_color=Color("a3c8ff")
-	var ff=FontFile.new()
-	if ff.load_dynamic_font("res://fonts/BarlowCondensed-ExtraBold.ttf")==OK:
-		sign_font=ff
+	var loaded_font:Font=null
+	if FileAccess.file_exists("res://fonts/BarlowCondensed-ExtraBold.ttf"):
+		var ff=FontFile.new()
+		if ff.load_dynamic_font("res://fonts/BarlowCondensed-ExtraBold.ttf")==OK:
+			loaded_font=ff
+	elif ResourceLoader.exists("res://fonts/BarlowCondensed-ExtraBold.ttf"):
+		var res=load("res://fonts/BarlowCondensed-ExtraBold.ttf")
+		if res is Font:
+			loaded_font=res
+	if loaded_font!=null:
+		sign_font=loaded_font
 	else:
 		var sf=SystemFont.new()
 		sf.font_names=["DejaVu Sans"]

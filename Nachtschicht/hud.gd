@@ -68,13 +68,21 @@ static func format_num(n):
 	return ("-"+out) if int(n)<0 else out
 
 func _load_font(path:String,fallback:Font) -> Font:
-	var bytes=FileAccess.get_file_as_bytes(path)
-	if not bytes.is_empty():
-		var ff=FontFile.new()
-		ff.data=bytes
-		ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
-		ff.fallbacks=[fallback]
-		return ff
+	if FileAccess.file_exists(path):
+		var bytes=FileAccess.get_file_as_bytes(path)
+		if not bytes.is_empty():
+			var ff=FontFile.new()
+			ff.data=bytes
+			ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
+			ff.fallbacks=[fallback]
+			return ff
+	if ResourceLoader.exists(path):
+		var res=load(path)
+		if res is FontFile:
+			var ff:FontFile=res.duplicate()
+			ff.antialiasing=TextServer.FONT_ANTIALIASING_GRAY
+			ff.fallbacks=[fallback]
+			return ff
 	return fallback
 
 func _ready():
