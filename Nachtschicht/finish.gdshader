@@ -64,7 +64,8 @@ void fragment() {
 	vec2 p=v.x>max(v.y,v.z) ? local.zy : (v.y>v.z ? local.zx : local.xy);
 	vec3 dye=pow(max(COLOR.rgb,vec3(.001)),vec3(2.2));
 	float k=round(UV.x);
-	float edge=UV.y;
+	bool m4 = UV.y >= 3.5;
+	float edge=UV.y-(m4 ? 4. : 0.);
 	float m=texture(wear,p*.63+vec2(.17,.33)).r;
 	float cloud=texture(wear,p*1.93).r;
 	float grit=texture(wear,p*42.).r;
@@ -149,6 +150,30 @@ void fragment() {
 		rough=clamp(rough+.16*(honing-.5)-.08*film,k==5.?.14:.2,.6);
 	}
 	base=mix(base,vec3(.48,.49,.5),clamp(scuff,0.,.61));
+	// Subtle grain on the M4A1. Tint and polish are still overridden by skins.
+	if (m4 && (k==0. || k==1.)) {
+		bool polymer=k==1.;
+		base=dye*(.99+.05*(cloud-.5)+.055*grain+.045*(brush-.5)+.08*edge);
+		rough=(polymer ? .64 : .39)+.065*grain+.06*(brush-.5);
+		metal=polymer ? .025 : .71;
+	} else if (m4 && k==2.) {
+		base=dye*(.96+.05*(cloud-.5)+.06*(brush-.5)+.04*grain+.08*edge);
+		rough=.26+.06*(brush-.5)+.04*grain;
+		metal=.86;
+	} else if (m4 && k==4.) {
+		vec2 uv=vec2(p.x*1.6,p.y*18.+.4*cloud+.33*m);
+		float w=texture(wear,uv).r;
+		float curl=sin(uv.x*22.+m*5.)*.18+.13*cloud;
+		float grainline=sin((uv.y+curl)*46.+w*12.)*(1.-smoothstep(.028,.16,fwidth(uv.y)));
+		base=dye*(.76+.36*w+.12*grainline+.04*grain+.06*edge);
+		rough=.44+.08*grain-.06*grainline-.08*edge;
+		metal=.02;
+		coat=.22;
+	} else if (m4 && k==5.) {
+		base=dye*(.98+.04*(cloud-.5)+.055*(brush-.5)+.035*grain+.07*edge);
+		rough=.20+.05*grain+.06*(brush-.5);
+		metal=.92;
+	}
 	// Soft highlights from broad light sources on the rounded metal and enamel.
 	vec3 ref=reflect(-VIEW,NORMAL);
 	float rim=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),3.);
@@ -652,5 +677,10 @@ void fragment() {
 		METALLIC=.0;
 		SPECULAR=.0;
 		EMISSION=dye*(.54+.15*grit)+vec3(.007,.01,.014);
+	}
+	// Vertex alpha is local ambient visibility on the imported shell only.
+	if (m4) {
+		ALBEDO*=COLOR.a;
+		EMISSION*=mix(1.,COLOR.a,.65);
 	}
 }

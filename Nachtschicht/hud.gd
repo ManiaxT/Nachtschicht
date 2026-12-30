@@ -424,7 +424,7 @@ func click(p,step=1):
 			"difficulty": g.difficulty=posmod(g.difficulty+eff_step,3); g.save()
 			"element": g.element=posmod(g.element+eff_step,5); g.save(); g.stage.sync(g,0.)
 			"starter": g.starter=posmod(g.starter+eff_step,g.unlocked()); g.save(); g.stage.sync(g,0.)
-			"detail": g.high_detail=not g.high_detail; g.yard.set_detail(g.high_detail); g.save()
+			"detail": g.set_graphics_detail(not g.high_detail); g.save()
 			"tod": g.time_of_day=posmod(g.time_of_day+eff_step,g.tod_count(g.location)); g.yard.apply_time_of_day(g.time_of_day); g.save(); g.stage.sync(g,0.)
 			"fps": g.show_fps=not g.show_fps; g.save()
 			"dmg_nums": g.show_dmg_numbers=not g.show_dmg_numbers; g.save()

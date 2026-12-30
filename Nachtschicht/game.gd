@@ -427,8 +427,8 @@ func change(next):
 	sync_music()
 	hud.queue_redraw()
 
-func clear_guns():
-	casings.delay=0.
+func clear_guns(reset_casings=true):
+	if reset_casings: casings.delay=0.
 	if held:
 		held.free()
 		held=null
@@ -668,7 +668,7 @@ func rebuild_editor_preview():
 	if editor_element>=0:
 		g.level=R.FORGE_MAX
 		g.infusion=editor_element
-	editor_preview=Actor.Guns.model(editor_pivot,g,true)
+	editor_preview=Actor.Guns.model(editor_pivot,g,true,"605f49",high_detail)
 	var bz=Actor.Guns.bounds_z(g)
 	var span=maxf(0.32,bz.y-bz.x)
 	var s=clampf(0.76/span,0.58,1.17 if g.akimbo else 1.45)
@@ -676,7 +676,7 @@ func rebuild_editor_preview():
 	editor_preview.scale=Vector3.ONE*s
 	editor_preview.position=Vector3(-(bz.x+bz.y)*0.5*s,0.0,0.0)
 	if g.akimbo:
-		var second=Actor.Guns.model(editor_preview,g,true)
+		var second=Actor.Guns.model(editor_preview,g,true,"605f49",high_detail)
 		editor_preview.position.y=.16
 		second.position=Vector3(-.045,-.192,.076)
 
@@ -1057,22 +1057,7 @@ func equip():
 	left_age=1.
 	clear_dual_reload()
 	sync_akimbo_ammo(gun())
-	reload_rig=null
-	var fabric=coop.Avatar.FABRICS[coop.outfit.y]
-	var parts=Actor.weapon(yard,view_model,gun(),fabric)
-	held=parts[0]; flash=parts[1]
-	if gun().akimbo:
-		left_rig=Node3D.new()
-		view_model.add_child(left_rig)
-		left_rig.scale.x=-1.
-		left_parts=Actor.weapon(yard,left_rig,gun(),fabric)
-		# Undo the reflection on slide lettering only.
-		for label in left_parts[2].get_children():
-			if label is Label3D: label.scale.x=-1.
-		zoom=false
-	bolt=parts[2]; pump=parts[3]; magazine=parts[4]; sight_height=parts[5]
-	if not gun().akimbo and not Pistol.supported(gun()):
-		reload_rig=ReloadRig.new(held,gun())
+	build_held_model()
 	aim_fraction=0
 	kick=0
 	shot_age=1.0
@@ -1081,6 +1066,35 @@ func equip():
 	dual_fire=[fire_time,fire_time]
 	if coop.playing: coop.action("equip")
 	position_gun()
+
+func build_held_model():
+	reload_rig=null
+	var fabric=coop.Avatar.FABRICS[coop.outfit.y]
+	var parts=Actor.weapon(yard,view_model,gun(),fabric,high_detail)
+	held=parts[0]; flash=parts[1]
+	if gun().akimbo:
+		left_rig=Node3D.new()
+		view_model.add_child(left_rig)
+		left_rig.scale.x=-1.
+		left_parts=Actor.weapon(yard,left_rig,gun(),fabric,high_detail)
+		# Undo the reflection on slide lettering only.
+		for label in left_parts[2].get_children():
+			if label is Label3D: label.scale.x=-1.
+		zoom=false
+	bolt=parts[2]; pump=parts[3]; magazine=parts[4]; sight_height=parts[5]
+	if not gun().akimbo and not Pistol.supported(gun()):
+		reload_rig=ReloadRig.new(held,gun())
+
+func set_graphics_detail(high):
+	if high_detail==high: return
+	high_detail=high
+	yard.set_detail(high)
+	if held and not weapons.is_empty():
+		# Rebuild only the meshes. Preserve reload progress, shot timers,
+		# chamber state and both independent Akimbo magazines while paused.
+		clear_guns(false)
+		build_held_model()
+		position_gun()
 
 func position_gun():
 	var melee=knife_time>0
@@ -1131,7 +1145,7 @@ func position_gun():
 		var progress=reload_progress()
 		var raise=Pistol.lift(progress)
 		var locked=reload_empty if reload_time>0 else (g.ammo==0 or g.needs_cycle)
-		Pistol.pose(held,magazine,bolt,progress,locked,g.atts.magazine,kick)
+		Pistol.pose(held,magazine,bolt,progress,locked,g.atts.magazine,kick,false,reload_time>0 and reload_count==0)
 		var sweep=sin(PI*smoothstep(.18,.68,progress))
 		held.position+=Vector3(-.026+.014*sweep,.13+.036*sweep,-.048-.022*sweep)*raise
 		if locked: held.position+=Vector3(-.023,-.012,-.066)*ReloadRig.window(progress,.69,.8,.90,1.)
@@ -1140,13 +1154,13 @@ func position_gun():
 		held.position.y+=.007*sin(PI*smoothstep(.66,.73,progress))
 	elif reload_time>0:
 		var progress=reload_progress()
-		reload_rig.view(held,progress)
+		reload_rig.view(held,progress,reload_count==0)
 		reload_rig.pose(progress,reload_empty,reload_count)
 	var ease=inspect_station*(1.-ads) if reload_time<=0 else 0.
 	held.position+=Vector3(.061,-.092,0)*ease
 	held.rotation.x-=.223*ease
 	weapon_motion.pose(held,g,ads,shot_age,bob,1.,reload_time>0)
-	if reload_rig: reload_rig.align_arms(held)
+	if reload_rig: reload_rig.align_arms(held,kick)
 	elif Pistol.supported(g):
 		Pistol.align_wrist(held)
 		Pistol.align_wrist(held,true)

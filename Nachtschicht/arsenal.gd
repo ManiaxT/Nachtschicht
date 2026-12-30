@@ -1,5 +1,12 @@
 extends RefCounted
 
+# Shared by the cylinder rims and the animated speedloader.
+static func revolver_chambers(magazine):
+	return 8 if magazine==2 else 6
+
+static func revolver_radius(chambers):
+	return .0175 if chambers==8 else .015
+
 const SLOTS = ["optic", "muzzle", "underbarrel", "magazine", "stock", "ammo"]
 const SLOT_NAMES = {
 	"optic": "Visier",

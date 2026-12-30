@@ -1316,7 +1316,14 @@ func check_grips_and_transitions():
 	weapons=[R.gun(0,{"stock":4})]
 	fill_gun(gun())
 	gun().reserve=capacity(gun())
+	var old_detail=high_detail
 	equip()
+	for detail in [false,true]:
+		set_graphics_detail(detail)
+		var right_mesh=held.get_node("TriggerHand/Joints/Glove").mesh
+		var left_mesh=left_parts[0].get_node("TriggerHand/Joints/Glove").mesh
+		if left_mesh!=right_mesh or (right_mesh.get_faces().size()/3>3000)!=detail: return false
+	set_graphics_detail(old_detail)
 	toggle_blade()
 	for tick in 14: step(1./60.)
 	if not blade.visible or left_rig.visible or held.visible: return false
@@ -1542,6 +1549,14 @@ func check_magazine_exchange():
 		var duration=reload_total
 		advance_reload(.31*duration)
 		position_gun()
+		if id in [16,32]:
+			var progress=reload_time
+			var detail=high_detail
+			var shells=w.ammo+w.reserve
+			set_graphics_detail(not detail)
+			set_graphics_detail(detail)
+			if reload_time!=progress or w.ammo+w.reserve!=shells: return false
+			if detachable: old=magazine.bodies[0]
 		advance_reload(.14*duration)
 		position_gun()
 		if detachable and not w.akimbo:

@@ -2,6 +2,7 @@ extends RefCounted
 
 const H=preload("res://workshop.gd")
 const P=preload("res://weapon_parts.gd")
+const WS=preload("res://weapon_shell.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
 const Z=Vector3.BACK
@@ -35,46 +36,21 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 	var trim=spec.trim
 	P.pistol_grip(m,spec,stock_id,true,-.024,-.018,.20 if style=="revolver" else .0)
 	if style=="revolver":
-		# Slim sculpted solid steel frame + curved recoil shield + fluted 6-shot cylinder on mag pivot.
-		m.extrude_side([
-			[-.128,.036],[-.018,.036],[-.005,.026],[-.004,.010],[-.012,-.014],
-			[-.016,-.038],[-.054,-.044],[-.128,-.042],[-.136,-.026],[-.132,.024]
-		],.017,spec.body,H.STEEL,.0035)
-		# Slim top strap + ventilated barrel rib up to muzzle.
-		m.loft_oct([
-			[-.022,.024,.020,.028,.038,.002,.003],
-			[-l+.004,.022,.018,.026,.035,.002,.003]
-		],spec.upper,H.STEEL)
-		for s in [-1,1]:
-			var f=Basis(U,s*PI*.5)
-			m.screw(Vector3(s*.0175,-.018,-.036),.0032,f,L)
-			m.screw(Vector3(s*.0175,-.020,-.124),.0032,f,L)
-		m.box(Vector3(-.0185,-.006,-.026),Vector3(.004,.016,.024),D,H.STEEL,.0015)
-		# Heavy full-underlug barrel with hollow bore & exposed chrome ejector rod.
-		var blen=l-.120
-		m.cyl(Vector3(0,.015,-.120-blen*.5),.0135,blen,spec.upper,H.STEEL,I,26,.0015)
-		m.ring(Vector3(0,.015,-l-.002),.014,.009,.008,L,H.STEEL,I,22)
-		m.extrude_side([
-			[-.122,.004],[-l+.008,.004],[-l+.008,-.024],[-.122,-.028]
-		],.0105,spec.body,H.STEEL,.0025)
-		m.cyl(Vector3(0,-.016,-.184),.0052,.108,C,H.CHROME,I,12)
-		for j in 5: m.box(Vector3(0,.032,-.128-j*.026),Vector3(.013,.007,.012),D,H.STEEL,.0008)
-		# Curved spur hammer on bolt pivot.
-		bolt.extrude_side([[-.012,.016],[.004,.016],[.008,.030],[.015,.038],[.009,.042],[.001,.035],[-.010,.028]],.0055,C if stock_id==2 else trim,H.CHROME if stock_id==2 else H.BRASS,.0015)
+		# Blender 4.5 sculpted Python frame, ventilated rib, hammer & fluted 6/8-shot cylinder.
+		WS.append(m,"revolver","frame")
+		WS.append(bolt,"revolver","slide")
 		if stock_id==2:
 			bolt.ring(Vector3(0,.034,.009),.008,.004,.006,trim,H.BRASS,S,14)
-		# Fluted 6-shot (or 8-shot) cylinder with brass rims & silver primers.
-		var chambers=8 if mag_id==2 else 6
+		# Fluted cylinder shell + brass cartridge rims & silver primers.
+		var chambers=preload("res://arsenal.gd").revolver_chambers(mag_id)
 		var cyl_r=.0295 if mag_id==2 else .0275
-		var rim_r=.0175 if mag_id==2 else .015
-		mag.cyl(Vector3(0,-.006,-.088),cyl_r,.060,spec.upper,H.STEEL,I,32,.003)
+		var rim_r=preload("res://arsenal.gd").revolver_radius(chambers)
+		WS.append(mag,"revolver","mag8" if mag_id==2 else "mag6")
 		for k in chambers:
 			var ang=k*TAU/chambers
 			var cpos=Vector3(cos(ang)*rim_r,-.006+sin(ang)*rim_r,-.057)
 			mag.cyl(cpos,.0058 if mag_id==2 else .0065,.0035,A,H.BRASS,I,12)
 			mag.cyl(cpos+Z*.0019,.0022,.0008,C,H.CHROME,I,8)
-			var f=Basis(Z,ang+PI/chambers)
-			mag.box(Vector3(0,-.006,-.088)+f.x*(cyl_r-.0015),Vector3(.006,.008,.042),D,H.STEEL,.0015,f,.0008,2)
 		if mag_id==2:
 			mag.ring(Vector3(0,-.006,-.088),cyl_r+.0022,cyl_r-.0005,.009,trim,H.BRASS,I,26)
 		if opt_id>0:
@@ -82,24 +58,12 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 		P.muzzle_attachment(m,Vector3(0,.015,-l),.014,muz_id,trim,"revolver")
 		if opt_id==0: P.iron_sights(m,-.036,.036,-l+.020,.032,h,style,trim)
 		return
-	# Semi-auto pistols: slim frame, dust-cover rail, takedown lever, magazine, distinct sculpted slide!
-	var fw=.0165 if style!="deagle" else .0190
+	# Semi-auto pistols: Blender 4.5 sculpted frame + barrel + seated magazine + slide.
 	var f_bot=-.038 if style=="deagle" else -.034
-	m.extrude_side([
-		[.016,-.010],[-l+.010,-.010],[-l+.006,f_bot+.004],[-l+.014,f_bot],
-		[-.016,f_bot],[-.002,-.024],[.020,-.022]
-	],fw,spec.body,H.RUBBER if style=="glock" else H.STEEL,.003)
 	var r_back=-.106
 	var r_front=-l+.010
-	var r_len=maxf(.032,r_back-r_front)
-	var r_c=(r_back+r_front)*.5
-	var p_ub_z=r_c
-	if style!="m1911":
-		m.box(Vector3(0,f_bot-.005,r_c),Vector3(fw*1.75,.010,r_len),G,H.STEEL,.0025,I,.0012,3)
-		for j in 3: m.box(Vector3(0,f_bot-.009,r_front+.014+j*((r_len-.028)*.5)),Vector3(fw*1.65,.003,.007),D,H.RUBBER)
-	for s in [-1,1]:
-		m.cyl(Vector3(s*(fw+.0006),-.022,-.086),.0042,.0025,L,H.STEEL,S,12)
-		m.box(Vector3(s*(fw+.0006),-.018,-.056),Vector3(.032,.006,.0035),G,H.STEEL,.002,S,.0008)
+	var p_ub_z=(r_back+r_front)*.5
+	WS.append(m,style,"frame")
 	# Hollow-bore barrel.
 	var b_rad=.0125 if style=="deagle" else .0100
 	var b_col=C if style=="beretta" else B
@@ -125,66 +89,14 @@ static func pistol(m,bolt,mag,g,spec,atts,ry,h):
 		mag.box(Vector3(0,-.170-mag_extra,.018+mag_extra*.24),Vector3(.032,.009,.054),B,H.RUBBER,.003,gm,.0015,3)
 		if mag_id==1:
 			mag.ring(Vector3(0,-.184,.020),.014,.009,.007,trim,H.BRASS,S,16)
-	# Distinct per-style sculpted slide!
-	match style:
-		"deagle":
-			# Iconic triangular beveled fixed front shroud + rear reciprocating slide!
-			m.loft_oct([
-				[-.134,.040,.028,-.014,.038,.003,.009],
-				[-l+.004,.038,.026,-.014,.038,.003,.009]
-			],spec.upper,H.CHROME)
-			var d_len=maxf(.030,l-.148)
-			m.box(Vector3(0,.0405,-.140-d_len*.5),Vector3(.022,.005,d_len),B,H.STEEL,.0015,I,.0008,2)
-			for s in [-1,1]:
-				m.box(Vector3(s*.0195,.010,-l*.70),Vector3(.003,.024,l*.38),D,H.STEEL,.0012)
-				m.box(Vector3(s*.0198,.025,-l*.68),Vector3(.0024,.004,l*.34),trim,H.BRASS,.0008)
-			bolt.loft_oct([
-				[.004,.040,.030,-.012,.036,.0025,.0065],
-				[-.134,.040,.030,-.012,.036,.0025,.0065]
-			],spec.upper,H.CHROME)
-			bolt.box(Vector3(0,.010,.005),Vector3(.022,.028,.005),D,H.RUBBER,.003,I,.001,2)
-			for s in [-1,1]:
-				for j in 5: bolt.box(Vector3(s*.019,.010,-.018-j*.010),Vector3(.0028,.030,.0024),D,H.STEEL)
-				m.cyl(Vector3(s*.0195,.018,-.014),.0028,.0025,"c33229",H.PAINT,S,10)
-			P.muzzle_attachment(m,Vector3(0,.010,-l),.014,muz_id,trim)
-			P.underbarrel_attachment(m,g,ub_id,f_bot-.006,p_ub_z)
-			if opt_id==0:
-				P.iron_sights(m,-.028,.036,-l+.020,.038,h,style,trim)
-			return
-		"m1911":
-			# Rounded brushed-stainless slide, skeletonized ring hammer & exposed chrome port.
-			bolt.ring(Vector3(0,.008,.010),.011,.006,.009,spec.upper,H.STEEL,S,16)
-			bolt.loft_oct([
-				[.004,.030,.026,-.012,.030,.002,.0075],
-				[-l+.002,.030,.026,-.012,.030,.002,.0075]
-			],spec.upper,H.CHROME)
-			bolt.box(Vector3(.003,.026,-l*.48),Vector3(.022,.006,.064),D,H.RUBBER,.001)
-			bolt.cyl(Vector3(.003,.021,-l*.48),.009,.056,C,H.CHROME,I,18)
-			for s in [-1,1]:
-				for j in 6: bolt.box(Vector3(s*.0155,.007,-.018-j*.0085),Vector3(.0022,.026,.0018),D,H.STEEL)
-		"beretta":
-			# Open-top cut-away slide exposing gleaming chrome barrel + safety wings.
-			bolt.loft_oct([
-				[.004,.032,.028,-.012,.026,.0025,.005],
-				[-l+.004,.032,.028,-.012,.026,.0025,.005]
-			],spec.upper,H.STEEL)
-			bolt.cyl(Vector3(0,.020,-l*.50),.0135,l*.66,C,H.CHROME,I,24,.001)
-			for s in [-1,1]:
-				bolt.box(Vector3(s*.0165,.004,-.054),Vector3(.0035,.026,.068),D,H.STEEL,.0015)
-				bolt.cyl(Vector3(s*.018,.014,-.022),.0042,.003,"c33229",H.PAINT,S,10)
-		_:
-			# Glock X16 crisp chamfered flat-top slide with ejection port, brass barrel hood & backplate.
-			bolt.loft_oct([
-				[.004,.034,.031,-.012,.030,.0018,.0042],
-				[-l+.002,.034,.031,-.012,.030,.0018,.0042]
-			],spec.upper,H.STEEL)
-			bolt.box(Vector3(.003,.028,-l*.48),Vector3(.024,.005,.068),D,H.RUBBER,.001)
-			bolt.cyl(Vector3(.003,.022,-l*.48),.0095,.058,"a68c64",H.BRASS,I,18,.0008)
-			bolt.box(Vector3(0,.009,.005),Vector3(.022,.030,.004),D,H.RUBBER,.003,I,.0008,2)
-			bolt.cyl(Vector3(0,-.006,.0075),.0024,.0016,"bb4b27",H.ENAMEL)
-			for s in [-1,1]:
-				for j in 5: bolt.box(Vector3(s*.0175,.007,-.014-j*.0085),Vector3(.0024,.028,.0018),D,H.STEEL)
-				for j in 4: bolt.box(Vector3(s*.0175,.007,-l+.058-j*.0082),Vector3(.0024,.026,.0018),D,H.STEEL)
+	# Blender 4.5 sculpted per-style slide.
+	WS.append(bolt,style,"slide")
+	if style=="deagle":
+		P.muzzle_attachment(m,Vector3(0,.010,-l),.014,muz_id,trim)
+		P.underbarrel_attachment(m,g,ub_id,f_bot-.006,p_ub_z)
+		if opt_id==0:
+			P.iron_sights(m,-.028,.036,-l+.020,.038,h,style,trim)
+		return
 	if stock_id==2:
 		for s in [-1,1]:
 			for k in 2:
@@ -217,73 +129,25 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 		P.pistol_grip(m,spec,stock_id,false,-.028,-.018,.0)
 	match style:
 		"mp5":
-			m.extrude_side([
-				[.004,.008],[-.234,.008],[-.234,-.034],[-.150,-.034],[-.136,-.042],[-.020,-.040],[.004,-.028]
-			],.020,spec.body,H.STEEL,.0035)
-			m.cyl(Vector3(0,.016,-.118),.020,.252,spec.upper,H.STEEL,I,28,.0025)
-			m.cyl(Vector3(0,.026,-l*.64),.011,l*.56,spec.upper,H.STEEL,I,20,.0015)
-			m.ring(Vector3(0,.026,-l*.88),.013,.009,.011,B,H.STEEL,I,18)
-			# Sculpted ribbed HK forearm.
-			m.loft_oct([
-				[-.230,.046,.042,-.032,.024,.010,.009],
-				[-.392,.042,.038,-.028,.022,.009,.008]
-			],spec.furniture,H.RUBBER)
-			for j in 5: m.box(Vector3(0,-.031,-.252-j*.026),Vector3(.034,.006,.007),D,H.RUBBER,.0015)
+			WS.append(m,"mp5","frame")
 			P.receiver_details(m,bolt,.021,-.004,end,trim,"mp5")
 			P.barrel_with_crown(m,-.37,-l,.008,.0105,G,"mp5",muz_id,trim)
 			P.curved_mag(mag,z_mag,-.028,.022,.036,7,-.04,.052,B,trim,false,true,mag_id)
 			front_z=-l+.032; front_y=.018; ub_y=-.032; ub_z=-.31; side_x=.022
 		"vector":
-			# Iconic angular Super-V descending recoil block sculpted via one crisp extrude_side chassis!
-			m.extrude_side([
-				[.006,.046],[-.362,.046],[-.368,.032],[-.356,-.042],[-.276,-.048],
-				[-.264,-.122],[-.186,-.132],[-.150,-.082],[-.136,-.026],[.006,-.026]
-			],.022,spec.body,H.RUBBER,.0045)
-			m.loft_oct([
-				[.008,.046,.042,.010,.048,.004,.005],
-				[-.360,.046,.042,.010,.048,.004,.005]
-			],spec.upper,H.STEEL)
-			for s in [-1,1]:
-				m.box(Vector3(s*.0225,-.060,-.216),Vector3(.004,.062,.072),D,H.RUBBER,.004,I,.0012,2)
-				m.box(Vector3(s*.0235,.018,-.180),Vector3(.003,.008,.210),spec.accent,H.BRASS,.0012)
-				for j in 4: m.box(Vector3(s*.0235,-.006,-.262-j*.024),Vector3(.003,.026,.010),D,H.RUBBER)
+			WS.append(m,"vector","frame")
 			P.receiver_details(m,bolt,.023,.014,end,trim,"scar")
 			P.barrel_with_crown(m,-.35,-l,-.014,.012,B,"vector",muz_id,trim)
 			if mag_id==3: P.drum_mag(mag,-.196,-.162,.054,.062,D,trim,false,-.112)
 			else:
 				var mlen=.125*(1.38 if mag_id==2 else 1.0)
-				mag.box(Vector3(0,-.118-mlen*.42,-.194),Vector3(.024,mlen,.036),D,H.STEEL,.003,Basis(X,-.26),.0015,3)
-				mag.box(Vector3(0,-.120-mlen*.92,-.212-mlen*.12),Vector3(.028,.010,.042),B,H.RUBBER,.0025,Basis(X,-.26),.0015,2)
+				var mb=Basis(X,-.26)
+				var mc=Vector3(0,-.118-mlen*.42,-.194)
+				mag.box(mc,Vector3(.024,mlen,.036),D,H.STEEL,.003,mb,.0015,3)
+				mag.box(mc-mb.y*(mlen*.5),Vector3(.028,.010,.042),B,H.RUBBER,.0025,mb,.0015,2)
 			barrel_y=-.014; front_z=-.335; front_y=.048; ub_y=-.045; ub_z=-.314; side_x=.023
 		"p90":
-			# NO AR pistol grip! True monolithic sculpted P90 thumbhole bullpup chassis!
-			m.extrude_side([
-				[.184,.044],[-.280,.044],[-.294,.030],[-.294,-.034],[-.286,-.052],[-.218,-.062],
-				[-.134,-.054],[-.080,-.042],[-.036,.004],[.064,.008],[.106,-.012],
-				[.128,-.060],[.184,-.062]
-			],.022,spec.body,H.RUBBER,.0055)
-			m.extrude_side([
-				[.184,-.042],[.118,-.044],[.020,-.046],[-.042,-.060],[-.082,-.058],
-				[-.110,-.040],[-.220,-.040],[-.220,-.068],[-.040,-.080],[.184,-.086]
-			],.020,spec.body,H.RUBBER,.0048)
-			# Molded side relief pockets, textured grip grooves, sling eyelet & trim line.
-			for s in [-1,1]:
-				m.box(Vector3(s*.0228,-.018,.115),Vector3(.0028,.024,.095),D,H.RUBBER,.004)
-				m.box(Vector3(s*.0228,-.020,-.155),Vector3(.0028,.022,.160),D,H.RUBBER,.004)
-				m.box(Vector3(s*.0232,.024,-.145),Vector3(.0024,.005,.240),spec.accent,H.BRASS,.001)
-				m.ring(Vector3(s*.0225,-.052,.145),.0065,.004,.003,G,H.STEEL,Basis(U,s*PI*.5),12)
-				for j in 4: m.box(Vector3(s*.0232,-.008-j*.010,-.068),Vector3(.0022,.003,.024),B,H.RUBBER,.0008)
-			# Curved integral trigger guard + internal blade.
-			m.rod(Vector3(0,-.046,-.148),Vector3(0,-.076,-.162),.0045,spec.body,H.RUBBER,10)
-			m.rod(Vector3(0,-.076,-.162),Vector3(0,-.076,-.214),.0045,spec.body,H.RUBBER,10)
-			m.rod(Vector3(0,-.076,-.214),Vector3(0,-.048,-.226),.0045,spec.body,H.RUBBER,10)
-			m.box(Vector3(0,-.056,-.184),Vector3(.010,.022,.012),L,H.STEEL,.002)
-			# Leave the full magazine channel open to the left, including the tall drum.
-			m.extrude_side([[-.012,.042],[-.018,.070],[-.046,.070],[-.043,.042]],.018,spec.upper,H.STEEL,.003)
-			m.extrude_side([[-.260,.042],[-.260,.070],[-.280,.070],[-.286,.042]],.018,spec.upper,H.STEEL,.003)
-			m.loft_oct([[-.015,.038,.034,.066,.074,.002,.003],[-.283,.038,.034,.066,.074,.002,.003]],spec.upper,H.STEEL)
-			for s in [-1,1]:
-				m.box(Vector3(s*.023,.030,-.23),Vector3(.006,.014,.068),G,H.STEEL,.0015)
+			WS.append(m,"p90","frame")
 			P.barrel_with_crown(m,-.28,-l,.008,.0105,B,"p90",muz_id,trim)
 			bolt.box(Vector3(.024,.012,-.21),Vector3(.008,.012,.032),G,H.STEEL,.002)
 			# Translucent amber top horizontal 5.7mm magazine resting flush at y=0.044..0.058!
@@ -292,16 +156,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			mag.cyl(Vector3(0,.050,-.068),.014,.015,D,H.RUBBER,V,16,.0015)
 			rear_z=-.068; front_z=-.258; front_y=ry; ub_z=-.255; ub_y=-.058; side_x=.022
 		"mp7":
-			m.loft_oct([
-				[.004,.040,.039,-.026,.014,.003,.002],
-				[-.308,.040,.039,-.026,.014,.003,.002]
-			],spec.body,H.RUBBER)
-			m.loft_oct([
-				[.006,.042,.036,.010,.040,.002,.004],
-				[-.306,.042,.036,.010,.040,.002,.004]
-			],spec.upper,H.STEEL)
-			for s in [-1,1]:
-				for j in 5: m.box(Vector3(s*.0215,.006,-.15-j*.026),Vector3(.003,.020,.012),D,H.RUBBER,.0008)
+			WS.append(m,"mp7","frame")
 			P.receiver_details(m,bolt,.021,.006,end,trim,"m4")
 			P.barrel_with_crown(m,-.30,-l,.008,.0095,G,"mp7",muz_id,trim)
 			if mag_id==3: P.drum_mag(mag,.016,-.186,.048,.052,D,trim,false,-.142)
@@ -310,13 +165,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 				mag.box(Vector3(0,-.152-mlen*.40,.014),Vector3(.026,mlen,.042),D,H.STEEL,.003,Basis(X,-.24),.0015,3)
 			front_z=-.295; front_y=.040; ub_z=-.255; ub_y=-.028; side_x=.020
 		"bizon":
-			m.extrude_side([
-				[.004,.022],[-.264,.022],[-.264,-.028],[.004,-.028]
-			],.021,spec.body,H.STEEL,.0035)
-			m.loft_oct([
-				[.002,.040,.032,.014,.040,.002,.008],
-				[-.262,.040,.032,.014,.040,.002,.008]
-			],spec.upper,H.STEEL)
+			WS.append(m,"bizon","frame")
 			P.receiver_details(m,bolt,.022,.000,end,trim,"bizon")
 			# Helical cylindrical drum magazine tucked tightly underneath barrel!
 			var m_rad=.032 if mag_id==3 else .026
@@ -327,23 +176,7 @@ static func smg(m,bolt,mag,g,spec,atts,ry,h):
 			P.barrel_with_crown(m,-.26,-l,.008,.0105,B,"bizon",muz_id,trim)
 			rear_z=-.110; front_z=-l+.036; front_y=.018; ub_z=-.220; ub_y=-.070; side_x=.022
 		_:
-			# AUG-9 sculpted two-tone bullpup chassis with rear mag & anchored front sight!
-			m.extrude_side([
-				[.172,.042],[-.280,.042],[-.296,.024],[-.292,-.038],[-.130,-.038],
-				[-.060,-.028],[.056,-.028],[.078,-.044],[.172,-.076]
-			],.022,spec.body,H.RUBBER,.005)
-			m.loft_oct([
-				[.020,.040,.034,.014,.048,.003,.005],
-				[-.312,.040,.034,.014,.048,.003,.005]
-			],spec.upper,H.STEEL)
-			for s in [-1,1]:
-				m.box(Vector3(s*.0235,.018,-.06),Vector3(.003,.008,.28),spec.accent,H.BRASS,.0012)
-				m.box(Vector3(s*.023,-.014,.04),Vector3(.003,.026,.14),D,H.RUBBER,.004)
-				m.box(Vector3(s*.023,-.010,-.165),Vector3(.003,.020,.115),D,H.RUBBER,.004)
-				for j in 4: m.box(Vector3(s*.0235,-.010,-.235-j*.018),Vector3(.0024,.018,.007),B,H.RUBBER)
-				m.screw(Vector3(s*.023,-.014,.10),.0036,Basis(U,s*PI*.5),L)
-			# Molded rear magwell collar.
-			m.box(Vector3(0,-.032,.092),Vector3(.048,.016,.056),D,H.RUBBER,.004,I,.002,3)
+			WS.append(m,"aug_smg","frame")
 			P.receiver_details(m,bolt,.023,.014,end,trim,"aug_smg")
 			P.barrel_with_crown(m,-.31,-l,.010,.011,G,"aug_smg",muz_id,trim)
 			P.curved_mag(mag,.092,-.028,.024,.040,7,-.04,.046,B,trim,false,true,mag_id)

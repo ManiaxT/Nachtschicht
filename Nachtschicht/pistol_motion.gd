@@ -1,6 +1,7 @@
 extends RefCounted
 # Shared by the view model and the teammate model. All coordinates are local
 # to the pistol, with -Z along the bore. The host only needs the phase and lock.
+const FPHand=preload("res://m4_hand.gd")
 const INSERT=.69
 const RELEASE=.89
 # Grip and trigger coordinates are shared with the glove builder.
@@ -91,16 +92,67 @@ static func align_wrist(root,trigger=false):
 	var frame=root.transform*hand.transform
 	var wrist_pos=frame*arm.position
 	var elbow=Vector3(.32 if trigger else -.29,minf(-.47,wrist_pos.y-.16),.05)
+	if hand is FPHand:
+		hand.aim_sleeve(frame,elbow)
+		return
 	var direction=(elbow-wrist_pos).normalized()
 	arm.basis=frame.basis.inverse()*Basis(Quaternion(Vector3.BACK,direction))
 
-static func pose(root,clip,slide,t,locked,variant,recoil,remote=false):
+static func first_person(hand,clip,slide,t,locked,variant,distance,resuming):
+	var rest=Transform3D(Basis.IDENTITY,SUPPORT)
+	var held=rest
+	var drum=variant==3
+	if not resuming:
+		if drum:
+			held=hand.cradle_target(clip.transform*Transform3D(Basis.IDENTITY,Vector3(0,-.234,.016)),.020,true)
+		else:
+			# Start on the exposed base, then slide the palm up the tube
+			# once the right hand and the grip are clear.
+			var slide_up=.033*smoothstep(.018,.114,distance)
+			var floor_point=Vector3(0,-.170,.018)+RAIL*((.056 if variant==2 else 0.)-slide_up)
+			var floor_frame=clip.transform*Transform3D(Basis(Vector3.RIGHT,-.24),floor_point)
+			held=hand.contact_target(floor_frame,Vector3(-.037,-.004,.041))
+	var arc=Vector3(-.066,-.034,.009)
+	var opening=0.
+	var contact=0.
+	var rack=0.
+	if t<INSERT:
+		var take=smoothstep(.026,.168,t)
+		opening=hand.transfer(rest,held,take,arc)
+		contact=take
+	elif locked:
+		# Hook over the rear serrations from the outside so the sleeve
+		# stays below the sight line even with the pistol rolled.
+		var turn=Basis(Vector3.UP,-.78)*Basis(Vector3.RIGHT,.49)*Basis(Vector3.BACK,-1.12)
+		var pad=Vector3(.028,.009,-.092)
+		var top=hand.contact_target(slide.transform,Vector3(-.005,.020,-.022)-turn*pad,turn)
+		if t<RELEASE:
+			rack=smoothstep(INSERT,.80,t)
+			opening=hand.transfer(held,top,rack,Vector3(-.093,.012,0))
+			contact=1.-rack
+		else:
+			var back=smoothstep(RELEASE,.995,t)
+			opening=hand.transfer(top,rest,back,Vector3(-.074,.020,0))
+			rack=1.-back
+	else:
+		var back=smoothstep(INSERT,.953,t)
+		opening=hand.transfer(held,rest,back,arc)
+		contact=1.-back
+	var release=smoothstep(.278 if locked else .36,.328 if locked else .407,t)*(1.-smoothstep(.435,.502,t))
+	var oppose=smoothstep(.056,.123,t)*(1.-smoothstep(.731,.795,t))
+	var close=smoothstep(.131,.172,t)*(1.-smoothstep(.68,.721,t))
+	if resuming: contact=0.
+	hand.pose(maxf(opening,release),contact,0.,0. if drum or resuming else oppose,close*(1.-release),"tray" if drum else "narrow")
+	if rack>0.:
+		hand.blend_pose("rack",rack)
+
+static func pose(root,clip,slide,t,locked,variant,recoil,remote=false,resuming=false):
 	var hand=root.get_node("SupportHand")
 	# Avoid dirtying two skin palettes on every idle frame.
 	var idle=t==0. and recoil==0.
 	if idle and hand.has_meta("idle_lock") and hand.get_meta("idle_lock")==locked:
 		slide.position.z=LOCK if locked else 0.
-		return hand.transform*WRIST
+		return hand.transform*(hand.anchor.origin if hand is FPHand else WRIST)
 	if idle: hand.set_meta("idle_lock",locked)
 	elif hand.has_meta("idle_lock"): hand.remove_meta("idle_lock")
 	var right=root.get_node("TriggerHand/Joints")
@@ -120,8 +172,13 @@ static func pose(root,clip,slide,t,locked,variant,recoil,remote=false):
 	if remote:
 		clip.position+=Vector3(.022,0,.125)*away
 	clip.rotation=Vector3(-.22*away,0,0)
-	clip.exchange(t,locked,INSERT,remote)
+	var articulated=hand is FPHand
+	clip.exchange(t,locked,INSERT,remote,articulated)
 	slide.position.z=LOCK*(1.-smoothstep(RELEASE,.932,t))+.019*pull if locked else recoil*.045
+	if articulated:
+		first_person(hand,clip,slide,t,locked,variant,distance,resuming)
+		root.get_node("TriggerHand").trigger(recoil,lift(t),thumb)
+		return hand.transform*hand.anchor.origin
 	var extended=.056 if variant==2 else (.033 if variant==3 else 0.)
 	# Slide the fingers up the exposed tube after the floor plate clears.
 	var contact=MAG_CONTACT+RAIL*extended

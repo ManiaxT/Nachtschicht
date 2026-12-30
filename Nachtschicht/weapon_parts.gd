@@ -1,6 +1,7 @@
 extends RefCounted
 
 const H=preload("res://workshop.gd")
+const WS=preload("res://weapon_shell.gd")
 const Arsenal=preload("res://arsenal.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
@@ -715,7 +716,8 @@ static func optic(m,g,opt_id,ry,h,trim):
 				m.box(o+Vector3(s*.026,-.001,0),Vector3(.007,.056,.054),G,H.SATIN,.002,I,.001,2)
 				m.box(o+Vector3(s*.0225,0,0),Vector3(.002,.040,.042),D,H.RUBBER,.0006)
 			# Rear control button pod & front battery cap sit strictly below glass bottom (o.y - .020).
-			m.box(o+Vector3(0,-.026,.036),Vector3(.048,.010,.014),D,H.RUBBER,.002,I,.001,2)
+			# The two corner steps separate the pod from the riser bevel on Low.
+			m.box(o+Vector3(0,-.026,.036),Vector3(.048,.010,.014),D,H.RUBBER,.002,I,.001,2,true)
 			for bx in [-.008,.008]:
 				m.box(o+Vector3(bx,-.025,.0435),Vector3(.006,.005,.002),L,H.RUBBER,.001)
 			m.cyl(o+Vector3(.018,-.028,-.026),.0075,.034,B,H.SATIN,I,16,.0015)
@@ -816,14 +818,9 @@ static func stock_assembly(m,g,spec,stock_id):
 				m.box(Vector3(0,-.016,-.008),Vector3(.042,.044,.008),trim,H.BRASS,.008,I,.0015,4)
 				m.cyl(Vector3(0,-.102,.130),.018,.009,trim,H.BRASS,Basis(X,.72),16,.002)
 			return
-		m.extrude_side([
-			[-.012,top_y],[.042,-.012],[.084,-.026],[.266,-.008],[.274,-.014],
-			[.276,-.112],[.256,-.122],[.110,-.082],[.042,-.086],[-.012,-.036]
-		],.020,col,H.WOOD,.0065)
-		m.box(Vector3(0,-.016,-.008),Vector3(.042,.044,.008),trim,H.BRASS,.008,I,.0015,4)
-		m.extrude_side([[.115,-.016],[.252,-.012],[.252,-.058],[.130,-.048]],.0218,col,H.WOOD,.0035)
+		WS.append(m,spec.style,"stock")
 		if stock_id==3:
-			# Stitched leather sniper/match cheek riser + thicker pad.
+			# Stitched leather sniper/match cheek riser atop sculpted walnut stock.
 			m.extrude_side([
 				[.116,-.018],[.130,.008],[.244,.008],[.254,-.012],[.244,-.028],[.124,-.030]
 			],.0228,D,H.RUBBER,.004)
@@ -834,8 +831,6 @@ static func stock_assembly(m,g,spec,stock_id):
 			for j in 4:
 				var wz=.032+j*.014
 				m.box(Vector3(0,-.044-j*.004,wz),Vector3(.043,.046,.009),D if j%2==0 else B,H.CLOTH,.003,Basis(X,-.25))
-		m.extrude_side([[.266,-.008],[.284,-.010],[.286,-.114],[.270,-.120]],.0205,D,H.RUBBER,.0035)
-		pad_grooves(m,.286,-.012,-.112,.034,6)
 		return
 	if stock_id==2:
 		# Sleek folding skeleton wire stock anchored inside receiver rear.
@@ -858,6 +853,8 @@ static func stock_assembly(m,g,spec,stock_id):
 		m.box(Vector3(0,.019,.179),Vector3(.040,.003,.116),trim,H.BRASS)
 		m.extrude_side([[.268,.020],[.286,.018],[.288,-.108],[.270,-.108]],.020,D,H.RUBBER,.0035)
 		pad_grooves(m,.288,.016,-.106,.036,7)
+		return
+	if WS.append(m,spec.style,"stock"):
 		return
 	match spec.style:
 		"mp5","mp7","ebr14":
@@ -936,6 +933,9 @@ static func stock_assembly(m,g,spec,stock_id):
 			# Authentic M4 SOPMOD / crane A-frame stock with open triangular cutout & buffer tube!
 			m.cyl(Vector3(0,-.002,.128),.0155,.264,B,H.STEEL,I,22,.0015)
 			for i in 2: m.cyl(Vector3(0,-.002,.008+i*.012),.019,.006,G,H.STEEL,I,16,.001)
+			if spec.style=="m4":
+				preload("res://m4_shell.gd").stock(m)
+				return
 			# Upper cheek saddle sleeve wrapping around buffer tube.
 			m.extrude_side([
 				[.078,.018],[.262,.020],[.270,.010],[.270,-.024],[.078,-.020]

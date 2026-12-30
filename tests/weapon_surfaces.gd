@@ -44,7 +44,7 @@ func run():
 			var opts=PRESETS[preset].duplicate() if preset<5 else {"stock":4}
 			if motion: opts.ammo=preset
 			var g=Rules.gun(id,opts)
-			var model=Guns.model(root,g,true)
+			var model=Guns.model(root,g,true,"605f49",not args.has("low"))
 			if motion: animate(model,g,[.24,.39,.53,.64,.84,.89][preset])
 			var path=args[0].path_join("%02d_%d.bin"%[id,preset])
 			var f=FileAccess.open(path,FileAccess.WRITE)

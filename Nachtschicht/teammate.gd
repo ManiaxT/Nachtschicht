@@ -295,7 +295,7 @@ func equip(w):
 	dual=w.akimbo
 	firearm_z=Guns.bounds_z(w).x
 	for i in (2 if dual else 1):
-		var model=Guns.model(barrel,w,true)
+		var model=Guns.model(barrel,w,true,"605f49",false)
 		var grip=Guns.firing_hand(model,w,false)
 		if i:
 			model.position.x=-.383
@@ -401,7 +401,7 @@ func tick(p,dt):
 			if progress<=0.:
 				reload_rig.reset()
 				reload_rig.action.position.z=ReloadRig.pump_travel(reload_rig.style,pump_age/pump_period)
-		grips[0]=reload_rig.pose(progress,bool(p.flags&128),clampi((p.flags>>16)&15,1,10))
+		grips[0]=reload_rig.pose(progress,bool(p.flags&128),clampi((p.flags>>16)&15,0,10))
 		grips[1]=reload_rig.firing.transform*Vector3(.033,-.099,.07)
 	var inspect=float((p.flags>>24)&127)/127.
 	var examine=smoothstep(.0,.17,inspect)*(1.-smoothstep(.82,1.,inspect))

@@ -28,6 +28,9 @@ static var cache={}
 static var finish
 static var pattern
 static var fonts={}
+# Per builder, so scene props, high-detail weapons and other clients never
+# inherit a lower tessellation from an earlier build.
+var compact_weapon=false
 var verts=PackedVector3Array()
 var normals=PackedVector3Array()
 var colors=PackedColorArray()
@@ -154,7 +157,9 @@ func corners(p,x,y,r,b,n):
 				ring.append(p+b*Vector3(u+r*cos(a),v+r*sin(a),0))
 	return ring
 
-func box(p,size,c,kind=STEEL,r=.0,b=FRONT,bevel=.0,n=4):
+func box(p,size,c,kind=STEEL,r=.0,b=FRONT,bevel=.0,n=4,retain_corners=false):
+	if compact_weapon and r>0. and not retain_corners:
+		n=mini(n,1 if r<.004 else 2)
 	ink(c,kind)
 	var s=size*.5
 	var e=minf(bevel,s[s.min_axis_index()]*.84)
@@ -200,6 +205,15 @@ func round_strip(first,last,b):
 
 # Revolved profile, pairs of axial position and radius, ordered front to back.
 func turned(p,b,rows,c,kind=STEEL,n=24,hollow=false):
+	# Keep the axis and extremal points of round fittings. Retain the same
+	# axial rings and lips so moving joints and hollow bores still close.
+	var smooth=n>=12
+	if compact_weapon and smooth:
+		var radius=0.
+		for row in rows: radius=maxf(radius,row[1])
+		# Large drums need their original curvature under the radial ribs.
+		if radius<.042:
+			n=mini(n,8 if radius<=.008 else (12 if radius<=.022 else 16))
 	ink(c,kind)
 	var prev
 	var first
@@ -207,7 +221,7 @@ func turned(p,b,rows,c,kind=STEEL,n=24,hollow=false):
 		var ring=circle(p+b.z*row[0],b,row[1],n)
 		if prev!=null:
 			tag.y=row[2] if row.size()>2 else 0.
-			if n>=12: round_strip(prev,ring,b)
+			if smooth: round_strip(prev,ring,b)
 			else: bridge(prev,ring)
 		else:
 			first=ring

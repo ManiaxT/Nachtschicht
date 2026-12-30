@@ -5,6 +5,8 @@ const H=preload("res://workshop.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Parts=preload("res://weapon_parts.gd")
 const Compact=preload("res://guns_compact.gd")
+const M4Shell=preload("res://m4_shell.gd")
+const WeaponShell=preload("res://weapon_shell.gd")
 const Heavy=preload("res://guns_heavy.gd")
 const X=Vector3.RIGHT
 const U=Vector3.UP
@@ -159,6 +161,7 @@ static var mounts={}
 const PAD="292f30"
 const SEAM="101619"
 const Pistol=preload("res://pistol_motion.gd")
+const FPHand=preload("res://m4_hand.gd")
 const SHELL="424741"
 const THREAD="b8aa84"
 
@@ -531,7 +534,7 @@ static func base_hip(g):
 		5: return Vector3(.217,-.164,-.339)
 		_: return Vector3(.214,-.16,-.33)
 
-static func model(parent,g,display=false,fabric="605f49"):
+static func model(parent,g,display=false,fabric="605f49",high=true):
 	var root=pivot(parent)
 	var bolt=pivot(root)
 	var pump=pivot(root)
@@ -545,7 +548,7 @@ static func model(parent,g,display=false,fabric="605f49"):
 	var ry=rail_y(g)
 	var sight=sight_height(g)
 	var opt_id=int(atts.get("optic",0))
-	var key_base="cad/%d"%g.id
+	var key_base=("cad/%d" if high else "cad-low/%d")%g.id
 	var frame_key="%s/f/%d%d%d%d"%[key_base,opt_id,int(atts.get("muzzle",0)),int(atts.get("underbarrel",0)),int(atts.get("stock",0))]
 	if spec.style in ["pump","double_barrel","kar98"]: frame_key+="/m%d"%int(atts.get("magazine",0))
 	var slide_key="%s/sl/%d%d"%[key_base,opt_id,int(atts.get("stock",0))]
@@ -559,6 +562,7 @@ static func model(parent,g,display=false,fabric="605f49"):
 	var slide=H.new()
 	var action=H.new()
 	var clip=H.new()
+	for piece in [frame,slide,action,clip]: piece.compact_weapon=not high
 	var glass_info={}
 	if (g.group>0 and not mounts.has(g.id)) or not H.cache.has(frame_key) or not H.cache.has(slide_key) or not H.cache.has(pump_key) or not H.cache.has(mag_key):
 		match g.group:
@@ -574,6 +578,8 @@ static func model(parent,g,display=false,fabric="605f49"):
 			2: glass_info={"pos":Vector3(0,sight,z+.002),"size":Vector2(.044,.040),"scope":false}
 			3: glass_info={"pos":Vector3(0,sight,z+.024),"size":Vector2(.046,.046),"scope":false}
 			4: glass_info={"pos":Vector3(0,sight,z+.124),"size":Vector2(.0568,.0568),"scope":true}
+	if spec.style=="m4" or WeaponShell.has(spec.style):
+		for piece in [frame,slide,action,clip]: WeaponShell.finish(piece)
 	var metal=[frame.attach(root,frame_key),slide.attach(bolt,slide_key),
 		action.attach(pump,pump_key)]
 	var mag_mesh=clip.attach(mag,mag_key)
@@ -586,7 +592,9 @@ static func model(parent,g,display=false,fabric="605f49"):
 		glass(pump if hinged_sight else root,glass_info.pos,glass_info.size,glass_info.scope)
 	if g.group>0:
 		var rear=H.new()
+		rear.compact_weapon=not high
 		if not H.cache.has(stock_key): Parts.stock_assembly(rear,g,spec,int(atts.get("stock",0)))
+		if spec.style=="m4" or WeaponShell.has(spec.style): WeaponShell.finish(rear)
 		var stock=rear.attach(root,stock_key)
 		metal.append(stock)
 		# Shorten the shoulder end in first person so it clears the camera when aiming.
@@ -608,7 +616,15 @@ static func model(parent,g,display=false,fabric="605f49"):
 				piece.set_instance_shader_parameter("element",float(g.infusion))
 	if display: return root
 	var ub_id=int(atts.get("underbarrel",0))
-	firing_hand(root,g,true,fabric)
+	# Only the first-person model owns the skinned sleeves. World models and
+	# the weapon editor return above and retain their independent hand sockets.
+	var right=FPHand.new()
+	right.setup(root,g,false,Vector3.ZERO,fabric,high)
+	if not g.akimbo:
+		var forward=pump if spec.style in ["pump","ksg","double_barrel"] else root
+		var point=Pistol.SUPPORT if g.group==0 else support_contact(g,mounts[g.id],ub_id)
+		var left=FPHand.new()
+		left.setup(forward,g,true,point,fabric,high)
 	if g.group==0:
 		var f_bot=-.038 if spec.style=="deagle" else -.034
 		var p_ub_z=(-.106+(-g.length+.010))*.5
@@ -619,11 +635,8 @@ static func model(parent,g,display=false,fabric="605f49"):
 		if spec.style!="revolver":
 			var sx=-.0206 if spec.style=="deagle" else (-.0156 if spec.style=="m1911" else -.0176)
 			H.lettering(bolt,Vector3(sx,.006,-g.length*.52),g.name.to_upper()+" / N-%02d"%(g.id+1),"c5bca4",.000090,"mono",Basis(U,-PI/2))
-		if not g.akimbo: support_hand(root,g,Vector3.ZERO,ub_id,true,fabric)
 	else:
 		var mount=mounts[g.id]
-		var forward=pump if spec.style in ["pump","ksg","double_barrel"] else root
-		support_hand(forward,g,mount,ub_id,true,fabric)
 		if ub_id==3: laser_beam(pump if spec.style=="double_barrel" else root,Vector3(mount.x+.012,.016,mount.z-.04),5.5)
 		var serial=H.lettering(root,Vector3(-.0245,-.016,-.156),g.name.to_upper()+" • %03d"%(g.id+1),"c3b699",.000105,"mono",Basis(U,-PI/2))
 		serial.visibility_range_end=1.

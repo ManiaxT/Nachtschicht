@@ -1,5 +1,7 @@
 extends RefCounted
 # Per-instance animation. Model pivots move, shared gun meshes never change.
+const Arsenal=preload("res://arsenal.gd")
+const FPHand=preload("res://m4_hand.gd")
 const Plan=preload("res://reload_plan.gd")
 const H=preload("res://workshop.gd")
 const X=Vector3.RIGHT
@@ -25,6 +27,9 @@ var radius=0.
 var forearms=[]
 var firing
 var firing_rest
+var articulated=false
+var carry="box"
+var lever_grip=0.
 
 func _init(root,g,grip=null):
 	style=g.style
@@ -39,12 +44,21 @@ func _init(root,g,grip=null):
 		anchor=bounds.get_center()
 		floor_grip=mesh.get_meta("floor_grip",Transform3D(Basis.IDENTITY,Vector3(anchor.x,bounds.position.y,anchor.z)))
 		width=clampf(bounds.size.x*.5,.014,.066)
+		if style in ["p90","needler"]: carry="rack"
+		elif style=="bizon": carry="support"
+		elif width>.037 or style in ["m249","pkm","flak"]: carry="tray"
+		elif style in ["mp5","mp7","vector","aug_smg"]:
+			carry="narrow"
+			if style in ["vector","mp7"]:
+				floor_grip.basis=Basis(X,-.24)
+				if style=="vector": floor_grip.origin.z-=.022
 	firing=root.get_node("TriggerHand")
 	firing_rest=firing.transform
 	hand=root.get_node_or_null("SupportHand")
 	if not hand: hand=action.get_node_or_null("SupportHand")
 	if hand:
 		rest=hand.transform
+		articulated=hand is FPHand
 		joints=hand.get_node("Joints")
 		radius=hand.get_meta("grip_radius")
 		upright=g.group==0 or g.atts.underbarrel==2
@@ -52,18 +66,20 @@ func _init(root,g,grip=null):
 		else:
 			forearms=[hand.get_node("Forearm"),root.get_node("TriggerHand/Forearm")]
 	if style in ["pump","ksg","double_barrel","kar98","revolver"]:
-		prop=cartridges(root)
+		prop=cartridges(root,g.atts.magazine)
 
-func cartridges(root):
+func cartridges(root,magazine):
 	var m=H.new()
 	var key="reload rounds/"+style
+	var chambers=Arsenal.revolver_chambers(magazine)
+	if style=="revolver": key+="/"+str(chambers)
 	if not H.cache.has(key):
 		var loader=style=="revolver"
 		var strip=style=="kar98"
-		var count=6 if loader else (5 if strip else (2 if style=="double_barrel" else 1))
+		var count=chambers if loader else (5 if strip else (2 if style=="double_barrel" else 1))
 		for i in count:
 			var p=Vector3.ZERO
-			if loader: p=Vector3(.019,0,0).rotated(Z,TAU*i/count)
+			if loader: p=Vector3(Arsenal.revolver_radius(count),0,0).rotated(Z,TAU*i/count)
 			elif strip: p=Y*.011*i
 			elif count==2: p=-Y*.032*i
 			var radius=.005 if loader or strip else .010
@@ -73,7 +89,7 @@ func cartridges(root):
 			m.cyl(p+Z*(length*.5+.005),radius*.41,.001,"bebaba",H.CHROME,Basis.IDENTITY,10)
 			if strip: m.smooth_ellipsoid(p-Z*.033,Vector3(.004,.004,.009),"ba7049",H.BRASS)
 		if strip: m.box(Vector3(0,.022,.037),Vector3(.014,.064,.005),"676e71",H.STEEL,.001)
-		if loader: m.cyl(Z*.031,.028,.021,"343638",H.RUBBER,Basis.IDENTITY,18)
+		if loader: m.cyl(Z*.031,.029 if chambers==8 else .027,.021,"343638",H.RUBBER,Basis.IDENTITY,18)
 	var node=m.attach(root,key)
 	node.visible=false
 	return node
@@ -86,6 +102,28 @@ static func hinge(point,axis,angle):
 	return Transform3D(b,point-b*point)
 
 func grip_at(target,blend,rotation=Vector3.ZERO):
+	if articulated:
+		# Place the cartridge between the index and thumb, in the moving
+		# action's coordinate space for pumps and break-action shotguns.
+		var center=prop.position
+		var carry_pose="shell"
+		var tube_load=style in ["pump","ksg"]
+		if tube_load: center=target+Vector3(.004,.046,-.009)
+		if style=="revolver":
+			center=target-Vector3(.012,-.002,.027)+Z*.025
+			carry_pose="post"
+		if style=="kar98": center+=Y*.023
+		var turn=Basis.from_euler(rotation)
+		var pad=Vector3(.032,.024,-.096)
+		if tube_load:
+			# Rest the round along the top of the curled index finger.
+			turn=prop.basis*Basis(Z,-.52)
+			pad=Vector3(.028,.048,-.099)
+		var pickup=Transform3D(turn,center-turn*pad)
+		if hand.get_parent()==action: pickup=action.transform.affine_inverse()*pickup
+		var spread=hand.transfer(rest,pickup*hand.anchor.affine_inverse(),blend,Vector3(-.085,-.037,.018))
+		hand.pose(spread,blend,0.,0.,0.,carry_pose)
+		return
 	# A support glove normally cups the forend. Approach from the outside
 	# before wrapping it around the replacement magazine.
 	var arc=Vector3(-.085,-.037,.018)*sin(PI*blend)
@@ -96,25 +134,33 @@ func grip_at(target,blend,rotation=Vector3.ZERO):
 	hand.rotation=rotation*blend
 	flex(sin(PI*blend),0.)
 
-func flex(spread,bend):
+func flex(spread,bend,hook=0.,wrap=0.):
 	# The vertical grip curls towards +Z, the horizontal grip towards +Y.
 	var axis=Y if upright else -Z
 	for i in 4:
-		var angles=Vector3(.16,.29,.47)*spread*(1.-.05*i)-Vector3(0,.15,.85)*bend
+		# The index opens first. Keep the two outer fingers tucked at the lever.
+		var opening=clampf(spread*(1.12-.07*i)-i*.035,0.,1.)
+		var curl=bend+hook*(.21 if i<2 else .48)
+		var angles=Vector3(.16,.29,.47)*opening-Vector3(.05,.21,.78)*curl
 		for j in 3:
 			joints.set_bone_pose_rotation(1+i*3+j,Quaternion(axis,angles[j]))
-	joints.set_bone_pose_rotation(13,Quaternion(Y,.22*spread))
+	var thumb=Quaternion(Y,.30*spread-.14*hook)
+	if not upright: thumb=Quaternion(X,.32*wrap)*thumb
+	joints.set_bone_pose_rotation(13,thumb)
 
-func align_arms(model):
+func align_arms(model,kick=0.):
+	if not articulated: return
+	if lever_grip<=0.: firing.trigger(clampf(kick,0.,1.))
 	for i in forearms.size():
-		var arm=forearms[i]
-		var parent=arm.get_parent()
+		var parent=forearms[i].get_parent()
 		var frame=model.transform
 		if parent.get_parent()==action: frame=frame*action.transform
 		frame=frame*parent.transform
 		var elbow=Vector3(-.32 if i==0 else .32,-.46,.06)
-		var direction=(elbow-frame*arm.position).normalized()
-		arm.basis=frame.basis.inverse()*Basis(Quaternion(Z,direction))
+		var joint=frame*forearms[i].position
+		elbow.y=minf(elbow.y,joint.y-.18)
+		if i==0: elbow.x+=minf(0.,joint.x+.24)*.65
+		parent.aim_sleeve(frame,elbow)
 
 func return_wrist():
 	if not remote or not hand: return Vector3.ZERO
@@ -124,17 +170,22 @@ func return_wrist():
 func reset():
 	if active:
 		clip.transform=Transform3D.IDENTITY
+		clip.exchange(0.,false,profile[1],remote)
 		action.transform=Transform3D.IDENTITY
 		bolt.transform=Transform3D.IDENTITY
 		if hand:
 			hand.transform=rest
 			joints.reset_bone_poses()
+			if articulated: hand.pose(0.,0.,0.)
 		firing.transform=firing_rest
+		if articulated and lever_grip>0.: firing.pose(0.,0.,0.)
+		lever_grip=0.
 		if prop: prop.hide()
 		active=false
 
-func view(model,t):
+func view(model,t,resuming=false):
 	var lift=window(t,0.,.20,.80,1.)
+	if resuming: lift*=smoothstep(profile[1],.81,t)
 	var sway=window(t,.20,.43,.48,.73)
 	var rear=style in ["aug_smg","ram7","ksg","mp7"]
 	var top=style in ["needler","p90","kar98","double_barrel"]
@@ -145,9 +196,9 @@ func view(model,t):
 		reach+=.059
 	model.position+=Vector3(-.081+.018*sway,height+.019*sway,-reach)*lift
 	if style in ["m4","kilo","m13","holger","origin12","railgun","mp7"]:
-		model.position+=Vector3(-.055,-.015,-.14)*window(t,.70,.82,.91,1.)
+		model.position+=Vector3(-.055,-.015,-.14)*window(t,maxf(.70,profile[1]),.82,.91,1.)
 	model.rotation+=Vector3((.025 if top else .11)+.046*sway,profile[3],profile[2]-.048*sway)*lift
-	model.position.y+=.007*sin(PI*smoothstep(profile[1]-.023,profile[1]+.030,t))
+	if not resuming: model.position.y+=.007*sin(PI*smoothstep(profile[1]-.023,profile[1]+.030,t))
 
 func pose(t,empty,count):
 	if t<=0. or t>=1.:
@@ -160,7 +211,7 @@ func pose(t,empty,count):
 		"pump","ksg": tube(t,count,empty)
 		"double_barrel": break_action(t)
 		"kar98": stripper(t)
-		_: exchange(t,empty)
+		_: exchange(t,empty,count==0)
 	return return_wrist()
 
 func cylinder(t):
@@ -172,7 +223,7 @@ func cylinder(t):
 	var push=smoothstep(.46,.71,t)
 	var back=smoothstep(.71,.81,t)
 	prop.visible=t>.30 and t<.71
-	prop.position=axis+Vector3(-.078,-.023,.008)+Vector3(-.088,-.130,.116)*(1.-push)+Z*.048
+	prop.position=axis+Vector3(-.078,-.023,.008)+Vector3(-.088,-.130,.116)*(1.-push)+Z*.052
 	if hand:
 		grip_at(prop.position+Vector3(.012,-.002,.027)+Vector3(-.025,-.054,.031)*back,window(t,.16,.34,.77,.95),Vector3(.18,.22,-.13))
 
@@ -193,7 +244,8 @@ func tube(t,count,empty):
 	prop.visible=t>=.12 and t<.78 and f<.80
 	var grip=start.lerp(port,push)+Vector3(-.004,-.046,.009)
 	action.position.z=(.075 if style=="ksg" else .095)*window(t,.855,.91,.92,.99) if empty else 0.
-	grip_at(grip,window(t,.0,.12,.78,.85),Vector3(.19,.0,-.24))
+	var finish=.875 if style=="ksg" else .85
+	grip_at(grip,window(t,.0,.12,.78,finish) if count>0 else 0.,Vector3(.19,.0,-.24))
 
 func break_action(t):
 	var open=window(t,.08,.26,.74,.91)
@@ -213,8 +265,18 @@ func bolt_action(t,start,stop):
 	# Lift the firing hand off the stock only during the two bolt strokes.
 	var reach=window(t,0.,start+.014,start+.098,start+.203)+window(t,stop-.205,stop-.105,stop-.012,1.)
 	var handle=bolt.transform*Vector3(.053,-.03,-.049)
-	firing.position=firing_rest.origin.lerp(handle+Vector3(.002,.079,.018),reach)
-	firing.rotation=Vector3(-.22,.13,.34*turn)*reach
+	right_lever(handle,reach,Vector3(-.22,.13,.34*turn))
+
+func right_lever(handle,reach,rotation):
+	if articulated:
+		lever_grip=reach
+		var turn=Basis.from_euler(rotation)
+		var target=Transform3D(turn,handle+turn*Vector3(.034,-.019,.091))
+		var opening=firing.transfer(firing_rest,target*firing.anchor.affine_inverse(),reach,Vector3(.055,.014,0))
+		firing.pose(opening,0.,reach)
+	else:
+		firing.position=firing_rest.origin.lerp(handle+Vector3(.002,.079,.018),reach)
+		firing.rotation=rotation*reach
 
 func stripper(t):
 	bolt_action(t,.055,.94)
@@ -223,16 +285,47 @@ func stripper(t):
 	prop.visible=t>.24 and t<.69
 	grip_at(prop.position+Y*.05,window(t,.16,.32,.68,.84),Vector3(.06,.12,-.16))
 
-func exchange(t,empty):
+# Follow the lower third of a box magazine. The cradle glove starts palms-up,
+# whereas fingers on a vertical grip are already stacked along the magazine.
+func magazine_hand():
+	if articulated:
+		var frame=clip.transform*Transform3D(Basis.IDENTITY,anchor)
+		match carry:
+			"rack": return hand.top_target(frame,width)
+			"support": return hand.cradle_target(clip.transform*floor_grip,0.)
+			"tray": return hand.cradle_target(clip.transform*floor_grip,width*.52,true)
+			_: return hand.magazine_target(clip.transform*floor_grip,width,carry=="narrow")
+	if style in ["p90","needler","bizon"]:
+		return clip.transform*Transform3D(Basis(Z,-.21),anchor-X*(width-.014))
+	var grip=clip.transform*floor_grip
+	if width>.037 or style in ["m249","pkm","railgun","flak"]:
+		# Support wide boxes from below instead of reaching through them.
+		return grip*Transform3D(Basis.IDENTITY,-X*(width-radius)+Y*(.058 if upright else 0.))
+	if upright:
+		return grip*Transform3D(Basis(X,-.09),Vector3(.016-width,.091,-.019))
+	var wrap=Basis(X,1.37)*Basis(Y,-.10)
+	return grip*Transform3D(wrap,Vector3((radius-width)*.45,.043,-.030))
+
+# Move the wrist around the outside of the receiver. Lead with the rotation
+# so the fingers already face the contact surface when the palm arrives.
+func transfer_hand(start,finish,u,clearance):
+	if articulated: return hand.transfer(start,finish,u,clearance)
+	var angle=clampf(u+.42*u*(1.-u),0.,1.)
+	var p=start.origin.lerp(finish.origin,u)+clearance*sin(PI*u)
+	hand.transform=Transform3D(start.basis.slerp(finish.basis,angle),p)
+	return sin(PI*u)
+
+func exchange(t,empty,resuming=false):
 	var seat=profile[1]
+	# The teammate interpolates from idle and may send phases before the seat.
+	# During a resumed stroke the replacement is already in the receiver.
+	if resuming: t=maxf(t,seat)
 	var lift=window(t,.18,.38,seat-.19,seat)
-	var away=window(t,.314,.415,seat-.17,seat-.095)
-	var grasp=window(t,.02,.18,seat, .92)
+	var away=window(t,.287,.421,.433,seat-.052)
 	var offset=Vector3(0,-.145,0)*lift
-	var stash=Vector3(-.095,-.26,.051)*away
+	var stash=Vector3(.083,-.455,.105)*away
 	var spin=profile[4]*lift
 	var roll=0.
-	var contact=anchor
 	var is_belt=style in ["m249","pkm"]
 	match style:
 		"p90":
@@ -264,29 +357,39 @@ func exchange(t,empty):
 		"railgun":
 			roll=lift*1.12
 			stash.x-=.044*away
-	if remote: stash*=.29
-	var b=Basis(Z,roll)*Basis(X,spin)
+	# Swing out of the way of the falling magazine and turn the spare
+	# towards the receiver before insertion. No pivot change at visibility swap.
+	var draw=window(t,.34,.435,.45,seat-.062)
+	if remote: stash*=.205
+	else: stash+=Vector3(-.064,0,-.045)*draw
+	var b=Basis(Z,roll)*Basis(Y,.32*draw)*Basis(X,spin)
 	clip.transform=Transform3D(b,anchor-b*anchor+offset+stash)
-	clip.exchange(t,empty,seat,remote)
-	# Keep the fingertips on the floor plate throughout the magazine's
-	# translation and rotation. Top feeds are grasped from the side.
-	var bottom=style not in ["p90","needler","bizon"]
-	var hold=1. if bottom else 0.
-	var palm=clip.transform*(contact-X*(width-.014))
-	if bottom:
-		var local=-X*maxf(0.,width-radius)
-		if upright: local+=Y*.058-Z*.002
-		palm=clip.transform*floor_grip*local
-	if is_belt:
-		var lid=window(t,.69,.76,.78,.85)
-		palm=palm.lerp(action.transform*Vector3(-.026,.047,-.118),lid)
-		hold*=1.-lid
-		grasp=maxf(grasp,lid)
+	clip.exchange(t,empty,seat,remote,true)
+	var target=magazine_hand() if not resuming else rest
+	var clearance=Vector3(-.092,-.069,.016)
+	var travel=0.
+	if t<seat:
+		travel=transfer_hand(rest,target,smoothstep(.018,.174,t),clearance)
+	var release=window(t,.282 if empty else .371,.342 if empty else .408,.426,.484)
+	var spread=maxf(release,travel)
+	var wrap=window(t,.117,.18,seat,seat+.056)*(1.-release) if not resuming else 0.
+	var hook=0.
+	var handle_pose=null
+	var support_by=.981
+	if is_belt and not resuming and t>=seat:
+		var lid_center=action.transform*Vector3(-.026,.047,-.118)
+		var lid=Transform3D(Basis(Z,-.48),lid_center)
+		if articulated:
+			lid=hand.top_target(Transform3D(Basis.IDENTITY,lid_center),.016)
+		if t<.795:
+			spread=transfer_hand(target,lid,smoothstep(seat,.795,t),Vector3(-.132,0,0))
+		else: target=lid
 	if style in ["hdr","ax50"]:
-		if empty: bolt_action(t,.04,.94)
+		if empty:
+			bolt_action(t,.04,.94)
+			support_by=.782
 	elif empty:
 		var pull=window(t,.805 if not is_belt else .85,.899,.91,.945)
-		var reach=window(t,seat,.80 if not is_belt else .85,.906,.998)
 		bolt.position.z=(.065 if style=="p90" else .082)*pull
 		# Reach the charging handle on the side where it actually sits.
 		var handle=Vector3(-.029,.025,.008)
@@ -300,21 +403,41 @@ func exchange(t,empty):
 			"ebr14","m249","needler","flak": handle=Vector3(-.048,.008,-.15)
 		if handle.x>0:
 			# Right-side lever. Support the front while the firing hand works it.
-			firing.position=firing_rest.origin.lerp(handle+bolt.position+Vector3(.002,.078,.014),reach)
-			firing.rotation=Vector3(-.23,-.20,.32)*reach
+			support_by=.862 if is_belt else .801
+			var reach=window(t,support_by-.013,support_by+.046,.906,.998)
+			right_lever(handle+bolt.position,reach,Vector3(-.23,-.20,.32))
 		else:
-			palm=palm.lerp(handle+bolt.position,reach)
-			hold*=1.-reach
-			grasp=maxf(grasp,reach)
-	var transfer=sin(PI*grasp)
-	var release=window(t,.285 if empty else .37,.345 if empty else .41,.44,.51)
-	var spread=maxf(release,maxf(transfer,sin(PI*hold)))
-	var arc=Vector3(-.085,-.052,.018)*transfer-X*.052*sin(PI*hold)
-	hand.position=rest.origin.lerp(palm,grasp)+arc
-	var orientation=Basis.from_euler(Vector3(spin*.56,.21*lift,-.21+roll*.41))
-	hand.basis=rest.basis.slerp(orientation.slerp(clip.basis*floor_grip.basis,hold),grasp)
-	var bend=clampf((radius-width)*16.,-.18,.32)*hold*grasp
-	flex(spread,bend*(1.-spread))
+			hook=window(t,.784 if not is_belt else .828,.85 if is_belt else .815,.89,.929)
+			var wrist_turn=Basis(X,-.16 if upright else 1.17)*Basis(Z,-.14)
+			var side=Vector3(-.018,.04 if upright else -.021,-.014)
+			# Release at the back of the pull. The glove does not ride the
+			# spring-driven return of the bolt.
+			var stroke=bolt.position if t<.906 else Z*.082
+			handle_pose=Transform3D(wrist_turn,handle+stroke+side)
+			if articulated: handle_pose=hand.lever_target(handle+stroke)
+	var leave=.795 if is_belt and not resuming else seat
+	if t>=leave:
+		if handle_pose:
+			if t<.906:
+				travel=transfer_hand(target,handle_pose,smoothstep(leave,.85 if is_belt else .80,t),Vector3(-.109,-.012,0))
+			else:
+				travel=transfer_hand(handle_pose,rest,smoothstep(.906,1.,t),clearance)
+		else:
+			if resuming: hand.transform=rest
+			else: travel=transfer_hand(target,rest,smoothstep(leave,support_by,t),clearance)
+		spread=maxf(spread,travel)
+	var bend=clampf((radius-width)*16.,-.18,.32)*wrap
+	if articulated:
+		var box=carry in ["box","narrow"] and not resuming
+		var away_time=.108 if not empty else minf(.047,(support_by-seat)*.35)
+		var oppose=window(t,.065,.132,seat+away_time,seat+away_time+.068) if box else 0.
+		var close=window(t,.144,.181,seat-.006,seat+.028)
+		close*=1.-window(t,.268 if empty else .36,.306 if empty else .412,.435,.486)
+		hand.pose(spread,wrap,hook,oppose,close,carry)
+		if is_belt and not resuming:
+			hand.blend_pose("rack",window(t,seat,.795,.795,.837))
+	else:
+		flex(spread,bend*(1.-spread),hook,wrap if width<=.037 and not clip.top_feed else 0.)
 
 static func dual(model,t,second,revolver,locked,recoil,remote=false):
 	var phase=Plan.dual_phase(t,second) if t>0. and t<1. else 0.
@@ -324,7 +447,8 @@ static func dual(model,t,second,revolver,locked,recoil,remote=false):
 static func dual_hand(model,phase,other,revolver,locked,recoil,remote=false):
 	var clip=model.get_node("Magazine")
 	var slide=model.get_node("Slide")
-	var right=model.get_node_or_null("TriggerHand/Joints")
+	var firing_hand=model.get_node("TriggerHand")
+	var right=firing_hand.get_node_or_null("Joints")
 	var rail=Vector3(0,-1.,.245)
 	if phase<=0. or phase>=1.:
 		clip.transform=Transform3D.IDENTITY
@@ -335,7 +459,9 @@ static func dual_hand(model,phase,other,revolver,locked,recoil,remote=false):
 			var guard=window(other,.14,.34,.72,.94)*(1.-clampf(recoil*4.,0.,1.))
 			model.position+=Vector3(-.018,-.014,.010)*guard
 			model.rotation+=Vector3(-.05,.10,-.13)*guard
-		if right:
+		if firing_hand is FPHand:
+			firing_hand.trigger(recoil)
+		elif right:
 			for j in 3:
 				right.set_bone_pose_rotation(1+j,Quaternion(Vector3.UP,[.018,.035,.045][j]*recoil))
 			right.set_bone_pose_rotation(4,Quaternion.IDENTITY)
@@ -377,7 +503,9 @@ static func dual_hand(model,phase,other,revolver,locked,recoil,remote=false):
 		var slide_open=1.-smoothstep(.83,.90,phase)
 		slide.position.z=.043*slide_open if locked else recoil*.045
 		thumb_act=window(phase,.03,.10,.17,.25)+(window(phase,.76,.83,.89,.96) if locked else 0.)
-	if right:
+	if firing_hand is FPHand:
+		firing_hand.trigger(recoil,safe,thumb_act)
+	elif right:
 		var trigger_ang=Vector3(-.20,-.26,-.44)*safe+Vector3(.018,.035,.045)*recoil*(1.-safe)
 		for j in 3:
 			right.set_bone_pose_rotation(1+j,Quaternion(Vector3.UP,trigger_ang[j]))

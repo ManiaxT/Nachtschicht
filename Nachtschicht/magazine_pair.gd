@@ -10,13 +10,11 @@ var loaded=true
 var release_pose=Transform3D.IDENTITY
 var released=false
 var top_feed=false
-var side_entry=false
 var last_phase=0.
 var showing_rest=false
 
 func setup(body,g):
 	if not body or g.style=="revolver": return
-	side_entry=g.style=="p90"
 	top_feed=g.style in ["p90","needler"]
 	var bounds=body.mesh.get_aabb()
 	var other=body.duplicate()
@@ -73,7 +71,7 @@ func set_feed(index,has_ammo):
 	bodies[1-selected].hide()
 	if rounds[selected]: rounds[selected].visible=has_ammo
 
-func exchange(t,empty,seat,remote=false):
+func exchange(t,empty,seat,remote=false,carried=false):
 	if bodies.is_empty(): return
 	if t<last_phase: released=false
 	last_phase=t
@@ -88,12 +86,15 @@ func exchange(t,empty,seat,remote=false):
 	if rounds[1-selected]: rounds[1-selected].show()
 	# Open the hand after the feed lips clear the receiver. The discarded
 	# magazine continues to fall independently while the wrist reaches back.
-	var draw=1.-smoothstep(.435,seat-(.115 if side_entry else .035),t)
 	fresh.visible=t>=.435
 	if fresh.visible:
-		var bias=Vector3(-.116,-.048,-.086) if not remote else Vector3(-.039,0,.026)
-		position+=bias*draw
-		rotation.y+=.36*draw
+		# Pistols draw the spare independently. The two-handed rig moves
+		# the shared pivot continuously, including while both bodies are hidden.
+		if not carried:
+			var draw=1.-smoothstep(.435,seat-.035,t)
+			var bias=Vector3(-.116,-.048,-.086) if not remote else Vector3(-.039,0,.026)
+			position+=bias*draw
+			rotation.y+=.36*draw
 		fresh.transform=Transform3D.IDENTITY
 	var release=.33 if top_feed else .305
 	var u=clampf((t-release)/.205,0.,1.)

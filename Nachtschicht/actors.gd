@@ -901,5 +901,5 @@ static func trace(z,origin,dir,limit):
 
 const Guns=preload("res://firearms.gd")
 
-static func weapon(_y,cam,g,fabric="605f49"):
-	return Guns.model(cam,g,false,fabric)
+static func weapon(_y,cam,g,fabric="605f49",high=true):
+	return Guns.model(cam,g,false,fabric,high)
