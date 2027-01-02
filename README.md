@@ -2,7 +2,7 @@
 
 Ein Zombie-Roguelite in der Ego-Perspektive für Solo und privaten Koop mit zwei bis vier Spielern. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
 
-**[TITAN-06 · Bunker und Clips](#titan-06-in-nuketown)** · [Nuke-Exfil ansehen](output/TITAN/TITAN-06.mp4?raw=true) · [Vorher und nachher](output/TITAN/Vorher-Nachher.mp4?raw=true)
+**[TITAN-06 · Bunker und Clips](#titan-06-in-nuketown)** · [Nuke-Exfil](#nuke-exfil) · [Vorher und nachher](#vorher-und-nachher) · [Rundgang](#bunkerrundgang) · [Soundvergleich](#soundvergleich) · [Lichttest](#lichttest-im-bunker)
 
 **[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · **[Aktueller Umsetzungsplan](Umsetzungsplan.md)** · [Grafikleitfaden](Grafikleitfaden.md) · [Früherer Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
 
@@ -28,16 +28,39 @@ Hinter Haus Sonne liegt der Eingang zu einer unterirdischen Testanlage. Im Bunke
 
 ### Clips aus dem Spiel
 
-| [▶ Nuke-Exfil · 11,5 Sekunden](output/TITAN/TITAN-06.mp4?raw=true) | [▶ Bunkerrundgang mit Ton · 43 Sekunden](output/TITAN/Bunker-Sound.mp4?raw=true) |
-| --- | --- |
-| [![Die Druckwelle erreicht den Wendeplatz](output/TITAN/Nuke-Exfil.png)](output/TITAN/TITAN-06.mp4?raw=true) | [![Startpult und Rakete im Silo](output/TITAN/Silo.png)](output/TITAN/Bunker-Sound.mp4?raw=true) |
-| Die Siloklappen öffnen sich. Die Kamera folgt der Rakete und wechselt für die Detonation zum Wendeplatz. Kurzer heller Lichtblitz. | Ab Sekunde 10 siehst du die Panzertür, den Generator, die Waffenkammer und Overclock. Die Abwehr ist gekürzt. Der Schluss zeigt die frühere Animation. |
+Die fünf Clips lassen sich hier direkt abspielen. **Ton einschalten** kannst du über das Lautsprechersymbol im jeweiligen Player. [Weiter zur Bunker-Anleitung](#so-öffnest-du-die-panzertür)
 
-- [Silostart als Bild](output/TITAN/Silostart.png) · [Vorher und nachher im direkten Vergleich](output/TITAN/Vorher-Nachher.mp4?raw=true) · Links läuft die alte Sequenz, rechts die neue. Beide starten zeitgleich.
-- [Hörvergleich der Interaktionen](output/TITAN/Soundvergleich.mp3?raw=true) · Waffenkauf, Rolltor, Pack-a-Punch und Augmentauswahl. Du hörst jeweils zuerst den alten, dann den neuen Klang.
-- [Früherer Lichttest im Bunker](output/TITAN/Bunker-Licht.mp4?raw=true) · 33 Sekunden mit dem früheren Sound und Finale.
+#### Nuke-Exfil
 
-Die Aufnahmen zeigen Entwicklungsstände. Für den aktuellen Bunker starte den [Quellstand in Godot](#spiel-bearbeiten). Der verlinkte Windows-Download hat einen eigenen Versionsstand. Nach dem Klonen kannst du die [Videogalerie](output/TITAN/index.html) lokal im Browser öffnen.
+**11,5 Sekunden** · Die Siloklappen öffnen sich. Die Kamera folgt der Rakete und wechselt für die Detonation zum Wendeplatz. Die Explosion enthält einen kurzen hellen Lichtblitz.
+
+https://github.com/user-attachments/assets/ab7b06d9-4965-414a-b437-092fbef5f3d9
+
+#### Vorher und nachher
+
+**11,5 Sekunden** · Links läuft die frühere Exfil, rechts die neue Kamerafahrt. Beide Sequenzen starten gleichzeitig. [Silostart als Standbild](output/TITAN/Silostart.png)
+
+https://github.com/user-attachments/assets/9f7be95c-4501-4364-996f-df8e06731fbd
+
+#### Bunkerrundgang
+
+**43 Sekunden** · Ab Sekunde 10 siehst du die Panzertür, den Generator, die Waffenkammer und Overclock. Die Abwehr ist gekürzt. Der Rundgang endet mit der früheren Exfil.
+
+https://github.com/user-attachments/assets/03263822-1fa4-481f-b0d4-1728850946b7
+
+#### Soundvergleich
+
+**10 Sekunden** · Schalte den Ton ein. Bei Waffenkauf, Rolltor, Pack-a-Punch und Augmentauswahl hörst du jeweils zuerst den alten und dann den neuen Sound.
+
+https://github.com/user-attachments/assets/730e0576-2903-4b38-bbdf-17bbaf5488de
+
+#### Lichttest im Bunker
+
+**33 Sekunden** · Die Maschinen und der rote Alarm am Startpult in einem früheren Entwicklungsstand mit dem damaligen Sound und Finale.
+
+https://github.com/user-attachments/assets/649e3daa-88d5-4deb-aa39-e3f09a450780
+
+Die [Originaldateien](output/TITAN/) enthalten auch den Hörvergleich als MP3. Nach dem Klonen kannst du die [Videogalerie](output/TITAN/index.html) lokal im Browser öffnen. Für den aktuellen Bunker starte den [Quellstand in Godot](#spiel-bearbeiten). Der verlinkte Windows-Download hat einen eigenen Versionsstand.
 
 ### So öffnest du die Panzertür
 
