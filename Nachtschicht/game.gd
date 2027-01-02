@@ -4,6 +4,7 @@ const Aug=preload("res://augments.gd")
 const Arsenal=preload("res://arsenal.gd")
 const Frost=preload("res://frost.gd")
 const Town=preload("res://town.gd")
+const Targets=preload("res://titan_targets.gd")
 const AssetWorld=preload("res://asset_world.gd")
 const Fortress=preload("res://frost_v2.gd")
 const LOCATIONS=["FROSTWACHT","NUKETOWN","HAFEN","FROSTWACHT V2"]
@@ -73,6 +74,7 @@ var records={}
 var controls=preload("res://controls.gd").new()
 var controls_from="menu"
 var bench_index=0
+var overclock_index=1
 const Flux=preload("res://element_effects.gd")
 var loudness=0.6
 var music_volume=0.5
@@ -82,6 +84,11 @@ var show_fps=false
 var sandbox_mode=false
 var hunt_wave=false
 var perks=[]
+var perk_tiers={}
+var self_revives=0
+var pulse_charges=1
+var armor=0.0
+var armor_tier=0
 var levels=[]
 var weapons=[]
 var slot=0
@@ -203,6 +210,8 @@ var editor_yaw=-0.52
 var editor_pitch=0.12
 var editor_zoom=1.0
 var editor_element=-1
+var editor_element2=-1
+var tracer_alt=false
 var finish_applied_until=0
 var editor_drag=false
 var editor_rig=Node3D.new()
@@ -215,7 +224,10 @@ var coop=preload("res://coop.gd").new()
 var pings=preload("res://pings.gd").new()
 var powerups=preload("res://powerups.gd").new()
 var exfil=preload("res://exfil.gd").new()
+var nuke_cutscene=preload("res://nuke_cutscene.gd").new()
 var contracts=preload("res://contracts.gd").new()
+var draft_rerolls:=2
+var draft_bonus:=0
 var stage=preload("res://menu_stage.gd").new()
 var run_damage=0.0
 var run_revives=0
@@ -445,6 +457,7 @@ func clear_puffs():
 	tracers.clear()
 
 func new_map(value):
+	nuke_cutscene.stop(self)
 	pings.clear()
 	powerups.clear_drops()
 	exfil.clear(self)
@@ -529,6 +542,7 @@ func menu_background():
 	enemies=[]
 
 func menu():
+	nuke_cutscene.stop(self)
 	coop.last_result=false
 	menu_background()
 	change("menu")
@@ -558,6 +572,7 @@ func strip_attachments(id):
 	var clean=Arsenal.empty_loadout()
 	clean.fracture=prev.fracture
 	clean.pap_skin=prev.pap_skin
+	clean.pap_dark=prev.pap_dark
 	clean.camo=prev.camo
 	clean.camo_set=prev.camo_set
 	weapon_loadouts[id]=clean
@@ -589,8 +604,19 @@ func select_weapon_camo(id,cid):
 func select_pap_skin(mode:int):
 	finish_applied_until=0
 	var current=weapon_loadout(editor_weapon)
-	current.pap_skin=clampi(mode,0,2)
+	current.pap_skin=clampi(mode,0,3)
 	current.fracture=(current.pap_skin==2)
+	weapon_loadouts[editor_weapon]=current
+	if editor_element<0: editor_element=0
+	if current.pap_skin==3 and editor_element2<0:
+		editor_element2=(editor_element+1)%R.ELEMENTS.size()
+	rebuild_editor_preview()
+	save()
+
+func toggle_pap_dark():
+	finish_applied_until=0
+	var current=weapon_loadout(editor_weapon)
+	current.pap_dark=not bool(current.get("pap_dark",false))
 	weapon_loadouts[editor_weapon]=current
 	if editor_element<0: editor_element=0
 	rebuild_editor_preview()
@@ -605,6 +631,7 @@ func apply_finish_to_all():
 		var current=weapon_loadout(id)
 		current.pap_skin=src.pap_skin
 		current.fracture=src.fracture
+		current.pap_dark=bool(src.get("pap_dark",false))
 		weapon_loadouts[id]=current
 	save()
 	finish_applied_until=Time.get_ticks_msec()+2200
@@ -664,8 +691,16 @@ func rebuild_editor_preview():
 	var g=R.gun(editor_weapon,preview_load)
 	g.camo=editor_camo_hover if editor_camo_hover>=0 else weapon_camo(editor_weapon)
 	if editor_element>=0:
-		g.level=R.FORGE_MAX
-		g.infusion=editor_element
+		if editor_element2>=0 and editor_element2!=editor_element:
+			g.level=R.FORGE_MAX
+			g.oc_level=R.FORGE_MAX-R.NORMAL_FORGE_MAX
+			g.infusion=editor_element
+			g.infusion2=editor_element2
+		else:
+			g.level=R.NORMAL_FORGE_MAX
+			g.oc_level=0
+			g.infusion=editor_element
+			g.infusion2=-1
 	editor_preview=Actor.Guns.model(editor_pivot,g,true,"605f49",high_detail)
 	var bz=Actor.Guns.bounds_z(g)
 	var span=maxf(0.32,bz.y-bz.x)
@@ -698,6 +733,7 @@ func editor_slot_screen_pos(slot_name:String) -> Vector2:
 
 func open_editor():
 	editor_element=-1
+	editor_element2=-1
 	editor_weapon=clampi(editor_weapon if editor_weapon>=0 else starter,0,R.NAMES.size()-1)
 	editor_group=R.gun(editor_weapon).group
 	editor_slot="optic"
@@ -782,8 +818,22 @@ func unlocked():
 func add_run_damage(before,after):
 	run_damage+=maxf(0.,before-maxf(0.,after))
 
+func start_nuke_cutscene():
+	clear_zombies()
+	interact=null
+	change("cutscene")
+	nuke_cutscene.start(self)
+
+func finish_nuke_cutscene():
+	nuke_cutscene.stop(self)
+	if coop.playing:
+		coop.close_party("TITAN-Atomrakete gestartet  ·  +100 % Bonus!")
+	else:
+		end_run()
+
 func end_run():
-	if state not in ["fight","pause"]: return
+	if state not in ["fight","pause","cutscene"]: return
+	nuke_cutscene.stop(self)
 	settle_run()
 	save()
 	change("dead")
@@ -791,7 +841,19 @@ func end_run():
 func settle_run():
 	career.settle(cleared,kills,head_kills,boss_kills)
 	var exfil_marks=0
-	if exfil.won:
+	var unlocks=[]
+	if exfil.nuke_won:
+		exfil_marks=maxi(10,career.reward)
+		career.balance+=exfil_marks
+		career.reward+=exfil_marks
+		for wid in run_weapon_xp.keys():
+			var extra_xp=int(run_weapon_xp[wid])
+			if extra_xp>0: award_weapon_xp(wid,extra_xp)
+		var had_titan=career.has_titan_badge()
+		if not sandbox_mode or testing:
+			career.titan_clears+=1
+		unlocks.append({"kind":"badge","title":"TITAN-Abschluss-Abzeichen","detail":"Erster Atomraketen-Sieg (+100 % Bonus)" if not had_titan else "Atomraketen-Exfil #%d (+100 %% Bonus)"%career.titan_clears})
+	elif exfil.won:
 		exfil_marks=maxi(5,ceili(float(career.reward)*0.50))
 		career.balance+=exfil_marks
 		career.reward+=exfil_marks
@@ -818,7 +880,6 @@ func settle_run():
 			"maxed":prog.maxed
 		})
 	weapons_progress.sort_custom(func(a,b): return a.gained>b.gained if a.gained!=b.gained else a.id<b.id)
-	var unlocks=[]
 	var now_unlocked=unlocked()
 	for i in range(run_unlocked_before,now_unlocked):
 		unlocks.append({"kind":"starter","title":R.NAMES[i],"detail":"Neue Startpistole freigeschaltet"})
@@ -851,6 +912,9 @@ func settle_run():
 		"marks_tasks":career.extra,
 		"marks_exfil":exfil_marks,
 		"exfil":exfil.won,
+		"nuke_exfil":exfil.nuke_won,
+		"titan_badge":career.has_titan_badge(),
+		"titan_clears":career.titan_clears,
 		"balance_after":career.balance,
 		"weapons":weapons_progress,
 		"unlocks":unlocks,
@@ -906,6 +970,8 @@ func start(seed_value=0):
 	powerups.reset_run()
 	exfil.reset_run(self)
 	contracts.reset_run()
+	draft_rerolls=career.max_rerolls()
+	draft_bonus=0
 	qualities=[0,0,0]
 	flux_wait=0.
 	cherry_cooldown=0.
@@ -921,7 +987,9 @@ func start(seed_value=0):
 	max_hp=100+5*career.ranks[career.START_HP]
 	hp=max_hp
 	high=records.get(key_id(),0)
-	perks=[]; levels=[]; levels.resize(24); levels.fill(0)
+	perks=[]; perk_tiers={}; self_revives=0; pulse_charges=1; armor=0.0; armor_tier=0
+	overclock_index=(element+1)%R.ELEMENTS.size()
+	levels=[]; levels.resize(24); levels.fill(0)
 	fire_time=0; reload_time=0; hit_time=0; hit_kill=false; safe=0; hurt_time=0; hurt_flash=0.; kick=0; knife_time=0
 	hunt_wave=false
 	starter=clampi(starter,0,unlocked()-1)
@@ -956,7 +1024,7 @@ func next_wave():
 	exfil.on_wave(self)
 	contracts.on_wave(self)
 	change("fight")
-	audio.play_sfx("hunt" if hunt_wave else "start",1.0,0.88 if hunt_wave else 1.0)
+	audio.play_sfx("hunt" if hunt_wave else "start",1.0,1.0 if hunt_wave or wave==1 else 0.65)
 
 func finish_wave():
 	pings.clear()
@@ -971,9 +1039,19 @@ func finish_wave():
 	if not sandbox_mode:
 		records[key_id()]=maxi(records.get(key_id(),0),cleared)
 	save()
-	roll_cards(wave,15 if was_hunt else 0)
+	draft_bonus=15 if was_hunt else 0
+	roll_cards(wave,draft_bonus)
 	change("draft")
-	audio.play_sfx("reward")
+	audio.play_sfx("draft_open")
+
+func reroll_draft() -> bool:
+	if state!="draft" or draft_rerolls<=0: return false
+	if coop.playing and coop.selected: return false
+	draft_rerolls-=1
+	roll_cards(wave,draft_bonus)
+	audio.play_sfx("draft_reroll")
+	hud.queue_redraw()
+	return true
 
 func roll_cards(completed,bonus=0):
 	qualities=Aug.draft(completed,bonus)
@@ -984,6 +1062,7 @@ func choice(index):
 	if index<0 or index>2: return
 	if state=="draft":
 		apply_card(picks[index],qualities[index])
+		audio.play_sfx("draft_pick")
 		if coop.playing: coop.picked()
 		else: next_wave()
 
@@ -1039,11 +1118,36 @@ func hand_progress(h):
 	if dual_rel_delay[h]>0. or dual_rel_time[h]<=0.: return 0.
 	return clampf(1.-(1.-dual_rel_from[h])*dual_rel_time[h]/maxf(dual_rel_total[h],.001),0.,1.)
 
+func perk_tier(id) -> int:
+	return int(perk_tiers.get(id,1 if id in perks else 0))
+
+func is_high_voltage() -> bool:
+	return town and yard!=null and yard.bunker.high_voltage
+
+func forge_cap() -> int:
+	return R.NORMAL_FORGE_MAX if town else R.FORGE_MAX
+
+func max_weapon_slots() -> int:
+	return 3 if perk_tier(0)>=3 else 2
+
+func max_pulse_charges() -> int:
+	return 2 if perk_tier(2)>=3 else 1
+
+func next_overclock_element(primary_el,current_el) -> int:
+	var nxt=(current_el+1)%R.ELEMENTS.size()
+	if nxt==primary_el: nxt=(nxt+1)%R.ELEMENTS.size()
+	return nxt
+
 func equip():
 	weapon_motion.inspect_time=0.
 	coop.sync_gear()
 	bench_index=gun().infusion if gun().level>0 else element
-	aimlight.light_color=Color(R.TINT[bench_index] if gun().level>0 else "ffb455")
+	var g_el2=int(gun().get("infusion2",-1))
+	if gun().level>=R.NORMAL_FORGE_MAX and g_el2>=0 and g_el2!=gun().infusion:
+		overclock_index=g_el2
+	elif overclock_index==bench_index:
+		overclock_index=(bench_index+1)%R.ELEMENTS.size()
+	aimlight.light_color=Color(R.TINT[bench_index]).lerp(Color(R.TINT[g_el2]),0.45) if (gun().level>0 and g_el2>=0 and g_el2!=gun().infusion) else Color(R.TINT[bench_index] if gun().level>0 else "ffb455")
 	refresh_prices()
 	clear_guns()
 	knife_out=false
@@ -1060,7 +1164,8 @@ func equip():
 	kick=0
 	shot_age=1.0
 	reload_time=0
-	fire_time=.10-.01*career.perk(0) if 0 in perks else .28
+	var qt=perk_tier(0)
+	fire_time=(0.06 if qt>=2 else .10-.01*career.perk(0)) if 0 in perks else .28
 	dual_fire=[fire_time,fire_time]
 	if coop.playing: coop.action("equip")
 	position_gun()
@@ -1199,7 +1304,26 @@ func cost(st):
 	if st.kind=="mystery" and st.box.phase==st.box.READY: return 0
 	if st.kind=="bench":
 		var g=gun()
-		return R.REINFUSE_PRICE if g.level>=R.FORGE_MAX and bench_index!=g.infusion else R.forge_price(g.level)
+		var cap=forge_cap()
+		return R.REINFUSE_PRICE if g.level>=cap and bench_index!=g.infusion else R.forge_price(g.level)
+	if st.kind=="overclock":
+		var g=gun()
+		if g.level<R.NORMAL_FORGE_MAX: return 0
+		if g.level>=R.FORGE_MAX:
+			return R.OVERCLOCK_REINFUSE_PRICE if overclock_index!=int(g.get("infusion2",-1)) and overclock_index!=g.infusion else 0
+		return R.overclock_price(g.level)
+	if st.kind=="armor":
+		if armor_tier<3: return R.ARMOR_PRICES[armor_tier+1]
+		return R.ARMOR_REFILL_PRICE if armor<float(R.ARMOR_MAX[armor_tier])-.1 else 0
+	if st.kind=="rarity":
+		var q=int(gun().quality)
+		return Aug.RARITY_UPGRADE_PRICES[q] if q<Aug.MASTERWORK else 0
+	if st.kind in ["fuse","bunker_gen","rocket_launch"]: return 0
+	if st.kind=="perk":
+		if st.id in perks:
+			var t=perk_tier(st.id)
+			return R.PERK_UPGRADE_PRICES[t] if (is_high_voltage() and t<3) else 0
+		return st.price
 	if st.kind=="ammo": return 200 if gun().group==0 else 400
 	if st.kind=="gun":
 		for g in weapons:
@@ -1208,20 +1332,26 @@ func cost(st):
 
 # Prices are part of the machines and signs. A failed payment only clicks.
 func refresh_prices():
+	if not yard: return
+	var cap=forge_cap()
 	for st in yard.stations:
 		match st.kind:
 			"bench":
-				st.machine.refresh(yard.power,gun(),bench_index,controls)
+				st.machine.refresh(yard.power,gun(),bench_index,controls,cap)
 			"gun":
 				var tag="MUNITION" if cost(st)==200 else R.NAMES[st.id].to_upper()
 				st.label.text=tag+"   /   "+str(cost(st))+" P"
 			"ammo":
 				st.label.pixel_size=.00425
 				st.label.text="MUNITION   /   "+str(cost(st))+" P"
+	if town and yard.bunker.root:
+		yard.bunker.sync_machines(armor_tier,armor)
+		if yard.bunker.lab_ctl:
+			yard.bunker.lab_ctl.refresh_preview(gun(),overclock_index,is_high_voltage())
 
 func acquire_weapon(id,quality=Aug.COMMON):
 	var purchased=loaded(id,quality)
-	if weapons.size()<2:
+	if weapons.size()<max_weapon_slots():
 		slot=weapons.size()
 		weapons.append(purchased)
 	else: weapons[slot]=purchased
@@ -1229,17 +1359,55 @@ func acquire_weapon(id,quality=Aug.COMMON):
 
 func activate_power(st):
 	yard.power=true
-	yard.refresh_machines(perks)
+	yard.refresh_machines(perks,perk_tiers,is_high_voltage())
 	if winter: yard.lift_grilles(last_room)
 	st.label.text="NETZ AKTIV"
 
-func receive_perk(st):
-	if st.id in perks: return
-	perks.append(st.id)
-	st.machine.dispense()
-	if st.id==4: max_hp+=65+8*career.perk(4); hp=max_hp
-	if st.id==6: coop.sync_gear()
+func receive_perk(st,tier=0):
+	var cur=perk_tier(st.id)
+	var next_t=tier if tier>0 else (cur+1 if st.id in perks else 1)
+	next_t=clampi(next_t,1,3)
+	if st.id in perks and next_t<=cur: return
+	if not st.id in perks:
+		perks.append(st.id)
+	perk_tiers[st.id]=next_t
+	match st.id:
+		2:
+			if next_t>=3: pulse_charges=2; pulse_cooldown=0.0
+		4:
+			if next_t==1: max_hp+=65+8*career.perk(4)
+			elif next_t==2: max_hp+=50
+			elif next_t==3: max_hp+=60
+			hp=max_hp
+		5:
+			self_revives=2 if next_t>=3 else maxi(self_revives,1)
+		6:
+			coop.sync_gear()
+	st.machine.dispense(next_t,is_high_voltage())
+	yard.refresh_machines(perks,perk_tiers,is_high_voltage())
 	refresh_prices()
+
+func collect_bunker_fuse(index:int) -> bool:
+	if not town or not yard.bunker.pickup_fuse(index): return false
+	audio.play_sfx("fuse",1.0,0.92)
+	var found=yard.bunker.fuses_found_count()
+	hint("SICHERUNG GEFUNDEN  ·  %d / 3"%found,3.0)
+	refresh_prices()
+	return true
+
+func activate_bunker_generator() -> bool:
+	if not town: return false
+	var res=yard.bunker.install_fuses_at_generator()
+	if res.added<=0: return false
+	if res.get("turned_on",false):
+		yard.refresh_machines(perks,perk_tiers,true)
+		audio.play_sfx("generator")
+		hint("HOCHSPANNUNG AKTIV  ·  OVERCLOCK & PERKS II–III FREI",4.2)
+	else:
+		audio.play_sfx("fuse",1.12,0.95)
+		hint("SICHERUNGEN EINGESETZT  ·  %d / 3"%res.installed,2.8)
+	refresh_prices()
+	return true
 
 func use():
 	if coop.playing and (coop.purchase!=-1 or coop.rescue_target(coop.me)!=0): return
@@ -1248,15 +1416,48 @@ func use():
 	var k=st.kind
 	var price=cost(st)
 	info_time=0
+	if k=="fuse":
+		if coop.playing and not coop.host:
+			coop.send(1,["bunker_fuse",st.id])
+		else:
+			if collect_bunker_fuse(st.id) and coop.playing and coop.host:
+				coop.broadcast(["bunker_fuse",st.id])
+		return
+	if k=="rocket_launch":
+		exfil.interact_nuke(self)
+		return
+	if k=="bunker_gen":
+		if yard.bunker.fuses_carried()<=0:
+			audio.play_sfx("ui_deny")
+			return
+		if coop.playing and not coop.host:
+			coop.send(1,["bunker_gen"])
+		else:
+			if activate_bunker_generator() and coop.playing and coop.host:
+				coop.broadcast(["bunker_gen",yard.bunker.fuses_installed,yard.bunker.high_voltage])
+		return
 	if k in ["bench","perk"] and not yard.power:
 		audio.play_sfx("ui_deny")
 		return
-	if money<price:
+	if k=="overclock":
+		if not is_high_voltage() or gun().level<R.NORMAL_FORGE_MAX or price<=0:
+			audio.play_sfx("ui_deny")
+			return
+	if k in ["armor","rarity"] and price<=0:
 		audio.play_sfx("ui_deny")
 		return
 	if k=="perk":
-		if st.id in perks: return
-		if perks.size()>=4: audio.play_sfx("ui_deny"); return
+		if st.id in perks:
+			var cur_t=perk_tier(st.id)
+			if not is_high_voltage() or cur_t>=3:
+				audio.play_sfx("ui_deny")
+				return
+		elif perks.size()>=4:
+			audio.play_sfx("ui_deny")
+			return
+	if money<price:
+		audio.play_sfx("ui_deny")
+		return
 	if coop.playing and coop.shared_purchase(st):
 		coop.buy(st)
 		return
@@ -1275,10 +1476,39 @@ func use():
 			if gun().reserve>=capacity(gun()): audio.play_sfx("ui_deny"); return
 			gun().reserve=capacity(gun())
 		"perk": receive_perk(st)
+		"armor":
+			if armor_tier<3:
+				armor_tier+=1
+				armor=float(R.ARMOR_MAX[armor_tier])
+				hint("PANZERUNG %s AKTIV"%["","I","II","III"][armor_tier],2.6)
+			else:
+				armor=float(R.ARMOR_MAX[armor_tier])
+				hint("PANZERPLATTEN AUFGEFÜLLT",2.0)
+			if yard.bunker.armory_ctl: yard.bunker.armory_ctl.flash_armor()
+		"rarity":
+			var rw=gun()
+			if rw.quality>=Aug.MASTERWORK: return
+			rw.quality+=1
+			coop.sync_gear()
+			if yard.bunker.armory_ctl: yard.bunker.armory_ctl.flash_workbench(Aug.COLORS[rw.quality])
+			hint("WAFFE AUFGEWERTET  ·  "+Aug.NAMES[rw.quality].to_upper(),2.6)
+		"overclock":
+			var oc_gun=gun()
+			var was_max=oc_gun.level>=R.FORGE_MAX
+			if overclock_index==oc_gun.infusion:
+				overclock_index=next_overclock_element(oc_gun.infusion,overclock_index)
+			if not R.overclock(oc_gun,overclock_index): return
+			if not was_max:
+				fill_gun(oc_gun)
+				oc_gun.reserve=capacity(oc_gun)
+			if yard.bunker.lab_ctl:
+				yard.bunker.lab_ctl.strike(R.TINT[oc_gun.infusion],R.TINT[oc_gun.infusion2])
+			equip()
 		"bench":
 			var current=gun()
-			var was_full=current.level>=R.FORGE_MAX
-			if not R.forge(current,bench_index): return
+			var cap=forge_cap()
+			var was_full=current.level>=cap
+			if not R.forge(current,bench_index,cap): return
 			st.machine.strike()
 			if not was_full:
 				fill_gun(current)
@@ -1300,9 +1530,7 @@ func use():
 
 	money-=price
 	refresh_prices()
-	if k=="bench": audio.play_sfx("forge",.9+.015*gun().level)
-	elif k=="power": audio.play_sfx("power")
-	else: audio.play_sfx("bottle" if k=="perk" else ("hatch" if k=="mystery" and price>0 else "buy"))
+	audio.play_purchase(st,price)
 
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and coop.playing: coop.leave()
@@ -1339,19 +1567,36 @@ func action_pressed(action):
 		"slide","slide2": slide_request=0.16
 		"jump": jump_request=0.14
 		"dash": dash_request=dash_cooldown<=0
-		"pulse": pulse_request=pulse_cooldown<=0
+		"pulse": pulse_request=(pulse_charges>0 or pulse_cooldown<=0) if max_pulse_charges()>1 else pulse_cooldown<=0
 		"first","second":
 			if knife_time<=0:
-				var chosen=0 if action=="first" else mini(1,weapons.size()-1)
+				var chosen=0
+				if action=="second":
+					chosen=2 if (weapons.size()==3 and slot==1 and not knife_out) else mini(1,weapons.size()-1)
 				if knife_out or slot!=chosen:
 					slot=chosen
 					equip()
 		"swap": swap()
 		"mod":
-			if interact!=null and interact.kind=="bench" and yard.power:
-				bench_index=(bench_index+1)%R.ELEMENTS.size()
-				refresh_prices()
-				info_time=0
+			if interact!=null:
+				if interact.kind=="bench" and yard.power:
+					bench_index=(bench_index+1)%R.ELEMENTS.size()
+					refresh_prices()
+					info_time=0
+				elif interact.kind=="overclock" and is_high_voltage():
+					overclock_index=next_overclock_element(gun().infusion,overclock_index)
+					refresh_prices()
+					info_time=0
+				elif interact.kind=="armor" and armor_tier>0 and armor_tier<3 and armor<float(R.ARMOR_MAX[armor_tier])-.1:
+					if money<R.ARMOR_REFILL_PRICE:
+						audio.play_sfx("ui_deny")
+					else:
+						money-=R.ARMOR_REFILL_PRICE
+						armor=float(R.ARMOR_MAX[armor_tier])
+						if yard.bunker.armory_ctl: yard.bunker.armory_ctl.flash_armor()
+						audio.play_sfx("armor",1.0,0.95)
+						hint("PANZERPLATTEN AUFGEFÜLLT",2.0)
+						refresh_prices()
 
 func _nav_buttons(e):
 	if hud.buttons.is_empty(): return false
@@ -1575,7 +1820,7 @@ func _input(e):
 				return
 		if active and b!=JOY_BUTTON_START:
 			var pad={JOY_BUTTON_DPAD_LEFT:"inspect",JOY_BUTTON_RIGHT_STICK:"dash",JOY_BUTTON_DPAD_UP:"pulse",JOY_BUTTON_LEFT_STICK:"jump",JOY_BUTTON_DPAD_DOWN:"blade",JOY_BUTTON_B:"slide",JOY_BUTTON_A:"use",JOY_BUTTON_X:"reload",JOY_BUTTON_Y:"swap",JOY_BUTTON_RIGHT_SHOULDER:"strike",JOY_BUTTON_DPAD_RIGHT:"mod"}
-			if b==JOY_BUTTON_DPAD_RIGHT and (not interact or interact.kind!="bench"): action_pressed("ping")
+			if b==JOY_BUTTON_DPAD_RIGHT and (not interact or interact.kind not in ["bench","overclock","armor"]): action_pressed("ping")
 			elif pad.has(b): action_pressed(pad[b])
 		elif b in [JOY_BUTTON_START,JOY_BUTTON_B]:
 			var ev=InputEventKey.new()
@@ -1616,6 +1861,11 @@ func _input(e):
 		return
 	if state=="draft":
 		if k in [KEY_1,KEY_2,KEY_3]: choice(k-KEY_1)
+		elif k==KEY_R: reroll_draft()
+		return
+	if state=="cutscene":
+		if nuke_cutscene.elapsed>=0.8 and k in [KEY_SPACE,KEY_ENTER,KEY_ESCAPE]:
+			finish_nuke_cutscene()
 		return
 	if state=="menu" and k==KEY_ENTER: start(); return
 	if state=="dead" and k==KEY_ENTER:
@@ -1630,10 +1880,12 @@ func _input(e):
 func swap():
 	if knife_time>0: return
 	if knife_out: toggle_blade(); return
-	if weapons.size()==2: slot=1-slot; equip()
+	if weapons.size()>=2: slot=(slot+1)%weapons.size(); equip()
 
 func reload_duration(g):
-	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
+	var pt=perk_tier(1)
+	var perk_bonus=[0.0,0.42,0.68,0.95][clampi(pt,0,3)]+(0.06*career.perk(1) if 1 in perks else 0.)
+	var speed=1.+levels[2]*.1+perk_bonus
 	return R.ReloadPlan.duration(g,mini(g.reserve,mag(g)-g.ammo),speed)*augments.reload_factor(self,g.ammo==0)
 
 func start_dual_hand(g,h,delay=0.):
@@ -1650,7 +1902,9 @@ func start_dual_hand(g,h,delay=0.):
 		dual_rel_done[h]=true
 		return true
 	if ammo_h>=cap or g.reserve<=0: return false
-	var speed=1.+levels[2]*.1+(.42+.06*career.perk(1) if 1 in perks else 0.)
+	var pt=perk_tier(1)
+	var perk_bonus=[0.0,0.42,0.68,0.95][clampi(pt,0,3)]+(0.06*career.perk(1) if 1 in perks else 0.)
+	var speed=1.+levels[2]*.1+perk_bonus
 	var bonus=maxf(.60,(1.-.04*floori(g.level/5.))/speed)
 	var base_s=g.reload
 	if ammo_h>0:
@@ -1997,11 +2251,13 @@ func shoot(left=false):
 	kick=1.0
 	shot_age=0.0
 	var origin=cam.global_position
+	var shot_mask=1|Targets.HEAD_LAYER if town else 1
+	tracer_alt=not tracer_alt
 	for pellet in range(g.pellets):
 		var spread=g.spread*(0.46 if zoom else g.mods.hip_spread_mul)*g.mods.spread_mul*augments.spread_factor(self)/(1+levels[1]*0.1)
 		var dir=cam.global_basis*Vector3(randf_range(-spread,spread),randf_range(-spread,spread),-1).normalized()
 		var end=origin+dir*75.0
-		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,1))
+		var wall=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin,end,shot_mask))
 		if wall: end=wall.position
 		var distance=origin.distance_to(end)
 		var hits=[]
@@ -2019,10 +2275,49 @@ func shoot(left=false):
 			if charged and g.infusion==4 and j>0: amount*=career.power(4)
 			if j==mini(max_targets,hits.size())-1 and hits.size()>=max_targets: tracer_end=origin+dir*hit[0]
 			apply_hit(hit[1],hit[2],amount,hit[0],dir,origin+dir*hit[0],false,0,charged and j>0,pellet)
-		if wall and hits.size()<max_targets: impacts.wall(self,wall)
+		if wall and hits.size()<max_targets:
+			var target=yard.targets.heads.find(wall.collider) if town else -1
+			if target<0:
+				impacts.wall(self,wall)
+			elif coop.playing and not coop.host:
+				coop.send(1,["mannequin",wave,target,end,coop.local_action,pellet])
+			else:
+				break_mannequin(target)
 		if g.level>0 and pellet<2 and not testing:
-			spawn_tracer(muzzle_flash.global_position,tracer_end,Color(R.TINT[clampi(g.infusion,0,4)]),0.022 if g.id==29 else 0.011)
+			var tr_el2=int(g.get("infusion2",-1))
+			var tr_el=tr_el2 if (tr_el2>=0 and tr_el2!=g.infusion and (pellet==1 or (g.pellets==1 and tracer_alt))) else g.infusion
+			spawn_tracer(muzzle_flash.global_position,tracer_end,Color(R.TINT[clampi(tr_el,0,4)]),0.022 if g.id==29 else 0.011)
 	weapon_motion.shot(g,aim_fraction,shot_left)
+
+func break_mannequin(index):
+	if not town or not yard.targets.remove(index): return
+	if coop.playing and coop.host: coop.broadcast(["mannequin",index])
+	var point=yard.targets.center(index)
+	puff(point,"ebd9bd",14)
+	puff(point,"!ffb24a",6)
+	audio.play_sfx("plaster",1.,clampf(10./maxf(1.,point.distance_to(cam.global_position)),.2,1.))
+	var count=yard.targets.hits()
+	if count==Targets.COUNT and not yard.power:
+		yard.bunker.pose_gate(yard)
+		hint("6 / 6   ·   Bunker ohne Strom   ·   Schalter in der Westgarage",4.)
+	else:
+		hint("Schaufensterpuppen   ·   %d / %d"%[count,Targets.COUNT],1.6)
+
+func tick_bunker(dt):
+	var door=yard.bunker
+	var n_act=exfil.active and exfil.nuke_mode
+	var n_prog=1.0-clampf(exfil.timer/maxf(1.0,exfil.duration_max),0.0,1.0) if n_act else 0.0
+	door.tick_machines(dt,n_act,n_prog)
+	if door.active or (door.elapsed==0. and not door.permitted(yard)): return
+	var starting=door.elapsed==0.
+	door.advance_gate(yard,dt)
+	if starting:
+		audio.spatial_sfx("blast_gate",door.gate.global_position+Vector3.UP*1.35)
+		hint("6 / 6   ·   Panzertür im Ostgarten entriegelt",3.)
+	if door.active:
+		door.sync_machines(armor_tier,armor)
+		yard.repath(last_room)
+		hint("Bunker offen   ·   Schutzraum im Ostgarten",3.)
 
 func elemental_delay(base,active_gun,affinity,cards,bonuses,has_volt=false,volt_rank=0):
 	var d=bonuses.cooldown(base,active_gun,affinity,cards)
@@ -2059,7 +2354,7 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 	z.last_gun=-1 if knife else active_gun.id
 	z.last_melee=knife
 	if z.rime>0.: damage*=Flux.FROST_BONUS
-	if head: damage*=(2+cards[9]*0.20)*(1.0 if knife else active_gun.mods.head_mul)
+	if head: damage*=(2+cards[9]*0.20)*(1.0 if knife else active_gun.mods.head_mul)*(1.0+0.01*Aug.WEAPON_HEAD_BONUS[clampi(int(active_gun.quality),0,Aug.MASTERWORK)])
 	if distance>10: damage*=(1+cards[12]*0.16)*(1.0 if knife else active_gun.mods.long_dmg_mul)
 	if distance<5: damage*=1+cards[13]*0.12
 	z.last_head=head
@@ -2118,6 +2413,24 @@ func apply_hit(z,zone,damage,distance,dir,point,knife,source=0,secondary=false,p
 					coop.credit(target,attacker)
 					arcs.append(target.net_id)
 			coop.broadcast(["effect",z.net_id,active_gun.infusion,arcs,attacker,delay])
+		var second_el=int(active_gun.get("infusion2",-1))
+		if second_el>=0 and second_el!=active_gun.infusion:
+			var dual_gun=active_gun.duplicate()
+			dual_gun.infusion=second_el
+			var before2=[]
+			if coop.playing:
+				for target in enemies: before2.append([target,target.hp,target.ember])
+			Flux.inflict(self,dual_gun,z,dir,point,remote.gear if remote else null)
+			if coop.playing:
+				var arcs2=[]
+				for row in before2:
+					var target=row[0]
+					if target.hp<row[1] or target.ember>row[2]:
+						coop.damage_done(attacker,row[1],target.hp)
+						if target.ember>row[2]: target.fire_owner=attacker
+						coop.credit(target,attacker)
+						arcs2.append(target.net_id)
+				coop.broadcast(["effect",z.net_id,second_el,arcs2,attacker,-1.])
 	elif not knife and has_volt and (remote.pop if remote else pop_wait)<=0.:
 		var chance=(.16+.025*volt_rank)/sqrt(float(maxi(1,active_gun.pellets)))
 		if randf()<chance:
@@ -2325,12 +2638,34 @@ func eliminate(z):
 func damage(amount):
 	if safe>0 or (state!="fight" and not coop.playing) or (coop.playing and not coop.alive(coop.me)): return
 	contracts.on_damage(self)
-	augments.on_damage(self,amount*(1-levels[14]*0.08))
+	if perk_tier(4)>=3: amount*=0.90
+	amount*=1-levels[14]*0.08
+	if not augments.armor_ready and armor_tier>0 and armor>0.0:
+		var absorbed=minf(armor,amount*R.ARMOR_ABSORB[clampi(armor_tier,0,3)])
+		armor=maxf(0.0,armor-absorbed)
+		amount-=absorbed
+		if armor<=0.0:
+			audio.play_sfx("armor_break",1.0,0.92)
+			hint("PANZERUNG GEBROCHEN",2.0)
+		if town and yard.bunker.root:
+			yard.bunker.sync_machines(armor_tier,armor)
+	augments.on_damage(self,amount)
+	var rt=perk_tier(3)
+	if rt>=2:
+		hurt_time=maxf(0.5,hurt_time-(1.5 if rt>=3 else 0.8))
 	if hp<=0:
-		if 5 in perks:
-			perks.erase(5); hp=max_hp; safe=4.+.5*career.perk(5)
+		if 5 in perks and self_revives>0:
+			var st_tier=perk_tier(5)
+			self_revives-=1
+			hp=max_hp
+			safe=4.+.5*career.perk(5)+(2.0 if st_tier>=2 else 0.0)
+			if st_tier>=2:
+				pulse_at(body.position,coop.playing and not coop.host)
+			if self_revives<=0:
+				perks.erase(5)
+				perk_tiers.erase(5)
 			run_revives+=1
-			yard.refresh_machines(perks)
+			yard.refresh_machines(perks,perk_tiers,is_high_voltage())
 			hint("Selbstrettung   /   %.1f Sekunden Schutz"%safe)
 		else:
 			hp=0
@@ -2513,11 +2848,20 @@ func special_warning(z):
 
 func ability_delay(seconds):
 	var factor=1.-.04*career.ranks[career.DASH] if seconds==2.4 else 1.
-	return seconds*factor*(.70-.03*career.perk(2) if 2 in perks else 1.)
+	var tt=perk_tier(2)
+	var perk_factor=[1.0,.70,.58,.58][clampi(tt,0,3)]-(.03*career.perk(2) if 2 in perks else 0.)
+	return seconds*factor*maxf(.25,perk_factor)
 
 func cast_pulse():
-	if pulse_cooldown>0: return
-	pulse_cooldown=ability_delay(9.0)
+	var multi=max_pulse_charges()>1
+	if multi:
+		if pulse_charges<=0 and pulse_cooldown>0: return
+		if pulse_charges<=0: pulse_charges=1
+		pulse_charges-=1
+		if pulse_cooldown<=0.: pulse_cooldown=ability_delay(9.0)
+	else:
+		if pulse_cooldown>0: return
+		pulse_cooldown=ability_delay(9.0)
 	if augments.counts[Aug.PULSE_HEAL]:
 		hp=minf(max_hp,hp+20)
 		dash_cooldown=0.
@@ -2590,7 +2934,8 @@ func pulse_at(pos,visual_only=false,source=0):
 
 func trigger_reload_shock(spent):
 	var rank=career.perk(6)
-	cherry_cooldown=R.shock_cooldown(rank)
+	var vtier=perk_tier(6)
+	cherry_cooldown=maxf(1.5,R.shock_cooldown(rank)-(.5 if vtier>=2 else 0.))
 	audio.play_sfx("shock")
 	if coop.playing: coop.local_fx+=1
 	shock_reload_at(body.position,spent,coop.playing and not coop.host)
@@ -2599,12 +2944,15 @@ func shock_reload_at(pos,spent,visual_only=false,source=0):
 	var ratio=clampf(spent,.15,1.)
 	var gear=coop.actors[source].gear if source else null
 	var rank=(gear.career if gear else career).perk(6)
-	var radius=lerpf(2.8,4.8+0.25*rank,ratio)
+	var vtier=int(gear.get("volt_tier",1 if gear.get("volt",false) else 0)) if gear else perk_tier(6)
+	var radius=lerpf(2.8,4.8+0.25*rank,ratio)+[0.,0.,1.,1.8][clampi(vtier,0,3)]
 	var origin=pos+Vector3.UP*.95
 	var owner=source if source else coop.me
-	var gun_id=gear.weapon.id if gear else gun().id
-	var dmg=(55.0+12.0*rank+7.5*wave)*lerpf(0.45,1.0,ratio)
+	var gun_obj=gear.weapon if gear else gun()
+	var gun_id=gun_obj.id
+	var dmg=(55.0+12.0*rank+7.5*wave)*lerpf(0.45,1.0,ratio)*[1.,1.,1.35,1.75][clampi(vtier,0,3)]
 	var struck=0
+	var elem_hits=0
 	for z in ([] if visual_only else enemies):
 		if z.rising>0 or z.hp<=0: continue
 		var point=Flux.chest(z)
@@ -2624,6 +2972,12 @@ func shock_reload_at(pos,spent,visual_only=false,source=0):
 			z.rush=0.
 			if is_instance_valid(z.get("warning")): z.warning.queue_free()
 			z.delay=maxf(z.delay,lerpf(0.75,1.65+0.12*rank,ratio))
+		if vtier>=3 and elem_hits<2:
+			elem_hits+=1
+			var pop_g=gun_obj.duplicate()
+			pop_g.infusion=gun_obj.infusion if gun_obj.level>0 else (gear.element if gear else element)
+			pop_g.level=maxi(1,gun_obj.level)
+			Flux.inflict(self,pop_g,z,hdir,point,gear)
 		Flux.arc(yard,origin,point)
 		puff(point,"!ff5ce6",5)
 	if coop.playing and coop.host and not visual_only:
@@ -2668,7 +3022,18 @@ func move_player(input,sprint_key,dt):
 	var walk_speed=speed*(minf(0.95,0.6*gun().mods.ads_move_mul) if zoom else 1.0)
 	if zoom and augments.counts[Aug.AIM_WALK]: walk_speed*=1.35
 	dash_cooldown=maxf(0.,dash_cooldown-dt)
-	pulse_cooldown=maxf(0.,pulse_cooldown-dt)
+	if max_pulse_charges()>1:
+		if pulse_charges<max_pulse_charges():
+			pulse_cooldown=maxf(0.,pulse_cooldown-dt)
+			if pulse_cooldown<=0.:
+				pulse_charges+=1
+				if pulse_charges<max_pulse_charges():
+					pulse_cooldown=ability_delay(9.0)
+		else:
+			pulse_cooldown=0.
+	else:
+		pulse_cooldown=maxf(0.,pulse_cooldown-dt)
+		pulse_charges=1 if pulse_cooldown<=0. else 0
 	if pulse_request:
 		cast_pulse()
 		pulse_request=false
@@ -2677,6 +3042,8 @@ func move_player(input,sprint_key,dt):
 		dash_time=DASH_DURATION
 		dash_cooldown=ability_delay(2.4)
 		augments.on_dash(self)
+		if perk_tier(3)>=3:
+			hp=minf(max_hp,hp+2.0)
 		slide_time=0
 		slide_request=0
 		hop_window=0
@@ -2793,7 +3160,7 @@ func _process(dt):
 	cam.position=body.basis.inverse()*(interp-body.position)+Vector3(0,cam_eye_y,0)
 	weapon_motion.recover(cam,dt)
 	muzzle_sway*=exp(-11.*dt)
-	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if g.group in [0,1] else 7)*g.mods.ads_mul)
+	aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if g.group in [0,1] else 7)*g.mods.ads_mul*(1.2 if perk_tier(0)>=2 else 1.0))
 	var target_fov=(g.mods.zoom_fov if g.mods.zoom_fov>0 else 60.0) if zoom else (75.0+slide_blend*9.0+7.*dash_time/DASH_DURATION)
 	cam.fov=lerpf(cam.fov,target_fov,minf(1,dt*12))
 	position_gun()
@@ -2803,17 +3170,29 @@ func _physics_process(dt):
 	step(dt)
 
 func find_station():
-	var closest=2.85
+	var closest=3.15
 	interact=null
-	for st in yard.stations:
+	var list=yard.stations
+	if town:
+		list=yard.stations.duplicate()
+		list.append_array(yard.bunker.interactive_stations())
+	for st in list:
 		if not town and not fortress:
 			if st.kind=="door" and last_room not in st.pair: continue
 			if st.kind!="door" and yard.room(st.p)!=last_room: continue
 		if st.kind=="mystery" and st.box.phase==st.box.RELOCATING: continue
-		if st.kind in ["gun","mystery","bench"] and (body.position-st.p).dot(st.normal)<0: continue
-		var vector=st.p+Vector3.UP*(1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35))-cam.global_position
+		var normal=st.get("normal",Vector3.ZERO)
+		if st.kind in ["gun","mystery","bench","overclock","bunker_gen","armor","rocket_launch"] and normal!=Vector3.ZERO and (body.position-st.p).dot(normal)<0: continue
+		var anchor=st.p
+		if st.has("span"):
+			var axis: Vector3=st.span_axis
+			var off=clampf((cam.global_position-st.p).dot(axis),-float(st.span),float(st.span))
+			anchor=st.p+axis*off
+		var h=float(st.get("height",1.68 if st.kind=="gun" else (0.8 if st.kind=="ammo" else 1.35)))
+		var vector=anchor+Vector3.UP*h-cam.global_position
 		var d=vector.length()
-		if d<closest and (-cam.global_basis.z).dot(vector.normalized())>0.45:
+		var max_dist=2.5 if st.kind=="fuse" else (3.15 if st.kind in ["bunker_gen","overclock","armor","rarity","rocket_launch"] else 2.85)
+		if d<minf(closest,max_dist) and (-cam.global_basis.z).dot(vector.normalized())>0.45:
 			if town or fortress:
 				var end=cam.global_position+vector.normalized()*maxf(.01,d-.86)
 				var trace=PhysicsRayQueryParameters3D.create(cam.global_position,end,1)
@@ -2825,6 +3204,9 @@ func step(dt):
 	if state=="fight" or (coop.playing and coop.phase=="fight"): pings.tick(self,dt)
 	time+=dt
 	weapon_toast_time=maxf(0.0,weapon_toast_time-dt)
+	if state=="cutscene":
+		nuke_cutscene.tick(self,dt)
+		return
 	if state=="menu":
 		if testing: stage.sync(self,dt)
 		for z in enemies: Actor.animate(z,dt*0.27)
@@ -2874,7 +3256,7 @@ func step(dt):
 		weapon_motion.recover(cam,dt)
 		muzzle_sway*=exp(-11.*dt)
 	if hurt_time<=0:
-		var regen=8+(5+career.perk(3) if 3 in perks else 0)+2*levels[15]
+		var regen=8+[0,5,11,18][clampi(perk_tier(3),0,3)]+(career.perk(3) if 3 in perks else 0)+2*levels[15]
 		if augments.counts[Aug.SURGE] and hp<max_hp*.5: regen*=3
 		hp=minf(max_hp,hp+dt*regen)
 	var g=gun()
@@ -2893,7 +3275,7 @@ func step(dt):
 		cam.rotation.x=clampf(cam.rotation.x-look.y*amount,-1.42,1.42)
 	var secondary=controls.held("aim") or Input.get_joy_axis(0,JOY_AXIS_TRIGGER_LEFT)>0.4
 	zoom=secondary and not g.akimbo and not knife_out and knife_time<=0 and slide_time<=0 and reload_time<=0
-	if testing: aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul)
+	if testing: aim_fraction=move_toward(aim_fraction,1.0 if zoom else 0.0,dt*(10 if gun().group in [0,1] else 7)*g.mods.ads_mul*(1.2 if perk_tier(0)>=2 else 1.0))
 	var sprint_key=controls.held("sprint") or Input.is_joy_button_pressed(0,JOY_BUTTON_LEFT_SHOULDER)
 	move_player(input,sprint_key,dt)
 	if testing:
@@ -2909,7 +3291,10 @@ func step(dt):
 	if town and body.is_on_floor():
 		body.velocity=yard.stair_velocity(body.position,body.velocity,shape.shape.radius,dt)
 	body.move_and_slide()
-	if body.position.y< (-5.0 if winter else -1.0):
+	var below_town=town and yard.bunker.active and yard.bunker.contains(body.position)
+	if town and yard.bunker.active:
+		yard.bunker.rinse.tick(body.position-yard.bunker.ORIGIN,dt)
+	if body.position.y< (-6.0 if below_town else (-5.0 if winter else -1.0)):
 		body.position=yard.center(last_room)+Vector3.UP
 		body.velocity=Vector3.ZERO
 		dash_time=0
@@ -2950,12 +3335,13 @@ func step(dt):
 	else:
 		trigger(primary and can_shoot,dt)
 	find_station()
-	var inspecting=weapon_motion.inspect_time<=0 and interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo"] and not zoom and not primary and not (secondary and g.akimbo) and shot_age>.45
+	var inspecting=weapon_motion.inspect_time<=0 and interact!=null and interact.kind in ["gun","perk","mystery","bench","ammo","overclock","armor","rarity","bunker_gen"] and not zoom and not primary and not (secondary and g.akimbo) and shot_age>.45
 	inspect_station=move_toward(inspect_station,1. if inspecting else 0.,dt*(5. if inspecting else 12.))
 	position_gun()
 	world_step(dt)
 
 func world_step(dt):
+	if town: tick_bunker(dt)
 	if town and time_of_day == DYNAMIC_TOD:
 		yard.daylight.tick(yard,wave,boss != "",dt)
 	powerups.tick(self,dt)
@@ -3008,7 +3394,8 @@ func world_step(dt):
 			yard.pop_label.text="NEVADA  •  POP %02d"%pop
 	if (state=="fight" or coop.playing) and not (sandbox_mode and not testing) and enemies.is_empty() and spawn_list.is_empty():
 		if exfil.active:
-			if coop.playing and coop.host: coop.broadcast(["exfil_end",true])
+			var was_nuke=exfil.nuke_mode
+			if coop.playing and coop.host: coop.broadcast(["nuke_end" if was_nuke else "exfil_end",true])
 			exfil.finish_exfil(self,true)
 		elif coop.playing: coop.finish_wave()
 		else: finish_wave()

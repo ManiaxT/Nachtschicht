@@ -260,6 +260,7 @@ class Sample:
 		if roundi(run_damage)<=0: return fail("solo damage not tracked")
 		# Trigger self-revive via Perk 5.
 		perks=[5]
+		self_revives=1
 		safe=0.0
 		damage(500.0)
 		if run_revives!=1: return fail("solo self-revive not tracked")

@@ -295,7 +295,7 @@ func glove(parent,w,left):
 	return hand.transform*hand.anchor.origin
 
 func equip(w):
-	var key=[w.id,w.level,w.infusion,w.atts,w.camo]
+	var key=[w.id,w.level,w.infusion,int(w.get("oc_level",0)),int(w.get("infusion2",-1)),w.atts,w.camo]
 	if kit==key: return
 	kit=key
 	kick=0.

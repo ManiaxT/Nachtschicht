@@ -87,7 +87,7 @@ func start_contract(g,chosen_kind:int,sec_id:int=-1,custom_goal:int=-1,custom_du
 	toast_sub=objective_text()+"  →  +%d P%s"%[reward_pts," + DROP" if drop_reward else " + RESERVE"]
 	toast_col=Color(sp.col)
 	toast_time=2.6
-	if g.audio: g.audio.play_sfx("ping",1.12,0.72)
+	if g.audio: g.audio.play_sfx("order")
 
 func title_text() -> String:
 	return String(SPECS[clampi(kind,0,SPECS.size()-1)].title)

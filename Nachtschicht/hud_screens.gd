@@ -131,9 +131,9 @@ static func draw_draft(h,g,t):
 	var strip_x=640.0-(card_w*3.0+card_gap*2.0)*0.5
 	for i in 3:
 		var bx=strip_x+(card_w+card_gap)*i
-		var by=178.0
+		var by=162.0
 		var bw=card_w
-		var bh=418.0
+		var bh=408.0
 		var hit=Rect2(bx,by,bw,bh)
 		var hover=hit.has_point(mouse) if g.pad_index<0 else g.pad_index==i
 		var ht=h.hover_t("draft:"+str(i),hover)
@@ -190,11 +190,32 @@ static func draw_draft(h,g,t):
 		h.rect(bx+1,cy+bh-44,bw-2,1.0,Color(col.r,col.g,col.b,0.38))
 		h.txt(bx+bw*0.5,cy+bh-17,"AUSWÄHLEN   ·   TASTE %d"%(i+1),13,DARK if hover else Color("eef2f5"),h.mono,0.5)
 		h.buttons.append([hit,i])
+	# Centered Draft-Reroll button ([R] key or click).
+	var rr_w=368.0
+	var rr_h=38.0
+	var rr_x=640.0-rr_w*0.5
+	var rr_y=582.0
+	var rr_hit=Rect2(rr_x,rr_y,rr_w,rr_h)
+	var rr_avail=g.draft_rerolls>0 and not (g.coop.playing and g.coop.selected)
+	var rr_hover=rr_hit.has_point(mouse) and g.pad_index<0
+	var rr_lit=rr_avail and rr_hover
+	var rr_col=t.accent if rr_avail else Color(1,1,1,0.22)
+	h.rect(rr_x,rr_y,rr_w,rr_h,rr_col if rr_lit else Color(0.032,0.052,0.074,0.92 if rr_avail else 0.55))
+	h.draw_rect(rr_hit,Color.WHITE if rr_lit else rr_col,false,1.8 if rr_lit else 1.2)
+	h.draw_rect(Rect2(rr_x+12.0,rr_y+8.0,26.0,22.0),DARK if rr_lit else rr_col,false,1.4)
+	h.txt(rr_x+25.0,rr_y+23.5,"R",12,DARK if rr_lit else rr_col,h.mono,0.5)
+	h._tracked_txt(rr_x+48.0,rr_y+24.0,"NEU WÜRFELN",13,DARK if rr_lit else (Color("f4f1ea") if rr_avail else Color("7c8f9c")),h.mono,1.8)
+	var max_rr=g.career.max_rerolls()
+	for k in max_rr:
+		var px_rr=rr_x+rr_w-16.0-(max_rr-1-k)*12.0-8.0
+		h.rect(px_rr,rr_y+14.0,8.0,10.0,(DARK if rr_lit else t.accent) if k<g.draft_rerolls else Color(1,1,1,0.16))
+	h.txt(rr_x+rr_w-16.0-max_rr*12.0-12.0,rr_y+24.0,"%d / %d"%[g.draft_rerolls,max_rr],12,DARK if rr_lit else (t.accent2 if rr_avail else Color("788a96")),h.mono,1.0)
+	h.buttons.append([rr_hit,"draft_reroll"])
 	if g.picks.any(func(id): return id>=20 and id<24) or g.augments.element_rank(g.levels)>0:
 		var effect=["Frost macht verwundbar","Feuer entzündet Gegner","Blitz trifft die Gruppe","Druck stößt stärker zurück","Metall trifft Bosse härter"][g.element]
-		h.txt(640,636,"Schockwelle · "+effect+"   ·   Passende Infusion lädt 15 % schneller",14,el_col,h.font,0.5)
+		h.txt(640,644,"Schockwelle · "+effect+"   ·   Passende Infusion lädt 15 % schneller",14,el_col,h.font,0.5)
 	h.rect(mx,664.0,rx_end-mx,1.0,Color(1,1,1,0.22))
-	var foot_msg="TASTE 1  2  3   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "TASTE 1  2  3   ·   AUGMENT WÄHLEN UND SOFORT WEITERSPIELEN"
+	var foot_msg="TASTE 1  2  3   ·   [R] NEU WÜRFELN   ·   NOCH %d s   ·   SONST KARTE 1"%maxi(0,ceili(g.coop.draft_left)) if g.coop.playing else "TASTE 1  2  3   ·   [R] NEU WÜRFELN (%d/%d)   ·   AUGMENT WÄHLEN"%[g.draft_rerolls,max_rr]
 	h._tracked_txt(640.0,692.0,foot_msg,12,Color("a4b6c4"),h.mono,2.0,0.5)
 
 
@@ -214,6 +235,10 @@ static func draw_career(h,g,t):
 	var sub_txt="NACHTSCHICHT  /  OPERATOR-LAUFBAHN"+("  /  PRESTIGE I" if book.prestige else "")
 	h._tracked_txt(mx+52.0,51.0,sub_txt,13,t.accent if book.prestige else Color("c0d0dc"),h.mono,2.4)
 	h.ink(mx-2.0,118.0,"KARRIERE",64,Color("f4f1ea"),h.heading)
+	if book.has_titan_badge():
+		var tbx=mx+286.0
+		h.draw_colored_polygon(PackedVector2Array([Vector2(tbx,76),Vector2(tbx+232,76),Vector2(tbx+222,106),Vector2(tbx,106)]),Color("ffb43a"))
+		h.txt(tbx+112.0,97.0,"TITAN-ABZEICHEN  ·  %d×"%book.titan_clears,14,DARK,h.heading,0.5)
 	h.rect(mx,128.0,148.0,3.2,t.accent)
 	h._tracked_txt(rx_end,46.0,"TEST-ACCOUNT" if g.test_account else "GUTHABEN",12,t.accent if g.test_account else Color("a4b6c4"),h.mono,2.2,1.0)
 	h.ink(rx_end,86.0,"∞ MARKEN" if book.infinite_marks else "%d MARKEN"%coins,40,t.accent,h.heading,1.0)
@@ -237,14 +262,14 @@ static func draw_career(h,g,t):
 		draw_prestige(h,g,book,t,mx,rx_end)
 		return
 	h.txt(mx,226.0,tips[tab],14,t.accent2,h.font)
-	var col_eff=mx+span_w*0.215
-	var col_rank=mx+span_w*0.515
-	var col_cur=mx+span_w*0.640
-	var col_price=rx_end-176.0
+	var col_eff=mx+span_w*0.195
+	var col_rank=mx+span_w*0.440
+	var col_cur=mx+span_w*0.585
+	var col_price=rx_end-184.0
 	h._tracked_txt(mx+16.0,254.0,"BEREICH",11,Color("9fb2c0"),h.mono,2.0)
 	h._tracked_txt(col_eff,254.0,"WIRKUNG",11,Color("9fb2c0"),h.mono,2.0)
 	h._tracked_txt(col_rank,254.0,"RANG",11,Color("9fb2c0"),h.mono,2.0)
-	h._tracked_txt(col_cur,254.0,"AKTIV  /  NÄCHSTER",11,Color("9fb2c0"),h.mono,2.0)
+	h._tracked_txt(col_cur,254.0,"AKTIV / NÄCHST.",11,Color("9fb2c0"),h.mono,1.6)
 	h._tracked_txt(col_price,254.0,"PREIS",11,Color("9fb2c0"),h.mono,2.0)
 	h.rect(mx,262.0,span_w,1.0,Color(1,1,1,0.18))
 	var tab_rows=book.tab_ids(tab)
@@ -254,7 +279,7 @@ static func draw_career(h,g,t):
 		var rank=book.ranks[id]
 		var price=book.cost(id)
 		var enough=(book.infinite_marks or coins>=price) and price>0
-		var b=Rect2(col_price,y+5.0,176.0,36.0)
+		var b=Rect2(col_price,y+5.0,184.0,36.0)
 		var focus=b.has_point(h.mouse_pos()) if g.pad_index<0 else h.buttons.size()==g.pad_index
 		var col=t.accent2
 		var title=""
@@ -277,9 +302,9 @@ static func draw_career(h,g,t):
 		h.txt(col_eff,y+28.0,book.description(id),h.fit_size(book.description(id),col_rank-col_eff-14.0,15,11,h.font),Color("cdd8e0"),h.font)
 		for j in book.COSTS.size():
 			h.rect(col_rank+j*20.0,y+19.0,15.0,8.0,col if j<rank else Color(1,1,1,0.14))
-		h.txt(col_cur,y+28.0,book.bonus(id,rank) if rank or id==book.VOLT_PERK else "—",14,col if rank else Color("788a96"),h.mono)
+		h.txt(col_cur,y+28.0,book.bonus(id,rank) if rank or id==book.VOLT_PERK else "—",13,col if rank else Color("788a96"),h.mono)
 		if price>0:
-			h.txt(col_cur+78.0,y+28.0,"→  "+book.bonus(id,rank+1),14,Color("f4f1ea"),h.mono)
+			h.txt(col_cur+78.0,y+28.0,"→ "+book.bonus(id,rank+1),13,Color("f4f1ea"),h.mono)
 		var label="MAXIMUM" if price==0 else ("FREISCHALTEN" if book.infinite_marks else "%d MARKEN"%price)
 		var lit=enough and focus
 		var rim=t.accent if enough else (col if price==0 else Color(1,1,1,0.20))
@@ -287,6 +312,30 @@ static func draw_career(h,g,t):
 		h.draw_rect(b,Color.WHITE if focus else rim,false,1.5 if focus else 1.2)
 		h.txt(b.position.x+b.size.x*0.5,y+28.0,label,13,DARK if lit else (rim if (enough or price==0) else Color("7c8f9c")),h.mono,0.5)
 		h.buttons.append([b,"rank/"+str(id)])
+	if tab==3:
+		var ry=272.0+tab_rows.size()*54.0
+		var r_rank=book.reroll_rank
+		var r_price=book.reroll_cost()
+		var r_enough=(book.infinite_marks or coins>=r_price) and r_price>0
+		var rb=Rect2(col_price,ry+5.0,184.0,36.0)
+		var r_focus=rb.has_point(h.mouse_pos()) if g.pad_index<0 else h.buttons.size()==g.pad_index
+		var r_col=t.accent
+		h.rect(mx,ry,span_w,46.0,Color(1,1,1,0.08 if r_focus else 0.04))
+		h.rect(mx,ry,3.5,46.0,r_col)
+		h.txt(mx+16.0,ry+29.0,"Neu würfeln",18,Color("f4f1ea"),h.font)
+		h.txt(col_eff,ry+28.0,"Augment-Rerolls pro Partie",h.fit_size("Augment-Rerolls pro Partie",col_rank-col_eff-14.0,15,11,h.font),Color("cdd8e0"),h.font)
+		for j in book.REROLL_COSTS.size():
+			h.rect(col_rank+j*25.0,ry+19.0,19.0,8.0,r_col if j<r_rank else Color(1,1,1,0.14))
+		h.txt(col_cur,ry+28.0,"%d / Lauf"%book.max_rerolls(),13,r_col if r_rank>0 else Color("cfd8de"),h.mono)
+		if r_price>0:
+			h.txt(col_cur+78.0,ry+28.0,"→ %d / Lauf"%(book.max_rerolls()+1),13,Color("f4f1ea"),h.mono)
+		var r_lbl="MAXIMUM" if r_price==0 else ("FREISCHALTEN" if book.infinite_marks else "%d MARKEN"%r_price)
+		var r_lit=r_enough and r_focus
+		var r_rim=t.accent if r_enough else (r_col if r_price==0 else Color(1,1,1,0.20))
+		h.rect(rb.position.x,rb.position.y,rb.size.x,rb.size.y,r_rim if r_lit else Color(0.032,0.052,0.075,0.92))
+		h.draw_rect(rb,Color.WHITE if r_focus else r_rim,false,1.5 if r_focus else 1.2)
+		h.txt(rb.position.x+rb.size.x*0.5,ry+28.0,r_lbl,13,DARK if r_lit else (r_rim if (r_enough or r_price==0) else Color("7c8f9c")),h.mono,0.5)
+		h.buttons.append([rb,"buy_reroll"])
 	h.rect(mx,664.0,span_w,1.0,Color(1,1,1,0.22))
 	var tip="Preis auswählen, um den nächsten Rang sofort zu kaufen. Alle Ränge bleiben im Profil gespeichert."
 	if tab==1:
@@ -363,7 +412,7 @@ static func draw_prestige(h,g,book,t,mx,rx_end):
 		["DU ERHÄLTST","Prestige I im Profil und die exklusive Waffentarnung Goldader",t.accent],
 		["ZURÜCKGESETZT","Alle %d gekauften Karriere-Ränge auf 0, ohne Marken-Rückzahlung"%count,t.danger],
 		["DU BEHÄLTST","%d Marken, Waffen-EP, Aufsätze, Startwaffen und Einstellungen"%book.balance,t.accent2],
-		["EBENFALLS ERHALTEN","Aufträge, Erfolge, Tarnungen und alle persönlichen Rekorde",Color("7ce8c8")]
+		["EBENFALLS ERHALTEN","Aufträge, Erfolge, Tarnungen, Rerolls, TITAN-Abzeichen & Rekorde",Color("7ce8c8")]
 	]
 	for i in rows.size():
 		var ry=338.0+i*52.0
@@ -399,18 +448,35 @@ static func draw_summary(h,g,t):
 	var mode_tag=("%s  /  %s  /  %s"%["KOOP-BERICHT" if s.coop else "EINSATZBERICHT",s.location,s.difficulty.to_upper()])
 	h._tracked_txt(mx+52.0,51.0,mode_tag,13,Color("c0d0dc"),h.mono,2.4)
 	var is_exfil=bool(s.get("exfil",false))
-	var title_str="EVAKUIERT" if is_exfil else "SCHICHTENDE"
-	h.ink(mx-2.0,122.0,title_str,68,Color("58e6b8") if is_exfil else Color("f4f1ea"),h.heading)
-	h.rect(mx,132.0,164.0,3.5,Color("58e6b8") if is_exfil else (t.accent if s.new_record else t.danger))
-	var tw_title=h.heading.get_string_size(title_str,HORIZONTAL_ALIGNMENT_LEFT,-1,68).x
-	var badge_x=minf(mx+tw_title+22.0,rx_end-500.0)
-	if is_exfil:
-		h.draw_colored_polygon(PackedVector2Array([Vector2(badge_x,82),Vector2(badge_x+188,82),Vector2(badge_x+178,112),Vector2(badge_x,112)]),Color("58e6b8"))
-		h.txt(badge_x+90.0,103.0,"+50 % EVAKUIERUNG",15,DARK,h.heading,0.5)
-		badge_x+=198.0
-	if s.new_record:
-		h.draw_colored_polygon(PackedVector2Array([Vector2(badge_x,82),Vector2(badge_x+152,82),Vector2(badge_x+142,112),Vector2(badge_x,112)]),t.accent)
-		h.txt(badge_x+72.0,103.0,"NEUER REKORD",15,DARK,h.heading,0.5)
+	var is_nuke=bool(s.get("nuke_exfil",false))
+	var title_str="TITAN ABGESCHLOSSEN" if is_nuke else ("EVAKUIERT" if is_exfil else "SCHICHTENDE")
+	var title_col=Color("ffb43a") if is_nuke else (Color("58e6b8") if is_exfil else Color("f4f1ea"))
+	var line_col=Color("ffb43a") if is_nuke else (Color("58e6b8") if is_exfil else (t.accent if s.new_record else t.danger))
+	var title_sz=54 if is_nuke else 68
+	h.ink(mx-2.0,114.0 if is_nuke else 122.0,title_str,title_sz,title_col,h.heading)
+	if is_nuke:
+		var bx=mx
+		var by=122.0
+		h.draw_colored_polygon(PackedVector2Array([Vector2(bx,by),Vector2(bx+186,by),Vector2(bx+176,by+24),Vector2(bx,by+24)]),Color("ffb43a"))
+		h.txt(bx+89.0,by+17.0,"+100 % ATOM-EXFIL",13,DARK,h.heading,0.5)
+		bx+=194.0
+		h.draw_colored_polygon(PackedVector2Array([Vector2(bx,by),Vector2(bx+168,by),Vector2(bx+158,by+24),Vector2(bx,by+24)]),Color("ff5636"))
+		h.txt(bx+80.0,by+17.0,"TITAN-ABZEICHEN",13,Color("f4f1ea"),h.heading,0.5)
+		bx+=176.0
+		if s.new_record:
+			h.draw_colored_polygon(PackedVector2Array([Vector2(bx,by),Vector2(bx+148,by),Vector2(bx+138,by+24),Vector2(bx,by+24)]),t.accent)
+			h.txt(bx+70.0,by+17.0,"NEUER REKORD",13,DARK,h.heading,0.5)
+	else:
+		h.rect(mx,132.0,164.0,3.5,line_col)
+		var tw_title=h.heading.get_string_size(title_str,HORIZONTAL_ALIGNMENT_LEFT,-1,title_sz).x
+		var badge_x=minf(mx+tw_title+22.0,rx_end-500.0)
+		if is_exfil:
+			h.draw_colored_polygon(PackedVector2Array([Vector2(badge_x,82),Vector2(badge_x+188,82),Vector2(badge_x+178,112),Vector2(badge_x,112)]),Color("58e6b8"))
+			h.txt(badge_x+90.0,103.0,"+50 % EVAKUIERUNG",15,DARK,h.heading,0.5)
+			badge_x+=198.0
+		if s.new_record:
+			h.draw_colored_polygon(PackedVector2Array([Vector2(badge_x,82),Vector2(badge_x+152,82),Vector2(badge_x+142,112),Vector2(badge_x,112)]),t.accent)
+			h.txt(badge_x+72.0,103.0,"NEUER REKORD",15,DARK,h.heading,0.5)
 	if s.coop and g.coop.note!="":
 		h.txt(mx+182.0,141.0,g.coop.note,h.fit_size(g.coop.note,520.0,13,10,h.mono),t.accent2,h.mono)
 	# Top-right balance & record telemetry.
@@ -531,6 +597,7 @@ static func draw_summary(h,g,t):
 				"starter": tag="STARTWAFFE"; ucol=t.accent
 				"camo": tag="TARNUNG"; ucol=t.accent
 				"task": tag="AUFTRAG"; ucol=Color("52e596")
+				"badge": tag="ABZEICHEN"; ucol=Color("ffb43a")
 			h.rect(rx,uy,lw,38.0,Color(1,1,1,0.045 if ui%2==0 else 0.02))
 			h.rect(rx,uy,3.5,38.0,ucol)
 			h.rect(rx+12.0,uy+9.0,90.0,20.0,Color(ucol.r,ucol.g,ucol.b,0.16))

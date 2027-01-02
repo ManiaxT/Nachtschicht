@@ -2,10 +2,12 @@ extends RefCounted
 
 # levels stores repeatable basic ranks. Each other variant is a unique pick,
 # indexed by family * 3 + tier - 1. Both share the five slots per family.
-enum { COMMON, RARE, EPIC, LEGENDARY }
-const NAMES=["Gewöhnlich","Selten","Episch","Legendär"]
-const COLORS=["c1cdd8","59c1ff","d49aff","ffc65b"]
-const WEAPON_DAMAGE=[0,8,16,28]
+enum { COMMON, RARE, EPIC, LEGENDARY, MASTERWORK }
+const NAMES=["Gewöhnlich","Selten","Episch","Legendär","Meisterwerk"]
+const COLORS=["c1cdd8","59c1ff","d49aff","ffc65b","ff5c6c"]
+const WEAPON_DAMAGE=[0,8,16,28,42]
+const WEAPON_HEAD_BONUS=[0,0,0,0,15]
+const RARITY_UPGRADE_PRICES=[1500,3500,7000,12000]
 const KILL_HEAL_LIMIT=6
 enum {
 	OPEN, EXECUTE, RUPTURE,
@@ -264,7 +266,7 @@ func on_kill(g,head,melee):
 		g.money+=400
 		for other in g.weapons: other.reserve=g.capacity(other)
 	if counts[BACKUP] and g.weapons.size()>1:
-		var spare=g.weapons[1-g.slot]
+		var spare=g.weapons[(g.slot+1)%g.weapons.size()]
 		spare.reserve=mini(g.capacity(spare),spare.reserve+ceili(.08*g.capacity(spare)))
 	if counts[AUTO_LOAD] and g.kills%3==0 and g.reload_time<=0.:
 		g.fill_gun(w)

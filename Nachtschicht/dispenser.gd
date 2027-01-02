@@ -29,6 +29,8 @@ var bulb
 var lamp
 var bottle
 var skin
+var film=ShaderMaterial.new()
+var variant_c=false
 var powered=false
 var owned=false
 var c
@@ -147,7 +149,6 @@ func window_glass():
 	var window=MeshInstance3D.new()
 	var glass=QuadMesh.new()
 	glass.size=Vector2(.748,.82)
-	var film=ShaderMaterial.new()
 	film.shader=preload("res://cabinet.gdshader")
 	film.set_shader_parameter("grain",H.pattern)
 	glass.material=film
@@ -233,17 +234,46 @@ func build(y,p,id,value,normal):
 	refresh(false,false)
 	return status
 
-func refresh(has_power,active):
+func use_variant_c():
+	# Power and button brightness belong to this dispenser alone, including
+	# on OpenGL where both meshes may already have their own legacy overrides.
+	var finish=preload("res://material_library.gd").material()
+	skin.material_override=finish.duplicate()
+	bulb.material_override=finish.duplicate()
+	bottle.material_override=finish
+	film.set_shader_parameter("clean",true)
+	variant_c=true
+	refresh(powered,owned)
+
+func refresh(has_power,active,tier=0,overloaded=false):
 	powered=has_power
 	owned=active
-	skin.set_instance_shader_parameter("current",.74 if powered else .025)
-	bulb.set_instance_shader_parameter("current",1.3 if powered and not owned else .04)
-	lamp.light_energy=.78 if powered else 0.
-	status.text="AKTIV" if owned else ("BEREIT" if powered else "KEIN STROM")
+	var eff_tier=tier if tier>0 else (1 if active else 0)
+	var can_up=powered and overloaded and active and eff_tier<3
+	var display_power=(1.42 if overloaded else .74) if powered else .025
+	var button_power=(1.55 if overloaded else 1.3) if (powered and (not owned or can_up)) else .04
+	if variant_c:
+		skin.material_override.set_shader_parameter("switch_power",display_power)
+		bulb.material_override.set_shader_parameter("switch_power",button_power)
+	else:
+		skin.set_instance_shader_parameter("current",display_power)
+		bulb.set_instance_shader_parameter("current",button_power)
+	lamp.light_energy=(1.65 if overloaded else .78) if powered else 0.
+	lamp.omni_range=4.6 if (powered and overloaded) else 3.12
+	if not powered:
+		status.text="KEIN STROM"
+	elif eff_tier>=3:
+		status.text="ÜBERLADEN III"
+	elif can_up:
+		status.text="UPGRADE %s · %d P"%[["","II","III"][eff_tier],R.PERK_UPGRADE_PRICES[eff_tier]]
+	elif owned:
+		status.text="AKTIV"
+	else:
+		status.text="BEREIT"
 	status.modulate=Color(glow if powered else "cc9467")
 
-func dispense():
-	refresh(true,true)
+func dispense(tier=1,overloaded=false):
+	refresh(true,true,tier,overloaded)
 	bottle.visible=true
 	bottle.position=Vector3(.153,.525,.622)
 	var tween=create_tween()

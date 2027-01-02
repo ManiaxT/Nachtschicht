@@ -10,7 +10,7 @@ const Avatar=preload("res://teammate.gd")
 const Actions=preload("res://coop_actions.gd")
 const Wardrobe=preload("res://outfit_preview.gd")
 const Port=24567
-const VERSION=13
+const VERSION=15
 const MAX_PLAYERS=4
 const BLEED=30.
 const REVIVE=3.
@@ -267,6 +267,7 @@ func on_join(id):
 	send_raw(id,["challenge",VERSION,nonce[id]])
 
 func on_leave(peer):
+	if phase=="cutscene": return
 	if not host:
 		if peer==1: quitting=true
 		return
@@ -387,6 +388,11 @@ func send(id,msg,fast=false):
 
 func send_raw(id,msg,fast=false):
 	if not link or id==0 or link.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return
+	# During a disconnect ENet can already have released a guest's channels
+	# while the server itself is connected and the old seat is still listed.
+	if host:
+		var peer=link.get_peer(id)
+		if not peer or not peer.is_active() or peer.get_state()!=ENetPacketPeer.STATE_CONNECTED: return
 	link.set_target_peer(id)
 	link.transfer_mode=MultiplayerPeer.TRANSFER_MODE_UNRELIABLE if fast else MultiplayerPeer.TRANSFER_MODE_RELIABLE
 	link.put_packet(var_to_bytes(msg))
@@ -460,7 +466,7 @@ func load_world():
 		if host and id!=me: recovery.issue(self,id)
 		actors[id]={"pos":point,"home":point,"yaw":0.,"pitch":0.,"vel":Vector3.ZERO,"flags":0,"hp":100.,"maxhp":100.,
 			"loaded":false,"down":0.,"out":false,"help":0.,"hold":false,"model":model,"picked":false,
-			"money":500,"gear":null,"flux":0.,"pop":0.,"cherry":0.,"volt":false,"kills":0,"damage":0.,"revives":0,"last":clock,"pulse":0.,"action":Actions.new(),"fx":0}
+			"money":500,"gear":null,"flux":0.,"pop":0.,"cherry":0.,"volt":false,"volt_tier":0,"kills":0,"damage":0.,"revives":0,"last":clock,"pulse":0.,"action":Actions.new(),"fx":0}
 	actors[me].loaded=true
 	deadline=clock+65.
 	if not host: send(1,["loaded"])
@@ -499,6 +505,10 @@ func process_net(dt):
 	retire()
 	if phase=="reconnect": recovery.retry(self)
 	if not link: return
+	# Keep delivering the final reliable packets. A peer can skip independently.
+	if phase=="cutscene":
+		if link.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED: link.poll()
+		return
 	link.poll()
 	for i in mini(256,link.get_available_packet_count()):
 		var id=link.get_packet_peer()
@@ -508,7 +518,7 @@ func process_net(dt):
 		if not msg is Array or msg.is_empty() or not msg[0] is String: continue
 		if host: receive_client(id,msg)
 		elif id==1: receive_host(msg)
-		if not link: return
+		if not link or phase=="cutscene": return
 	if not host and (quitting or link.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED):
 		if phase in ["fight","draft","reconnect"] and not recovery.ticket.is_empty(): recovery.lost(self)
 		else: close_party("Verbindung zum Host getrennt.")
@@ -533,7 +543,7 @@ func process_net(dt):
 			for id in roster:
 				if recovery.peers.has(id):
 					var peer=link.get_peer(recovery.peers[id])
-					if peer: roster[id].ping=roundi(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+					if peer and peer.is_active(): roster[id].ping=roundi(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 			if phase=="room": publish()
 	if phase=="loading" and clock>deadline:
 		leave()
@@ -619,17 +629,33 @@ func receive_client(peer,m):
 			if phase=="fight" and m.size()==2 and m[1]==g.wave and alive(id): knock(id)
 		"hit":
 			if phase=="fight" and alive(id): receive_hit(id,m)
+		"mannequin":
+			if phase=="fight" and alive(id): receive_mannequin(id,m)
+		"bunker_fuse":
+			if g.town and phase=="fight" and alive(id) and m.size()==2 and m[1] is int:
+				var idx=int(m[1])
+				if idx>=0 and idx<g.yard.bunker.fuse_pickups.size():
+					var fp=g.yard.bunker.fuse_pickups[idx]
+					if actors[id].pos.distance_to(fp.p)<=4.5 and g.collect_bunker_fuse(idx):
+						broadcast(["bunker_fuse",idx])
+		"bunker_gen":
+			if g.town and g.yard.bunker.active and phase=="fight" and alive(id):
+				var gp=g.yard.bunker.ORIGIN+Vector3(44.75,0,10.45)
+				if actors[id].pos.distance_to(gp)<=4.8 and g.activate_bunker_generator():
+					broadcast(["bunker_gen",g.yard.bunker.fuses_installed,g.yard.bunker.high_voltage])
 		"ping":
 			if m.size()==4 and m[1]==g.wave: g.pings.resolve(g,id,m[2],m[3])
 		"pulse":
 			if phase=="fight" and alive(id) and p.gear and clock>=p.pulse:
-				p.pulse=clock+4.8
+				p.pulse=clock+(0.8 if g.is_high_voltage() else 4.8)
 				g.pulse_at(p.pos,false,id)
 		"buy":
 			if m.size()==5 and m[1] is int and m[2] is int and m[3] is Array and m[4] is int:
 				resolve_purchase(id,m[1],m[2],m[3],m[4])
-		"exfil_vote":
-			if phase=="fight" and alive(id): g.exfil.receive_vote(g,id)
+		"exfil_vote","nuke_vote":
+			# Earlier v15 clients sent only the action name.
+			if phase=="fight" and (m.size()==1 or (m.size()==2 and m[1]==g.wave)):
+				g.exfil.receive_vote(g,id,m[0]=="nuke_vote")
 
 func receive_host(m):
 	match m[0]:
@@ -677,6 +703,21 @@ func receive_host(m):
 			if actors.has(m[1]) and m[1]!=me: set_gear(m[1],m[2])
 		"action":
 			if m[1]==g.wave and m[2]!=me: receive_action(m[2],m[3])
+		"mannequin":
+			if playing and m.size()==2 and m[1] is int: g.break_mannequin(m[1])
+		"bunker_fuse":
+			if playing and g.town and m.size()==2 and m[1] is int: g.collect_bunker_fuse(int(m[1]))
+		"bunker_gen":
+			if playing and g.town and m.size()==3 and m[1] is int and m[2] is bool:
+				g.yard.bunker.apply_generator_state(g.yard.bunker.fuses_found_mask,int(m[1]),bool(m[2]))
+				if bool(m[2]):
+					g.yard.refresh_machines(g.perks,g.perk_tiers,true)
+					g.audio.play_sfx("generator")
+					g.hint("HOCHSPANNUNG AKTIV  ·  OVERCLOCK & PERKS II–III FREI",4.2)
+				else:
+					g.audio.play_sfx("fuse",1.12,0.95)
+					g.hint("SICHERUNGEN EINGESETZT  ·  %d / 3"%int(m[1]),2.8)
+				g.refresh_prices()
 		"poses":
 			if phase!="fight" or g.wave!=m[1] or m[4]<=poses_seq: return
 			poses_seq=m[4]
@@ -715,11 +756,13 @@ func receive_host(m):
 			g.enemies.append(z)
 			if m.size()==5 and (z.boss or z.kind=="Läufer"): g.audio.play_sfx("roar",.82 if z.boss else 1.55)
 		"warning":
-			var h=g.yard.arrivals.hatches[m[1]]
-			if h.alarm==null: g.yard.arrivals.warn(h,g)
+			if m.size()>=2 and m[1] is int and m[1]>=0 and m[1]<g.yard.arrivals.hatches.size():
+				var h=g.yard.arrivals.hatches[m[1]]
+				if h.alarm==null: g.yard.arrivals.warn(h,g)
 		"cancel":
-			var h=g.yard.arrivals.hatches[m[1]]
-			if h.alarm!=null: g.yard.arrivals.close(h)
+			if m.size()>=2 and m[1] is int and m[1]>=0 and m[1]<g.yard.arrivals.hatches.size():
+				var h=g.yard.arrivals.hatches[m[1]]
+				if h.alarm!=null: g.yard.arrivals.close(h)
 		"reward":
 			if not undead.has(m[1]): return
 			var z=undead[m[1]]
@@ -769,12 +812,16 @@ func receive_host(m):
 						g.enemies.erase(z)
 						g.corpse(z)
 						undead.erase(nid)
-		"exfil_vote":
-			if m.size()==3: g.exfil.apply_vote_update(g,int(m[1]),int(m[2]))
+		"exfil_vote","nuke_vote":
+			if phase=="fight" and m.size()==3:
+				g.exfil.apply_vote_update(g,int(m[1]),int(m[2]),m[0]=="nuke_vote")
 		"exfil_start":
-			if m.size()==2: g.exfil.start_exfil(g,float(m[1]))
-		"exfil_end":
-			if m.size()==2: g.exfil.finish_exfil(g,bool(m[1]))
+			if phase=="fight" and m.size()==2: g.exfil.start_exfil(g,float(m[1]))
+		"nuke_start":
+			if phase=="fight" and m.size()==2: g.exfil.start_nuke_exfil(g,float(m[1]))
+		"exfil_end","nuke_end":
+			if phase=="fight" and m.size()==2:
+				g.exfil.finish_exfil(g,bool(m[1]),m[0]=="nuke_end")
 		"box_move":
 			if m.size()==2 and g.yard and g.yard.mystery:
 				var idx=int(m[1])
@@ -886,27 +933,29 @@ func sync_gear():
 	if not playing or not actors.has(me): return
 	var w=g.gun()
 	var data=[w.id,w.level,w.infusion,w.atts.duplicate(),g.levels.duplicate(),g.element,g.career.ranks.duplicate(),
-		w.quality,w.camo,g.augments.counts.duplicate(),int(6 in g.perks)]
+		w.quality,w.camo,g.augments.counts.duplicate(),g.perk_tier(6),int(w.get("oc_level",0)),int(w.get("infusion2",-1))]
 	if last_loadout==data: return
 	last_loadout=data
 	if host: broadcast(["gear",me,data])
 	else: send(1,["gear",data])
 
 func set_gear(id,data):
-	if not data is Array or data.size()!=11 or not data[3] is Dictionary: return
-	for i in [0,1,2,5]:
+	if not data is Array or data.size()!=13 or not data[3] is Dictionary: return
+	for i in [0,1,2,5,11,12]:
 		if not data[i] is int: return
 	if data[0]<0 or data[0]>=R.NAMES.size() or data[1]<0 or data[1]>R.FORGE_MAX or data[5]<0 or data[5]>4: return
 	if data[2]<(-1 if data[1]==0 else 0) or data[2]>4: return
+	if data[11]<0 or data[11]>R.FORGE_MAX-R.NORMAL_FORGE_MAX or data[12]<-1 or data[12]>4: return
 	for i in [4,6]:
 		if not data[i] is Array or data[i].size()!=(24 if i==4 else Career.COUNT): return
 		for n in data[i]:
 			if not n is int or n<0 or n>5: return
 	if not data[7] is int or data[7]<0 or data[7]>=R.Augments.NAMES.size(): return
 	if not data[8] is int or data[8]<0 or data[8]>=Arsenal.CAMOS.size() or not data[9] is Array: return
-	if not data[10] is int or data[10] not in [0,1]: return
-	# On the host, only a confirmed machine purchase grants the perk.
-	var has_volt=actors[id].volt if host else data[10]==1
+	if not data[10] is int or data[10]<0 or data[10]>3: return
+	# On the host, only a confirmed machine purchase grants the perk tier.
+	var vtier=int(actors[id].get("volt_tier",1 if actors[id].volt else 0)) if host else int(data[10])
+	var has_volt=vtier>0
 	var bonuses=R.Augments.new()
 	bonuses.counts=data[9]
 	if not bonuses.valid_for(data[4]): return
@@ -914,6 +963,8 @@ func set_gear(id,data):
 	w.camo=data[8]
 	w.level=data[1]
 	w.infusion=data[2]
+	w.oc_level=data[11]
+	w.infusion2=data[12]
 	var career=Career.new()
 	career.ranks=data[6]
 	w.mods.dmg_mul*=career.damage_multiplier(w.group)
@@ -921,9 +972,9 @@ func set_gear(id,data):
 	if p.gear and p.gear.weapon.id!=w.id:
 		p.action.clear()
 		p.flags&=~Actions.WEAPON_BITS
-	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career,"augments":bonuses,"volt":has_volt}
+	p.gear={"weapon":w,"levels":data[4],"element":data[5],"career":career,"augments":bonuses,"volt":has_volt,"volt_tier":vtier}
 	p.model.equip(w)
-	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6],w.quality,w.camo,bonuses.counts,int(has_volt)]
+	p.loadout=[w.id,w.level,w.infusion,w.atts,data[4],data[5],data[6],w.quality,w.camo,bonuses.counts,vtier,data[11],data[12]]
 	if host: broadcast(["gear",id,p.loadout])
 
 func tick_models(dt):
@@ -1032,6 +1083,22 @@ func report_hit(z,zone,point,knife,weak,pellet):
 	g.audio.play_sfx("headshot" if zone==0 else "hit",1.,.55)
 	g.puff(point,"!ff9b59" if zone==0 else "8c2f26",4)
 
+func receive_mannequin(id,m):
+	if not g.town or m.size()!=6 or m[1]!=g.wave or not m[2] is int: return
+	if not m[3] is Vector3 or not m[3].is_finite() or not m[4] is int or not m[5] is int: return
+	var targets=g.yard.targets
+	var p=actors[id]
+	if not p.gear or not targets.intact(m[2]): return
+	var origin=p.pos+Vector3.UP*(.88 if p.flags&1 else 1.63)
+	if origin.distance_to(m[3])>76. or targets.center(m[2]).distance_to(m[3])>.32: return
+	var end=m[3]+origin.direction_to(m[3])*.06
+	var query=PhysicsRayQueryParameters3D.create(origin,end,1|targets.HEAD_LAYER)
+	var hit=g.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty() or hit.collider!=targets.heads[m[2]]: return
+	# Consume the same pellet budget as a zombie hit, using disjoint target IDs.
+	if p.action.take_hit(m[4],-1-m[2],false,false,m[5],p.gear,clock):
+		g.break_mannequin(m[2])
+
 func receive_hit(id,m):
 	if m.size()!=10 or m[1]!=g.wave or not m[2] is int or not undead.has(m[2]): return
 	if not m[8] is int or not m[9] is int: return
@@ -1116,9 +1183,12 @@ func resolve_purchase(id,index,cash,owned,offer):
 	if not st.has("net_id") or not st in g.yard.stations: return deny(id)
 	var pos=g.body.position if id==me else actors[id].pos
 	if pos.distance_to(st.p)>4.8 or (st.kind=="power" and g.yard.power): return deny(id)
-	if st.kind=="perk":
-		if not g.yard.power or actors[id].volt or st.id!=6: return deny(id)
 	var price=st.price
+	if st.kind=="perk":
+		var cur_vt=int(actors[id].get("volt_tier",1 if actors[id].volt else 0))
+		if not g.yard.power or st.id!=6: return deny(id)
+		if cur_vt>=3 or (cur_vt>=1 and not g.is_high_voltage()): return deny(id)
+		if cur_vt>=1: price=R.PERK_UPGRADE_PRICES[cur_vt]
 	var sequence=[]
 	if st.kind=="mystery":
 		var box=st.box
@@ -1127,7 +1197,7 @@ func resolve_purchase(id,index,cash,owned,offer):
 			price=0
 			box_owner=0
 		else:
-			if cash<price or owned.size()>2: return deny(id)
+			if cash<price or owned.size()>3: return deny(id)
 			var weapons=[]
 			for n in owned:
 				if not n is int: return deny(id)
@@ -1137,9 +1207,14 @@ func resolve_purchase(id,index,cash,owned,offer):
 			box_owner=id
 	if cash<price: return deny(id)
 	if st.kind=="perk":
+		var next_vt=int(actors[id].get("volt_tier",1 if actors[id].volt else 0))+1
 		actors[id].volt=true
-		if actors[id].gear: actors[id].gear.volt=true
-		if actors[id].has("loadout"): actors[id].loadout[10]=1
+		actors[id].volt_tier=next_vt
+		if actors[id].gear:
+			actors[id].gear.volt=true
+			actors[id].gear.volt_tier=next_vt
+		if actors[id].has("loadout") and actors[id].loadout.size()>10:
+			actors[id].loadout[10]=next_vt
 	var msg=["sale",id,index,price,offer,sequence,st.box.quality if st.kind=="mystery" else 0]
 	recovery.record(msg,[id])
 	broadcast(msg)
@@ -1150,7 +1225,9 @@ func apply_purchase(m):
 	if m[1]==me:
 		purchase=-1
 		g.money-=m[3]
-		g.audio.play_sfx("power" if st.kind=="power" else ("bottle" if st.kind=="perk" else "buy"))
+		g.audio.play_purchase(st,m[3])
+	elif st.kind=="door":
+		g.audio.spatial_sfx(g.audio.door_cue(st),st.p)
 	match st.kind:
 		"door":
 			g.yard.unlock(st)

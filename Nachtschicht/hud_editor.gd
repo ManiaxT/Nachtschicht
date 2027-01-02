@@ -495,9 +495,11 @@ static func draw_editor(h,g):
 			h.rect(mx,sy+47.0,sw_col,1.0,Color(1.0,1.0,1.0,0.14))
 	h.rect(mx,494.0,sw_col,1.0,Color(1.0,1.0,1.0,0.26))
 	var active_camo_id=g.weapon_camo(w_id)
-	var active_pap=clampi(int(active_load.get("pap_skin",2 if active_load.fracture else 1)),0,2)
+	var active_pap=clampi(int(active_load.get("pap_skin",2 if active_load.fracture else 1)),0,3)
+	var active_dark=bool(active_load.get("pap_dark",false))
+	var pap_sub=Arsenal.PAP_SKIN_NAMES[active_pap]+((" · Dunkel" if active_dark else " · Hell") if active_pap>0 else "")
 	_editor_slot_row(h,mx,504.0,sw_col,42.0,"camo","TARNUNG",Arsenal.camo_by_id(active_camo_id).name,g.editor_slot=="camo",true,t)
-	_editor_slot_row(h,mx,552.0,sw_col,42.0,"pap","PACK-A-PUNCH",Arsenal.PAP_SKIN_NAMES[active_pap],g.editor_slot=="pap",true,t)
+	_editor_slot_row(h,mx,552.0,sw_col,42.0,"pap","PACK-A-PUNCH",pap_sub,g.editor_slot=="pap",true,t)
 	# Live 3D callout pointer on the weapon for the selected or hovered attachment slot.
 	if g.editor_slot in Arsenal.SLOTS and Arsenal.slot_available(w_id,g.editor_slot):
 		var anchor_pt=g.editor_slot_screen_pos(g.editor_slot)
@@ -580,17 +582,42 @@ static func draw_editor(h,g):
 		h.txt(ta_r.get_center().x,511.0,"TEST-ACCOUNT: AN" if g.test_account else "TEST-ACCOUNT",10,DARK if g.test_account else (t.accent if ta_hov else Color("9fb2c0")),h.mono,0.5)
 		h.buttons.append([ta_r,"ed_test_account"])
 	elif g.editor_slot=="pap":
-		h._tracked_txt(tray_x,514.0,"PACK-A-PUNCH   ·   FINISH & VORSCHAU",13,Color("d4dfe8"),h.mono,2.4)
 		var applied=Time.get_ticks_msec()<g.finish_applied_until
 		var pv=g.editor_element
+		var pv2=g.editor_element2 if (pv>=0 and g.editor_element2!=pv) else -1
 		var el_lbl=(R.ELEMENTS[pv] if pv>=0 else "Aus")
+		var el2_lbl=(R.ELEMENTS[pv2] if (pv>=0 and pv2>=0) else "Aus")
+		var hdr_all_w=116.0
+		var hdr_plain_w=112.0
+		var hdr_dark_w=112.0
+		var hdr_right=tray_x+tray_w
+		var all_r=Rect2(hdr_right-hdr_all_w,496.0,hdr_all_w,22.0)
+		var plain_r=Rect2(all_r.position.x-8.0-hdr_plain_w,496.0,hdr_plain_w,22.0)
+		var dark_r=Rect2(plain_r.position.x-8.0-hdr_dark_w,496.0,hdr_dark_w,22.0)
+		h._tracked_txt(tray_x,512.0,"PACK-A-PUNCH",h.fit_size("PACK-A-PUNCH",dark_r.position.x-tray_x-10.0,12,9,h.mono),Color("d4dfe8"),h.mono,1.8)
+		var dk_hov=dark_r.has_point(mouse) if g.pad_index<0 else h.buttons.size()==g.pad_index
+		h.rect(dark_r.position.x,dark_r.position.y,dark_r.size.x,dark_r.size.y,t.accent if active_dark else Color(0.04,0.065,0.09,0.88))
+		h.draw_rect(dark_r,t.accent if (active_dark or dk_hov) else Color(1,1,1,0.24),false,1.1)
+		h.txt(dark_r.get_center().x,511.0,"STIL: DUNKEL" if active_dark else "STIL: HELL",10,DARK if active_dark else (t.accent if dk_hov else Color("9fb2c0")),h.mono,0.5)
+		h.buttons.append([dark_r,"ed_pap_dark"])
+		var pl_hov=plain_r.has_point(mouse) if g.pad_index<0 else h.buttons.size()==g.pad_index
+		var pl_sel=pv<0
+		h.rect(plain_r.position.x,plain_r.position.y,plain_r.size.x,plain_r.size.y,Color("7a8b96") if pl_sel else Color(0.04,0.065,0.09,0.88))
+		h.draw_rect(plain_r,t.accent if (pl_sel or pl_hov) else Color(1,1,1,0.24),false,1.1)
+		h.txt(plain_r.get_center().x,511.0,"UNGESCHMIEDET",10,DARK if pl_sel else (t.accent if pl_hov else Color("9fb2c0")),h.mono,0.5)
+		h.buttons.append([plain_r,"ed_plain"])
+		var al_hov=all_r.has_point(mouse) if g.pad_index<0 else h.buttons.size()==g.pad_index
+		h.rect(all_r.position.x,all_r.position.y,all_r.size.x,all_r.size.y,t.accent if applied else Color(0.04,0.065,0.09,0.88))
+		h.draw_rect(all_r,t.accent if (applied or al_hov) else Color(1,1,1,0.24),false,1.1)
+		h.txt(all_r.get_center().x,511.0,"AKTUALISIERT" if applied else ("FÜR ALLE (%d)"%R.NAMES.size()),10,DARK if applied else (t.accent if al_hov else Color("9fb2c0")),h.mono,0.5)
+		h.buttons.append([all_r,"ed_all_finishes"])
 		var pap_cards=[
 			["Galaxy","PaP-Tarnung","ed_pap/1",active_pap==1,Color("6e52d8")],
 			["Energierisse","PaP-Tarnung","ed_pap/2",active_pap==2,Color("ff8538")],
+			["Hochspannung","TITAN-Skin","ed_pap/3",active_pap==3,Color("32e9ff")],
 			["Ohne PaP-Skin","Eigene Tarnung","ed_pap/0",active_pap==0,Color("52e596")],
-			["Für alle ("+str(R.NAMES.size())+")","Aktualisiert" if applied else "Übernehmen","ed_all_finishes",applied,t.accent],
-			["Element",el_lbl,"ed_element",pv>=0,Color(R.TINT[maxi(0,pv)]) if pv>=0 else Color("5aa8c8")],
-			["Basis","Ungeschmiedet","ed_plain",pv<0,Color("7a8b96")]
+			["Element 1",el_lbl,"ed_element",pv>=0,Color(R.TINT[maxi(0,pv)]) if pv>=0 else Color("5aa8c8")],
+			["Overclock 2.",el2_lbl,"ed_element2",pv>=0 and pv2>=0,Color(R.TINT[maxi(0,pv2)]) if (pv>=0 and pv2>=0) else Color("627684")]
 		]
 		var gap=8.0
 		var cw=(tray_w-(pap_cards.size()-1)*gap)/float(pap_cards.size())
@@ -610,13 +637,18 @@ static func draw_editor(h,g):
 			elif pi==1:
 				h.draw_polyline(PackedVector2Array([Vector2(cx+18,tray_y+54),Vector2(cx+cw*0.45,tray_y+38),Vector2(cx+cw*0.62,tray_y+46),Vector2(cx+cw-18,tray_y+30)]),ac,2.2,true)
 			elif pi==2:
-				_draw_camo_swatch(h,active_camo_id,cx+16,tray_y+28,cw-32,28,false)
+				h.draw_polyline(PackedVector2Array([Vector2(cx+16,tray_y+52),Vector2(cx+cw*0.38,tray_y+34),Vector2(cx+cw*0.62,tray_y+50),Vector2(cx+cw-16,tray_y+31)]),Color("32e9ff"),2.0,true)
+				h.draw_polyline(PackedVector2Array([Vector2(cx+16,tray_y+32),Vector2(cx+cw*0.40,tray_y+50),Vector2(cx+cw*0.64,tray_y+34),Vector2(cx+cw-16,tray_y+52)]),Color("ff8722"),1.8,true)
 			elif pi==3:
-				h._draw_menu_icon("career",cx+cw*0.5,tray_y+42,ac)
+				_draw_camo_swatch(h,active_camo_id,cx+16,tray_y+28,cw-32,28,false)
 			elif pi==4:
 				h.diamond(Vector2(cx+cw*0.5,tray_y+42),9.0,ac)
 			else:
-				h._draw_menu_icon("gun",cx+cw*0.5,tray_y+42,ac)
+				if pv>=0 and pv2>=0:
+					h.diamond(Vector2(cx+cw*0.5-6.0,tray_y+42),7.5,Color(R.TINT[pv]))
+					h.diamond(Vector2(cx+cw*0.5+6.0,tray_y+42),7.5,Color(R.TINT[pv2]))
+				else:
+					h.diamond(Vector2(cx+cw*0.5,tray_y+42),8.0,ac)
 			if sel:
 				h.draw_polyline(PackedVector2Array([Vector2(cx+cw-17,tray_y+13),Vector2(cx+cw-12,tray_y+18),Vector2(cx+cw-6,tray_y+9)]),t.accent,2.2,true)
 			h.txt(cx+cw*0.5,tray_y+card_h-28,pc[0],h.fit_size(pc[0],cw-10,13,9,h.font),t.accent if sel else LIGHT,h.font,0.5)

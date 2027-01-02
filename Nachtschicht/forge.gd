@@ -120,16 +120,17 @@ func line(i,word,color,size):
 	label.modulate=Color(color)
 	label.pixel_size=minf(size,1.401/maxf(1.,label.font.get_string_size(word,HORIZONTAL_ALIGNMENT_LEFT,-1,84).x))
 
-func refresh(powered,g,element,controls):
+func refresh(powered,g,element,controls,max_level=R.FORGE_MAX):
 	powered_state=powered
 	for lbl in readout: lbl.visible=true
 	var tint=R.TINT[element]
 	var tc=Color(tint).srgb_to_linear()
 	var tv=Vector3(tc.r,tc.g,tc.b)
-	var full=g.level>=R.FORGE_MAX
+	var full=g.level>=max_level
 	var switching=full and element!=g.infusion
-	var next=mini(g.level+1,R.FORGE_MAX)
-	var nameplate=R.forge_name(g.id,element,g.level if switching else next,g.get("akimbo",false)).to_upper()
+	var next=mini(g.level+1,max_level)
+	var capped_normal=full and max_level<R.FORGE_MAX
+	var nameplate=R.forge_name(g.id,element,g.level if (switching or full) else next,g.get("akimbo",false)).to_upper()
 	shell.set_instance_shader_parameter("current",1. if powered else .025)
 	shell.set_instance_shader_parameter("resonance",tv if powered else Vector3.ZERO)
 	rotor.set_instance_shader_parameter("current",1.4 if powered else .025)
@@ -139,6 +140,14 @@ func refresh(powered,g,element,controls):
 	for i in charge.size():
 		charge[i].set_instance_shader_parameter("current",4.1 if powered and i<g.level else .02)
 		charge[i].set_instance_shader_parameter("resonance",tv if powered and i<g.level else Vector3.ZERO)
+	if capped_normal:
+		line(0,"STUFE %02d MAX   /   %s"%[max_level,nameplate],EDGE,.00155)
+		line(1,("["+controls.label("mod")+"]  " if powered else "")+R.ELEMENTS[element].to_upper()+"  ·  "+R.ELEMENT_EFFECT[element],tint,.00153)
+		line(2,"ELEMENT WECHSELN" if switching else "STUFE XI–XX AN OVERCLOCK-SCHMIEDE","c6dfef",.00118)
+		var cap_cmd="["+controls.label("use")+"]  WECHSELN   %d P"%R.REINFUSE_PRICE if switching else "OVERCLOCK IM BUNKER"
+		if not powered: cap_cmd="STROM EINSCHALTEN"
+		line(3,cap_cmd,"fff2cf" if powered else "ff9163",.00161)
+		return
 	line(0,("MAXIMUM" if full else "STUFE %02d"%next)+"   /   "+nameplate,EDGE,.00155)
 	line(1,("["+controls.label("mod")+"]  " if powered else "")+R.ELEMENTS[element].to_upper()+"  ·  "+R.ELEMENT_EFFECT[element],tint,.00153)
 	line(2,"SCHADEN +20%  FEUERRATE +4%  MUN +10%" if not full else ("ELEMENT WECHSELN" if switching else "ALLE 20 STUFEN AKTIV"),"c6dfef",.00118)

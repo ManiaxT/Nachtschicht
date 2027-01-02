@@ -14,11 +14,15 @@ const TASKS=[["Abschüsse",50,6],["Kopf-Kills",15,4],["Runden überleben",30,20]
 const CAMOS=["Original","Gletscher","Glut","Goldader"]
 const FEATS=["50 Abschüsse in einer Partie","Einen Boss besiegen","Prestige erreichen"]
 const PRESTIGE_RANKS=10
+const BASE_REROLLS=2
+const REROLL_COSTS=[60,150,280,450]
 const SCHEMA=4
 const PERK_TEXT=["Schneller ziehen","Nachladetempo","Kürzere Abklingzeit","Heilung pro Sekunde","Maximales Leben","Schutz nach Rettung","Schockfeld · Abklingzeit"]
 const EFFECT_TEXT=["Frostdauer","Brandschaden","Kettenschaden","Rückstoßkraft","Folgetreffer bei Durchschlag"]
 var balance=0
 var ranks=[]
+var reroll_rank:=0
+var titan_clears:=0
 var paid=true
 var reward=0
 var extra=0
@@ -57,6 +61,8 @@ func restore(config,now=-1):
 			pair[1][i]=maxi(0,values[i]) if i<values.size() and values[i] is int else 0
 	refresh(now)
 	prestige=config.get_value("karriere","prestige",false)==true
+	reroll_rank=clampi(int(config.get_value("karriere","rerolls",0)),0,REROLL_COSTS.size())
+	titan_clears=maxi(0,int(config.get_value("karriere","titan_abzeichen",0)))
 	var selected=config.get_value("karriere","tarnung",0)
 	camo=selected if selected is int and unlocked(selected) else 0
 
@@ -66,6 +72,8 @@ func write_to(config):
 	config.set_value("karriere","aufgaben",progress.duplicate())
 	config.set_value("karriere","zeitraeume",periods.duplicate())
 	config.set_value("karriere","prestige",prestige)
+	config.set_value("karriere","rerolls",reroll_rank)
+	config.set_value("karriere","titan_abzeichen",titan_clears)
 	config.set_value("karriere","tarnung",camo)
 	config.set_value("karriere","marken",balance)
 	config.set_value("karriere","raenge",ranks.duplicate())
@@ -137,6 +145,24 @@ func buy(id):
 		balance-=price
 	ranks[id]+=1
 	return true
+
+func max_rerolls() -> int:
+	return BASE_REROLLS+reroll_rank
+
+func reroll_cost() -> int:
+	return REROLL_COSTS[reroll_rank] if reroll_rank<REROLL_COSTS.size() else 0
+
+func buy_reroll() -> bool:
+	var price=reroll_cost()
+	if price==0: return false
+	if not infinite_marks:
+		if price>balance: return false
+		balance-=price
+	reroll_rank+=1
+	return true
+
+func has_titan_badge() -> bool:
+	return titan_clears>0
 
 func damage_multiplier(group):
 	return 1.+.04*ranks[group]

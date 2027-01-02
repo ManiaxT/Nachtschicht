@@ -524,8 +524,6 @@ static func fire_crew(y):
 	var key="station bays"
 	var m=H.new()
 	if not H.cache.has(key):
-		m.box(U*3.79,Vector3(4.29,1.03,.168),IVORY,C.LACQUER,.125,I,.034)
-		m.box(U*3.79+Z*.094,Vector3(4.175,.912,.054),"743325",H.ENAMEL,.106,I,.016)
 		for k in [-1,1]:
 			var center=X*5.35*k
 			# Tracks, framed panes, hinges, lift handles and the bottom weather seal.

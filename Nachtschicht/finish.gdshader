@@ -6,6 +6,9 @@ instance uniform float grade=0.;
 instance uniform float camo=0.;
 instance uniform float fracture=0.;
 instance uniform float element=0.;
+instance uniform float element2 = -1.0;
+instance uniform float overclock = 0.0;
+instance uniform float pap_dark = 0.0;
 instance uniform vec3 resonance=vec3(0.);
 varying vec3 local;
 varying vec3 axis;
@@ -96,6 +99,67 @@ vec3 uniform_cloth(vec2 uv, vec3 tint, int design, bool suit) {
 	return tint * mix(1.,shade,1.-smoothstep(.010,.038,px)) * textile;
 }
 
+void elem_nebula(float el, out vec3 void_col, out vec3 mid_col, out vec3 top_col, out vec3 vein_col, out vec3 core_col) {
+	if (el < 0.5) {
+		// Frost: Top reference — deep navy void, royal indigo/violet nebula, cyan top, bright violet-white veins.
+		void_col = vec3(0.004, 0.007, 0.032);
+		mid_col = vec3(0.14, 0.04, 0.62);
+		top_col = vec3(0.008, 0.58, 0.68);
+		vein_col = vec3(0.42, 0.18, 0.95);
+		core_col = vec3(0.88, 0.84, 1.0);
+	} else if (el < 1.5) {
+		// Feuer: dark obsidian-crimson void, deep ember nebula, bright orange-amber veins.
+		void_col = vec3(0.022, 0.003, 0.009);
+		mid_col = vec3(0.55, 0.04, 0.09);
+		top_col = vec3(0.92, 0.24, 0.03);
+		vein_col = vec3(1.0, 0.36, 0.06);
+		core_col = vec3(1.0, 0.88, 0.68);
+	} else if (el < 2.5) {
+		// Blitz: Bottom reference — deep plum void, rich magenta-violet nebula, hot-pink veins.
+		void_col = vec3(0.020, 0.003, 0.028);
+		mid_col = vec3(0.48, 0.025, 0.44);
+		top_col = vec3(0.88, 0.06, 0.46);
+		vein_col = vec3(0.98, 0.18, 0.72);
+		core_col = vec3(1.0, 0.82, 0.94);
+	} else if (el < 3.5) {
+		// Druck: deep abyssal teal void, emerald nebula, bright mint veins.
+		void_col = vec3(0.003, 0.018, 0.022);
+		mid_col = vec3(0.02, 0.36, 0.34);
+		top_col = vec3(0.06, 0.78, 0.50);
+		vein_col = vec3(0.18, 0.96, 0.68);
+		core_col = vec3(0.82, 1.0, 0.90);
+	} else {
+		// Metall: deep amethyst-black void, violet-gold nebula, bright molten-gold veins.
+		void_col = vec3(0.016, 0.009, 0.028);
+		mid_col = vec3(0.32, 0.10, 0.52);
+		top_col = vec3(0.88, 0.52, 0.06);
+		vein_col = vec3(0.98, 0.68, 0.16);
+		core_col = vec3(1.0, 0.92, 0.76);
+	}
+}
+
+vec3 elem_energy(float el) {
+	if (el > 3.5) return vec3(1., .57, .055);
+	if (el > 2.5) return vec3(.014, 1., .48);
+	if (el > 1.5) return vec3(.71, .052, 1.);
+	if (el > .5) return vec3(1., .095, .009);
+	return vec3(.026, .56, 1.);
+}
+
+vec3 pap_srgb(vec3 c, float dark) {
+	// dark=0: luminous PC Forward+ look; dark=1: deep obsidian look matching Chromebook.
+	// Chromebook/start.py automatically rewrites vec3(2.2) -> vec3(1.0) for OpenGL sRGB.
+	vec3 g = mix(vec3(1.0), vec3(2.2), dark);
+	return pow(max(c, vec3(0.0)), g);
+}
+
+vec3 pap_emit(vec3 c, float dark) {
+	vec3 g = mix(vec3(1.0), vec3(2.2), dark);
+	vec3 lo = pow(clamp(c, vec3(0.0), vec3(1.0)), g);
+	vec3 hi = max(c - vec3(1.0), vec3(0.0));
+	return lo + hi * mix(1.0, 0.72, dark);
+}
+
 void vertex() {
 	local=VERTEX;
 	axis=NORMAL;
@@ -167,7 +231,11 @@ void fragment() {
 		rough=.185+.21*grain+.09*chip;
 	} else if (k==6. || k==7.) {
 		metal=.08;
-		if (k==7. && length(resonance)>0.01) base=mix(base,resonance,0.72);
+		if (k==7. && length(resonance)>0.01) {
+			vec3 r_col=resonance;
+			if (element2>-0.5) r_col=mix(r_col,elem_energy(element2),0.5+0.5*sin(TIME*3.0+local.z*11.0));
+			base=mix(base,r_col,0.72);
+		}
 		glow=k==6.?1.55:current*1.7;
 		rough=.24;
 		polish=0.;
@@ -540,7 +608,7 @@ void fragment() {
 	if (!sight && grade>0. && fracture<.5 && (k==0. || k==1. || k==2. || k==3. || k==4. || k==5. || k==8. || k==9. || k==10. || k==12.)) {
 		float cmul = (k == 10.) ? 0.48 : ((k == 2.) ? 0.72 : 1.0);
 		vec2 q = vec2(local.z * 2.2 + local.x * 0.85, local.y * 2.6 + local.x * 0.65);
-		float t = TIME * (0.022 + 0.016 * grade);
+		float t = TIME * (0.022 + 0.016 * grade + 0.018 * overclock);
 		// Low-frequency domain warp from seamless fBm texture (no high-freq static snow).
 		vec2 w1 = vec2(
 			texture(wear, q * 0.14 + vec2(t * 0.045, -t * 0.030)).r,
@@ -572,67 +640,39 @@ void fragment() {
 			* (1.0 - smoothstep(0.09, 0.35, footprint));
 		float top_grad = smoothstep(-0.008, 0.040, local.y + (f1 - 0.5) * 0.045);
 		vec3 void_col, mid_col, top_col, vein_col, core_col;
-		if (element < 0.5) {
-			// Frost: Top reference — deep navy void, royal indigo/violet nebula, cyan top, bright violet-white veins.
-			void_col = vec3(0.004, 0.007, 0.032);
-			mid_col = vec3(0.14, 0.04, 0.62);
-			top_col = vec3(0.008, 0.58, 0.68);
-			vein_col = vec3(0.42, 0.18, 0.95);
-			core_col = vec3(0.88, 0.84, 1.0);
-		} else if (element < 1.5) {
-			// Feuer: dark obsidian-crimson void, deep ember nebula, bright orange-amber veins.
-			void_col = vec3(0.022, 0.003, 0.009);
-			mid_col = vec3(0.55, 0.04, 0.09);
-			top_col = vec3(0.92, 0.24, 0.03);
-			vein_col = vec3(1.0, 0.36, 0.06);
-			core_col = vec3(1.0, 0.88, 0.68);
-		} else if (element < 2.5) {
-			// Blitz: Bottom reference — deep plum void, rich magenta-violet nebula, hot-pink veins.
-			void_col = vec3(0.020, 0.003, 0.028);
-			mid_col = vec3(0.48, 0.025, 0.44);
-			top_col = vec3(0.88, 0.06, 0.46);
-			vein_col = vec3(0.98, 0.18, 0.72);
-			core_col = vec3(1.0, 0.82, 0.94);
-		} else if (element < 3.5) {
-			// Druck: deep abyssal teal void, emerald nebula, bright mint veins.
-			void_col = vec3(0.003, 0.018, 0.022);
-			mid_col = vec3(0.02, 0.36, 0.34);
-			top_col = vec3(0.06, 0.78, 0.50);
-			vein_col = vec3(0.18, 0.96, 0.68);
-			core_col = vec3(0.82, 1.0, 0.90);
-		} else {
-			// Metall: deep amethyst-black void, violet-gold nebula, bright molten-gold veins.
-			void_col = vec3(0.016, 0.009, 0.028);
-			mid_col = vec3(0.32, 0.10, 0.52);
-			top_col = vec3(0.88, 0.52, 0.06);
-			vein_col = vec3(0.98, 0.68, 0.16);
-			core_col = vec3(1.0, 0.92, 0.76);
+		elem_nebula(element, void_col, mid_col, top_col, vein_col, core_col);
+		if (element2 > -0.5) {
+			vec3 v2, m2, t2, vn2, c2;
+			elem_nebula(element2, v2, m2, t2, vn2, c2);
+			float dual_m = smoothstep(0.30, 0.72, f2 * 0.62 + 0.38 * (0.5 + 0.5 * sin(q.x * 2.2 - q.y * 1.5 + w1.y * 5.4 - t * 0.65)));
+			void_col = mix(void_col, v2, 0.45);
+			mid_col = mix(mid_col, m2, dual_m * 0.55);
+			top_col = mix(top_col, t2, 0.65 + 0.35 * dual_m);
+			vein_col = mix(vein_col, vn2, smoothstep(0.28, 0.72, dual_m * 0.75 + 0.25 * (0.5 + 0.5 * sw2)));
+			core_col = mix(core_col, c2, 0.5);
 		}
+		float oc_boost = 1.0 + 0.28 * overclock;
 		vec3 base_neb = mix(mid_col, top_col, top_grad);
 		vec3 cosmic = mix(void_col, base_neb, neb);
 		cosmic = mix(cosmic, vein_col, vein * 0.75);
 		cosmic = mix(cosmic, core_col, core * 0.85);
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.8);
 		float cover = (0.90 + 0.10 * grade) * cmul;
-		ALBEDO = mix(ALBEDO, void_col * 0.9 + cosmic * 0.12, cover);
+		ALBEDO = mix(ALBEDO, pap_srgb(void_col * mix(0.90, 0.85, pap_dark) + cosmic * mix(0.12, 0.10, pap_dark), pap_dark), cover);
 		METALLIC = mix(METALLIC, 0.38, cmul);
 		ROUGHNESS = mix(ROUGHNESS, 0.22 + 0.10 * (1.0 - vein), cmul);
 		CLEARCOAT = max(coat, 0.82 * cmul);
 		CLEARCOAT_ROUGHNESS = mix(CLEARCOAT_ROUGHNESS, 0.14, cmul);
 		vec3 neb_emit = base_neb * (0.04 + 0.22 * neb)
-			+ vein_col * (vein * (0.34 + 0.28 * grade))
-			+ core_col * (core * (0.58 + 0.38 * grade))
-			+ core_col * (s_dot * (0.35 + 0.25 * grade))
-			+ mix(vein_col, top_col, top_grad) * (fresnel * 0.16 + edge * 0.06);
-		EMISSION = mix(EMISSION, neb_emit, cmul);
+			+ vein_col * (vein * (0.34 + 0.28 * grade) * oc_boost)
+			+ core_col * (core * (0.58 + 0.38 * grade) * oc_boost)
+			+ core_col * (s_dot * (0.35 + 0.25 * grade) * oc_boost)
+			+ mix(vein_col, top_col, top_grad) * ((fresnel * 0.16 + edge * 0.06) * oc_boost);
+		EMISSION = mix(EMISSION * mix(1.0, 0.18, pap_dark), pap_emit(neb_emit, pap_dark), cmul);
 	}
 	// Keep fractures fixed in model space. Only light travels through the cuts.
-	if (!sight && grade > 0. && fracture > .5 && (k <= 5. || k == 9. || k == 12.)) {
-		vec3 energy = vec3(.026, .56, 1.);
-		if (element > 3.5) energy = vec3(1., .57, .055);
-		else if (element > 2.5) energy = vec3(.014, 1., .48);
-		else if (element > 1.5) energy = vec3(.71, .052, 1.);
-		else if (element > .5) energy = vec3(1., .095, .009);
+	if (!sight && grade > 0. && fracture >= .5 && fracture < 1.5 && (k <= 5. || k == 9. || k == 12.)) {
+		vec3 energy = elem_energy(element);
 
 		vec2 uv = vec2(local.z + .63 * local.x, local.y - .77 * local.x);
 		vec2 field = uv * vec2(16., 21.);
@@ -672,17 +712,76 @@ void fragment() {
 		float halo = exp(-gap * 11.) + .42 * taper * exp(-fork * 18.);
 		float wave = .5 + .5 * cos(local.z * 24. + local.y * 13. + warp.x * 2. + TIME * (2.1 + grade));
 		float pulse = wave * wave * wave;
-		float power = (.64 + .56 * grade) * (.42 + .58 * strength);
+		float power = (.64 + .56 * grade) * (.42 + .58 * strength) * (1.0 + 0.30 * overclock);
 		float mask = k == 1. ? .48 : (k == 2. || k == 5. ? .55 : 1.);
 		vec3 gunmetal = vec3(.024, .031, .043) * (.62 + .64 * cloud + .38 * grain + .38 * edge);
-		float cover = k == 1. ? .86 : .95 * mask;
-		ALBEDO = mix(ALBEDO, gunmetal + energy * (.008 + .042 * halo), cover);
+		float cover = mix(k == 1. ? .86 : .95 * mask, k == 1. ? .95 : .97 * mask, pap_dark);
+		vec3 main_col = energy;
+		vec3 branch_col = energy;
+		vec3 halo_col = energy;
+		float p_glow = pulse;
+		if (element2 > -0.5) {
+			vec3 energy2 = elem_energy(element2);
+			float wave2 = .5 + .5 * cos(-local.z * 22. + local.y * 15. + warp.y * 2.6 + TIME * (2.6 + grade + overclock));
+			float pulse2 = wave2 * wave2 * wave2;
+			float split = smoothstep(0.32, 0.68, 0.5 + 0.5 * sin(local.z * 8.5 + local.y * 6.0 + warp.y * 4.5 - TIME * 1.2));
+			main_col = mix(energy, energy2, split);
+			branch_col = mix(energy2, energy, 0.25 * (1.0 - split));
+			halo_col = mix(main_col, energy2, 0.45 * pulse2);
+			p_glow = max(pulse, pulse2);
+		}
+		ALBEDO = mix(ALBEDO, pap_srgb(gunmetal + halo_col * (.008 + .042 * halo), pap_dark), cover);
 		METALLIC = mix(METALLIC, .84, mask);
 		ROUGHNESS = mix(ROUGHNESS, .38 + .13 * grain - .12 * edge, mask);
 		CLEARCOAT = max(coat, .24 * mask);
-		vec3 hot = mix(energy, vec3(1.), .06 + .26 * pulse);
-		EMISSION = mix(EMISSION, power * (hot * detail * line * (1.42 + 2.8 * pulse)
-			+ energy * (detail * branch * (.65 + 1.35 * pulse) + halo * (.42 + .88 * pulse))), mask);
+		vec3 hot = mix(main_col, vec3(1.), .06 + .26 * p_glow);
+		vec3 crack_emit = power * (hot * detail * line * (1.42 + 2.8 * p_glow)
+			+ branch_col * (detail * branch * (.65 + 1.35 * p_glow)) + halo_col * (halo * (.42 + .88 * p_glow)));
+		EMISSION = mix(EMISSION * mix(1.0, 0.16, pap_dark), pap_emit(crack_emit, pap_dark), mask);
+	}
+	// TITAN Hochspannung (Overclock): brushed dark reactor metal, etched copper busbars, twin colliding electrical arcs.
+	if (!sight && grade > 0. && fracture >= 1.5 && (k <= 5. || k == 9. || k == 12.)) {
+		vec3 e1 = elem_energy(element);
+		vec3 e2 = (element2 > -0.5) ? elem_energy(element2) : mix(e1, vec3(0.75, 0.92, 1.0), 0.35);
+		float mask = k == 1. ? .55 : (k == 2. || k == 5. ? .65 : 1.);
+		float cover = mix(k == 1. ? .84 : .94 * mask, k == 1. ? .95 : .97 * mask, pap_dark);
+		vec3 hull = vec3(.018, .024, .034) * (.72 + .46 * cloud + .30 * grain + .34 * edge);
+		vec2 g_uv = vec2(local.z * 28.0, local.y * 28.0 + local.x * 16.0);
+		float g_detail = 1.0 - smoothstep(0.18, 0.62, length(fwidth(g_uv)));
+		float bus_x = 1.0 - smoothstep(0.05, 0.14, abs(fract(g_uv.x * 0.5) - 0.5));
+		float bus_y = 1.0 - smoothstep(0.06, 0.16, abs(fract(g_uv.y * 0.5) - 0.5));
+		float bus_rib = max(bus_x * step(0.45, texture(wear, vec2(local.z * 1.1, local.y * 0.8)).r), bus_y * 0.72) * g_detail;
+		vec3 copper = vec3(0.46, 0.25, 0.09);
+		hull = mix(hull, copper * (mix(0.65, 0.55, pap_dark) + mix(0.55, 0.45, pap_dark) * edge), bus_rib * mix(0.42, 0.36, pap_dark) + edge * mix(0.18, 0.14, pap_dark));
+
+		float z_pos = local.z * 7.8;
+		float track = local.y * 14.0 + local.x * 9.1;
+		float n1 = texture(wear, vec2(z_pos * 0.18 - TIME * 0.28, track * 0.09 + 0.17)).r - 0.5;
+		float n2 = texture(wear, vec2(z_pos * 0.43 + TIME * 0.34, track * 0.15 + 0.63)).r - 0.5;
+		float path1 = 0.58 * sin(z_pos * 1.15 - TIME * (2.8 + 1.4 * overclock) + n1 * 4.2) + n1 * 1.15;
+		float path2 = 0.58 * sin(-z_pos * 1.32 + TIME * (3.2 + 1.6 * overclock) + 2.1 + n2 * 4.6) - n2 * 1.05;
+		float dist1 = abs(fract(track * 0.22 - path1 * 0.35 + 0.5) - 0.5);
+		float dist2 = abs(fract(track * 0.22 - path2 * 0.35 + 0.15) - 0.5);
+		float arc1_core = exp(-dist1 * 34.0) * g_detail;
+		float arc1_halo = exp(-dist1 * 9.0);
+		float arc2_core = exp(-dist2 * 34.0) * g_detail;
+		float arc2_halo = exp(-dist2 * 9.0);
+		float node_hit = arc1_core * arc2_core;
+		float surge = 0.68 + 0.32 * sin(TIME * (4.5 + 2.5 * overclock) + local.z * 16.0);
+		float pwr = (0.78 + 0.52 * grade + 0.45 * overclock) * surge;
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+		float edge_alt = 0.5 + 0.5 * sin(local.z * 12.0 - TIME * (2.0 + overclock));
+		vec3 rim_col = mix(e1, e2, edge_alt);
+
+		vec3 arc_glow = e1 * (arc1_core * 1.9 + arc1_halo * 0.32)
+			+ e2 * (arc2_core * 1.9 + arc2_halo * 0.32)
+			+ vec3(1.0, 0.96, 0.90) * (node_hit * 2.6)
+			+ rim_col * (fresnel * 0.24 + edge * 0.18 + bus_rib * 0.12);
+		ALBEDO = mix(ALBEDO, pap_srgb(hull + (e1 * arc1_halo + e2 * arc2_halo) * mix(0.08, 0.06, pap_dark), pap_dark), cover);
+		METALLIC = mix(METALLIC, 0.88, mask);
+		ROUGHNESS = mix(ROUGHNESS, 0.26 + 0.10 * grain - 0.10 * edge, mask);
+		CLEARCOAT = max(coat, 0.35 * mask);
+		EMISSION = mix(EMISSION * mix(1.0, 0.16, pap_dark), pap_emit(pwr * arc_glow, pap_dark), mask);
 	}
 	if(k==14.) {
 		// Fine tactical suede & synthetic leather grain on smooth contoured gloves.

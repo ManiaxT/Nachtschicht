@@ -43,9 +43,18 @@ var pop_label: Label3D
 var mesa_mat: ShaderMaterial
 var current_tod=0
 var town_fx: Node3D
+var targets = preload("res://titan_targets.gd").new()
+var bunker = preload("res://titan.gd").new()
+var silo_pad := {}
+
 var town_gi: Node3D
 var town_detail := false
 static var desert_ridge: ArrayMesh
+
+func sector_title(p: Vector3, sector: int):
+	if bunker.active and bunker.contains(p):
+		return bunker.area_name(p)
+	return NAMES[sector]
 
 func frame(s): return frames[s]
 func at(s,x,z,h=0.): return frames[s]*Vector3(x,h,z)
@@ -55,6 +64,7 @@ func center(i):
 	return at(a[0],a[1],a[2],LEVEL if i in [3,12] else 0.)
 
 func room(p):
+	if bunker.active and bunker.contains(p): return 15
 	if absf(p.x)<9 and p.z<=-16: return 7
 	if absf(p.x)<9 and p.z>11: return 9
 	var s=-1 if p.x<0 else 1
@@ -74,6 +84,7 @@ func room(p):
 # Single-valued walk surface. The two flights run on opposite sides of a
 # solid spine, so navigation and physical collision share the same heights.
 func ground(p):
+	if bunker.active and bunker.contains(p): return bunker.level(p)
 	var bh=Vehicles.bus_height(bus_frame.affine_inverse()*p)
 	if bh>0.: return bh
 	if absf(p.x)<9 and p.z<0: return Vehicles.cargo_height(truck_frame.affine_inverse()*p)
@@ -83,6 +94,7 @@ func ground(p):
 	return LEVEL*clampf((47.-q.x)/6.,0.,1.)
 
 func walk_surface(loc,next):
+	if bunker.active and bunker.contains(loc): return super.walk_surface(loc,next)
 	var result=super.walk_surface(loc,next)
 	var bh=Vehicles.bus_climbing_height(bus_frame.affine_inverse()*result)
 	if bh>0.:
@@ -203,11 +215,13 @@ func build(value):
 	avenue()
 	services()
 	mannequins()
+	bunker.install_fuses(self)
 	Details.install(self)
 	surroundings()
 	entries()
 	bake()
 	lanes.build(self)
+	bunker.sync_gate(self)
 	for r in pending_rails: lanes.paint(r[0],r[1],false)
 	for col in solid_body.get_children():
 		if col.has_meta("upper_furniture"): lanes.paint(col.transform,col.shape.size,false)
@@ -219,6 +233,8 @@ func build(value):
 	town_gi.install(self)
 
 func _gi_proxy_color(code) -> Color:
+	if code == bunker.ENTRY_STEEL: return Color(bunker.STEEL)
+	if code == bunker.ENTRY_WALL: return Color(bunker.WALL)
 	if code == MINT_FACADE: return Color(MINT)
 	if code == SUN_FACADE: return Color(YELLOW)
 	if code == FIRE_FACADE: return Color(RED)
@@ -381,6 +397,7 @@ func fence(a,b,height,code,open_slats=false):
 
 func terrain():
 	var plane=MeshInstance3D.new()
+	bunker.surface=plane
 	plane.mesh=PlaneMesh.new()
 	plane.mesh.size=Vector2(435,435)
 	var mat=ShaderMaterial.new()
@@ -390,10 +407,12 @@ func terrain():
 	mat.set_shader_parameter("has_desert", town_surfaces.bind_maps(mat, "desert", "soil_"))
 	plane.mesh.material=mat
 	add_child(plane)
+	# Analytical ground plane avoids GodotPhysics3D swept-capsule dips far from a 157x82m BoxShape3D centre.
 	var col=CollisionShape3D.new()
-	col.shape=BoxShape3D.new()
-	col.shape.size=Vector3(157,.25,82)
-	col.position=U*-.125
+	var floor_plane=WorldBoundaryShape3D.new()
+	floor_plane.plane=Plane(U,0.)
+	col.shape=floor_plane
+	bunker.surface_shape=col
 	col.set_meta("deck",true)
 	solid_body.add_child(col)
 	var corners=[Vector3(-8,0,25),Vector3(-8,0,12.5),
@@ -406,7 +425,12 @@ func terrain():
 		var b=corners[(i+1)%corners.size()]
 		boundary.append(flat(a))
 		var low=i in [0,1,19,20]
-		fence(a,b,1.22 if low else 2.21,CREAM if low else WOOD,low)
+		if i==14:
+			# The shelter abuts this fence. Reserve the width of the covered ramp.
+			fence(a,at(1,52.95,-14),2.21,WOOD)
+			fence(at(1,57.95,-14),b,2.21,WOOD)
+		else:
+			fence(a,b,1.22 if low else 2.21,CREAM if low else WOOD,low)
 	layout.courts.bounds=[Rect2(-66,-35,132,65)]
 	for s in [-1,1]:
 		part(s,26,.017,-7,31,.026,10.7,STUCCO)
@@ -427,8 +451,6 @@ func gate(p,normal,a,b,cost,width=DOOR,height=3.04):
 			box(root,U*(.14+j*.274),Vector3(width,.05,.252),INK)
 		for j in range(-5,6):
 			box(root,X*j*.38+U*.36,Vector3(.2,.19,.276),"f3ab33")
-		box(root,U*1.79,Vector3(3.88,.61,.298),INK)
-		for j in [-1,1]: box(root,U*(1.79+j*.296),Vector3(3.91,.039,.32),"f9b443")
 	else:
 		# Paneled 1950s garage-to-backyard service door with steel stile frame, push-bar & safety kickplate.
 		for k in [-1,1]:
@@ -441,14 +463,20 @@ func gate(p,normal,a,b,cost,width=DOOR,height=3.04):
 			box(root,X*j*.38+U*.28,Vector3(.20,.16,.264),"f3ab33")
 		for side in [-1,1]:
 			box(root,Vector3(0,1.18,side*.16),Vector3(width-.62,.06,.07),CREAM)
-		box(root,U*1.68,Vector3(width-.20,.54,.29),INK)
-		for j in [-1,1]: box(root,U*(1.68+j*.26),Vector3(width-.18,.036,.31),"f9b443")
-	var title=NAMES[b].to_upper()+"   /   "+str(cost)+" P"
+	# Only interaction information belongs on the door. Sector names live in the HUD.
+	var title=("STROM  /  " if b==4 else "")+str(cost)+" P"
 	var label_y=1.79 if width>=3.5 else 1.68
-	var label_px=.00345 if width>=3.5 else .0023
+	var label_px=.00232 if width>=3.5 else .00196
+	var plate_width=1.96 if b==4 else .99
+	box(root,U*label_y,Vector3(plate_width,.397,.29),INK)
+	for j in [-1,1]:
+		box(root,U*(label_y+j*.19),Vector3(plate_width,.026,.316),"f9b443")
 	var front=signboard_local(root,1,title,label_y,label_px)
 	var back=signboard_local(root,-1,title,label_y,label_px)
-	var st={"p":p,"kind":"door","id":0,"price":cost,"pair":[a,b],"node":root,"label":front,"back":back,"normal":normal,"shutter":true}
+	if b==4:
+		front.modulate=Color("71ffe2")
+		back.modulate=front.modulate
+	var st={"p":p,"kind":"door","id":0,"price":cost,"pair":[a,b],"node":root,"label":front,"back":back,"normal":normal,"shutter":true,"rolling":width>=3.5}
 	stations.append(st)
 	gates[Vector2i(a,b)]=st
 
@@ -694,12 +722,6 @@ func home(s):
 	gate(at(s,34.,-9.7),b.x,0 if s<0 else 14,id,600 if s<0 else 950,2.38,2.72)
 	gate(at(s,29.0,-2.0),b.z,2 if s<0 else 11,id,600 if s<0 else 950,2.22,2.68)
 	if s<0:
-		for idx_g in [-3,-2,-1]:
-			var pst=stations[idx_g]
-			pst.label.text="STROM   /   600 P"
-			pst.back.text=pst.label.text
-			pst.label.modulate=Color("71ffe2")
-			pst.back.modulate=Color("71ffe2")
 		light(at(s,ENTRY-1.1,-7,2.7),"51ffc3",2.4,5.5)
 		light(at(s,35.0,-9.7,2.55),"51ffc3",1.8,4.6)
 		light(at(s,29.0,-1.0,2.55),"51ffc3",1.5,4.0)
@@ -755,15 +777,18 @@ func backyard(s):
 	var v=f*9.3
 	part(s,58,1.66,v,.25,3.32,7.,shed_wall,true)
 	for j in [-1,1]:
-		part(s,55.25,1.66,v+3.46*j,5.75,3.32,.22,shed_wall,true)
+		if s==1 and j==-1:
+			bunker.entrance(self)
+		else:
+			part(s,55.25,1.66,v+3.46*j,5.75,3.32,.22,shed_wall,true)
 		part(s,52.4,1.66,v+2.76*j,.22,3.32,1.49,shed_wall,true)
 	part(s,55.25,3.42,v,6.83,.24,7.83,ROOF,true)
 	solid_body.get_child(-1).set_meta("nav_skip",true)
 	part(s,55.25,.019,v,5.81,.031,7.,STUCCO)
 	BuildingExterior.install_shed(self,s)
-	part(s,52,2.95,v,.3,.162,3.05,"!ffdd88")
 	light(at(s,54,v,2.85),"ffc381",2.63,5.)
-	signboard(at(s,51.8,v,3.42),-b.x,"GARDEN SUPPLY" if s<0 else "FALLOUT SHELTER",3.9)
+	if s<0:
+		part(s,52,2.95,v,.3,.162,3.05,"!ffdd88")
 	# Manicured layered mid-century hedgerows (front corner hedge tucked along outer fence, clear of window [22,12]).
 	for a in [[39.,-10.3,1.74,4.2],[48.,-4.1*f,5.7,1.45],[59.7,-8.*f,1.84,8.],[37.6,17.2,3.18,1.15],[18.2,17.35,2.8,.95]]:
 		var hcol=CollisionShape3D.new()
@@ -1099,7 +1124,6 @@ func firehouse():
 	mark(Vector3(4.55,0,-20.5),Vector3(2.28,0,5.42),I,"b83a34")
 	signboard(Vector3(-8.16,2.88,-18.0),X,"SITE B ALARM",1.65,"ffda8b","mono")
 	signboard(Vector3(2.65,2.52,-25.40),Z,"SAFETY FIRST",1.65,"ffda8b","mono")
-	signboard(Vector3(0,3.79,-15.697),Z,"FIRE   •   03",3.55)
 	gate(Vector3(0,0,-16),Z,8,7,950)
 
 func avenue():
@@ -1173,6 +1197,7 @@ func services():
 		Armory.mount(self,3 if west else 12,{"p":at(s,32.,7.99,LEVEL),"normal":b.z},rng.randi_range(22,25) if west else rng.randi_range(29,31),1950)
 		Armory.mount(self,0 if west else 14,{"p":at(s,37.90,4.),"normal":b.x},rng.randi_range(6,10) if west else rng.randi_range(26,28),1700)
 		station(at(s,57.,v),"perk",0 if west else 1,R.PRICES[0 if west else 1],-b.x)
+		if not west: stations.back().machine.use_variant_c()
 		station(at(s,29.24,4.14),"perk",2 if west else 3,R.PRICES[2 if west else 3],-b.z)
 		if west: station(at(s,29.,-12.93),"perk",4,R.PRICES[4],-b.z)
 		else: station(at(s,28.,-11.07),"perk",5,R.PRICES[5],b.z)
@@ -1231,8 +1256,6 @@ func mannequins():
 				mm.turned(Vector3(-.24,.80,.09),H.VERTICAL,[[.04,.03],[-.04,.035],[-.07,.02]],skin,H.ENAMEL,12)
 				# Neck & smooth ovoid plaster head; hair sweeps cleanly behind the forehead/ears.
 				mm.cyl(Vector3(0,1.53,0),.056,.16,skin,H.ENAMEL,H.VERTICAL,18)
-				mm.turned(Vector3(0,1.69,0),H.VERTICAL,[[.138,.032],[.118,.076],[.078,.104],[.025,.114],[-.035,.108],[-.086,.086],[-.118,.056],[-.132,.024]],skin,H.ENAMEL,24)
-				mm.turned(Vector3(0,1.74,-.038),H.VERTICAL.rotated(X,-.24),[[.106,.038],[.078,.092],[.032,.118],[-.028,.120],[-.088,.098]],hair_m,H.ENAMEL,22)
 			else:
 				# 1950s Mom: pumps, tapered calves, flared A-line skirt, waist belt, pearl necklace & bouffant bob.
 				for k in [-1,1]:
@@ -1259,36 +1282,6 @@ func mannequins():
 				mm.turned(Vector3(.38,1.62,.15),H.VERTICAL,[[.05,.028],[.01,.040],[-.04,.028]],skin,H.ENAMEL,12)
 				# Neck, smooth ovoid head & sculpted bouffant bob strictly framing behind the face plane.
 				mm.cyl(Vector3(0,1.50,0),.048,.16,skin,H.ENAMEL,H.VERTICAL,18)
-				mm.turned(Vector3(0,1.66,0),H.VERTICAL,[[.132,.030],[.112,.072],[.072,.098],[.020,.108],[-.036,.100],[-.084,.078],[-.112,.050],[-.124,.022]],skin,H.ENAMEL,24)
-				# Upper bouffant crown tilted back so the forehead stays completely clear.
-				mm.turned(Vector3(0,1.725,-.034),H.VERTICAL.rotated(X,-.26),[[.112,.042],[.084,.098],[.040,.124],[-.010,.128],[-.048,.116]],hair_f,H.ENAMEL,24)
-				# Rear bob shell offset cleanly to z=-0.062 so it NEVER clips nose/cheeks/chin.
-				mm.turned(Vector3(0,1.648,-.062),H.VERTICAL,[[.136,.042],[.096,.106],[.030,.126],[-.048,.118],[-.112,.106],[-.160,.084],[-.176,.052]],hair_f,H.ENAMEL,24)
-				# Sleek curled side-bob locks framing behind each ear.
-				for k in [-1,1]:
-					mm.rod(Vector3(k*.098,1.718,-.020),Vector3(k*.112,1.622,-.026),.036,hair_f,H.ENAMEL,12)
-					mm.rod(Vector3(k*.112,1.622,-.026),Vector3(k*.102,1.515,-.036),.034,hair_f,H.ENAMEL,12)
-			# Moulded ears, neat brows, nose, lips & period sunglasses seated cleanly proud of the face.
-			var head=U*(1.66 if female else 1.69)
-			var hair=hair_f if female else hair_m
-			var face_z=.108 if female else .114
-			for k in [-1,1]:
-				var eye=head+X*.042*k+U*.018+Z*(face_z-.001)
-				mm.cyl(head+X*(.102 if female else .108)*k-U*.006-Z*.008,.026,.020,skin,H.ENAMEL,H.SIDE,14,.005)
-				mm.box(eye,Vector3(.068,.042,.018),hair,H.ENAMEL,.014,Basis(Z,k*.085),.004)
-				mm.box(eye+Z*.009,Vector3(.056,.030,.010),"1f2d33",H.GLASS,.011,Basis(Z,k*.085))
-				mm.rod(eye+X*k*.032,head+X*k*(.104 if female else .110)+U*.016-Z*.022,.0065,hair,H.ENAMEL,8)
-				mm.rod(head+X*k*.024+U*.050+Z*(face_z-.010),head+X*k*.058+U*.046+Z*(face_z-.022),.0065,hair,H.ENAMEL,8)
-				if female:
-					mm.box(head+X*.105*k-U*.036-Z*.004,Vector3.ONE*.020,CREAM,H.ENAMEL,.010)
-			# Delicate sunglasses bridge.
-			mm.rod(head-X*.014+U*.022+Z*(face_z+.006),head+X*.014+U*.022+Z*(face_z+.006),.0055,hair,H.ENAMEL,6)
-			mm.rod(head+Z*(face_z+.010)-U*.024,head+Z*(face_z-.004)+U*.012,.013,skin,H.ENAMEL,10)
-			mm.rod(head+Z*(face_z-.012)-U*.054-X*.024,head+Z*(face_z-.012)-U*.054+X*.024,.0055,RED if female else "a37962",H.ENAMEL,8)
-			if not female:
-				var brim=head+U*.092
-				mm.turned(brim,H.VERTICAL,[[.125,.085],[.092,.114],[.015,.134],[.006,.189],[-.007,.191]],"736047",H.CLOTH,22)
-				mm.ring(brim+U*.036,.136,.112,.034,"42302a",H.CLOTH,H.VERTICAL,20)
 			var palm=Vector3(.38,1.62,.15) if female else Vector3(.42,1.81,.11)
 			for j in 4:
 				mm.rod(palm+X*(j-1.5)*.016,palm+U*(.107-.014*absf(j-1.3))+X*(j-1.5)*.024,.011,skin,H.ENAMEL,6)
@@ -1296,6 +1289,46 @@ func mannequins():
 		var mn=mm.attach(self,key)
 		mn.transform=Transform3D(Basis(U,item[1]),item[0])
 		mn.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var skull=H.new()
+		var head_key="mannequin head "+("f" if female else "m")
+		if not H.cache.has(head_key):
+			if not female:
+				skull.turned(Vector3(0,1.69,0),H.VERTICAL,[[.138,.032],[.118,.076],[.078,.104],[.025,.114],[-.035,.108],[-.086,.086],[-.118,.056],[-.132,.024]],skin,H.ENAMEL,24)
+				skull.turned(Vector3(0,1.74,-.038),H.VERTICAL.rotated(X,-.24),[[.106,.038],[.078,.092],[.032,.118],[-.028,.120],[-.088,.098]],hair_m,H.ENAMEL,22)
+			else:
+				skull.turned(Vector3(0,1.66,0),H.VERTICAL,[[.132,.030],[.112,.072],[.072,.098],[.020,.108],[-.036,.100],[-.084,.078],[-.112,.050],[-.124,.022]],skin,H.ENAMEL,24)
+				# Upper bouffant crown tilted back so the forehead stays completely clear.
+				skull.turned(Vector3(0,1.725,-.034),H.VERTICAL.rotated(X,-.26),[[.112,.042],[.084,.098],[.040,.124],[-.010,.128],[-.048,.116]],hair_f,H.ENAMEL,24)
+				# Rear bob shell offset cleanly to z=-0.062 so it NEVER clips nose/cheeks/chin.
+				skull.turned(Vector3(0,1.648,-.062),H.VERTICAL,[[.136,.042],[.096,.106],[.030,.126],[-.048,.118],[-.112,.106],[-.160,.084],[-.176,.052]],hair_f,H.ENAMEL,24)
+				# Sleek curled side-bob locks framing behind each ear.
+				for k in [-1,1]:
+					skull.rod(Vector3(k*.098,1.718,-.020),Vector3(k*.112,1.622,-.026),.036,hair_f,H.ENAMEL,12)
+					skull.rod(Vector3(k*.112,1.622,-.026),Vector3(k*.102,1.515,-.036),.034,hair_f,H.ENAMEL,12)
+			# Moulded ears, neat brows, nose, lips & period sunglasses seated cleanly proud of the face.
+			var head=U*(1.66 if female else 1.69)
+			var hair=hair_f if female else hair_m
+			var face_z=.108 if female else .114
+			for k in [-1,1]:
+				var eye=head+X*.042*k+U*.018+Z*(face_z-.001)
+				skull.cyl(head+X*(.102 if female else .108)*k-U*.006-Z*.008,.026,.020,skin,H.ENAMEL,H.SIDE,14,.005)
+				skull.box(eye,Vector3(.068,.042,.018),hair,H.ENAMEL,.014,Basis(Z,k*.085),.004)
+				skull.box(eye+Z*.009,Vector3(.056,.030,.010),"1f2d33",H.GLASS,.011,Basis(Z,k*.085))
+				skull.rod(eye+X*k*.032,head+X*k*(.104 if female else .110)+U*.016-Z*.022,.0065,hair,H.ENAMEL,8)
+				skull.rod(head+X*k*.024+U*.050+Z*(face_z-.010),head+X*k*.058+U*.046+Z*(face_z-.022),.0065,hair,H.ENAMEL,8)
+				if female:
+					skull.box(head+X*.105*k-U*.036-Z*.004,Vector3.ONE*.020,CREAM,H.ENAMEL,.010)
+			# Delicate sunglasses bridge.
+			skull.rod(head-X*.014+U*.022+Z*(face_z+.006),head+X*.014+U*.022+Z*(face_z+.006),.0055,hair,H.ENAMEL,6)
+			skull.rod(head+Z*(face_z+.010)-U*.024,head+Z*(face_z-.004)+U*.012,.013,skin,H.ENAMEL,10)
+			skull.rod(head+Z*(face_z-.012)-U*.054-X*.024,head+Z*(face_z-.012)-U*.054+X*.024,.0055,RED if female else "a37962",H.ENAMEL,8)
+			if not female:
+				var brim=head+U*.092
+				skull.turned(brim,H.VERTICAL,[[.125,.085],[.092,.114],[.015,.134],[.006,.189],[-.007,.191]],"736047",H.CLOTH,22)
+				skull.ring(brim+U*.036,.136,.112,.034,"42302a",H.CLOTH,H.VERTICAL,20)
+		var face=MeshInstance3D.new()
+		face.mesh=skull.finish_mesh(head_key)
+		targets.add(self,face,mn.transform,female)
 
 func aerial(p,h):
 	var tip=p+U*h
@@ -1442,7 +1475,7 @@ func surroundings():
 		[Vector3(-26.0,0,74.0),PI-0.22,0,-1.,true],
 		[Vector3(24.5,0,76.8),PI+0.18,2,1.,false]
 	]
-	var avoid_rects=[]
+	var avoid_rects=[[50.15,-33.5,7.5,10.]] # Keep the covered bunker ramp clear.
 	for bi in lots.size():
 		var lot=lots[bi]
 		place_suburb_home(lot[0],lot[1],pastels[bi%pastels.size()],lot[2],lot[3],lot[4],bi,avoid_rects)
@@ -1610,7 +1643,8 @@ func surroundings():
 		if fx<76 and not (fx>=-16 and fx<=8):
 			pipe(fp+U*1.35,Vector3(fx+8,1.35,-58.5),.025,INK)
 			pipe(fp+U*.75,Vector3(fx+8,.75,-58.5),.025,INK)
-	var avoid_pts=[[-6,-35,64.],[49,-58,64.],[-84,12,64.],[-18,-64,64.],[16,-68,64.],[4,-54,64.]]
+	var avoid_pts=[[-6,-35,64.],[49,-58,64.],[-84,12,64.],[-18,-64,64.],[16,-68,64.],[4,-54,64.],[-24.5,-53.0,64.]]
+	silo_pad=preload("res://nuke_cutscene.gd").build_surface_silo(self)
 	# 3-Tier High-Resolution Mojave Mesas, Deep Eroded Valleys & Distant Nevada Mountain Panorama (cached).
 	if desert_ridge==null:
 		var ridges=FastNoiseLite.new()
@@ -1767,17 +1801,38 @@ func surroundings():
 	for ri in 3: TerrainMesh.ensure(rkeys[ri])
 	var rock_xf=[[],[],[]]
 	var placed_rocks=0
-	for attempt in 160:
+	# New exclusion zones at the pad and bunker can exhaust the original attempts.
+	# Fill remaining places on the perimeter without reshuffling the plants that follow.
+	var outskirts=RandomNumberGenerator.new()
+	outskirts.seed=8155
+	for attempt in 320:
 		if placed_rocks>=56: break
-		var ang=scenery.randf_range(0.,TAU)
-		var rad=scenery.randf_range(34.,92.)
+		var picker=scenery if attempt<160 else outskirts
+		var ang=picker.randf_range(0.,TAU)
+		var rad=picker.randf_range(34. if attempt<160 else 78.,92.)
 		var rp=Vector3(cos(ang)*rad,0,sin(ang)*rad)
+		if attempt>=160 and absf(rp.x)<48.: continue
 		if rp.z>18. and absf(rp.x)<82.: continue
 		if not outside_clear(Vector2(rp.x,rp.z),4.0,avoid_rects,avoid_pts): continue
-		var rsc=scenery.randf_range(.75,1.85)
-		rock_xf[placed_rocks%3].append(Transform3D(Basis(U,scenery.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*scenery.randf_range(.7,1.30),rsc)),rp))
+		var rsc=picker.randf_range(.75,1.85)
+		rock_xf[placed_rocks%3].append(Transform3D(Basis(U,picker.randf_range(0.,TAU)).scaled(Vector3(rsc,rsc*picker.randf_range(.7,1.30),rsc)),rp))
 		placed_rocks+=1
-	for ri in 3: add_mm.call(rkeys[ri],rock_xf[ri],false,true)
+	var rails=AABB(silo_pad.root.position-Vector3(9.8,1.,5.8),Vector3(19.6,4.,11.6))
+	for ri in 3:
+		# Bury the base without penetrating the ceiling of the underground level.
+		var bounds=H.cache[rkeys[ri]].get_aabb()
+		for i in rock_xf[ri].size():
+			var xf: Transform3D=rock_xf[ri][i]
+			var box: AABB=xf*bounds
+			# Check the full rotated outcrop against the travel of both silo doors.
+			if box.intersects(rails):
+				xf.origin.x+=rails.end.x-box.position.x+.15 if xf.origin.x>rails.get_center().x else rails.position.x-box.end.x-.15
+				box=xf*bounds
+				rock_xf[ri][i]=xf
+			if box.intersects(AABB(Vector3(-41,-5,-71),Vector3(95,5,36))):
+				xf.origin.y+=maxf(0.,-.28-box.position.y)
+				rock_xf[ri][i]=xf
+		add_mm.call(rkeys[ri],rock_xf[ri],false,true)
 	# Cached Blender 4.5 Mojave Agave rosettes & Creosote/Sagebrush shrubs.
 	var sckeys=["desert scrub a","desert scrub b"]
 	for sci in 2: FloraMesh.ensure(sckeys[sci])

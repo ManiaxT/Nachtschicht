@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TITAN-06 · Nachtschicht</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1180px;padding:clamp(16px,4vw,48px);background:#101415;color:#f5efdf;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+header{border-top:4px solid #ffbd52;padding-top:18px}
+header p,.label{color:#ffbd52;letter-spacing:.13em;font:bold .82rem/1.3 monospace;text-transform:uppercase}
+h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(2rem,6vw,4rem);line-height:1.04;letter-spacing:-.04em}
+h2{font-size:1.3rem}p{color:#c3cbca}a{color:#ffcb78;text-underline-offset:.2em}
+video{display:block;width:100%;height:auto;background:black;margin:1rem 0 .55rem;aspect-ratio:16/9}
+.compare{aspect-ratio:32/9}
+audio{max-width:100%;width:32rem}section{padding:1.7rem 0;border-bottom:1px solid #394244}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:1.6rem}
+.meta{display:flex;justify-content:space-between;font-size:.92rem;align-items:baseline;color:#c3cbca}
+</style>
+</head>
+<body>
+<header><p>Nachtschicht &nbsp; / &nbsp; Nuketown</p>
+<h1>TITAN-06</h1>
+<p>Vom Schott im Ostgarten bis zur Druckwelle über dem Wendeplatz.</p></header>
+<main>
+<section>
+<h2>Raketenstart und Nuke-Exfil</h2>
+<p>Die vollständige Schlusssequenz mit Spielton. Die Detonation enthält einen kurzen hellen Lichtblitz.</p>
+<video controls playsinline preload="none" poster="Nuke-Exfil.png" src="TITAN-06.mp4"></video>
+<div class="meta"><span>11,5 s · 720p · 30 FPS</span><a href="TITAN-06.mp4" download>MP4 speichern</a></div>
+</section>
+<section>
+<h2>Vorher und nachher</h2>
+<p>Links siehst du die frühere Version, rechts die neue Kamerafahrt. Beide Clips sind mit derselben Tonspur synchronisiert.</p>
+<video class="compare" controls playsinline preload="none" poster="Vergleich.png" src="Vorher-Nachher.mp4"></video>
+<div class="meta"><span>11,5 s · 24 FPS</span><a href="Vorher-Nachher.mp4" download>Vergleich speichern</a></div>
+</section>
+<section>
+<p class="label">Frühere Entwicklungsstände</p>
+<p>Beide Aufnahmen kürzen die Abwehr ab und enden mit der alten Exfil-Animation.</p>
+<div class="pair">
+<article>
+<video controls playsinline preload="none" poster="Overclock.png" src="Bunker-Sound.mp4"></video>
+<h2>Interaktionen und Maschinen</h2>
+<p>Augmente, Waffenkauf, Munition und Rolltor. Ab Sekunde 10 folgen Bunkertür, Hochspannung, Rüstung und Overclock.</p>
+<a href="Bunker-Sound.mp4" download>Rundgang speichern · 43 s</a>
+</article>
+<article>
+<video controls playsinline preload="none" poster="Silo.png" src="Bunker-Licht.mp4"></video>
+<h2>Licht und Silo-Alarm</h2>
+<p>Die erste Fahrt durch die Anlage zeigt die Beleuchtung der Maschinen und den roten Alarm am Startpult, noch mit dem früheren Sound.</p>
+<a href="Bunker-Licht.mp4" download>Lichttest speichern · 33 s</a>
+</article>
+</div>
+</section>
+<section>
+<h2>Vier Geräusche im Vergleich</h2>
+<p>Jeweils erst alt, dann neu. Du hörst Waffenkauf, Rolltor, Pack-a-Punch und Augmentauswahl.</p>
+<audio controls preload="none" src="Soundvergleich.mp3"></audio>
+<p><a href="Soundvergleich.mp3" download>Hörvergleich speichern · 10 s</a></p>
+</section>
+</main>
+</body>
+</html>

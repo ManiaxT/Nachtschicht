@@ -2,6 +2,8 @@
 
 Ein Zombie-Roguelite in der Ego-Perspektive für Solo und privaten Koop mit zwei bis vier Spielern. Kämpfe dich durch die verschneite Festung **Frostwacht**, die 50er-Jahre-Vorstadt **Nuketown** oder den **Hafen**, öffne neue Wege, verbessere deine Waffen im Gunsmith und an der Resonanzschmiede und überlebe mit jeder Runde eine größere Horde.
 
+**[TITAN-06 · Bunker und Clips](#titan-06-in-nuketown)** · [Nuke-Exfil ansehen](output/TITAN/TITAN-06.mp4?raw=true) · [Vorher und nachher](output/TITAN/Vorher-Nachher.mp4?raw=true)
+
 **[Windows-Version herunterladen](https://github.com/ManiaxT/Nachtschicht/releases/latest)** · [Spielanleitung](output/Windows/Spielanleitung.txt) · **[Aktueller Umsetzungsplan](Umsetzungsplan.md)** · [Grafikleitfaden](Grafikleitfaden.md) · [Früherer Ausbauplan](Rahmenplan-Nachtschicht-Ausbau.md) · [Ursprünglicher Rahmenplan](Rahmenplan-Nachtschicht.md)
 
 Lade im Release die Datei `Nachtschicht-Windows.zip` herunter, entpacke den gesamten Inhalt und starte `Nachtschicht.exe`. Die Datei `Nachtschicht.pck` muss im selben Ordner bleiben. Godot wird nur zum Bearbeiten des Projekts benötigt.
@@ -19,6 +21,58 @@ Forward+ verwendet weiter die bisherigen Standardwerte. Für höhere Schattenauf
 Im Repository mit Python 3 und Godot 4.5 über `./Chromebook/start.py` starten. Das [Chromebook-Projekt samt Benchmark](Chromebook/README.md) nutzt ein eigenes Grafikprofil und eigene Spielstände. Der Windows-Download kann vom aktuellen Quellstand abweichen. Die interaktive **Nuketown Asset-Testwelt** (alle 8 Exponat-Zonen mit Geh-/Freiflugkamera, 1-m-Raster und Tag-/Nacht-Wechsel; [Galerie](output/Asset-Welt/index.html)) startet direkt im Hauptmenü oben rechts über **INSPEKTION → Asset-Welt** oder per `./Chromebook/start.py -- --asset-world` (bzw. `godot --path Nachtschicht -- --asset-world`).
 
 ![Hauptmenü auf Frostwacht V2 im Chromebook-Projekt](output/Hauptmenue-OpenGL.png)
+
+## TITAN-06 in Nuketown
+
+Hinter Haus Sonne liegt der Eingang zu einer unterirdischen Testanlage. Im Bunker kannst du Rüstung kaufen, deiner Waffe ein zweites Element geben und den Einsatz mit einem Raketenstart beenden.
+
+### Clips aus dem Spiel
+
+| [▶ Nuke-Exfil · 11,5 Sekunden](output/TITAN/TITAN-06.mp4?raw=true) | [▶ Bunkerrundgang mit Ton · 43 Sekunden](output/TITAN/Bunker-Sound.mp4?raw=true) |
+| --- | --- |
+| [![Die Druckwelle erreicht den Wendeplatz](output/TITAN/Nuke-Exfil.png)](output/TITAN/TITAN-06.mp4?raw=true) | [![Startpult und Rakete im Silo](output/TITAN/Silo.png)](output/TITAN/Bunker-Sound.mp4?raw=true) |
+| Die Siloklappen öffnen sich. Die Kamera folgt der Rakete und wechselt für die Detonation zum Wendeplatz. Kurzer heller Lichtblitz. | Ab Sekunde 10 siehst du die Panzertür, den Generator, die Waffenkammer und Overclock. Die Abwehr ist gekürzt. Der Schluss zeigt die frühere Animation. |
+
+- [Silostart als Bild](output/TITAN/Silostart.png) · [Vorher und nachher im direkten Vergleich](output/TITAN/Vorher-Nachher.mp4?raw=true) · Links läuft die alte Sequenz, rechts die neue. Beide starten zeitgleich.
+- [Hörvergleich der Interaktionen](output/TITAN/Soundvergleich.mp3?raw=true) · Waffenkauf, Rolltor, Pack-a-Punch und Augmentauswahl. Du hörst jeweils zuerst den alten, dann den neuen Klang.
+- [Früherer Lichttest im Bunker](output/TITAN/Bunker-Licht.mp4?raw=true) · 33 Sekunden mit dem früheren Sound und Finale.
+
+Die Aufnahmen zeigen Entwicklungsstände. Für den aktuellen Bunker starte den [Quellstand in Godot](#spiel-bearbeiten). Der verlinkte Windows-Download hat einen eigenen Versionsstand. Nach dem Klonen kannst du die [Videogalerie](output/TITAN/index.html) lokal im Browser öffnen.
+
+### So öffnest du die Panzertür
+
+1. Schieße in einer Partie die Köpfe aller **sechs Schaufensterpuppen** ab und schalte den **Strom in der Westgarage** ein. Die Reihenfolge ist egal. Es gibt kein Zeitlimit. Im Koop zählt der Fortschritt des Teams.
+2. Geh im **Ostgarten hinter Haus Sonne** zum Schutzraum mit dem gelben Strahlenwarnzeichen. Die Leuchte am Schott bleibt rot, solange Köpfe fehlen. Gelb bedeutet, dass der Strom fehlt oder die Tür gerade öffnet. Bei Grün ist der Weg frei.
+3. Folge der Rampe zur **Ostschleuse**. Der Sprühbogen startet automatisch. Du kannst während der Dekontamination weiterlaufen. Rechts liegt das Prüflabor, links die Waffenkammer.
+
+<details>
+<summary>Fundorte der drei Sicherungen und Weg zum Generator</summary>
+
+- Im Westgarten liegt eine Sicherung auf dem Tisch.
+- In Haus Sonne findest du eine im Obergeschoss am Hi-Fi-Regal.
+- In der Feuerwache liegt eine auf der Werkbank.
+
+Geh vom Prüflabor zur Generatorhalle und setze alle drei Sicherungen ein. Mit **Hochspannung** laufen Schwungrad und Turbine an. Jetzt sind die Overclock-Schmiede, die Perk-Stufen II und III und das Raketenstartpult aktiv.
+
+</details>
+
+### Stationen und Rundweg
+
+| Ort | Was du dort machen kannst |
+| --- | --- |
+| Ostgarage an der Oberfläche | An der Resonanzschmiede bringst du deine Waffe auf Stufe X. Mit `T` wählst du das Element, mit `E` kaufst du die Stufe. |
+| Prüflabor | Mit Hochspannung verbesserst du eine Waffe ab Stufe X auf **XI bis XX**. Wähle mit `T` ein zweites Element. Der erste Overclock kostet 14.000 Punkte. |
+| Waffenkammer | Die Rüstungsstation bietet 100, 200 oder 300 Rüstungspunkte und fängt 35, 45 oder 55 % des Schadens ab. Die Werkbank verbessert die Seltenheit bis **Meisterwerk** mit +42 % Waffenschaden und +15 % Kopfschussbonus. |
+| Perk-Automaten | Mit Hochspannung kosten Stufe II und III jeweils 5.000 und 10.000 Punkte. Schnellzug III öffnet einen dritten Waffenslot und Taktgeber III gibt dir eine zweite Schockwellen-Ladung. |
+
+Vom Generator erreichst du das Silo. Folge dem Geländer zum südlichen Durchgang und gehe über die Quartiere mit Kantine durch die Waffenkammer zurück zur Schleuse. Die Küchenwand zur Generatorhalle ist geschlossen. Aus fünf Bodenluken können Infizierte in den Bunker eindringen.
+
+### Raketenstart und Belohnung
+
+Starte die Exfil am Pult im **Raketensilo**. Im Koop muss [mehr als die Hälfte der kampffähigen Spieler zustimmen](#koop-im-lan-oder-über-hamachi). Ihr habt **75 Sekunden**, um die Angreifer samt Boss zu besiegen. Läuft die Zeit ab, geht die Partie weiter. Ab der nächsten Runde könnt ihr den Start erneut versuchen.
+
+Bei Erfolg endet der Einsatz mit **+100 % Marken und Waffen-EP** und dem dauerhaften **TITAN-Abzeichen**. Die Schlusssequenz lässt sich nach 0,8 Sekunden mit Leertaste, Enter oder Esc überspringen.
+
 
 ## Nuketown bei wechselndem Licht
 
@@ -41,7 +95,9 @@ Die Übergänge dauern sechs Sekunden Spielzeit. Zu Beginn einer Bosswelle leuch
 
 Am farbigen Armband und am Namensschild erkennst du deine Mitspieler. In der Ego-Perspektive siehst du die gleichen Handschuhe und Ärmel wie deine Teammitglieder.
 
-Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 13**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+Verwendet auf allen PCs dieselbe Spielversion mit **Koop-Protokoll 15**. Ältere Versionen können dieser Partie nicht beitreten. Für eine private Runde genügt eine Person als Host. Auf jedem Rechner bleibt das eigene Spielerprofil erhalten.
+
+Für Funk-Evakuierung und Raketenstart muss jeweils mehr als die Hälfte der aktiven, kampffähigen Spieler zustimmen. Bei zwei Spielern braucht ihr beide Stimmen, bei drei Spielern zwei und bei vier Spielern drei. Wer an der anderen Station abstimmt, wechselt seine Stimme. Wer zu Boden geht oder die Verbindung verliert, muss erneut abstimmen. Bei einem Wiedereinstieg während der Abwehrwelle übernimmt der Gast den laufenden Countdown des Hosts.
 
 ### Ziele markieren
 
@@ -119,6 +175,8 @@ Im [Hauptmenü](output/Hauptmenue.png) wählst du mit ↑ und ↓ oder Tab einen
 - **Grafik:** Unter `Esc` kannst du zwischen „Hoch“ und „Leistung“ wechseln (Schatten, Schnee, Rauchfahnen, Reflexionen).
 
 ### Augmente und Gefahren
+
+Mit `R` oder **Neu würfeln** ziehst du drei neue Karten. Die zwei Versuche gelten für die gesamte Partie. Unter **Karriere → Einsatz** kannst du für 60, 150, 280 und 450 Marken bis zu vier weitere Versuche dauerhaft freischalten.
 
 Nach jeder Runde wählst du mit `1`, `2` oder `3` eine von drei Karten. Die [Übersicht aller Augmente](Augmente.md) zeigt 24 Kartenfamilien mit je fünf Plätzen pro Partie. Gewöhnliche Karten lassen sich stapeln. Jede besondere Variante kannst du pro Familie einmal wählen. Du bekommst genau die beschriebene Wirkung, auch wenn du direkt mit einer legendären Karte einsteigst.
 
@@ -267,13 +325,20 @@ Pro Partie gibt es acht Wandkäufe (`HK MP5` im Startbereich 10, `Remington 870`
 
 Schalte den Strom ein und suche auf der Karte (`M`) nach „Schmiede“. Mit `T` wählst du **Frost, Feuer, Blitz, Druck oder Metall**. Mit `E` kaufst du die angezeigte Stufe für deine aktive Waffe. Sie erhält einen neuen Namen, passendes Mündungsfeuer und eigene Treffereffekte.
 
-Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard), **Energierisse** und **Ohne PaP-Skin**. Mit **Für alle übernehmen** überträgst du den gewählten Skin einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
+Im **Waffen-Editor** wählst du für jede Waffe unter **Pack-a-Punch** zwischen **Galaxy** (Standard), **Energierisse**, **Hochspannung** (TITAN-Bunker-Stil mit gegenläufigen Lichtbögen) und **Ohne PaP-Skin**. Über **STIL: HELL / DUNKEL** kannst du auf dem PC direkt zwischen dem leuchtenden Forward+-Look und dem tiefdunklen Obsidian-Stil (bekannt vom Chromebook) umschalten. Mit **Für alle (32)** überträgst du Skin und Stil einmalig auf alle 32 Waffen. Aufsätze bleiben erhalten. Danach kannst du einzelne Waffen wieder individuell gestalten.
 
-In der Vorschau kannst du die fünf Elemente durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Das Element für die Runde bestimmst du weiterhin an der Schmiede.
+In der Vorschau kannst du **Element 1** sowie optional **Overclock 2.** (Dual-Element ab Stufe 11) durchschalten. **Ungeschmiedet** zeigt die normale Waffe und behält deine Skin-Auswahl bei. Die Elemente für die Runde bestimmst du weiterhin an den Schmieden.
 
-Bei **Galaxy** ziehen leuchtende Nebel über die Waffe. Bei **Energierisse** laufen Lichtimpulse durch dunkles Metall. Mit jeder Stufe werden die Risse heller und die Impulse schneller. Die Bilder zeigen die M4 als **Pale Rider XX** mit Energierissen.
+Bei **Galaxy** ziehen leuchtende Nebel über die Waffe, bei **Energierisse** laufen Lichtimpulse durch dunkles Metall und bei **Hochspannung** kreuzen sich zwei elektrische Lichtbögen über Reaktor-Metall mit Kupferleiterbahnen. Mit einem aktiven **Overclock-Zweitelement** (`XI–XX`) schalten alle drei PaP-Skins automatisch auf **Dual-Ton** um — inklusive zweifarbigem Mündungsfeuer und wechselnden Leuchtspuren. Die Bilder zeigen die M4 als **Pale Rider XX** mit Energierissen.
 
-Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin und Reserve um 10 % (und füllt die Munition auf). Ab Stufe 20 kannst du für 2.500 Punkte das Element wechseln (Re-Infusion). Die erste Stufe kostet 2.500 Punkte, die letzte 26.725.
+Auf **Nuketown** endet die normale Schmiede bei X. Danach übernimmt die Overclock-Schmiede im [Prüflabor](#stationen-und-rundweg). Auf den anderen Karten bietet die normale Schmiede alle 20 Stufen.
+
+| Verbesserung pro Stufe | Schaden | Feuerrate | Magazin und Reserve |
+| --- | ---: | ---: | ---: |
+| Resonanzschmiede | +20 % | +4 % | +10 % |
+| Overclock | +35 % | +6 % | +15 % |
+
+Nach dem letzten Ausbau der jeweiligen Schmiede kostet ein Elementwechsel 2.500 Punkte an der Resonanzschmiede und 5.000 Punkte an der Overclock-Schmiede. [Galerie der Overclock-Skins](output/PaP-Overclock/index.html)
 
 ![Resonanzschmiede in Frostwacht](output/Schmiede.png)
 
@@ -287,7 +352,7 @@ Jede der 20 Stufen erhöht Grundschaden um 20 %, Feuerrate um 4 % sowie Magazin 
 
 ## Waffen und Mystery Box
 
-Die Startwaffe ist gewöhnlich. Bei Wandwaffen bleibt die Seltenheit für die ganze Partie gleich. Die Mystery Box würfelt sie bei jeder Ziehung neu und bietet bessere Chancen auf legendäre Waffen. Die Anzeige zeigt vor der Übernahme die Qualität und den Schadensbonus. Der Bonus multipliziert den Waffenschaden inklusive Aufsätzen, Klassenbonus und Schmiedestufen. Beim Schmieden und Wechseln der Infusion bleibt er erhalten.
+Die Startwaffe ist gewöhnlich. Bei Wandwaffen bleibt die angebotene Seltenheit für die ganze Partie gleich. In der Waffenkammer kannst du deine gekaufte Waffe weiter aufwerten. Die Mystery Box würfelt sie bei jeder Ziehung neu und bietet bessere Chancen auf legendäre Waffen. Die Anzeige zeigt vor der Übernahme die Qualität und den Schadensbonus. Der Bonus multipliziert den Waffenschaden inklusive Aufsätzen, Klassenbonus und Schmiedestufen. Beim Schmieden und Wechseln der Infusion bleibt er erhalten.
 
 Die [Mystery Box](output/Mystery-Box.png) steht in Nuketown in der Feuerwache (08), in Frostwacht und im Hafen in Raum 14. Eine Ziehung kostet 950 Punkte (auch ohne Strom). `E` öffnet die Truhe; die gezogene Waffe schwebt 12 Sekunden darüber und kann mit `E` übernommen werden. Sie zieht aus den Langwaffen, die in dieser Partie an keiner Wand hängen und die du noch nicht trägst.
 
@@ -299,6 +364,8 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 
 | Datei | Aufgabe |
 |---|---|
+| [titan.gd](Nachtschicht/titan.gd), [titan_targets.gd](Nachtschicht/titan_targets.gd) | Panzertür, Puppenköpfe, Räume, Maschinen und Sicherungen |
+| [nuke_cutscene.gd](Nachtschicht/nuke_cutscene.gd), [nuke_launch.gd](Nachtschicht/nuke_launch.gd), [nuke_atmosphere.gd](Nachtschicht/nuke_atmosphere.gd) | Siloklappen, Rakete, Kamera, Rauch, Explosion und Druckwelle |
 | career.gd | Marken, Upgraderänge, Aufgaben, Rekorde, Prestige und Profilsicherung |
 | augments.gd | Seltenheiten von Waffen und Karten, Zusatzeffekte und Elementboni |
 | game.gd, powerups.gd, contracts.gd, exfil.gd | Eingaben, Kampf, Rundenwechsel, Power-Ups, In-Run-Aufträge, Exfiltration, Waffen-EP, Musik-Sync und Profil |
@@ -332,9 +399,22 @@ In Godot 4.5.1 die Datei [Nachtschicht/project.godot](Nachtschicht/project.godot
 | sculpt.gd | Gemeinsame Geometrie für Körperteile und Waffen |
 | shipyard.gdshader, sky.gdshader, vapor.gdshader | Verwitterte Oberflächen, Pfützen, Wolken und Rauchfahnen |
 | arrivals.gd, hatch.gdshader | Bodenluken, Sicherheitsabstände, Warnung und Einstiegsanimation |
-| sound.gd, weapon_audio/ | 32 PCM-WAV-Waffen- und Hülsenklänge, PaP-/Spezialmischung, räumliche Warnsignale und MP3-Musik-Player |
+| sound.gd, weapon_audio/, interaction_audio/ | 32 Waffen- und Hülsenklänge und 28 Effekte für Käufe, Türen, Augments, Maschinen und Bunker als PCM-WAV. Eigener Kanal für die Sirene, räumliche Geräusche und MP3-Musik-Player |
 | menu_stage.gd | Animierte Kartenansicht im Hauptmenü sowie 3D-Koop-Lobby für bis zu vier Spieler |
 | hud.gd, hud_editor.gd, hud_screens.gd | 3D-Hauptmenü-UI, kompaktes HUD, Level-Up-Karten, Waffen-Editor, Endabrechnung, Übersichtskarte und Ultrawide-Framing |
+
+### Bunker testen
+
+Starte die Tests im Stammverzeichnis des Repositorys mit Godot 4.5. Unter Windows kannst du `godot` durch den Pfad zur ausführbaren Godot-Datei ersetzen.
+
+```sh
+godot --headless --path Nachtschicht --script ../tests/titan_unlock.gd
+godot --headless --path Nachtschicht --script ../tests/bunker.gd
+godot --headless --path Nachtschicht --script ../tests/bunker_machines.gd
+godot --headless --path Nachtschicht --script ../tests/interaction_audio.gd
+godot --headless --path Nachtschicht --script ../tests/exfil_coop.gd
+godot --headless --path Nachtschicht --script ../tests/paket2b_finale.gd
+```
 
 ## Lokale Prüfung mit PowerShell
 

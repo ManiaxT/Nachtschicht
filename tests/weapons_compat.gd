@@ -64,20 +64,28 @@ func run():
 					check(bb.position.is_finite() and bb.size.is_finite(),"%s bad aabb"%spec.style)
 			model.free()
 
-		# Camos 0..11 + both PaP skins (Galaxy & Energierisse)
+		# Camos 0..11 + all PaP skins (Galaxy, Energierisse & Hochspannung) + Overclock dual-element
 		for camo_id in range(0,12):
 			var g=Rules.gun(id,{})
 			g.camo=camo_id
 			var model=Guns.model(root,g,true)
 			check(model!=null,"%s camo %d failed"%[spec.style,camo_id])
 			model.free()
-		for pap in [1,2]:
+		for pap in [1,2,3]:
 			var g=Rules.gun(id,{"pap_skin":pap})
 			g.level=3
 			g.infusion=pap
 			var model=Guns.model(root,g,true)
 			check(model!=null,"%s pap %d failed"%[spec.style,pap])
 			model.free()
+		var oc_g=Rules.gun(id,{"pap_skin":3})
+		oc_g.level=20
+		oc_g.oc_level=10
+		oc_g.infusion=1
+		oc_g.infusion2=2
+		var oc_model=Guns.model(root,oc_g,true)
+		check(oc_model!=null,"%s overclock dual failed"%spec.style)
+		oc_model.free()
 
 	print("Weapons compat: %d checks, max tris %d (%s), failures %d"%[checks,max_tris,max_tris_label,failures])
 	quit(1 if failures else 0)

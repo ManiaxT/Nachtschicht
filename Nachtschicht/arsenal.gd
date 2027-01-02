@@ -19,7 +19,7 @@ const SLOT_NAMES = {
 const MAX_LEVEL = 100
 const XP_LEVELS = [0, 100, 275, 525, 875, 1325, 1925, 2675, 3625, 4825]
 const GROUP_RANGES = [[0, 5], [5, 11], [11, 16], [16, 22], [22, 26], [26, 29], [29, 32]]
-const PAP_SKIN_NAMES = ["Ohne PaP-Skin", "Galaxy", "Energierisse"]
+const PAP_SKIN_NAMES = ["Ohne PaP-Skin", "Galaxy", "Energierisse", "Hochspannung"]
 const WEAPON_CAMO_IDS = [4, 5, 6, 7, 8, 9]
 const CAMO_GOLD = 10
 const CAMO_DIAMOND = 11
@@ -124,7 +124,7 @@ static func kill_xp(kind: String, head: bool, boss: bool) -> int:
 	return (150 if boss else (40 if kind != "Infizierter" else 25)) + (15 if head else 0)
 
 static func empty_loadout() -> Dictionary:
-	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false, "pap_skin": 1, "camo": 0, "camo_set": false}
+	return {"optic": 0, "muzzle": 0, "underbarrel": 0, "magazine": 0, "stock": 0, "ammo": 0, "fracture": false, "pap_skin": 1, "pap_dark": false, "camo": 0, "camo_set": false}
 
 static func empty_stats() -> Dictionary:
 	return {"kills": 0, "head_kills": 0, "pap_kills": 0, "boss_kills": 0}
@@ -443,11 +443,12 @@ static func normalized_loadout(id: int, raw: Dictionary, max_lvl: int = MAX_LEVE
 	var clean = empty_loadout()
 	if not (raw is Dictionary): return clean
 	if raw.has("pap_skin") and (raw.get("pap_skin") is int or raw.get("pap_skin") is float):
-		clean.pap_skin = clampi(int(raw.get("pap_skin")), 0, 2)
+		clean.pap_skin = clampi(int(raw.get("pap_skin")), 0, 3)
 		clean.fracture = clean.pap_skin == 2
 	else:
 		clean.fracture = raw.get("fracture", false) is bool and raw.get("fracture", false)
 		clean.pap_skin = 2 if clean.fracture else 1
+	clean.pap_dark = raw.get("pap_dark", false) == true
 	if raw.has("camo") and (raw.get("camo") is int or raw.get("camo") is float):
 		clean.camo = clampi(int(raw.get("camo")), 0, CAMOS.size() - 1)
 	clean.camo_set = (raw.get("camo_set", false) == true) or clean.camo > 0
@@ -543,7 +544,7 @@ static func write_to(config: ConfigFile, xp_map: Dictionary, loadouts_map: Dicti
 		var id = int(k)
 		if id >= 0 and id < SPECS.size():
 			var clean = normalized_loadout(id, loadouts_map[k], level_for_xp(int(xp_map.get(id, 0))))
-			if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0 or clean.camo_set:
+			if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.pap_dark or clean.camo > 0 or clean.camo_set:
 				out_load[str(id)] = clean
 	for k in stats_map:
 		var id = int(k)
@@ -577,7 +578,7 @@ static func restore_from(config: ConfigFile) -> Dictionary:
 			var id = int(k)
 			if id >= 0 and id < SPECS.size():
 				var clean = normalized_loadout(id, raw_load[k], level_for_xp(int(xp_out.get(id, 0))))
-				if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.camo > 0 or clean.camo_set:
+				if equipped_count(clean) > 0 or clean.fracture or clean.pap_skin != 1 or clean.pap_dark or clean.camo > 0 or clean.camo_set:
 					load_out[id] = clean
 	var raw_stats = config.get_value("waffen", "statistik", {})
 	if raw_stats is Dictionary:

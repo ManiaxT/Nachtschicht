@@ -26,6 +26,7 @@ func reserve(n,id):
 	peers.erase(id)
 	reserved[id]=n.clock+GRACE
 	n.roster[id].offline=true
+	if n.phase=="fight" and not n.g.exfil.active: n.g.exfil.refresh_votes(n.g)
 	n.g.pings.remove(id)
 	var p=n.actors[id]
 	p.hold=false
@@ -86,6 +87,8 @@ func lost(n):
 	var g=n.g
 	personal={"weapons":g.weapons.duplicate(true),"slot":g.slot,"money":g.money,
 		"hp":g.hp,"max_hp":g.max_hp,"levels":g.levels.duplicate(),"perks":g.perks.duplicate(),
+		"perk_tiers":g.perk_tiers.duplicate(),"armor":g.armor,"armor_tier":g.armor_tier,
+		"self_revives":g.self_revives,"pulse_charges":g.pulse_charges,"draft_rerolls":g.draft_rerolls,
 		"phase":n.phase,"selected":n.selected,"wave":g.wave,"alive":n.alive(n.me)}
 	until=n.clock+GRACE
 	n.phase="reconnect"
@@ -135,8 +138,11 @@ func accept(n,peer,msg):
 	for key in n.actors:
 		var a=n.actors[key]
 		team[key]=[a.pos,a.hp,a.maxhp,a.down,a.out,a.help,a.kills,a.damage,a.revives,a.fx]
+	if n.phase=="fight" and not g.exfil.active: g.exfil.refresh_votes(g)
 	n.send(id,["resumed",{"wave":g.wave,"size":n.wave_size,"phase":n.phase,"left":n.draft_left,
 		"cleared":g.cleared,"remaining":g.spawn_list.size(),"boss":g.boss,"doors":doors,"power":g.yard.power,
+		"exfil":g.exfil.snapshot() if n.phase=="fight" else {},
+		"titan":[g.yard.targets.mask,g.yard.bunker.elapsed,g.yard.bunker.fuses_found_mask,g.yard.bunker.fuses_installed,g.yard.bunker.high_voltage] if g.town else [],
 		"box":[b.phase,b.age,b.sequence,n.box_owner,b.quality,b.spot_index],"team":team}])
 	for event in outstanding[id]: n.send(id,["missed",event])
 	for key in n.actors:
@@ -171,6 +177,12 @@ func restore(n,s):
 	g.money=personal.money
 	g.levels=personal.levels
 	g.perks=personal.perks
+	g.perk_tiers=personal.get("perk_tiers",{})
+	g.armor=float(personal.get("armor",0.0))
+	g.armor_tier=int(personal.get("armor_tier",0))
+	g.self_revives=int(personal.get("self_revives",0))
+	g.pulse_charges=int(personal.get("pulse_charges",1))
+	g.draft_rerolls=int(personal.get("draft_rerolls",g.career.max_rerolls()))
 	g.max_hp=personal.max_hp
 	for key in s.team:
 		var a=n.actors[key]
@@ -211,6 +223,8 @@ func restore(n,s):
 	g.view_model.visible=n.alive(n.me)
 	g.last_room=g.yard.room(p.pos)
 	restore_stations(n,s)
+	if n.phase=="draft": g.exfil.reset_run(g)
+	elif s.has("exfil"): g.exfil.restore(g,s.exfil)
 	n.last_loadout=[]
 	g.equip()
 	if n.phase=="draft":
@@ -228,6 +242,16 @@ func restore_stations(n,s):
 	if s.power and not g.yard.power:
 		for st in n.station_list:
 			if st.kind=="power": g.activate_power(st)
+	if g.town:
+		g.yard.targets.restore(s.titan[0])
+		var door=g.yard.bunker
+		door.pose_gate(g.yard)
+		if not door.active and s.titan[1]>door.elapsed:
+			door.advance_gate(g.yard,s.titan[1]-door.elapsed)
+		if s.titan.size()>=5:
+			door.apply_generator_state(int(s.titan[2]),int(s.titan[3]),bool(s.titan[4]))
+			g.yard.refresh_machines(g.perks,g.perk_tiers,door.high_voltage)
+		door.sync_machines(g.armor_tier,g.armor)
 	g.yard.repath(g.last_room)
 	var b=g.yard.mystery
 	var key=g.controls.label("use")

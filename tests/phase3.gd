@@ -71,7 +71,7 @@ class Sample:
 	func check_shock():
 		var p=coop.actors[2]
 		var current=coop.last_loadout.duplicate(true)
-		if coop.VERSION!=12 or current.size()!=11: return false
+		if coop.VERSION!=15 or current.size()!=13: return false
 		var old_groups=current.duplicate(true)
 		old_groups[9].resize(18)
 		coop.set_gear(2,old_groups)

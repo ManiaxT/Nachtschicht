@@ -34,7 +34,7 @@ func configure(enable: bool):
 		active = true
 
 func _should_skip_node(node: Node, atm: Node) -> bool:
-	if node == self or node == atm:
+	if node == self or node == atm or node.has_meta("omit_voxel_bake"):
 		return true
 	if node is CPUParticles3D or node is GPUParticles3D or node is Label3D:
 		return true

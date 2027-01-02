@@ -247,7 +247,7 @@ static func install_firehouse(town):
 		Detail.smooth(m)
 	mount(town, m, key, Vector3.ZERO)
 
-# Backyard shed ("GARDEN SUPPLY" / "FALLOUT SHELTER") render-only trim in local house frame.
+# Render-only trim for the garden shed and shelter in the local house frame.
 static func install_shed(town, side: int):
 	var accent = "195852" if side < 0 else "803929"
 	var key = "Yard shed exterior " + accent
@@ -264,7 +264,8 @@ static func install_shed(town, side: int):
 				corner_board(m, cx[0], cz[0], cx[1], cz[1], .338, 3.31)
 		plinth(m, Vector3(x1, 0., v), Basis(U, PI * .5), 7.14)
 		for sz in [-1., 1.]:
-			plinth(m, Vector3(55.21, 0., v + sz * 3.57), Basis(U, 0. if sz > 0. else PI), 5.84)
+			if side < 0 or sz > 0:
+				plinth(m, Vector3(55.21, 0., v + sz * 3.57), Basis(U, 0. if sz > 0. else PI), 5.84)
 			plinth(m, Vector3(x0, 0., v + sz * 2.82), Basis(U, -PI * .5), 1.50)
 		# Wraparound roof fascia, zinc flashing & soffit underside.
 		var rx0 = 51.82

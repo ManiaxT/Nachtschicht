@@ -4,7 +4,7 @@ extends RefCounted
 const H=preload("res://workshop.gd")
 const FINISH=preload("res://material_c.gdshader")
 enum { LACQUER=15, CERAMIC, TILE, PAPER, BAKELITE, LAMINATE, FRUIT, FLOOR_TILE,
-	VENEER, PLASTER, CONCRETE, BRICK, ASPHALT, LEAF, SOIL, ROCK }
+	VENEER, PLASTER, CONCRETE, BRICK, ASPHALT, LEAF, SOIL, ROCK, SEALED_CONCRETE }
 # Roughness, metallic, remaining artificial colour noise, specular.
 const PROFILES=[
 	[.34,.83,.05,.52], # brushed steel
@@ -28,11 +28,16 @@ const PROFILES=[
 	[.415,0.,.05,.39], # floor tile
 	[.32,0.,.10,.44], [.84,0.,.05,.23], [.81,0.,.35,.24],
 	[.79,0.,.45,.24], [.86,0.,.55,.18], [.54,0.,.10,.32], [.91,0.,.60,.14],
-	[.87,0.,.55,.18] # stratified Mojave sandstone rock (45% calm grain)
+	[.87,0.,.55,.18], # stratified Mojave sandstone rock (45% calm grain)
+	[.68,0.,.20,.31] # sealed industrial floor, fine relief under the coating
 ]
 static var palette: ImageTexture
 static var shared: ShaderMaterial
 static var exterior: ShaderMaterial
+
+static func profile(kind: int) -> Vector4:
+	var row=PROFILES[kind]
+	return Vector4(row[0],row[1],row[2],row[3])
 
 static func material(kind=-1,tint=Color.WHITE):
 	if not shared:
@@ -45,6 +50,7 @@ static func material(kind=-1,tint=Color.WHITE):
 		shared.shader=FINISH
 		shared.set_shader_parameter("profiles",palette)
 		shared.set_shader_parameter("pattern",H.pattern)
+		shared.set_shader_parameter("switch_power",0.)
 	if kind<0: return shared
 	var mat=shared.duplicate()
 	mat.set_shader_parameter("fixed_kind",kind)

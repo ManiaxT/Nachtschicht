@@ -599,8 +599,12 @@ static func model(parent,g,display=false,fabric="605f49",high=true,design=-1):
 		metal.append(stock)
 		# Shorten the shoulder end in first person so it clears the camera when aiming.
 		if not display and not spec.bullpup and spec.style!="aa12": stock.scale.z=.82
-	var pap_skin=int(g.atts.get("pap_skin",2 if g.atts.get("fracture",false) else 1))
+	var pap_skin=clampi(int(g.atts.get("pap_skin",2 if g.atts.get("fracture",false) else 1)),0,3)
+	var pap_dark=bool(g.atts.get("pap_dark",false))
 	var show_pap=g.level>0 and pap_skin>0
+	var el2=int(g.get("infusion2",-1))
+	if el2==g.infusion: el2=-1
+	var oc_frac=clampf(float(g.get("oc_level",0))/float(R.FORGE_MAX-R.NORMAL_FORGE_MAX),0.0,1.0)
 	if g.camo>0 and not show_pap:
 		for piece in metal:
 			if piece: piece.set_instance_shader_parameter("camo",float(g.camo))
@@ -610,9 +614,12 @@ static func model(parent,g,display=false,fabric="605f49",high=true,design=-1):
 		for piece in metal:
 			if not piece: continue
 			piece.set_instance_shader_parameter("resonance",Vector3(color.r,color.g,color.b))
+			piece.set_instance_shader_parameter("element2",float(el2))
+			piece.set_instance_shader_parameter("overclock",oc_frac)
+			piece.set_instance_shader_parameter("pap_dark",1.0 if pap_dark else 0.0)
 			if show_pap:
 				piece.set_instance_shader_parameter("grade",float(g.level)/R.FORGE_MAX)
-				piece.set_instance_shader_parameter("fracture",1.0 if pap_skin==2 else 0.0)
+				piece.set_instance_shader_parameter("fracture",2.0 if pap_skin==3 else (1.0 if pap_skin==2 else 0.0))
 				piece.set_instance_shader_parameter("element",float(g.infusion))
 	if display: return root
 	var ub_id=int(atts.get("underbarrel",0))
@@ -652,7 +659,9 @@ static func model(parent,g,display=false,fabric="605f49",high=true,design=-1):
 	material.shader=preload("res://muzzle.gdshader")
 	material.set_shader_parameter("sparks",H.pattern)
 	material.set_shader_parameter("arc",g.group==6)
-	if g.level>0: material.set_shader_parameter("tint",Color(R.TINT[g.infusion]))
+	if g.level>0:
+		material.set_shader_parameter("tint",Color(R.TINT[g.infusion]))
+		material.set_shader_parameter("tint2",Color(R.TINT[el2]) if el2>=0 else Color(0.,0.,0.,0.))
 	flare.mesh.material=material
 	flare.position=-Z*.038
 	flare.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

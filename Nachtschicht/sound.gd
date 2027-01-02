@@ -20,10 +20,19 @@ var music_a:AudioStreamPlayer
 var music_b:AudioStreamPlayer
 var index=0
 var last_played={}
+var alarm:AudioStreamPlayer
+var alarm_fade:Tween
 const RATE=44100
-const EXACT_PITCH_SFX=["hit","headshot","kill","buy","bottle","forge","reward","level_up","start","power","ui_deny","box_tick","pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","hunt","exfil"]
+const INTERACTION_SAMPLES=[
+	"buy","ui_deny","weapon_buy","ammo_buy","door","shutter","bottle","power",
+	"draft_open","draft_reroll","draft_pick","order","reward","level_up","start","hunt",
+	"forge","rarity","armor","armor_break","fuse","generator","overclock","blast_gate",
+	"siren","silo_doors","rocket_launch","nuke_boom"
+]
+const SYNCED_SFX=["door","shutter","blast_gate","forge","overclock","siren","silo_doors","rocket_launch","nuke_boom"]
+const EXACT_PITCH_SFX=["hit","headshot","kill","box_tick","pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","exfil"]
 const DEBOUNCE_MS={
-	"hit":42, "headshot":45, "kill":48, "step":90,
+	"ui_deny":150, "hit":42, "headshot":45, "kill":48, "step":90,
 	"case_wood":90, "case_metal":90, "case_stone":90, "case_soft":90,
 	"hull_wood":90, "hull_metal":90, "hull_stone":90, "hull_soft":90
 }
@@ -47,7 +56,6 @@ static func _dur(kind:String) -> float:
 		"kill": return 0.15
 		"box_tick": return 0.08
 		"ping": return .27
-		"ui_deny": return 0.24
 		"draw": return 0.22
 		"step": return 0.16
 		"pap_pistol_sup","pap_smg_sup": return 0.28
@@ -64,13 +72,6 @@ static func _dur(kind:String) -> float:
 		"needler": return .46
 		"flak": return .50
 		"railgun": return .62
-		"level_up": return 0.68
-		"buy": return 0.44
-		"bottle": return 0.88
-		"forge": return 0.92
-		"reward": return 0.95
-		"start": return 1.25
-		"power": return 1.15
 		"dash": return 0.34
 		"pulse": return 0.82
 		"shock": return 0.58
@@ -80,10 +81,10 @@ static func _dur(kind:String) -> float:
 		"pu_double": return 0.72
 		"pu_insta": return 0.68
 		"pu_nuke": return 1.35
-		"hunt": return 1.18
 		"exfil": return 0.96
 		"slide": return 0.72
 		"hatch": return 0.62
+		"plaster": return .37
 		"knife": return 0.28
 		"impact": return 0.22
 		"pain": return 0.36
@@ -98,14 +99,15 @@ func _ready():
 	add_child(music_b)
 	music_a.finished.connect(func(): _on_track_finished(0))
 	music_b.finished.connect(func(): _on_track_finished(1))
+	# A sustained alarm must survive gunfire and shell impacts cycling the pool.
+	alarm=AudioStreamPlayer.new()
+	add_child(alarm)
 	for i in 22:
 		var s=AudioStreamPlayer.new()
 		add_child(s)
 		sources.append(s)
-	for kind in WEAPON_SAMPLES:
-		var path="res://weapon_audio/"+kind+".wav"
-		# Direct project launches can run before the editor has imported the WAVs.
-		bank[kind]=AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else load(path)
+	_load_samples("weapon_audio",WEAPON_SAMPLES)
+	_load_samples("interaction_audio",INTERACTION_SAMPLES)
 	bank["bang"]=bank["ar"]
 	var kinds=[
 		"railgun","needler","flak",
@@ -114,13 +116,18 @@ func _ready():
 		"pap_sniper","pap_dmr","pap_sniper_sup","pap_lmg","pap_lmg_sup",
 		"pap_railgun","pap_needler","pap_flak",
 		"hit","headshot","kill",
-		"start","pain","buy","bottle","reward","level_up","power",
-		"knife","roar","step","groan","impact","slide",
-		"draw","box_tick","ui_deny","hatch","dash","pulse","shock","pop_elem","forge","ping",
-		"pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","hunt","exfil"
+		"pain","knife","roar","step","groan","impact","slide",
+		"draw","box_tick","hatch","plaster","dash","pulse","shock","pop_elem","ping",
+		"pu_spawn","pu_ammo","pu_double","pu_insta","pu_nuke","exfil"
 	]
 	for kind in kinds:
 		bank[kind]=_synth(kind)
+
+func _load_samples(folder:String,kinds:Array):
+	for kind in kinds:
+		var path="res://%s/%s.wav"%[folder,kind]
+		# Raw on a fresh checkout, imported resources in a packed build.
+		bank[kind]=AudioStreamWAV.load_from_file(path) if FileAccess.file_exists(path) else load(path)
 
 func _synth(kind:String) -> AudioStreamWAV:
 	var w=AudioStreamWAV.new()
@@ -303,62 +310,9 @@ func _synth(kind:String) -> AudioStreamWAV:
 				phase2+=TAU*990.0/RATE
 				v=_sat(sin(phase1)*0.68*exp(-t*30.0)+sin(phase2)*0.24*exp(-t*24.0)+hp_prev*0.24*exp(-t*65.0),1.3)*0.88
 			# --- GAMEPLAY & UI ---
-			"start":
-				# Dramatic CoD round-start low brass/bell swell
-				var swell=smoothstep(0.0,0.16,t)*exp(-t*2.1)
-				var f1=73.42
-				v=(sin(TAU*f1*t)*0.52+sin(TAU*f1*1.5*t)*0.30+sin(TAU*f1*2.003*t)*0.26+sin(TAU*293.66*t)*0.12*exp(-t*3.2))*swell
-				v=_sat(v,1.4)*0.86
-			"power":
-				# Breaker slam + turbine spin-up
-				var slam=(lp1*0.95+sin(TAU*92.0*t)*0.68)*exp(-t*22.0)
-				var freq=lerpf(65.0,520.0,pow(clampf(t/dur,0.0,1.0),1.4))
-				phase1+=TAU*freq/RATE
-				var hum=(sin(phase1)*0.42+sin(phase1*2.0)*0.18)*smoothstep(0.05,0.18,t)*exp(-maxf(0.0,t-0.75)*7.0)
-				v=_sat(slam+hum,1.5)*0.88
-			"reward":
-				var notes=[330.0,440.0,554.37,659.25]
-				var idx=mini(3,int(t*7.2))
-				var local=t-idx/7.2
-				v=(sin(TAU*notes[idx]*t)*0.46+sin(TAU*notes[idx]*2.0*t)*0.16)*exp(-local*5.5)*exp(-t*1.2)
-				v=_sat(v,1.25)*0.86
-			"level_up":
-				var notes=[523.25,659.25,783.99,1046.5]
-				var idx=mini(3,int(t*11.5))
-				var local=t-idx/11.5
-				v=(sin(TAU*notes[idx]*t)*0.44+sin(TAU*notes[idx]*1.5*t)*0.16)*exp(-local*6.0)
-				if t>0.34: v+=(sin(TAU*523.25*t)*0.20+sin(TAU*1046.5*t)*0.22)*exp(-(t-0.34)*4.2)
-				v=_sat(v,1.2)*0.85
-			"bottle":
-				var pop=hp_prev*0.82*exp(-t*70.0)+sin(TAU*1380.0*t)*0.42*exp(-t*18.0)
-				var fizz=0.0
-				var chime=0.0
-				if t>0.12:
-					var u=t-0.12
-					fizz=(hp_prev*0.32+lp1*0.42)*exp(-u*4.8)
-					var notes=[587.33,783.99,1046.5]
-					var idx=mini(2,int(u*6.5))
-					chime=sin(TAU*notes[idx]*u)*0.34*exp(-(u-idx/6.5)*5.0)
-				v=_sat(pop+fizz+chime,1.3)*0.9
-			"forge":
-				var anvil=(lp1*0.85+sin(TAU*72.0*t)*0.65)*exp(-t*16.0)
-				var ring=0.0
-				if t>0.09:
-					var u=t-0.09
-					ring=(sin(TAU*440.0*u)*0.34+sin(TAU*660.0*u)*0.26+sin(TAU*1320.0*u)*0.16+sin(TAU*1760.0*u)*0.10)*exp(-u*3.6)
-				v=_sat(anvil+ring,1.45)*0.92
-			"buy":
-				var u=maxf(0.0,t-0.075)
-				v=sin(TAU*880.0*t)*0.34*exp(-t*14.0)
-				if t>0.075: v+=sin(TAU*1318.5*u)*0.38*exp(-u*9.0)+sin(TAU*2637.0*u)*0.16*exp(-u*16.0)
-				v=_sat(v,1.2)*0.82
 			"ping":
 				var u=maxf(0.,t-.058)
 				v=.29*sin(TAU*932.*t)*exp(-t*28.)+.32*sin(TAU*1397.*u)*exp(-u*17.)
-			"ui_deny":
-				var b1=sin(TAU*155.0*t)*0.45*exp(-t*28.0)
-				var b2=sin(TAU*122.0*maxf(0.0,t-0.095))*0.48*exp(-absf(t-0.095)*28.0)
-				v=_sat(b1+b2,1.5)*0.72
 			"box_tick":
 				v=_sat((hp_prev*0.58+sin(TAU*1120.0*t)*0.36)*exp(-t*85.0),1.3)*0.68
 			"draw":
@@ -417,12 +371,6 @@ func _synth(kind:String) -> AudioStreamWAV:
 				var sub=(sin(phase1)*1.25+lp2*1.55)*exp(-t*2.4)
 				var wash=(lp1*0.65)*exp(-t*1.8)*smoothstep(0.02,0.18,t)
 				v=_sat(crack+sub+wash,1.85)*0.98
-			"hunt":
-				# 1950s Nevada civil-defense two-tone wail for Hetzjagd waves.
-				var f=lerpf(460.0,790.0,0.5-0.5*cos(TAU*t*1.65))
-				phase1+=TAU*f/RATE
-				var horn=(sin(phase1)*0.56+sin(phase1*2.0)*0.24+sin(phase1*3.0)*0.12)
-				v=_sat(horn,1.55)*sin(PI*clampf(t/dur,0.0,1.0))*0.82
 			"exfil":
 				# Urgent tactical radio beacon (3 crisp pulses).
 				var pulse_t=fmod(t,0.32)
@@ -433,6 +381,9 @@ func _synth(kind:String) -> AudioStreamWAV:
 				v=_sat((lp1*0.82+hp_prev*0.22+sin(TAU*64.0*t)*0.16)*exp(-t*2.6)*(0.84+0.16*sin(110.0*t)),1.3)*0.8
 			"hatch":
 				v=_sat((lp1*0.80+sin(TAU*310.0*t)*0.40+sin(TAU*840.0*t)*0.22)*(exp(-t*16.0)+exp(-absf(t-0.25)*18.0)),1.45)
+			"plaster":
+				var chips=exp(-absf(t-.054)*81.)+.7*exp(-absf(t-.127)*69.)+.45*exp(-absf(t-.235)*50.)
+				v=_sat((hp_prev*.44+lp1+sin(TAU*243.*t)*.36)*exp(-t*39.)+chips*(n*.23+sin(TAU*1860.*t)*.12))
 			"step":
 				v=_sat((lp1*0.58+sin(TAU*74.0*t)*0.28+hp_prev*0.18)*exp(-t*32.0),1.25)*0.72
 			"pain":
@@ -456,17 +407,43 @@ func _synth(kind:String) -> AudioStreamWAV:
 	w.data=bytes
 	return w
 
+# Some panel doors share the shutter animation, but have no rolling slats.
+func door_cue(st) -> String:
+	return "shutter" if st.get("rolling",st.get("shutter",false)) else "door"
+
+# Both solo purchases and confirmed host sales use the same cues.
+func play_purchase(st,price:int):
+	match st.kind:
+		"gun": play_sfx("ammo_buy" if price==200 else "weapon_buy")
+		"ammo": play_sfx("ammo_buy")
+		"door": play_sfx(door_cue(st))
+		"mystery": play_sfx("hatch" if price>0 else "weapon_buy")
+		"bench": play_sfx("forge")
+		"perk": play_sfx("bottle")
+		"power","overclock","armor","rarity": play_sfx(st.kind)
+		_: play_sfx("buy")
+
 func hatch(at):
-	if volume<=0 or not bank.has("hatch"): return
+	spatial_sfx("hatch",at+Vector3.UP*.5)
+
+func spatial_sfx(kind,at):
+	if volume<=0 or not bank.has(kind): return
 	var s=AudioStreamPlayer3D.new()
 	add_child(s)
-	s.global_position=at+Vector3.UP*0.5
-	s.stream=bank["hatch"]
+	s.global_position=at
+	s.stream=bank[kind]
 	s.unit_size=8.0
 	s.max_distance=28.0
 	s.volume_db=linear_to_db(0.76*volume)
 	s.finished.connect(s.queue_free)
 	s.play()
+
+func stop_alarm():
+	if not alarm.playing: return
+	if alarm_fade: alarm_fade.kill()
+	alarm_fade=create_tween()
+	alarm_fade.tween_property(alarm,"volume_db",-72.0,.16)
+	alarm_fade.tween_callback(alarm.stop)
 
 func play_sfx(kind,pitch=1.0,vol_scale=1.0):
 	if volume<=0 or not bank.has(kind): return
@@ -474,11 +451,17 @@ func play_sfx(kind,pitch=1.0,vol_scale=1.0):
 		var now=Time.get_ticks_msec()
 		if now-int(last_played.get(kind,-9999))<DEBOUNCE_MS[kind]: return
 		last_played[kind]=now
-	var v=sources[index]
-	index=(index+1)%sources.size()
+	var v:AudioStreamPlayer
+	if kind=="siren":
+		if alarm_fade: alarm_fade.kill()
+		v=alarm
+	else:
+		v=sources[index]
+		index=(index+1)%sources.size()
 	v.stream=bank[kind]
 	v.volume_db=linear_to_db(clampf(0.68*volume*vol_scale,0.001,1.0))
-	var jitter=randf_range(0.985,1.015) if kind in EXACT_PITCH_SFX else randf_range(0.96,1.04)
+	var variation=0.015 if kind in EXACT_PITCH_SFX or kind in INTERACTION_SAMPLES else 0.04
+	var jitter=1.0 if kind in SYNCED_SFX else randf_range(1.0-variation,1.0+variation)
 	v.pitch_scale=clampf(pitch*jitter,0.4,2.4)
 	v.play()
 

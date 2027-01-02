@@ -70,6 +70,10 @@ func run():
 		if ch is MultiMeshInstance3D and ch.multimesh != null and rock_meshes.has(ch.multimesh.mesh):
 			rock_nodes += 1
 			rock_instances += ch.multimesh.instance_count
+			var bounds = ch.multimesh.mesh.get_aabb()
+			var travel = AABB(town.silo_pad.root.position-Vector3(9.3,0.,4.4),Vector3(18.6,1.1,8.8))
+			for i in ch.multimesh.instance_count:
+				check(not travel.intersects(ch.multimesh.get_instance_transform(i)*bounds), "Outcrop crosses open silo door")
 			if ch.material_override != ext:
 				bad_rock_bindings += 1
 				check(false, "Desert rock MultiMesh missing Variant C exterior_material")

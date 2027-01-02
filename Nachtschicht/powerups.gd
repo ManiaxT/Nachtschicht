@@ -1,17 +1,18 @@
 extends RefCounted
 
 # Host-authoritative 3D zombie power-up drops with deck fairness and pity timer.
-enum { MAX_AMMO, DOUBLE_POINTS, INSTA_KILL, NUKE }
+enum { MAX_AMMO, DOUBLE_POINTS, INSTA_KILL, NUKE, ARMOR_PLATE }
 
-const NAMES=["VOLLE MUNITION","DOPPELTE PUNKTE","SOFORT-KILL","ATOMBLITZ"]
+const NAMES=["VOLLE MUNITION","DOPPELTE PUNKTE","SOFORT-KILL","ATOMBLITZ","PANZERPLATTE"]
 const SUBS=[
 	"Reserve & Magazine komplett aufgefüllt",
 	"2× Punkte für 25 Sekunden",
 	"Sofortiger Abschuss (inkl. Messer) · 20 s",
-	"Druckwelle räumt die Karte · +400 Punkte"
+	"Druckwelle räumt die Karte · +400 Punkte",
+	"+100 Rüstung nachgefüllt"
 ]
-const COLORS=["54e88a","ffd24c","ff5a4a","ff9a3c"]
-const DURATIONS=[0.0,25.0,20.0,0.0]
+const COLORS=["54e88a","ffd24c","ff5a4a","ff9a3c","48b8ff"]
+const DURATIONS=[0.0,25.0,20.0,0.0,0.0]
 const MAX_PER_WAVE=4
 const MIN_INTERVAL=10.0
 const LIFE=24.0
@@ -23,6 +24,7 @@ var bag=[]
 var drops_this_wave=0
 var kills_since_drop=0
 var cooldown=0.0
+var plate_cooldown=0.0
 var double_time=0.0
 var insta_time=0.0
 var nuke_flash=0.0
@@ -38,6 +40,7 @@ func reset_run():
 	drops_this_wave=0
 	kills_since_drop=0
 	cooldown=0.0
+	plate_cooldown=0.0
 	double_time=0.0
 	insta_time=0.0
 	nuke_flash=0.0
@@ -76,10 +79,17 @@ func _draw_kind(g,boss_kill:bool) -> int:
 func maybe_drop(g,pos:Vector3,boss_kill:bool):
 	if g.testing or not g.yard: return
 	if g.coop.playing and not g.coop.host: return
+	var needs_plate=g.armor_tier>0 and g.armor<float(g.R.ARMOR_MAX[g.armor_tier])
 	if boss_kill:
 		kills_since_drop=0
 		var bkind=_draw_kind(g,true)
 		force_drop(g,bkind,pos)
+		if needs_plate:
+			force_drop(g,ARMOR_PLATE,pos+Vector3(0.75,0,0))
+		return
+	if needs_plate and plate_cooldown<=0.0 and randf()<0.045:
+		plate_cooldown=12.0
+		force_drop(g,ARMOR_PLATE,pos)
 		return
 	kills_since_drop+=1
 	if drops_this_wave>=MAX_PER_WAVE or cooldown>0.0: return
@@ -131,6 +141,11 @@ func spawn_local(g,id:int,kind:int,spot:Vector3) -> Dictionary:
 			_add_box(spin,Vector3(-0.14,-0.15,0),Vector3(0.18,0.18,0.035),mat,Vector3(0,0,0.42))
 			_add_box(spin,Vector3(-0.14,-0.15,0),Vector3(0.035,0.18,0.18),mat,Vector3(0,0,0.42))
 			_add_cyl(spin,Vector3(0.06,0.08,0),0.17,0.065,mat,Vector3(0,0,0.42))
+		ARMOR_PLATE:
+			_add_box(spin,Vector3(0,0,0),Vector3(0.38,0.44,0.08),mat)
+			_add_box(spin,Vector3(0,0.05,0.045),Vector3(0.28,0.28,0.025),dark_mat)
+			_add_box(spin,Vector3(0,-0.14,0.0),Vector3(0.42,0.06,0.10),brass_mat)
+			_add_box(spin,Vector3(0,0.16,0.0),Vector3(0.32,0.05,0.10),brass_mat)
 	# Ground beacon halo ring so drops stay readable in clutter and night scenes.
 	var halo=_add_cyl(root,Vector3(0,-0.76,0),0.64,0.024,_emissive_mat(col,1.45,0.4,0.1,0.52))
 	halo.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -202,6 +217,7 @@ static func _add_cyl(parent:Node3D,pos:Vector3,r:float,h:float,mat:Material,rot:
 
 func tick(g,dt:float):
 	cooldown=maxf(0.0,cooldown-dt)
+	plate_cooldown=maxf(0.0,plate_cooldown-dt)
 	double_time=maxf(0.0,double_time-dt)
 	insta_time=maxf(0.0,insta_time-dt)
 	nuke_flash=maxf(0.0,nuke_flash-dt*1.25)
@@ -279,6 +295,11 @@ func collect(g,kind:int,collector_id:int=0):
 		INSTA_KILL:
 			insta_time=maxf(insta_time,DURATIONS[INSTA_KILL])
 			g.audio.play_sfx("pu_insta",1.0,0.92)
+		ARMOR_PLATE:
+			if g.armor_tier>0:
+				var max_a=float(g.R.ARMOR_MAX[g.armor_tier])
+				g.armor=minf(max_a,g.armor+g.R.ARMOR_PLATE_AMOUNT)
+			g.audio.play_sfx("armor",1.0,0.92)
 		NUKE:
 			nuke_flash=1.0
 			g.money+=400*mult

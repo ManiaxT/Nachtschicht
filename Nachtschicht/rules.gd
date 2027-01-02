@@ -50,7 +50,15 @@ static func buff_label(id,rank=1):
 	return "+%d %% %s"%[THREATS[id][2]*rank,THREATS[id][1]]
 const ELEMENTS = ["Frost","Feuer","Blitz","Druck","Metall"]
 const FORGE_MAX = 20
+const NORMAL_FORGE_MAX = 10
 const REINFUSE_PRICE = 2500
+const OVERCLOCK_REINFUSE_PRICE = 5000
+const PERK_UPGRADE_PRICES = [0, 5000, 10000]
+const ARMOR_MAX = [0, 100, 200, 300]
+const ARMOR_ABSORB = [0.0, 0.35, 0.45, 0.55]
+const ARMOR_PRICES = [0, 1500, 3000, 5000]
+const ARMOR_REFILL_PRICE = 1000
+const ARMOR_PLATE_AMOUNT = 100.0
 const TINT = ["61e6ff","ff642b","eb5cff","52ffc2","ffc456"]
 const ELEMENT_EFFECT = ["Frostnova","Flächenbrand","Kettenblitz","Druckwelle","Durchschlag"]
 # Original Cold-War-style Pack-a-Punch names (wordplay, folklore & leetspeak) + dual-wield pairs.
@@ -136,7 +144,7 @@ static func gun(id, loadout = {},quality=Augments.COMMON):
 		if id >= k: group += 1
 	var s = STATS[group]
 	var variant = id - [0,5,11,16,22,26,29][group]
-	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":DAMAGE[id],"delay":60.0/RPM[id],"reload":ReloadPlan.PROFILES[Arsenal.spec(id).style][0],"spread":s[1],"pellets":s[2],"length":REACH[id],"mag":s[0]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1}
+	var g = {"id":id,"name":NAMES[id],"group":group,"dmg":DAMAGE[id],"delay":60.0/RPM[id],"reload":ReloadPlan.PROFILES[Arsenal.spec(id).style][0],"spread":s[1],"pellets":s[2],"length":REACH[id],"mag":s[0]+(variant%3),"level":0,"pierce":int(group==4)+int(group==6),"infusion":-1,"infusion2":-1,"oc_level":0}
 	if id == 30:
 		g.mag=25
 	if id == 31:
@@ -160,16 +168,22 @@ static func forge_price(level):
 	if level>=FORGE_MAX: return 0
 	return 2500+800*level+25*level*level
 
+static func overclock_price(level):
+	if level<NORMAL_FORGE_MAX or level>=FORGE_MAX: return 0
+	return 14000+2500*(level-NORMAL_FORGE_MAX)
+
 static func forge_name(id,_infusion,level,akimbo=false):
 	var title=PAP_DUAL_NAMES[id] if (akimbo and id>=0 and id<PAP_DUAL_NAMES.size()) else PAP_NAMES[id]
 	return title+" "+MARK[level]
 
-static func forge(g,infusion):
+static func forge(g,infusion,max_level=FORGE_MAX):
 	if infusion<0 or infusion>=ELEMENTS.size(): return false
 	var dual=bool(g.get("akimbo",false))
-	if g.level>=FORGE_MAX:
+	if g.level>=max_level:
 		if infusion==g.infusion: return false
 		g.infusion=infusion
+		if int(g.get("infusion2",-1))==infusion:
+			g.infusion2=(infusion+1)%ELEMENTS.size()
 		g.name=forge_name(g.id,infusion,g.level,dual)
 		return true
 	g.level+=1
@@ -177,25 +191,49 @@ static func forge(g,infusion):
 	g.name=forge_name(g.id,infusion,g.level,dual)
 	return true
 
+static func overclock(g,second_infusion):
+	if g.level<NORMAL_FORGE_MAX: return false
+	if second_infusion<0 or second_infusion>=ELEMENTS.size() or second_infusion==g.infusion: return false
+	var dual=bool(g.get("akimbo",false))
+	if g.level>=FORGE_MAX:
+		if int(g.get("infusion2",-1))==second_infusion: return false
+		g.infusion2=second_infusion
+		g.name=forge_name(g.id,g.infusion,g.level,dual)
+		return true
+	g.level+=1
+	g.oc_level=int(g.get("oc_level",0))+1
+	g.infusion2=second_infusion
+	g.name=forge_name(g.id,g.infusion,g.level,dual)
+	return true
+
 static func shock_cooldown(rank):
 	return maxf(2.,4.-.3*rank)
 
 static func magazine_size(g,bonus):
 	var base=g.mag*g.mods.mag_mul
-	return maxi(1,roundi(base*(1.+.15*bonus)+maxf(1.,base*.10)*g.level))
+	var oc=mini(g.level,int(g.get("oc_level",0)))
+	var base_lvl=g.level-oc
+	return maxi(1,roundi(base*(1.+.15*bonus)+maxf(1.,base*.10)*base_lvl+maxf(1.,base*.15)*oc))
 
 static func reserve_size(g,bonus,belt=0):
 	var base=g.mag*g.mods.mag_mul*g.mods.reserve_mul*(6 if g.group!=5 else 3)
-	return maxi(1,roundi(base*(1.+.25*bonus+.10*g.level+.05*belt)))
+	var oc=mini(g.level,int(g.get("oc_level",0)))
+	var base_lvl=g.level-oc
+	return maxi(1,roundi(base*(1.+.25*bonus+.10*base_lvl+.15*oc+.05*belt)))
 
 static func damage(g,bonus):
-	return g.dmg*g.mods.dmg_mul*(1.+.20*g.level+.10*bonus)*(1.+.01*Augments.WEAPON_DAMAGE[g.quality])
+	var oc=mini(g.level,int(g.get("oc_level",0)))
+	var base_lvl=g.level-oc
+	return g.dmg*g.mods.dmg_mul*(1.+.20*base_lvl+.35*oc+.10*bonus)*(1.+.01*Augments.WEAPON_DAMAGE[g.quality])
 
 static func shot_delay(g,bonus):
-	return g.delay/(g.mods.rpm_mul*(1.+.04*g.level+.08*bonus))
+	var oc=mini(g.level,int(g.get("oc_level",0)))
+	var base_lvl=g.level-oc
+	return g.delay/(g.mods.rpm_mul*(1.+.04*base_lvl+.06*oc+.08*bonus))
 
 static func pierce_count(g,charged=true):
-	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if charged and g.infusion==4 else 0)
+	var has_metal=g.infusion==4 or int(g.get("infusion2",-1))==4
+	return 1+g.pierce+g.mods.pierce_add+(1+floori(g.level/10.) if charged and has_metal else 0)
 
 static func kill_points(difficulty,boss_kill,lohn_rank):
 	return KILL_POINTS[difficulty]+10*lohn_rank+(BOSS_BONUS if boss_kill else 0)

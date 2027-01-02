@@ -24,6 +24,9 @@ class Harness:
 		check(yard.showcase_powerups.size() == 4, "expected 4 power-up drops, got %d" % yard.showcase_powerups.size())
 		check(yard.showcase_boxes.size() == 2, "expected 2 mystery boxes, got %d" % yard.showcase_boxes.size())
 		check(is_instance_valid(yard.grid_node), "expected 1m scale grid")
+		for suffix in ["m","f"]:
+			var head=preload("res://workshop.gd").cache["mannequin head "+suffix]
+			check(yard.find_children("*","MeshInstance3D",true,false).any(func(part): return part.mesh==head), "Missing mannequin head "+suffix)
 
 		# Verify every zone has at least 4 exhibits and teleports cleanly.
 		var zone_counts := {}

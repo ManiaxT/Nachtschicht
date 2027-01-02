@@ -94,6 +94,7 @@ func _ensure_town_cache():
 	if H.cache.has("nuketown fire engine") and H.cache.has("fire hydrant") \
 			and H.cache.has("nuketown sputnik") and H.cache.has("nevada water tower") \
 			and H.cache.has("mannequin m c94f3d") and H.cache.has("mannequin f 2c8c83") \
+			and H.cache.has("mannequin head m") and H.cache.has("mannequin head f") \
 			and H.cache.has("patio set -1") and H.cache.has("patio set 1") \
 			and H.cache.has("firehouse interior") and H.cache.has("radar dish") \
 			and H.cache.has("range drum 0") and H.cache.has("range drum 1") \
@@ -334,12 +335,13 @@ func _add_scale_post(pos: Vector3):
 
 func _place_cached_centered(pos: Vector3, key: String, title: String, subtitle: String,
 		mat_override: Material, zone_id: int, rot_y: float = 0.0, scale_v: Vector3 = Vector3.ONE,
-		pad_min: float = 2.0, plaque_z_extra: float = 0.9, cast_sh: bool = true) -> MeshInstance3D:
+		pad_min: float = 2.0, plaque_z_extra: float = 0.9, cast_sh: bool = true, extra: Mesh = null) -> MeshInstance3D:
 	if not H.cache.has(key) or H.cache[key] == null:
 		push_warning("AssetWorld: missing cached mesh '%s'" % key)
 		return null
 	var mesh: Mesh = H.cache[key]
 	var aabb: AABB = mesh.get_aabb()
+	if extra: aabb=aabb.merge(extra.get_aabb())
 	var center := aabb.get_center()
 	var rot := Basis(U, rot_y)
 	var scaled_offset := Vector3(-center.x * scale_v.x, -aabb.position.y * scale_v.y, -center.z * scale_v.z)
@@ -360,6 +362,12 @@ func _place_cached_centered(pos: Vector3, key: String, title: String, subtitle: 
 		pad_d = tmp
 	_add_pad(pos, pad_w, pad_d)
 	var tris := _mesh_tri_count(mesh)
+	if extra:
+		var part=MeshInstance3D.new()
+		part.mesh=extra
+		part.cast_shadow=node.cast_shadow
+		node.add_child(part)
+		tris+=_mesh_tri_count(extra)
 	var stats := "%s  ·  %.1f×%.1f×%.1f m" % [_fmt_tris(tris), sz.x, sz.y, sz.z]
 	_add_plaque(pos + Z * (pad_d * 0.5 + plaque_z_extra), title, subtitle, stats, zone_id)
 	return node
@@ -814,7 +822,7 @@ func _build_zone_5_garden_and_firehouse():
 		"Spinde, Werkbank, Dispatch-Desk, Alarmtafel, Feuerlöscher, Äxte, SCBA, Stange",
 		KitchenFinish.material(), zid, 0.0, Vector3.ONE, 17.6, 1.1, false)
 
-	# Firehouse Hose Cabinet & Signboard (`station bays` front assembly).
+	# Firehouse doors and hose racks.
 	_place_cached_centered(Vector3(31.0, 0.0, 52.5), "station bays", "FEUERWACHE TORE & SCHLAUCHREGALE",
 		"nevada_details.gd · Variante C", KitchenFinish.exterior_material(), zid, 0.0, Vector3.ONE, 16.4, 1.1, false)
 
@@ -993,11 +1001,11 @@ func _build_zone_8_characters_and_zombies():
 
 	# 1950s Male & Female Mannequins.
 	var man_specs := [
-		["mannequin m c94f3d", "MANNEQUIN MANN", "town.gd · 1950er Dad", -36.0],
-		["mannequin f 2c8c83", "MANNEQUIN FRAU", "town.gd · 1950er Mom", -31.2],
+		["mannequin m c94f3d", "MANNEQUIN MANN", "town.gd · 1950er Dad", -36.0, "mannequin head m"],
+		["mannequin f 2c8c83", "MANNEQUIN FRAU", "town.gd · 1950er Mom", -31.2, "mannequin head f"],
 	]
 	for ms in man_specs:
-		_place_cached_centered(Vector3(ms[3], 0.0, 106.5), ms[0], ms[1], ms[2], null, zid, 0.0, Vector3.ONE, 1.8, 0.85)
+		_place_cached_centered(Vector3(ms[3], 0.0, 106.5), ms[0], ms[1], ms[2], null, zid, 0.0, Vector3.ONE, 1.8, 0.85, true, H.cache[ms[4]])
 
 	# All 12 Zombie archetypes / outfits cleanly aligned in parade formation!
 	var zspecs := [

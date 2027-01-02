@@ -238,6 +238,11 @@ func click(p,step=1):
 					g.save()
 					g.audio.play_sfx("buy",1.15)
 				else: g.audio.play_sfx("ui_deny")
+			elif act=="buy_reroll":
+				if g.career.buy_reroll():
+					g.save()
+					g.audio.play_sfx("buy",1.18)
+				else: g.audio.play_sfx("ui_deny")
 			elif act=="toggle_test_account":
 				g.switch_account(not g.test_account)
 				g.audio.play_sfx("buy" if g.test_account else "draw",1.08)
@@ -343,12 +348,14 @@ func click(p,step=1):
 						g.select_weapon_camo(g.editor_weapon,index)
 						break
 				g.editor_element=-1
+				g.editor_element2=-1
 				g.editor_camo_hover=-1
 				g.rebuild_editor_preview()
 			elif act.begins_with("ed_camo_pick/"):
 				var cidx=int(act.trim_prefix("ed_camo_pick/"))
 				if g.select_weapon_camo(g.editor_weapon,cidx):
 					g.editor_element=-1
+					g.editor_element2=-1
 					g.editor_camo_hover=-1
 					g.rebuild_editor_preview()
 					g.audio.play_sfx("buy",1.08)
@@ -359,13 +366,30 @@ func click(p,step=1):
 			elif act.begins_with("ed_pap/"):
 				g.select_pap_skin(int(act.trim_prefix("ed_pap/")))
 				g.audio.play_sfx("buy",1.04)
+			elif act=="ed_pap_dark":
+				g.toggle_pap_dark()
+				g.audio.play_sfx("buy",1.08)
 			elif act=="ed_galaxy" or act=="ed_cracks":
 				g.select_finish(act=="ed_cracks")
 			elif act=="ed_element":
 				g.editor_element=(g.editor_element+1)%R.ELEMENTS.size()
+				if g.editor_element2==g.editor_element:
+					g.editor_element2=(g.editor_element2+1)%R.ELEMENTS.size()
 				g.rebuild_editor_preview()
+			elif act=="ed_element2":
+				if g.editor_element<0:
+					g.editor_element=0
+					g.editor_element2=1
+				elif g.editor_element2<0:
+					g.editor_element2=(g.editor_element+1)%R.ELEMENTS.size()
+				else:
+					var nxt=(g.editor_element2+1)%R.ELEMENTS.size()
+					g.editor_element2=-1 if nxt==g.editor_element else nxt
+				g.rebuild_editor_preview()
+				g.audio.play_sfx("buy",1.06)
 			elif act=="ed_plain":
 				g.editor_element=-1
+				g.editor_element2=-1
 				g.rebuild_editor_preview()
 			elif act=="ed_test_account":
 				g.switch_account(not g.test_account)
@@ -447,6 +471,7 @@ func click(p,step=1):
 			"music_dir": g.audio.open_music_folder()
 			"music_reload": g.audio.reload_music()
 			"music_next": g.audio.next_track()
+			"draft_reroll": g.reroll_draft()
 			_: g.choice(act)
 		buttons=[]
 		return true
@@ -843,10 +868,13 @@ func draw_map(g):
 	var mx=left_edge+44.0
 	var rx_end=right_edge-44.0
 	fill_screen(Color(0.007,0.012,0.020,0.90))
+	var underground=g.town and yard.bunker.active and yard.bunker.contains(g.body.position)
 	var extent=yard.OUTLINE.grow(2) if g.fortress else Rect2()
 	if not g.fortress:
 		extent=plan.courts.bounds[0]
 		for bounds in plan.courts.bounds: extent=extent.merge(bounds)
+		if underground:
+			extent=yard.bunker.EXTENT
 	var div_x=lerpf(mx,rx_end,0.505)
 	var map_box_w=maxf(460.0,(div_x-24.0)-mx)
 	var map_box_h=496.0
@@ -858,6 +886,8 @@ func draw_map(g):
 	# Top header matching Main Menu & Waffen-Editor visual identity.
 	_draw_sector_badge(mx+20.0,46.0,t)
 	var level_name="SEKTORÜBERSICHT"
+	if underground:
+		level_name="TEST-06 TITAN    /    "+("HOCHSPANNUNG" if yard.bunker.high_voltage else "UNTERGESCHOSS")
 	if g.fortress:
 		level_name="UNTERGRUND" if here in [12,13] else "OBERBURG" if g.body.position.y>3 else ("ZUGBRÜCKE & BRÜCKENKOPF" if here==15 else "BURGHOF UND MAUERN")
 	_tracked_txt(mx+52.0,51.0,"TAKTIKKARTE  /  "+level_name,13,Color("b8cad8"),mono,2.8)
@@ -878,7 +908,9 @@ func draw_map(g):
 		rect(c[0]+(0 if c[2]>0 else -18),c[1],18,1.5,Color(1,1,1,0.28))
 		rect(c[0]+(0 if c[2]>0 else -1.5),c[1]+(0 if c[3]>0 else -18),1.5,18,Color(1,1,1,0.28))
 	rect(div_x,40.0,1.0,596.0,Color(1,1,1,0.22))
-	if g.town or g.fortress:
+	if underground:
+		yard.bunker.draw_plan(self)
+	elif g.town or g.fortress:
 		yard.draw_plan(self,here)
 	else:
 		for key in plan.spans:
@@ -918,6 +950,36 @@ func draw_map(g):
 	var forward=Vector2(-sin(g.body.rotation.y),-cos(g.body.rotation.y))
 	draw_circle(actor,9,INK)
 	draw_colored_polygon(PackedVector2Array([actor+forward*11,actor-forward*6+forward.orthogonal()*6,actor-forward*6-forward.orthogonal()*6]),t.accent)
+	if underground:
+		var x=div_x+24.
+		var current=yard.bunker.area_name(g.body.position)
+		_tracked_txt(x,58.,"BUNKER   /   UG 01",12,Color("a4b6c4"),mono,2.2)
+		for i in yard.bunker.ZONES.size():
+			var zone=yard.bunker.ZONES[i]
+			var y=84.+i*44.
+			rect(x,y,6.,32.,Color(zone[2]))
+			txt(x+18.,y+22.,zone[1],18,t.accent if zone[1]==current else LIGHT,heading)
+		var b_y=364.
+		rect(x,b_y-10.,rx_end-x,1.0,Color(1,1,1,0.2))
+		var hv_col=Color("69ffb3") if yard.bunker.high_voltage else Color("ffcb52")
+		_tracked_txt(x,b_y+10.,"BUNKER-SYSTEME",12,t.accent2,mono,2.0)
+		txt(x,b_y+36.,"Sicherungen:  %d / 3 gefunden  ·  %d / 3 eingesetzt"%[yard.bunker.fuses_found_count(),yard.bunker.fuses_installed],14,LIGHT,font)
+		txt(x,b_y+58.,"Hochspannung:  "+("AKTIV" if yard.bunker.high_voltage else "INAKTIV"),14,hv_col,mono)
+		var leg_rows=[
+			[Color("ffcb52"),"G","Generator (Zone 03) · 3 Sicherungen"],
+			[Color("32e9ff"),"O","Overclock-Schmiede (Zone 02) · XI–XX"],
+			[Color("48b8ff"),"R","Rüstungsstation (Zone 06) · I–III"],
+			[Color("ff9f56"),"W","Waffen-Werkbank (Zone 06) · Seltenheit"],
+			[Color("ff5e46"),"S","Startpult (Zone 04) · Vorschau"]
+		]
+		for li in leg_rows.size():
+			var ly=b_y+90.+li*27.
+			draw_circle(Vector2(x+9.,ly-5.),7.5,leg_rows[li][0])
+			txt(x+9.,ly-1.,leg_rows[li][1],10,INK,mono,.5)
+			txt(x+26.,ly,leg_rows[li][2],13,t.muted,font)
+		txt(x,612.,"Ausgang über die Ostschleuse · Notausgänge gesperrt",14,t.muted,font)
+		_draw_editor_keycap(rx_end,688.,g.controls.label("map").to_upper(),"Schließen","",true,t)
+		return
 	# Right sector & station directory table.
 	var gear=[]
 	var services=[]
@@ -1058,7 +1120,7 @@ func ability_bar(x,y,w,fill,kind,col,flash,t):
 func wave_plate(g,t):
 	var left_edge=-ui_offset.x
 	var mx=left_edge+24.0
-	var place=(g.yard.place(g.body.position) if g.fortress else g.yard.NAMES[g.last_room] if g.winter or g.town else "Hafen").to_upper()
+	var place=(g.yard.place(g.body.position) if g.fortress else g.yard.sector_title(g.body.position,g.last_room) if g.town else g.yard.NAMES[g.last_room] if g.winter else "Hafen").to_upper()
 	var count=g.enemies.size()+(g.coop.remaining if g.coop.playing and not g.coop.host else g.spawn_list.size())
 	# Sleek dark frosted tactical ribbon anchored top-left with circular wave emblem.
 	var bx=mx+44.0
@@ -1103,12 +1165,14 @@ func wave_plate(g,t):
 			txt(tx,ty,label,fit_size(label,108.0,11,9,mono),t.danger.lightened(0.24),mono)
 		if active_buffs.size()==1: txt(zx+zw-10.0,zy+20.5,"BIS SCHICHTENDE",9,Color("8ea0ae"),mono,1.0)
 
-func perk_badge(p,id):
+func perk_badge(p,id,tier=1):
 	var col=Color(Dispenser.GLOW[id])
 	var light=col.lerp(Color.WHITE,.35)
 	draw_circle(p,15.,INK,true,-1.,true)
 	draw_circle(p,12.,Color(Dispenser.ENAMEL[id]).darkened(.68),true,-1.,true)
 	draw_arc(p,12.5,0,TAU,36,col,1.8,true)
+	if tier>=2:
+		draw_arc(p,14.8,0,TAU,36,Color("ffdf68") if tier>=3 else light,1.4,true)
 	draw_arc(p,10.5,PI*1.15,PI*1.85,20,light.darkened(.4),.9,true)
 	# Project the dispenser's neon tubes onto the face of the miniature badge.
 	for line in Dispenser.SYMBOLS[id]:
@@ -1122,6 +1186,11 @@ func perk_badge(p,id):
 			draw_polyline(closed_poly(points),light,1.1,true)
 		else:
 			draw_polyline(points,light,3.8 if id==4 else (1.7 if id==6 else 2.),true)
+	if tier>=2:
+		var tag="III" if tier>=3 else "II"
+		var pill=Rect2(p.x+2.,p.y+3.,15.,10.)
+		draw_rect(pill,INK)
+		txt(pill.position.x+7.5,pill.position.y+8.5,tag,8,Color("ffdf68") if tier>=3 else light,mono,.5)
 
 func status_plate(g,t):
 	var left_edge=-ui_offset.x
@@ -1129,9 +1198,24 @@ func status_plate(g,t):
 	var py=616.0
 	var pw=244.0
 	var ph=82.0
+	var has_armor=g.armor_tier>0
+	var lift=24.0 if has_armor else 0.0
 	for i in g.perks.size():
-		perk_badge(Vector2(mx+15.0+i*33.0,py-20.0),g.perks[i])
-	if g.info_time>0: ink(mx+2.0,py-46.0,g.feedback,14,Color("f4f1ea"),mono)
+		var pid=g.perks[i]
+		perk_badge(Vector2(mx+15.0+i*33.0,py-20.0-lift),pid,g.perk_tier(pid))
+	if g.info_time>0: ink(mx+2.0,py-46.0-lift,g.feedback,14,Color("f4f1ea"),mono)
+	if has_armor:
+		var ay=py-22.0
+		var max_a=float(R.ARMOR_MAX[clampi(g.armor_tier,0,3)])
+		var ar=clampf(g.armor/maxf(1.0,max_a),0.0,1.0)
+		var acol=Color("48b8ff")
+		rect(mx,ay,pw,19.0,Color(0.012,0.020,0.030,0.84))
+		rect(mx,ay,3.5,19.0,acol)
+		rect(mx+10.0,ay+12.0,pw-18.0,4.0,Color(1,1,1,0.14))
+		if ar>0.0: rect(mx+10.0,ay+12.0,(pw-18.0)*ar,4.0,acol)
+		var arom=["","I","II","III"][clampi(g.armor_tier,0,3)]
+		txt(mx+10.0,ay+10.0,"PANZERUNG %s"%arom,9,acol,mono)
+		txt(mx+pw-8.0,ay+10.0,"%d / %d"%[roundi(g.armor),roundi(max_a)],9,LIGHT,mono,1.0)
 	var ratio=clampf(float(g.hp)/g.max_hp,0.,1.)
 	var low=ratio<.35
 	var pulse_low=low and (0.5+0.5*sin(Time.get_ticks_msec()*0.01))>0.35
@@ -1169,7 +1253,13 @@ func status_plate(g,t):
 		var col=[t.accent2,t.accent,t.accent2.lerp(Color.WHITE,0.35)][i]
 		var ax=mx+14.0+i*74.0
 		if i>0: rect(ax-6.0,py+58.0,1.0,14.0,Color(1,1,1,0.16))
-		ability_bar(ax,py+65.0,63.0,1.0-timers[i]/maxf(0.01,delays[i]),i,col,ability_flash[i],t)
+		var fill=1.0-timers[i]/maxf(0.01,delays[i])
+		if i==1 and g.max_pulse_charges()>1:
+			fill=1.0 if g.pulse_charges>=2 else (1.0-timers[i]/maxf(0.01,delays[i]))
+		ability_bar(ax,py+65.0,63.0,fill,i,col,ability_flash[i],t)
+		if i==1 and g.max_pulse_charges()>1:
+			for ci in 2:
+				draw_circle(Vector2(ax+53.0+ci*7.0,py+57.0),2.4,col if ci<g.pulse_charges else Color(1,1,1,0.22))
 
 func weapon_plate(g,w,t):
 	var right_edge=1280.0+ui_offset.x
@@ -1195,10 +1285,17 @@ func weapon_plate(g,w,t):
 		rect(px+14.0,py+66.0,(pw-28.0)*clampf(1.0-g.knife_time/g.knife_duration,0.0,1.0),4.5,tint)
 		return
 	if forged:
+		var el2=int(w.get("infusion2",-1))
+		var has_dual=el2>=0 and el2!=w.infusion
 		ink(px+14.0,py+27.0,w.name.to_upper(),fit_size(w.name.to_upper(),152.0,20,11,heading),Color("f4f1ea"),heading)
-		txt(rx-14.0,py+25.0,"%02d/20"%w.level,13,tint,mono,1)
+		txt(rx-14.0,py+25.0,("OC %02d/20"%w.level) if has_dual else ("%02d/20"%w.level),13,tint,mono,1)
 		txt(px+14.0,py+44.0,R.NAMES[w.id],fit_size(R.NAMES[w.id],76.0,11,9,mono),Color("8ea0ae"),mono)
-		txt(px+14.0,py+58.0,R.ELEMENTS[w.infusion].to_upper(),11,tint,mono)
+		if has_dual:
+			var el_txt=R.ELEMENTS[w.infusion].to_upper()+" + "+R.ELEMENTS[el2].to_upper()
+			txt(px+14.0,py+58.0,el_txt,fit_size(el_txt,124.0,10,8,mono),tint,mono)
+			rect(rx-3.5,py+ph*0.5,3.5,ph*0.5,Color(R.TINT[el2]))
+		else:
+			txt(px+14.0,py+58.0,R.ELEMENTS[w.infusion].to_upper(),11,tint,mono)
 		var delay=g.elemental_delay(preload("res://element_effects.gd").COOLDOWN[w.infusion],w,g.element,g.levels,g.augments,6 in g.perks,g.career.perk(6))
 		var ready=clampf(1.0-g.flux_wait/delay,0.0,1.0)
 		rect(px+14.0,py+62.0,58.0,2.5,Color(1,1,1,0.16))
@@ -1216,6 +1313,11 @@ func weapon_plate(g,w,t):
 			var x=px+16.0+j*9.0
 			draw_colored_polygon(PackedVector2Array([Vector2(x,py+58),Vector2(x,py+46),Vector2(x+3,py+41),Vector2(x+6,py+46),Vector2(x+6,py+58)]),tint)
 			rect(x,py+59,6,2,tint)
+	if g.max_weapon_slots()>=3 or g.weapons.size()>=3:
+		for si in g.max_weapon_slots():
+			var sx=px+pw-14.0-(g.max_weapon_slots()-1-si)*14.0
+			var filled_s=si<g.weapons.size()
+			txt(sx,py-26.0,str(si+1),10,t.accent if si==g.slot else (LIGHT if filled_s else Color("60707c")),mono,1.0)
 	var low=w.ammo<=maxi(2,int(g.mag(w)*0.18))
 	var ammo_col=t.danger.lightened(0.18) if low else Color("f4f1ea")
 	var slash_x=rx-78.0
@@ -1281,11 +1383,13 @@ func counters(g,w):
 
 func quality_label(index,x,y,w=206.0):
 	var col=Color(Aug.COLORS[index])
-	var label=Aug.NAMES[index].to_upper()+"   +%d %% SCHADEN"%Aug.WEAPON_DAMAGE[index]
+	var extra=" · +%d %% KOPF"%Aug.WEAPON_HEAD_BONUS[index] if Aug.WEAPON_HEAD_BONUS[index]>0 else ""
+	var label=Aug.NAMES[index].to_upper()+"   +%d %% SCHADEN%s"%[Aug.WEAPON_DAMAGE[index],extra]
+	if extra!="": w=maxf(w,260.0)
 	rect(x-w*0.5,y-14.0,w,22.0,Color(0.012,0.020,0.030,0.84))
 	rect(x-w*0.5,y-14.0,w,1.0,Color(1,1,1,0.18))
 	rect(x-w*0.5,y-14.0,3.5,22.0,col)
-	txt(x,y+1.0,label,11,col,mono,0.5)
+	txt(x,y+1.0,label,fit_size(label,w-14.0,11,9,mono),col,mono,0.5)
 
 # Only one destination occupies the compass. The radio has a limited
 # interaction window, so it takes precedence over an unused switch.
@@ -1410,7 +1514,7 @@ func gameplay(g):
 		draw_rect(Rect2(tx,96.0,tw,30.0),Color(1,1,1,0.20*alpha),false,1.0)
 		txt(640.0+4.0,115.0,g.weapon_toast,12,Color(0.95,0.95,0.93,alpha),mono,0.5)
 	var optic_id=int(w.get("atts",{}).get("optic",0))
-	var reading=g.inspect_station>.55 and g.interact!=null and g.interact.kind=="bench" and not g.zoom
+	var reading=g.inspect_station>.55 and g.interact!=null and g.interact.kind in ["bench","overclock"] and not g.zoom
 	for i in 4:
 		var dir=Vector2.RIGHT.rotated(i*PI/2)
 		var center=Vector2(640,360)
@@ -1443,22 +1547,22 @@ func gameplay(g):
 	if g.exfil.active:
 		var has_boss_bar=g.enemies.any(func(z): return z.boss and z.rising<=0)
 		var ey=96.0 if has_boss_bar else 20.0
-		var ew=380.0
+		var ew=430.0 if g.exfil.nuke_mode else 380.0
 		var ex=640.0-ew*0.5
 		var rem=g.enemies.size()+(g.coop.remaining if (g.coop.playing and not g.coop.host) else g.spawn_list.size())
 		var urgent=g.exfil.timer<15.0
-		var ecol=t.danger if urgent else Color("58e6b8")
+		var ecol=(Color("ffb43a") if fmod(g.visual_time,0.6)<0.3 else Color("ff5636")) if (g.exfil.nuke_mode and urgent) else (Color("ff5636") if g.exfil.nuke_mode else (t.danger if urgent else Color("58e6b8")))
 		rect(ex,ey,ew,44.0,Color(0.010,0.018,0.026,0.88))
 		rect(ex,ey,ew,2.2,ecol)
 		rect(ex,ey+43.0,ew,1.0,Color(1,1,1,0.18))
-		_tracked_txt(ex+14.0,ey+18.0,"EVAKUIERUNG AKTIV",10,ecol,mono,2.0)
+		_tracked_txt(ex+14.0,ey+18.0,"ATOMRAKETEN-START  ·  SILO" if g.exfil.nuke_mode else "EVAKUIERUNG AKTIV",10,ecol,mono,2.0)
 		ink(ex+ew-14.0,ey+21.0,"%02d S  ·  %d GEGNER"%[ceili(g.exfil.timer),rem],17,Color("f4f1ea"),heading,1.0)
-		gauge(ex+14.0,ey+29.0,ew-28.0,6.5,clampf(g.exfil.timer/g.exfil.DURATION,0.0,1.0),ecol,t)
+		gauge(ex+14.0,ey+29.0,ew-28.0,6.5,clampf(g.exfil.timer/maxf(1.0,g.exfil.duration_max),0.0,1.0),ecol,t)
 	elif g.exfil.notice_time>0.0 and g.exfil.notice!="":
 		var na=clampf(g.exfil.notice_time/0.55,0.0,1.0)
 		var nw=clampf(mono.get_string_size(g.exfil.notice,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+44.0,300.0,880.0)
 		var nx=640.0-nw*0.5
-		var nc=t.danger if g.exfil.failed else Color("58e6b8")
+		var nc=t.danger if g.exfil.failed else (Color("ff8c3a") if g.exfil.notice.begins_with("ATOMRAKETE") else Color("58e6b8"))
 		rect(nx,66.0,nw,28.0,Color(0.010,0.018,0.026,0.86*na))
 		rect(nx,66.0,3.5,28.0,Color(nc.r,nc.g,nc.b,na))
 		txt(640.0+4.0,84.0,g.exfil.notice,12,Color(nc.r,nc.g,nc.b,na),mono,0.5)
@@ -1487,6 +1591,88 @@ func gameplay(g):
 		draw_rect(Rect2(px+10.0,600.0,kw,20.0),ecol,false,1.4)
 		txt(px+10.0+kw*0.5,614.5,ukey,12,ecol,mono,0.5)
 		txt(px+20.0+kw,615.0,pr_txt,14,Color("f4f1ea"),font)
+	elif g.interact!=null and g.interact.kind in ["fuse","bunker_gen","overclock","armor","rarity","perk","rocket_launch"]:
+		var st_i=g.interact
+		var p_txt=""
+		var p_col=t.accent
+		var ukey=g.controls.label("use").to_upper()
+		var mkey=g.controls.label("mod").to_upper()
+		match st_i.kind:
+			"rocket_launch":
+				if g.exfil.active:
+					p_txt=""
+				elif not g.is_high_voltage():
+					p_txt="Raketenstartpult · Hochspannung benötigt"
+					p_col=t.danger
+				elif g.exfil.nuke_failed_wave==g.wave:
+					p_txt="Startpult kühlt ab · ab nächster Runde wieder bereit"
+					p_col=Color("ff9d5c")
+				elif g.coop.playing:
+					p_txt="Atomraketen-Start anfordern (%d/%d · +100 %% Bonus)"%[g.exfil.nuke_vote_count,g.exfil.vote_needed]
+					p_col=Color("ff5636")
+				else:
+					p_txt="Finales Atomraketen-Exfil starten (75 s · +100 % Bonus)"
+					p_col=Color("ff5636")
+			"fuse":
+				p_txt="Sicherung aufnehmen (%d / 3)"%[g.yard.bunker.fuses_found_count()+1]
+				p_col=Color("ffc848")
+			"bunker_gen":
+				var carry=g.yard.bunker.fuses_carried()
+				if g.yard.bunker.high_voltage:
+					p_txt="Hochspannung aktiv"
+					p_col=Color("69ffb3")
+				elif carry>0:
+					p_txt="%d Sicherung%s einsetzen (%d / 3)"%[carry,"en" if carry>1 else "",g.yard.bunker.fuses_installed]
+					p_col=Color("ffcb52")
+				else:
+					p_txt="Sicherungen fehlen (%d / 3 eingesetzt)"%g.yard.bunker.fuses_installed
+					p_col=t.danger
+			"overclock":
+				p_col=Color("32e9ff")
+				if not g.is_high_voltage():
+					p_txt="Overclock-Schmiede · Hochspannung benötigt"
+					p_col=t.danger
+				elif g.gun().level<R.NORMAL_FORGE_MAX:
+					p_txt="Overclock-Schmiede · erst ab Stufe X (Ostgarage)"
+					p_col=Color("ff9d5c")
+				elif g.gun().level>=R.FORGE_MAX:
+					p_txt="2. Element wechseln: %s · %d P   [%s] Element"%[R.ELEMENTS[g.overclock_index],g.cost(st_i),mkey]
+				else:
+					p_txt="Overclock Stufe %d (+35%% Sch.) · 2. El: %s · %d P   [%s] Element"%[g.gun().level+1,R.ELEMENTS[g.overclock_index],g.cost(st_i),mkey]
+			"armor":
+				p_col=Color("48b8ff")
+				if g.armor_tier<3:
+					var nxt_r=["","I","II","III"][g.armor_tier+1]
+					var ref_hint="   [%s] Nachfüllen %d P"%[mkey,R.ARMOR_REFILL_PRICE] if (g.armor_tier>0 and g.armor<float(R.ARMOR_MAX[g.armor_tier])-.1) else ""
+					p_txt="Panzerung %s · %d P%s"%[nxt_r,R.ARMOR_PRICES[g.armor_tier+1],ref_hint]
+				elif g.armor<float(R.ARMOR_MAX[g.armor_tier])-.1:
+					p_txt="Panzerplatten auffüllen · %d P"%R.ARMOR_REFILL_PRICE
+				else:
+					p_txt="Panzerung III · Voll"
+					p_col=Color("69ffb3")
+			"rarity":
+				if int(g.gun().quality)>=Aug.MASTERWORK:
+					p_txt="Meisterwerk · Maximum erreicht"
+					p_col=Color(Aug.COLORS[Aug.MASTERWORK])
+				else:
+					var nq=int(g.gun().quality)+1
+					p_col=Color(Aug.COLORS[nq])
+					p_txt="Seltenheit → %s (+%d%% Sch.) · %d P"%[Aug.NAMES[nq],Aug.WEAPON_DAMAGE[nq],Aug.RARITY_UPGRADE_PRICES[nq-1]]
+			"perk":
+				if st_i.id in g.perks and g.is_high_voltage() and g.perk_tier(st_i.id)<3:
+					var pt_next=g.perk_tier(st_i.id)+1
+					p_col=Color(Dispenser.GLOW[st_i.id])
+					p_txt="%s %s überladen · %d P"%[R.PERKS[st_i.id],["","","II","III"][pt_next],g.cost(st_i)]
+		if p_txt!="":
+			var kw=maxf(28.0,mono.get_string_size(ukey,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+14.0)
+			var prw=kw+font.get_string_size(p_txt,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+34.0
+			var px=640.0-prw*0.5
+			rect(px,594.0,prw,32.0,Color(0.012,0.020,0.030,0.90))
+			rect(px,594.0,prw,1.8,p_col)
+			draw_rect(Rect2(px,594.0,prw,32.0),Color(1,1,1,0.20),false,1.0)
+			draw_rect(Rect2(px+10.0,600.0,kw,20.0),p_col,false,1.4)
+			txt(px+10.0+kw*0.5,614.5,ukey,12,p_col,mono,0.5)
+			txt(px+20.0+kw,615.0,p_txt,14,Color("f4f1ea"),font)
 	# Dynamic In-Run Contract tracker card (top-right, cleanly below FPS/Test badges).
 	var ct=g.contracts
 	if ct.active:
@@ -1637,6 +1823,20 @@ func _draw():
 	if g.state=="menu": menu(g); draw_fps_badge(g,t); return
 	if g.state=="assets": draw_assets_hud(g,t); draw_fps_badge(g,t); return
 	if g.state=="editor": EditorUI.draw_editor(self,g); draw_fps_badge(g,t); return
+	if g.state=="cutscene":
+		var nc=g.nuke_cutscene
+		var left_e=-ui_offset.x
+		var span_e=1280.0+ui_offset.x*2.0
+		var top_e=-ui_offset.y
+		# Sleek 62px cinema letterbox bars.
+		rect(left_e,top_e,span_e,62.0-top_e,Color(0.01,0.012,0.016,0.98))
+		rect(left_e,658.0,span_e,62.0+ui_offset.y,Color(0.01,0.012,0.016,0.98))
+		rect(left_e,62.0,span_e,1.0,Color(1.0,0.72,0.28,0.38))
+		rect(left_e,658.0,span_e,1.0,Color(1.0,0.72,0.28,0.38))
+		_tracked_txt(left_e+44.0,693.0,nc.caption(),14,Color("f4e8d2"),mono,2.4)
+		if nc.elapsed>=0.8:
+			_tracked_txt(1280.0+ui_offset.x-44.0,693.0,"[LEERTASTE]  ÜBERSPRINGEN",12,Color("a4b6c4"),mono,1.8,1.0)
+		return
 	if g.state=="lobby":
 		if g.coop.phase=="setup" and not g.coop.preview: g.coop.layout_fields()
 		Party.lobby(self,g.coop,t)

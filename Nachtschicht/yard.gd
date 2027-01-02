@@ -752,6 +752,8 @@ func repath(target):
 				depth[b]=depth[a]+1
 				opened.append(b)
 
-func refresh_machines(perks):
+func refresh_machines(perks,perk_tiers={},high_voltage=false):
 	for st in stations:
-		if st.kind=="perk": st.machine.refresh(power,st.id in perks)
+		if st.kind=="perk":
+			var tier=int(perk_tiers.get(st.id,1 if st.id in perks else 0))
+			st.machine.refresh(power,st.id in perks,tier,high_voltage)

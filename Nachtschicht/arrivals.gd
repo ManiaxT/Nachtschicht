@@ -111,12 +111,14 @@ static func access_panel(root,plates,style):
 		leaf.box(Vector3(.595,.016,0),Vector3(.094,.012,.193),"1f2222",H.STEEL,.006)
 		leaf.rod(Vector3(.595,.033,-.079),Vector3(.595,.033,.079),.016,"b89355" if wood or shelter else "788382",H.STEEL,8)
 		leaf.finish_mesh(leaf_key)
-	frame.attach(root,frame_key)
+	var surround=frame.attach(root,frame_key)
+	if shelter: surround.material_override=preload("res://material_library.gd").exterior_material()
 	for s in [-1,1]:
 		var pivot=Node3D.new()
 		root.add_child(pivot)
 		pivot.position=Vector3(s*.692,.059,0)
 		var leaf=H.new().attach(pivot,leaf_key)
+		if shelter: leaf.material_override=surround.material_override
 		if s>0: leaf.rotation.y=PI
 		plates.append(pivot)
 
@@ -182,6 +184,7 @@ func add_hatch(y,room,center,offset,yaw=null,style=""):
 		"ready":0.0,"alarm":null,"age":0.0,"reserved":false})
 
 func safe(p,player,forward):
+	if absf(p.y-player.y)>2.5: return true
 	var delta=p-player
 	delta.y=0
 	var bearing=delta.normalized().dot(forward)
@@ -217,6 +220,13 @@ func select_hatch(g,forward):
 		# Prefer approaches through already opened doors and short routes.
 		var hops=g.yard.depth[h.room] if not g.coop.playing else int(h.room!=g.yard.room(focus))
 		var score=-absf(distance-13.0)-14.0*maxi(0,hops-1)+alignment*3.5+randf()*2.2
+		# Keep bunker waves spawning underground and outdoor waves on the surface.
+		var focus_under=focus.y<-2.0
+		var hatch_under=h.p.y<-2.0
+		if focus_under:
+			score+=20.0 if hatch_under else -18.0
+		elif hatch_under:
+			score-=24.0
 		# Keep local hatches in rotation as the courts and bridges get larger.
 		if hops==0: score-=4.0
 		# Spread successive warnings around the player, even in later waves.
@@ -247,6 +257,8 @@ func warn(h,g):
 	h.alarm.distance_fade_length=6.0
 	var st=h.get("style","")
 	h.alarm.light_color=Color("ff8c24") if st!="" else Color("ff4512")
+	if h.get("bunker",false) or h.p.y<-2.0:
+		h.alarm.light_cull_mask=1<<8
 	h.root.add_child(h.alarm)
 	if st=="":
 		for s in [-1,1]:

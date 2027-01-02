@@ -5,6 +5,7 @@ uniform float age=0.;
 uniform float seed=0.;
 uniform bool arc=false;
 uniform vec4 tint : source_color=vec4(0.);
+uniform vec4 tint2 : source_color=vec4(0.);
 
 void fragment() {
 	vec2 p=(UV-.5)*2.;
@@ -24,7 +25,8 @@ void fragment() {
 	float bloom=exp(-r*4.5);
 	vec3 orange=arc?vec3(.035,.48,1.):vec3(1.,.223,.022);
 	if(tint.a>0.) orange=tint.rgb;
-	vec3 light=mix(orange,vec3(1.,.92,.74),fire);
+	vec3 outer=tint2.a>0.?mix(orange,tint2.rgb,smoothstep(0.18,0.72,r)*(0.55+0.45*fingers)):orange;
+	vec3 light=mix(outer,vec3(1.,.92,.74),fire);
 	ALBEDO=vec3(.34,.38,.43)*smoke*.4+light*(bloom*.81+fire*4.)*heat;
 	ALPHA=1.-smoothstep(.78,.999,r);
 }

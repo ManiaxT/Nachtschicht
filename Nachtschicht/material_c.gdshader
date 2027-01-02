@@ -7,6 +7,7 @@ uniform sampler2D pattern : filter_linear_mipmap, repeat_enable;
 uniform int fixed_kind = -1;
 uniform vec3 tint : source_color = vec3(1.);
 uniform float ambient_fill = 1.0;
+uniform float switch_power = 0.0;
 varying vec4 profile;
 varying vec3 local;
 varying vec3 axis;
@@ -15,8 +16,11 @@ varying float polish;
 
 void vertex() {
 	kind = fixed_kind < 0 ? round(UV.x) : float(fixed_kind);
+	// Static weapons retain the sight flag used to exclude optics from skins.
+	if (kind >= 40.) kind -= 40.;
 	profile = texelFetch(profiles,ivec2(int(kind),0),0);
 	polish = fixed_kind < 0 ? UV.y : 0.;
+	if (polish >= 3.5) polish -= 4.;
 	local = fixed_kind < 0 ? VERTEX : (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	axis = abs(NORMAL);
 }
@@ -113,6 +117,7 @@ void fragment() {
 	else if (id==28) { bump_scale = vec2(12., 44.); bump_amp = .12; }
 	else if (id==29) { bump_scale = vec2(14.); bump_amp = .28; }
 	else if (id==30) { bump_scale = vec2(6.5, 16.); bump_amp = .28; }
+	else if (id==31) { bump_scale = vec2(14.); bump_amp = .12; }
 	if (bump_amp > .001) {
 		vec2 buv = p * bump_scale;
 		float bfade = 1. - smoothstep(.06, .30, length(fwidth(buv)));
@@ -158,4 +163,5 @@ void fragment() {
 		EMISSION+=gcol;
 	}
 	if (id==6) EMISSION+=base*1.5;
+	if (id==7) EMISSION+=base*switch_power*1.7;
 }
